@@ -4,7 +4,7 @@ import {
   parseMoney,
   type AccountView,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   addLine,
@@ -282,8 +282,8 @@ describe('toBody', () => {
     });
   });
 
-  it('round-trips any formatted amount to the same minor units', () => {
-    fc.assert(
+  it('round-trips any formatted amount to the same minor units', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom('usd', 'jpy', 'bhd'),
         fc.integer({ min: 1, max: 1_000_000_000 }),

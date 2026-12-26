@@ -6,7 +6,7 @@ import {
   parseRate,
   type LocalDate,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense, income, transfer } from '../ledger/build.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -167,8 +167,8 @@ function viewArb(accounts: readonly Account[]): fc.Arbitrary<LedgerView> {
 const todayArb = fc.constantFrom(...days);
 
 describe('cycle allocation properties', () => {
-  it('adds up to its start exactly, in whole minor units, in any currency mix', () => {
-    fc.assert(
+  it('adds up to its start exactly, in whole minor units, in any currency mix', async () => {
+    await fc.assert(
       fc.property(viewArb(allAccounts), todayArb, (view, today) => {
         const a = cycleAllocation(view, today);
         const parts = [
@@ -190,8 +190,8 @@ describe('cycle allocation properties', () => {
     );
   });
 
-  it('splits start into the paycheck and what was carried over, exactly', () => {
-    fc.assert(
+  it('splits start into the paycheck and what was carried over, exactly', async () => {
+    await fc.assert(
       fc.property(viewArb(allAccounts), todayArb, (view, today) => {
         const a = cycleAllocation(view, today);
         for (const part of [a.paycheck, a.carried]) {
@@ -205,8 +205,8 @@ describe('cycle allocation properties', () => {
     );
   });
 
-  it('splits the reserve into bills and what is owed, adding up to reserved', () => {
-    fc.assert(
+  it('splits the reserve into bills and what is owed, adding up to reserved', async () => {
+    await fc.assert(
       fc.property(viewArb(usdAccounts), todayArb, (view, today) => {
         const parts = reservedParts(view, today);
         expect(parts.bills.amountMinor + parts.ious.amountMinor).toBe(
@@ -217,8 +217,8 @@ describe('cycle allocation properties', () => {
     );
   });
 
-  it('agrees with the daily figures in one currency', () => {
-    fc.assert(
+  it('agrees with the daily figures in one currency', async () => {
+    await fc.assert(
       fc.property(viewArb(usdAccounts), todayArb, (view, today) => {
         const a = cycleAllocation(view, today);
         const figures = dailyFiguresOn(view, today);
@@ -231,8 +231,8 @@ describe('cycle allocation properties', () => {
     );
   });
 
-  it('does not depend on the order entries arrive in', () => {
-    fc.assert(
+  it('does not depend on the order entries arrive in', async () => {
+    await fc.assert(
       fc.property(viewArb(allAccounts), todayArb, (view, today) => {
         const shuffled = { ...view, ledger: [...view.ledger].reverse() };
         expect(cycleAllocation(shuffled, today)).toEqual(
@@ -242,8 +242,8 @@ describe('cycle allocation properties', () => {
     );
   });
 
-  it('keeps the same start when an expense is back-dated into the cycle', () => {
-    fc.assert(
+  it('keeps the same start when an expense is back-dated into the cycle', async () => {
+    await fc.assert(
       fc.property(
         viewArb(usdAccounts),
         todayArb,

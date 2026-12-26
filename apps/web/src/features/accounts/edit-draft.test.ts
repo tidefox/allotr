@@ -1,5 +1,5 @@
 import { currencyCode, money, type AccountView } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { accountEditDraft, toUpdateBody } from './edit-draft';
 
@@ -103,8 +103,8 @@ describe('toUpdateBody', () => {
     }
   });
 
-  it('accepts a due day from 1 to 31 and nothing else (property)', () => {
-    fc.assert(
+  it('accepts a due day from 1 to 31 and nothing else (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -5, max: 50 }), (n) => {
         const result = toUpdateBody(
           { ...same(card), dueDay: String(n) },

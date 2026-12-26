@@ -7,7 +7,7 @@ import {
   type Money,
   type TransactionView,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { toBody } from '@/features/quick-entry/draft';
 import { draftFromEntry, isEditable } from './edit-draft.ts';
@@ -205,8 +205,8 @@ const transferBody = fc
   );
 
 describe('draftFromEntry', () => {
-  it('rebuilds the request the entry came from, in any locale', () => {
-    fc.assert(
+  it('rebuilds the request the entry came from, in any locale', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(spend, transferBody),
         fc.constantFrom('en-US', 'de-DE', 'fr-FR', 'ar-EG'),

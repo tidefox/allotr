@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { contrastRatio } from './color.ts';
 import { fromOklch } from './oklch.ts';
 import { completePalette, type Palette } from './palette.ts';

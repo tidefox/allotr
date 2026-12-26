@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { darkTheme, lightTheme } from './builtin.ts';
 import { contrastRatio } from './color.ts';
@@ -103,8 +103,8 @@ describe('parseThemeFile', () => {
     ]);
   });
 
-  it('lists exactly the failing pairs', () => {
-    fc.assert(
+  it('lists exactly the failing pairs', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...THEME_TOKENS), hexArb, (token, colour) => {
         const tokens = { ...lightTheme, [token]: colour };
         const parsed = parseThemeFile({ ...valid, tokens });

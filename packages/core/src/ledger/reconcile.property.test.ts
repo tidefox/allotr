@@ -1,5 +1,5 @@
 import { localDate, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { balanceOf } from './balances.ts';
 import { expense, opening } from './build.ts';
@@ -21,8 +21,8 @@ const days = Array.from({ length: 31 }, (_, i) =>
 );
 
 describe('balanceFromOwed', () => {
-  it('compares an amount owed exactly as the negative balance', () => {
-    fc.assert(
+  it('compares an amount owed exactly as the negative balance', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...testCurrencies),
         fc.constantFrom(...days),
@@ -59,8 +59,8 @@ describe('balanceFromOwed', () => {
 });
 
 describe('unrecordedAdjustment', () => {
-  it('brings the balance on that date to the stated one, debts included', () => {
-    fc.assert(
+  it('brings the balance on that date to the stated one, debts included', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...testCurrencies),
         fc.constantFrom(...days),

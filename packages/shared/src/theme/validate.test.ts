@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { darkTheme, lightTheme } from './builtin.ts';
 import { composite, contrastRatio } from './color.ts';
@@ -143,8 +143,8 @@ describe('validateTheme', () => {
     });
   });
 
-  it('flags exactly the pairs below their minimum', () => {
-    fc.assert(
+  it('flags exactly the pairs below their minimum', async () => {
+    await fc.assert(
       fc.property(themeArb, schemeArb, (theme, scheme) => {
         expect(validateTheme(theme, scheme)).toEqual(
           failingPairs(theme, scheme).map((pair) => ({
@@ -157,8 +157,8 @@ describe('validateTheme', () => {
     );
   });
 
-  it('accepts a theme only when every declared pair meets AA', () => {
-    fc.assert(
+  it('accepts a theme only when every declared pair meets AA', async () => {
+    await fc.assert(
       fc.property(nearBuiltinArb, ([theme, scheme]) => {
         fc.pre(validateTheme(theme, scheme).length === 0);
         for (const pair of themePairs(scheme)) {

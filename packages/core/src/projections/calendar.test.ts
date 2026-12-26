@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { calendar, heatLevel } from './calendar.ts';
 import { iouId } from './ious.ts';
@@ -132,8 +132,8 @@ describe('heatLevel', () => {
 });
 
 describe('heatLevel properties', () => {
-  it('stays within the levels and never falls as spending rises', () => {
-    fc.assert(
+  it('stays within the levels and never falls as spending rises', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
         fc.integer({ min: 0, max: 1_000_000 }),

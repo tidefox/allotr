@@ -6,7 +6,7 @@ import {
   parseRate,
   type LocalDate,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { accountBalances } from '../ledger/balances.ts';
 import { expense, income, opening, transfer } from '../ledger/build.ts';
@@ -254,16 +254,16 @@ function meta(i: number, on: string | LocalDate) {
 }
 
 describe('withdrawal links', () => {
-  it('come from a generator that produces linked scenarios', () => {
+  it('come from a generator that produces linked scenarios', async () => {
     // A fixed seed, so the check on the generator never flakes.
-    const linked = fc
-      .sample(scenarioArb, { numRuns: 60, seed: 260 })
-      .filter((raw) => build(raw).linked.length > 0);
+    const linked = (
+      await fc.sample(scenarioArb, { numRuns: 60, seed: 260 })
+    ).filter((raw) => build(raw).linked.length > 0);
     expect(linked.length).toBeGreaterThan(5);
   });
 
-  it('give the budget the figures of a purchase paid from savings', () => {
-    fc.assert(
+  it('give the budget the figures of a purchase paid from savings', async () => {
+    await fc.assert(
       fc.property(scenarioArb, (raw) => {
         const { view, hand } = build(raw);
         for (const date of days) {
@@ -292,8 +292,8 @@ describe('withdrawal links', () => {
     );
   }, 30_000);
 
-  it('leave balances and the ledger as they are', () => {
-    fc.assert(
+  it('leave balances and the ledger as they are', async () => {
+    await fc.assert(
       fc.property(scenarioArb, (raw) => {
         const { view, linked } = build(raw);
         const before = JSON.stringify(view.ledger);
@@ -338,8 +338,8 @@ describe('withdrawal links', () => {
     );
   });
 
-  it('leave undone entries out and keep every id unique', () => {
-    fc.assert(
+  it('leave undone entries out and keep every id unique', async () => {
+    await fc.assert(
       fc.property(scenarioArb, (raw) => {
         const { view } = build(raw);
         const { valid, dropped } = linkValidity(view);

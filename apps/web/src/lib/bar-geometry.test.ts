@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { spentShare } from '@/features/budget/share';
 import { segmentShare } from '@/screens/dashboard/tiles/cycle-allocation';
@@ -31,8 +31,8 @@ describe('part-over-whole helpers', () => {
     ],
   ];
   for (const [name, helper] of helpers) {
-    it(`${name} stays within 0..1`, () => {
-      fc.assert(
+    it(`${name} stays within 0..1`, async () => {
+      await fc.assert(
         fc.property(minor, minor, (part, whole) => {
           const fraction = helper(part, whole);
           expect(fraction).toBeGreaterThanOrEqual(0);
@@ -40,8 +40,8 @@ describe('part-over-whole helpers', () => {
         }),
       );
     });
-    it(`${name} is 0 for a whole of zero or less`, () => {
-      fc.assert(
+    it(`${name} is 0 for a whole of zero or less`, async () => {
+      await fc.assert(
         fc.property(minor, fc.integer({ min: -1_000_000, max: 0 }), (p, w) => {
           expect(helper(p, w)).toBe(0);
         }),
@@ -49,9 +49,9 @@ describe('part-over-whole helpers', () => {
     });
   }
 
-  it('barFraction and fractionOf stay within 0..1 for any double', () => {
+  it('barFraction and fractionOf stay within 0..1 for any double', async () => {
     for (const helper of [barFraction, fractionOf]) {
-      fc.assert(
+      await fc.assert(
         fc.property(number, number, (part, whole) => {
           const fraction = helper(part, whole);
           expect(fraction).toBeGreaterThanOrEqual(0);
@@ -63,8 +63,8 @@ describe('part-over-whole helpers', () => {
 });
 
 describe('fractionsOf', () => {
-  it('stays within 0..1', () => {
-    fc.assert(
+  it('stays within 0..1', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.double({ noNaN: true, noDefaultInfinity: true })),
         (values) => {
@@ -76,8 +76,8 @@ describe('fractionsOf', () => {
       ),
     );
   });
-  it('is all 0 when no value is above zero', () => {
-    fc.assert(
+  it('is all 0 when no value is above zero', async () => {
+    await fc.assert(
       fc.property(fc.array(nonPositive), (values) => {
         expect(fractionsOf(values).every((f) => f === 0)).toBe(true);
       }),
@@ -86,8 +86,8 @@ describe('fractionsOf', () => {
 });
 
 describe('spentShare', () => {
-  it('stays within 0..100', () => {
-    fc.assert(
+  it('stays within 0..100', async () => {
+    await fc.assert(
       fc.property(minor, minor, (spent, left) => {
         const share = spentShare(money(spent, 'USD'), money(left, 'USD'));
         expect(share).toBeGreaterThanOrEqual(0);
@@ -95,8 +95,8 @@ describe('spentShare', () => {
       }),
     );
   });
-  it('is 0 when nothing was spent', () => {
-    fc.assert(
+  it('is 0 when nothing was spent', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -1_000_000, max: 0 }), minor, (s, left) => {
         expect(spentShare(money(s, 'USD'), money(left, 'USD'))).toBe(0);
       }),

@@ -1,5 +1,5 @@
 import { money, type Money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense, income, transfer } from '../ledger/build.ts';
 import { food, meta, salary, testCurrencies } from '../ledger/testing.ts';
@@ -79,8 +79,8 @@ function figures(
 }
 
 describe('entry totals properties', () => {
-  it('net is income minus spent in every currency', () => {
-    fc.assert(
+  it('net is income minus spent in every currency', async () => {
+    await fc.assert(
       fc.property(entriesArb, (entries) => {
         for (const t of entryTotals(chart, entries).byCurrency) {
           expect(t.net.amountMinor).toBe(
@@ -95,8 +95,8 @@ describe('entry totals properties', () => {
 
   it.each(['day', 'category'] as const)(
     'groups by %s add up to the set',
-    (grouping) => {
-      fc.assert(
+    async (grouping) => {
+      await fc.assert(
         fc.property(entriesArb, (entries) => {
           const whole = entryTotals(chart, entries);
           const groups = entryGroupTotals(chart, entries, grouping);
@@ -109,8 +109,8 @@ describe('entry totals properties', () => {
     },
   );
 
-  it('ignores transfers and does not depend on order', () => {
-    fc.assert(
+  it('ignores transfers and does not depend on order', async () => {
+    await fc.assert(
       fc.property(entriesArb, (entries) => {
         const moving = entries.filter((e) => e.kind !== 'transfer');
         expect(figures([entryTotals(chart, entries)])).toEqual(
