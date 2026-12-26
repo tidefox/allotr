@@ -7,7 +7,7 @@ import { Sheet } from '@/components/sheet';
 import { ApiError, call } from '@/lib/api';
 import { endpoints } from '@/lib/endpoints';
 import { t } from '@/messages/t';
-import { importedCounts, kilobytes, parseImportFile } from './account-model.ts';
+import { importedCounts, kilobytes, parseImportFile } from './import-model.ts';
 import { FailureLine, SettingRow } from './setting-parts.tsx';
 
 type Picked =

@@ -66,7 +66,7 @@ export const subTabs = {
   accounts: ['all', 'on-budget', 'off-budget', 'credit'],
   budget: ['budgets', 'pools', 'bills', 'goals', 'ious', 'cover-order'],
   reports: ['summary', 'trends', 'plan', 'calendar', 'cycles'],
-  settings: ['money', 'categories', 'policies', 'app', 'account', 'data'],
+  settings: ['money', 'categories', 'policies', 'app', 'data'],
 } as const;
 
 export type SubTabScreen = keyof typeof subTabs;

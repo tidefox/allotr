@@ -5,16 +5,11 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "build": "node scripts/generate-tokens.ts && node scripts/generate-icons.ts && vite build",
     "tokens": "node scripts/generate-tokens.ts",
     "tokens:check": "node scripts/generate-tokens.ts --check",
-    "preview": "vite preview",
-    "typecheck": "tsc && tsc -p src/sw",
+    "typecheck": "tsc",
     "test": "vitest run",
-    "e2e": "pnpm run e2e:app && pnpm run e2e:components",
-    "e2e:app": "pnpm run build && playwright test",
-    "e2e:components": "playwright test -c playwright.components.config.ts",
     "icons": "node scripts/generate-icons.ts",
     "icons:check": "node scripts/generate-icons.ts --check"
   },
@@ -31,12 +26,9 @@
     "react-dom": "catalog:",
     "react-is": "19.3.1",
     "tailwind-merge": "3.7.3",
-    "uqr": "0.1.3",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
-    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

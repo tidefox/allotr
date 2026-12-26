@@ -8,39 +8,17 @@ import {
   type ImportResult,
 } from '@/features/themes/importers/index.ts';
 import { failureText } from '@/features/themes/labels.ts';
-import { ApiError } from '@/lib/api.ts';
-import { createTheme, importThemeUrl, themesQuery } from '@/lib/appearance.ts';
+import { createTheme, themesQuery } from '@/lib/appearance.ts';
 import { describeProblem } from '@/lib/problem.ts';
 import { t } from '@/messages/t.ts';
-
-const urlReasons = {
-  not_https: t('settings.appearance.urlReasons.not_https'),
-  credentials: t('settings.appearance.urlReasons.credentials'),
-  not_public: t('settings.appearance.urlReasons.not_public'),
-  unresolved: t('settings.appearance.urlReasons.unresolved'),
-  redirect: t('settings.appearance.urlReasons.redirect'),
-  status: t('settings.appearance.urlReasons.status'),
-  too_large: t('settings.appearance.urlReasons.too_large'),
-  timeout: t('settings.appearance.urlReasons.timeout'),
-  network: t('settings.appearance.urlReasons.network'),
-} as const;
 
 export type ImportRefusal = Readonly<{
   source: string;
   problems: readonly string[];
 }>;
 
-/** A refused or failed fetch says why in words; the server gives the reason at /url. */
-function urlProblem(error: unknown): string {
-  const [first] = error instanceof ApiError ? (error.problem.errors ?? []) : [];
-  const reason = first?.path === '/url' ? first.message : undefined;
-  return reason !== undefined && Object.hasOwn(urlReasons, reason)
-    ? urlReasons[reason as keyof typeof urlReasons]
-    : describeProblem(error).message;
-}
-
 /**
- * Importing a theme file or address (ADR 0016). One theme opens in the
+ * Importing a theme file (ADR 0016). One theme opens in the
  * editor; a family of flavours is checked and saved at once. Nothing is
  * saved when any flavour has a problem.
  */
@@ -105,7 +83,7 @@ export function useThemeImport(userId: string, room: number) {
     try {
       await accept(source, await read());
     } catch (error) {
-      setRefused({ source, problems: [urlProblem(error)] });
+      setRefused({ source, problems: [describeProblem(error).message] });
     } finally {
       setBusy(false);
     }
@@ -120,7 +98,5 @@ export function useThemeImport(userId: string, room: number) {
     },
     fromFile: (file: File) =>
       run(file.name, async () => importThemeText(await file.text(), file.name)),
-    fromUrl: (url: string) =>
-      run(url, async () => ({ ok: true, ...(await importThemeUrl(url)) })),
   };
 }

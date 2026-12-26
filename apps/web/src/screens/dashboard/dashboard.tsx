@@ -1,8 +1,4 @@
-import { Link } from '@tanstack/react-router';
-import { Grid, Tile } from '@/components/layout';
-import { EmptyState } from '@/components/states';
-import { useLedgerReady } from '@/lib/session';
-import { t } from '@/messages/t';
+import { Grid } from '@/components/layout';
 import { BudgetSheets } from '@/screens/budget/sheets/budget-sheets';
 import { BudgetsTile } from './tiles/budgets.tsx';
 import { CycleAllocationTile } from './tiles/cycle-allocation.tsx';
@@ -20,9 +16,6 @@ import { TodaysEntriesTile } from './tiles/todays-entries.tsx';
 // today, the budgets and the week ahead, then the cycle's allocation and
 // the slower figures.
 export function Dashboard() {
-  // While a user is held to two-factor enrolment the server refuses ledger
-  // reads, so no tile mounts (and queries) until the hold is over.
-  if (!useLedgerReady()) return <HeldForTwoFactor />;
   return (
     <>
       <Grid className="min-h-full">
@@ -38,25 +31,5 @@ export function Dashboard() {
       </Grid>
       <BudgetSheets />
     </>
-  );
-}
-
-function HeldForTwoFactor() {
-  return (
-    <Tile title={t('nav.dashboard')}>
-      <EmptyState
-        title={t('settingsAccount.twoFactor.heldTitle')}
-        hint={t('settingsAccount.twoFactor.required')}
-        action={
-          <Link
-            to="/settings/$sub"
-            params={{ sub: 'account' }}
-            className="press inline-flex h-8 min-w-8 items-center justify-center px-1 text-small text-primary"
-          >
-            {t('settingsAccount.twoFactor.goTo')}
-          </Link>
-        }
-      />
-    </Tile>
   );
 }

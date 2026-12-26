@@ -17,9 +17,7 @@ import { settingsMoney } from './settings-money.ts';
 import { settingsCategories } from './settings-categories.ts';
 import { settingsPolicies } from './settings-policies.ts';
 import { settingsApp } from './settings-app.ts';
-import { settingsAccount } from './settings-account.ts';
 import { settingsData } from './settings-data.ts';
-import { authScreens } from './auth-screens.ts';
 import { themeEditor } from './theme-editor.ts';
 
 export const en = {
@@ -43,37 +41,8 @@ export const en = {
   settingsCategories,
   settingsPolicies,
   settingsApp,
-  settingsAccount,
   settingsData,
-  authScreens,
   themeEditor,
-  signIn: {
-    title: 'Sign in',
-    email: 'Email',
-    password: 'Password',
-    submit: 'Sign in',
-    submitting: 'Signing in…',
-    codeTitle: 'Enter your code',
-    codeIntro:
-      'Open your authenticator app and enter the 6-digit code for Allotr. Without your app, use one of your backup codes.',
-    code: 'Code',
-    codeHint: 'A 6-digit code or a backup code. Each backup code works once.',
-    verify: 'Verify',
-    verifying: 'Checking…',
-    otherAccount: 'Use a different account',
-    deleted: 'Your account and all its data have been deleted.',
-  },
-  onboarding: {
-    title: 'Set up Allotr',
-    intro:
-      'This first account runs the instance. You can invite others once you are in.',
-    name: 'Name',
-    email: 'Email',
-    password: 'Password',
-    passwordHint: 'At least {min} characters.',
-    submit: 'Create account',
-    submitting: 'Creating account…',
-  },
   setup: {
     title: 'Set up your budget',
     intro:
@@ -122,15 +91,6 @@ export const en = {
       noAccounts:
         'You added no accounts, so there is nothing to pay a bill from yet.',
     },
-  },
-  invite: {
-    title: 'Join Allotr',
-    intro: 'You were invited to this instance. Create your account.',
-    checking: 'Checking your invite…',
-    invalidTitle: 'Invite link not valid',
-    invalid:
-      'This invite link was used, has expired or does not exist. Ask for a new one.',
-    signIn: 'Sign in instead',
   },
   notFound: {
     title: 'Page not found',
@@ -482,25 +442,8 @@ export const en = {
       context: '{date} · week {week} · payday {payday}',
     },
   },
-  palette: {
-    label: 'Command palette',
-    placeholder: 'Go to a page, or search entries',
-    empty: 'Nothing matches.',
-    go: 'Go to',
-    actions: 'Actions',
-    newEntry: 'New entry',
-    search: 'Search entries for “{query}”',
-    searchGroup: 'Search',
-    cycle: 'This cycle',
-    history: 'History',
-    appearance: 'Appearance',
-  },
   entries: {
     split: 'Split: {names}',
-  },
-  today: {
-    greeting:
-      'Hello {name}. Add your accounts and your next payday, and this is where you will see what you can spend today without touching savings or bill money.',
   },
   ledger: {
     kinds: {
@@ -1056,5 +999,9 @@ export const en = {
       origin_mismatch:
         'This request came from another site and was refused. Open Allotr from its own address.',
     },
+  },
+  today: {
+    greeting:
+      'Hello {name}. Add your accounts and your next payday, and this is where you will see what you can spend today without touching savings or bill money.',
   },
 } as const;

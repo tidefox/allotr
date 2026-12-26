@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@allotr/core": "workspace:*",
-    "@allotr/parser": "workspace:*",
     "@allotr/shared": "workspace:*",
     "@allotr/store": "workspace:*",
     "@hono/node-server": "2.2.0",

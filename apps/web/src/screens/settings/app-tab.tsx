@@ -9,7 +9,7 @@ import {
   type ThemeScheme,
 } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import { Button, FileTrigger } from 'react-aria-components';
 import { BracketButton, ToggleGroup } from '@/components/buttons';
 import { Grid, Tile } from '@/components/layout';
@@ -29,7 +29,6 @@ import { describeProblem } from '@/lib/problem';
 import { readShortcutsEnabled, saveShortcutsEnabled } from '@/lib/shortcuts';
 import { sessionQuery } from '@/lib/session';
 import { t } from '@/messages/t';
-import { TextField } from '@/screens/transactions/detail/fields.tsx';
 import {
   creditedThemes,
   SWATCH_ROLES,
@@ -44,7 +43,6 @@ import {
   Swatches,
 } from './app-parts.tsx';
 import { AccentRow } from './accent-row.tsx';
-import { NotificationsTile } from './notifications-tile.tsx';
 import { PlannedTag } from './setting-parts.tsx';
 import { useThemeImport } from './use-theme-import.ts';
 
@@ -233,17 +231,11 @@ function PaletteTile({
 }) {
   const { mode, setMode, accent, setAccent, appearance, setSlot, saveError } =
     useTheme();
-  const session = useQuery(sessionQuery).data;
   const custom = customThemes ?? [];
   const full = custom.length >= CUSTOM_THEME_LIMIT;
   const importer = useThemeImport(userId, CUSTOM_THEME_LIMIT - custom.length);
   const [deleting, setDeleting] = useState<CustomThemeView | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [url, setUrl] = useState('');
-  const submitUrl = (event: SyntheticEvent) => {
-    event.preventDefault();
-    if (url.trim() !== '') void importer.fromUrl(url.trim());
-  };
   const credited = creditedThemes(appearance, customPalettes);
   const inUse = new Set(
     (['light', 'dark'] as const).map(
@@ -352,30 +344,6 @@ function PaletteTile({
           {t('settings.appearance.importHint')}
         </p>
       )}
-      {session?.themeUrlImport === true && !full ? (
-        <form
-          noValidate
-          onSubmit={submitUrl}
-          className="flex flex-col gap-1 border-t px-3 py-2"
-        >
-          <TextField
-            label={t('settings.appearance.importUrl')}
-            value={url}
-            placeholder={t('settingsApp.themes.urlPlaceholder')}
-            onChange={setUrl}
-          />
-          <p className="font-ui text-tiny text-text-muted">
-            {t('settings.appearance.importUrlHint')}
-          </p>
-          <div>
-            <BracketButton type="submit" isDisabled={importer.busy}>
-              {importer.busy
-                ? t('settings.appearance.fetching')
-                : t('settingsApp.themes.fetch')}
-            </BracketButton>
-          </div>
-        </form>
-      ) : null}
       <div role="alert" data-testid="import-problems">
         {importer.refused === null ? null : (
           <div className="border-t px-3 py-2 text-small">
@@ -540,7 +508,6 @@ export function AppTab() {
         <PlannedTile item="topBar" />
         <PlannedTile item="layouts" />
         <InterfaceTile />
-        <NotificationsTile />
       </div>
     </Grid>
   );

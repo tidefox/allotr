@@ -20,7 +20,6 @@ import {
   type EmbedHost,
 } from '../../../apps/web/src/lib/embed.tsx';
 import { createQueryClient } from '../../../apps/web/src/lib/query-client.ts';
-import { sessionQuery } from '../../../apps/web/src/lib/session.ts';
 import { createAppRouter } from '../../../apps/web/src/router.tsx';
 import { followWindow } from './follow-window.ts';
 import {
@@ -101,11 +100,8 @@ function obsidianColorScheme(el: HTMLElement) {
 function sharedQueryClient(runtime: Runtime): QueryClient {
   let client = runtime.shared['queryClient'] as QueryClient | undefined;
   if (client === undefined) {
-    const created: QueryClient = createQueryClient({
-      onUnauthorized: () => created.setQueryData(sessionQuery.queryKey, null),
-    });
-    client = created;
-    runtime.shared['queryClient'] = created;
+    client = createQueryClient();
+    runtime.shared['queryClient'] = client;
   }
   return client;
 }

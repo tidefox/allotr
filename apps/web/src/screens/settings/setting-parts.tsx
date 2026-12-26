@@ -156,7 +156,7 @@ export function ConfirmSheet({
         <FailureLine error={error} />
         <div className="flex items-center justify-end gap-2">
           <BracketButton onPress={onClose}>
-            {t('settingsAccount.cancel')}
+            {t('settingsApp.themes.cancel')}
           </BracketButton>
           <BracketButton
             tone="destructive"

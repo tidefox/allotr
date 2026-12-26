@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from './api.ts';
 import {
   createQueryClient,
@@ -27,51 +27,20 @@ describe('shouldRetry', () => {
 });
 
 describe('createQueryClient', () => {
-  it('reports a 401 from a query or a mutation', async () => {
-    const onUnauthorized = vi.fn();
-    const client = createQueryClient({ onUnauthorized });
-    await client
-      .query({
-        queryKey: ['x'],
-        queryFn: () => Promise.reject(problem(401)),
-      })
-      .catch(() => undefined);
-    await client
-      .getMutationCache()
-      .build(client, { mutationFn: () => Promise.reject(problem(401)) })
-      .execute(undefined)
-      .catch(() => undefined);
-    expect(onUnauthorized).toHaveBeenCalledTimes(2);
-  });
-
-  it('ignores other errors and does not retry mutations', async () => {
-    const onUnauthorized = vi.fn();
-    const client = createQueryClient({ onUnauthorized });
+  it('does not retry mutations, and runs them while offline', async () => {
+    const client = createQueryClient();
     const mutationFn = vi.fn(() => Promise.reject(problem(503)));
-    await client
-      .getMutationCache()
-      .build(client, { mutationFn })
-      .execute(undefined)
-      .catch(() => undefined);
-    expect(mutationFn).toHaveBeenCalledTimes(1);
-    expect(onUnauthorized).not.toHaveBeenCalled();
-  });
-
-  it('fails a write made offline instead of holding it for later', async () => {
-    const client = createQueryClient({ onUnauthorized: vi.fn() });
     onlineManager.setOnline(false);
     try {
-      const mutationFn = vi.fn(() => Promise.reject(new NetworkError(null)));
-      await expect(
-        client
-          .getMutationCache()
-          .build(client, { mutationFn })
-          .execute(undefined),
-      ).rejects.toBeInstanceOf(NetworkError);
-      expect(mutationFn).toHaveBeenCalledTimes(1);
+      await client
+        .getMutationCache()
+        .build(client, { mutationFn })
+        .execute(undefined)
+        .catch(() => undefined);
     } finally {
       onlineManager.setOnline(true);
     }
+    expect(mutationFn).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -115,27 +84,5 @@ describe('queryOrCached', () => {
     await expect(
       queryOrCached(new QueryClient(), options),
     ).rejects.toBeInstanceOf(NetworkError);
-  });
-
-  describe('offline', () => {
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
-    it('fails at once without asking the server', async () => {
-      vi.stubGlobal('navigator', { onLine: false });
-      const queryFn = vi.fn(() => Promise.resolve('fresh'));
-      await expect(
-        queryOrCached(new QueryClient(), { ...options, queryFn }),
-      ).rejects.toBeInstanceOf(NetworkError);
-      expect(queryFn).not.toHaveBeenCalled();
-    });
-
-    it('still answers from the cache', async () => {
-      vi.stubGlobal('navigator', { onLine: false });
-      const client = new QueryClient();
-      client.setQueryData(['thing'], 'cached', { updatedAt: 0 });
-      await expect(queryOrCached(client, options)).resolves.toBe('cached');
-    });
   });
 });

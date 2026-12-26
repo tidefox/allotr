@@ -19,7 +19,6 @@ import { poolsQuery } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
 import { todayQuery } from '@/lib/ledger';
 import { glyph } from '@/lib/pool-style';
-import { useLedgerReady } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { poolRows } from '@/screens/dashboard/tiles/pools-model';
@@ -130,8 +129,7 @@ const poolIcon: Record<PoolKind, ComponentType<IconProps>> = {
 };
 
 function Pools() {
-  const ready = useLedgerReady();
-  const pools = useQuery({ ...poolsQuery, enabled: ready });
+  const pools = useQuery({ ...poolsQuery });
   const list = pools.data?.pools ?? [];
   const rows = poolRows(list);
   if (rows.length === 0) return null;
@@ -211,8 +209,7 @@ function Pools() {
 }
 
 export function SummaryBar() {
-  const ready = useLedgerReady();
-  const today = useQuery({ ...todayQuery, enabled: ready });
+  const today = useQuery({ ...todayQuery });
   const data = today.data;
 
   return (

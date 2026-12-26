@@ -16,7 +16,7 @@ import { useCurrencyOptions } from '@/lib/currency-options';
 import { createAccount, entryQueryKeys } from '@/lib/ledger';
 import { describeProblem } from '@/lib/problem';
 import { t } from '@/messages/t';
-import { FormMessage } from '../auth/auth-fields.tsx';
+import { FormMessage } from '@/components/form-message';
 import { ChoiceField, TextField } from '../transactions/detail/fields.tsx';
 
 // The new-account form, shared by setup and the Accounts screen (FR-L2).

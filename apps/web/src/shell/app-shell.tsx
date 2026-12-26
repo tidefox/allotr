@@ -5,7 +5,7 @@ import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { t } from '@/messages/t';
 import { CommandLine } from './command-line.tsx';
 import { Navigation } from './navigation.tsx';
-import { StatusLine, UpdateBar } from './status-line.tsx';
+import { StatusLine } from './status-line.tsx';
 import { SummaryBar } from './summary-bar.tsx';
 import { TitleStrip } from './title-strip.tsx';
 import { useShortcuts } from './use-shortcuts.ts';
@@ -56,7 +56,6 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </OverlayScrollbar>
         </main>
         <CommandLine />
-        <UpdateBar />
         <StatusLine />
       </div>
     </Frame>

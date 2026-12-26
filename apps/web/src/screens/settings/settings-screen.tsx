@@ -1,5 +1,4 @@
 import { useParams } from '@tanstack/react-router';
-import { AccountTab } from './account-tab.tsx';
 import { AppTab } from './app-tab.tsx';
 import { CategoriesTab } from './categories-tab.tsx';
 import { DataTab } from './data-tab.tsx';
@@ -16,8 +15,6 @@ export function SettingsScreen() {
       return <PoliciesTab />;
     case 'app':
       return <AppTab />;
-    case 'account':
-      return <AccountTab />;
     case 'data':
       return <DataTab />;
     default:

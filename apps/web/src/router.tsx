@@ -14,20 +14,17 @@ import {
 import { validateAccountsSearch } from './screens/accounts/search-params.ts';
 import { validateReportsSearch } from './screens/reports/reports-search.ts';
 import { validateTransactionsSearch } from './screens/transactions/search-params.ts';
-import { AuthPlaceholder } from './screens/auth-placeholder.tsx';
 import { AppShell } from './shell/app-shell.tsx';
 import { isSubTab, subTabs } from './nav-items.ts';
 import { queryOrCached } from '@/lib/query-client';
-import { safeRedirect, type ShellPath } from '@/lib/redirect';
-import { onboardingQuery, sessionQuery } from '@/lib/session';
+import { sessionQuery } from '@/lib/session';
 import { setupQuery } from '@/lib/setup';
 import { BracketButton } from '@/components/buttons';
+import { CenterTile } from '@/components/center-tile';
 import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
 
-// The route tree (docs/ui.md §6). Screens are placeholders until their work
-// packages land; the guards, sub-tab addresses and old-address redirects are
-// final.
+// The route tree (docs/ui.md §6).
 
 // Screens load on demand so the first page carries only the shell.
 const Dashboard = lazyRouteComponent(
@@ -54,21 +51,9 @@ const ThemeEditorScreen = lazyRouteComponent(
   () => import('./screens/settings/theme-editor-screen.tsx'),
   'ThemeEditorScreen',
 );
-const InviteScreen = lazyRouteComponent(
-  () => import('./screens/auth/invite-screen.tsx'),
-  'InviteScreen',
-);
-const OnboardingScreen = lazyRouteComponent(
-  () => import('./screens/auth/onboarding-screen.tsx'),
-  'OnboardingScreen',
-);
 const SetupScreen = lazyRouteComponent(
-  () => import('./screens/auth/setup-screen.tsx'),
+  () => import('./screens/setup/setup-screen.tsx'),
   'SetupScreen',
-);
-const SignInScreen = lazyRouteComponent(
-  () => import('./screens/auth/sign-in-screen.tsx'),
-  'SignInScreen',
 );
 const TransactionsScreen = lazyRouteComponent(
   () => import('./screens/transactions/transactions-screen.tsx'),
@@ -77,21 +62,11 @@ const TransactionsScreen = lazyRouteComponent(
 
 export type RouterContext = { queryClient: QueryClient };
 
-// Where a visitor belongs: onboarding until the first account exists, then
-// sign-in, then the Dashboard.
-async function destination(queryClient: QueryClient) {
-  const { required } = await queryOrCached(queryClient, onboardingQuery);
-  if (required) return '/onboarding' as const;
-  const session = await queryOrCached(queryClient, sessionQuery);
-  return session === null ? ('/sign-in' as const) : ('/' as const);
-}
-
-// A failed guard (the server is down, a session check errors) offers a
-// retry instead of a dead end. Invalidating runs the guards again.
+// A failed guard offers a retry instead of a dead end. Invalidating runs the guards again.
 function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter();
   return (
-    <AuthPlaceholder title={t('errors.pageTitle')}>
+    <CenterTile title={t('errors.pageTitle')}>
       <p className="mt-2 text-small text-text-muted">{errorMessage(error)}</p>
       <BracketButton
         className="mt-3"
@@ -101,117 +76,38 @@ function RouteError({ error }: ErrorComponentProps) {
       >
         {t('errors.retry')}
       </BracketButton>
-    </AuthPlaceholder>
+    </CenterTile>
   );
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Outlet,
-  // A failed guard (the server is down, a session check errors) offers a
-  // retry instead of a dead end.
   errorComponent: RouteError,
   notFoundComponent: () => (
-    <AuthPlaceholder title={t('notFound.title')}>
+    <CenterTile title={t('notFound.title')}>
       <Link to="/" className="underline underline-offset-4">
         {t('notFound.home')}
       </Link>
-    </AuthPlaceholder>
+    </CenterTile>
   ),
 });
 
-// Addresses earlier versions used. Each redirects, carrying nothing but the
-// destination, before any session check, so old links and installed
-// shortcuts keep working. `RENAMED` is the list the redirect tests read.
-export const RENAMED = {
-  '/today': '/',
-  '/ledger': '/transactions',
-  '/cycle': '/reports',
-  '/history': '/reports/trends',
-  '/savings': '/accounts/off-budget',
-  '/accounts/savings': '/accounts/off-budget',
-} as const;
-
-const renamedRoutes = Object.entries(RENAMED).map(([from, to]) =>
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: from,
-    beforeLoad: () => {
-      throw redirect({ href: to });
-    },
-  }),
-);
-
-function only(path: '/onboarding' | '/sign-in') {
-  return async ({ context }: { context: RouterContext }) => {
-    const target = await destination(context.queryClient);
-    if (target !== path) throw redirect({ to: target });
-  };
-}
-
-const onboardingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/onboarding',
-  beforeLoad: only('/onboarding'),
-  component: OnboardingScreen,
-});
-
-const signInRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/sign-in',
-  // Always return the key: the router merges raw search params underneath,
-  // so leaving it out would let an unchecked `redirect` through.
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { redirect?: ShellPath | undefined; deleted?: true | undefined } => ({
-    redirect: safeRedirect(search.redirect),
-    deleted: search.deleted === true ? true : undefined,
-  }),
-  beforeLoad: only('/sign-in'),
-  component: SignInScreen,
-});
-
-// An invite link is for someone without an account: a signed-in visitor goes
-// to the Dashboard, and before onboarding there is no one to invite them.
-const inviteRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/invite/$token',
-  beforeLoad: async ({ context }) => {
-    const target = await destination(context.queryClient);
-    if (target !== '/sign-in') throw redirect({ to: target });
-  },
-  component: InviteScreen,
-});
-
-// Every signed-in route lives under this pathless layout, so the session is
-// loaded and checked once and shared through the route context.
+// Every screen lives under this pathless layout, so the session is loaded
+// once and shared through the route context.
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: '_app',
-  beforeLoad: async ({ context, location }) => {
-    const { queryClient } = context;
-    const { required } = await queryOrCached(queryClient, onboardingQuery);
-    if (required) throw redirect({ to: '/onboarding' });
-    const session = await queryOrCached(queryClient, sessionQuery);
-    if (session === null) {
-      const target = safeRedirect(location.pathname);
-      throw redirect({
-        to: '/sign-in',
-        search: target === undefined ? {} : { redirect: target },
-      });
-    }
-    return { session };
-  },
+  beforeLoad: async ({ context }) => ({
+    session: await queryOrCached(context.queryClient, sessionQuery),
+  }),
   component: AppShell,
 });
 
-// Sign-in, invites and the first account all land on the Dashboard, so this
-// is where setup catches a new user. Other routes stay reachable during it.
-// Required 2FA comes first: until then the server refuses the check.
+// A new ledger starts in setup. Other routes stay reachable during it.
 const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
   beforeLoad: async ({ context }) => {
-    if (context.session.twoFactorRequired) return;
     const { finished } = await queryOrCached(context.queryClient, setupQuery);
     if (!finished) throw redirect({ to: '/setup' });
   },
@@ -316,7 +212,6 @@ const setupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/setup',
   beforeLoad: async ({ context }) => {
-    if (context.session.twoFactorRequired) throw redirect({ to: '/' });
     const setup = await queryOrCached(context.queryClient, setupQuery);
     if (setup.finished) throw redirect({ to: '/' });
   },
@@ -338,10 +233,6 @@ const devRoutes = import.meta.env.DEV
 
 const routeTree = rootRoute.addChildren([
   ...devRoutes,
-  ...renamedRoutes,
-  onboardingRoute,
-  signInRoute,
-  inviteRoute,
   appRoute.addChildren([
     dashboardRoute,
     accountsRoute,

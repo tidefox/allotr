@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { formatTerminalDay } from '@/features/today/format';
 import { todayQuery } from '@/lib/ledger';
-import { useLedgerReady } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import {
@@ -110,8 +109,7 @@ export function TitleStrip() {
 
 /** "fri oct 09 · week 41 · payday fri oct 23", counted from dates. */
 function StripContext() {
-  const ready = useLedgerReady();
-  const today = useQuery({ ...todayQuery, enabled: ready }).data;
+  const today = useQuery({ ...todayQuery }).data;
   return (
     <p className="flex min-w-0 flex-1 items-center px-3 text-text-muted">
       <span className="truncate">
