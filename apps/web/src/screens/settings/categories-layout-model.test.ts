@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { CategoryView } from '@allotr/shared';
 import { categoryTree } from '@/features/settings/categories-model';
 import {
@@ -109,8 +109,8 @@ describe('positionChanges', () => {
     ]);
   });
 
-  it('applied, always yields the requested order', () => {
-    fc.assert(
+  it('applied, always yields the requested order', async () => {
+    await fc.assert(
       fc.property(
         fc.uniqueArray(fc.string({ minLength: 1, maxLength: 4 }), {
           minLength: 1,

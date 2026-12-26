@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   composite,
@@ -43,8 +43,8 @@ describe('contrastRatio', () => {
     expect(contrastRatio('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
   });
 
-  it('is symmetric and within [1, 21]', () => {
-    fc.assert(
+  it('is symmetric and within [1, 21]', async () => {
+    await fc.assert(
       fc.property(hexArb, hexArb, (a, b) => {
         const ratio = contrastRatio(a, b);
         expect(ratio).toBe(contrastRatio(b, a));
@@ -62,8 +62,8 @@ describe('composite', () => {
     expect(composite('#abc', 0.5, '#abc')).toBe('#aabbcc');
   });
 
-  it('gives the bottom at 0 and the top at 1', () => {
-    fc.assert(
+  it('gives the bottom at 0 and the top at 1', async () => {
+    await fc.assert(
       fc.property(hexArb, hexArb, (top, bottom) => {
         expect(composite(top, 0, bottom)).toBe(bottom);
         expect(composite(top, 1, bottom)).toBe(top);

@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { savingsRate } from './savings-rate.ts';
 
@@ -26,8 +26,8 @@ describe('savingsRate', () => {
     expect(savingsRate(usd(800), usd(-1))).toBe(-12);
   });
 
-  it('stays within one basis point of the exact ratio', () => {
-    fc.assert(
+  it('stays within one basis point of the exact ratio', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 10_000_000 }),
         fc.integer({ min: -10_000_000, max: 10_000_000 }),

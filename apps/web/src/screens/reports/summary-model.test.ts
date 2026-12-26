@@ -1,5 +1,5 @@
 import { localDate, money as sharedMoney } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type {
   BudgetView,
@@ -143,8 +143,8 @@ describe('cycleOf and statFigures', () => {
 });
 
 describe('fractionOf', () => {
-  it('stays within 0..1', () => {
-    fc.assert(
+  it('stays within 0..1', async () => {
+    await fc.assert(
       fc.property(fc.integer(), fc.integer(), (part, whole) => {
         const f = fractionOf(part, whole);
         expect(f).toBeGreaterThanOrEqual(0);
@@ -153,8 +153,8 @@ describe('fractionOf', () => {
     );
   });
 
-  it('is monotone in the part', () => {
-    fc.assert(
+  it('is monotone in the part', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
         fc.integer({ min: 0, max: 1_000_000 }),

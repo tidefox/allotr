@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { dueReminders } from './reminders.ts';
 import { iouId } from './ious.ts';
@@ -94,8 +94,8 @@ describe('dueReminders', () => {
     expect(review('2026-04-13')?.key).toBe('review:2026-04-13');
   });
 
-  it('is the same however many times it is asked', () => {
-    fc.assert(
+  it('is the same however many times it is asked', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 60 }), (offset) => {
         const today = day(
           `2026-04-${String(1 + (offset % 28)).padStart(2, '0')}`,

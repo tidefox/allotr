@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   dropMove,
@@ -56,8 +56,8 @@ describe('dropMove', () => {
     expect(dropMove(ids, new Set(['c']), 'b', 'before')).toBeNull();
   });
 
-  it('names a place that, applied, gives the order the drop showed', () => {
-    fc.assert(
+  it('names a place that, applied, gives the order the drop showed', async () => {
+    await fc.assert(
       fc.property(
         fc.uniqueArray(fc.nat(50), { minLength: 2, maxLength: 8 }),
         fc.nat(),

@@ -1,5 +1,5 @@
 import { addDays, localDate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { reconcileDue } from './reconcile-due.ts';
 
@@ -26,8 +26,8 @@ describe('reconcileDue', () => {
     ).toBe(false);
   });
 
-  it('is monotone: a more recent reconcile is never due when an older one is not', () => {
-    fc.assert(
+  it('is monotone: a more recent reconcile is never due when an older one is not', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 400 }),
         fc.integer({ min: 0, max: 400 }),

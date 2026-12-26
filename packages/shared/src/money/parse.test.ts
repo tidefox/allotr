@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatMoney, formatMoneyInput } from './format.ts';
 import { money } from './money.ts';
@@ -22,8 +22,8 @@ const LOCALES = [
 const DISPLAYS = ['symbol', 'narrowSymbol', 'code', 'name'] as const;
 
 describe('parseMoney', () => {
-  it('inverts formatMoney for any currency, amount, locale and display', () => {
-    fc.assert(
+  it('inverts formatMoney for any currency, amount, locale and display', async () => {
+    await fc.assert(
       fc.property(
         moneyArb,
         fc.constantFrom(...LOCALES),
@@ -36,8 +36,8 @@ describe('parseMoney', () => {
     );
   });
 
-  it('inverts formatMoneyInput for any positive amount and locale', () => {
-    fc.assert(
+  it('inverts formatMoneyInput for any positive amount and locale', async () => {
+    await fc.assert(
       fc.property(moneyArb, fc.constantFrom(...LOCALES), (m, locale) => {
         const abs = money(Math.abs(m.amountMinor), m.currency);
         const text = formatMoneyInput(m, locale);

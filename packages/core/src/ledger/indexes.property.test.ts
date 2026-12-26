@@ -1,5 +1,5 @@
 import { localDate, money, type LocalDate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { budgetGroupsOn } from './balances.ts';
 import { budgetSwitch, expense } from './build.ts';
@@ -140,8 +140,8 @@ function expectSame(ledger: readonly Transaction[]) {
 }
 
 describe('ledger indexes', () => {
-  it('equal the plain computation, asked repeatedly', () => {
-    fc.assert(
+  it('equal the plain computation, asked repeatedly', async () => {
+    await fc.assert(
       fc.property(opsArb, (ops) => {
         const ledger: Transaction[] = [];
         grow(ledger, ops);
@@ -155,8 +155,8 @@ describe('ledger indexes', () => {
     );
   });
 
-  it('stay right across different ledgers asked in turn', () => {
-    fc.assert(
+  it('stay right across different ledgers asked in turn', async () => {
+    await fc.assert(
       fc.property(opsArb, opsArb, (first, second) => {
         const a: Transaction[] = [];
         const b: Transaction[] = [];
@@ -171,8 +171,8 @@ describe('ledger indexes', () => {
     );
   });
 
-  it('follow an array that keeps growing', () => {
-    fc.assert(
+  it('follow an array that keeps growing', async () => {
+    await fc.assert(
       fc.property(opsArb, (ops) => {
         const ledger: Transaction[] = [];
         grow(ledger, ops, 0, expectSame);

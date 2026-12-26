@@ -4,7 +4,7 @@ import {
   type EventEnvelope,
   type FactTransaction,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { FactError, foldFacts } from './facts.ts';
 import { formatHlc } from './hlc.ts';
@@ -347,8 +347,8 @@ const eventsArb = fc
   );
 
 describe('foldFacts properties', () => {
-  it('gives the same rows however the events are delivered', () => {
-    fc.assert(
+  it('gives the same rows however the events are delivered', async () => {
+    await fc.assert(
       fc.property(
         eventsArb,
         fc.array(fc.nat(), { minLength: 14, maxLength: 14 }),
@@ -364,8 +364,8 @@ describe('foldFacts properties', () => {
     );
   });
 
-  it('ignores events delivered more than once', () => {
-    fc.assert(
+  it('ignores events delivered more than once', async () => {
+    await fc.assert(
       fc.property(eventsArb, (events) => {
         expect(
           foldFacts([...events, ...events, ...[...events].reverse()]),
@@ -374,8 +374,8 @@ describe('foldFacts properties', () => {
     );
   });
 
-  it('gives the same rows when the set is split and merged in any grouping', () => {
-    fc.assert(
+  it('gives the same rows when the set is split and merged in any grouping', async () => {
+    await fc.assert(
       fc.property(eventsArb, fc.nat(), (events, cut) => {
         const at = events.length === 0 ? 0 : cut % events.length;
         const left = events.slice(0, at);
@@ -388,8 +388,8 @@ describe('foldFacts properties', () => {
     );
   });
 
-  it('keeps every posting and tag attached to an entry that is in the rows', () => {
-    fc.assert(
+  it('keeps every posting and tag attached to an entry that is in the rows', async () => {
+    await fc.assert(
       fc.property(eventsArb, (events) => {
         const state = foldFacts(events);
         const ids = new Set(state.transactions.map((t) => t.id));

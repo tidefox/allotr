@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { channels } from './color.ts';
 import { fromOklch, mixOklch, toOklch } from './oklch.ts';
@@ -20,8 +20,8 @@ describe('toOklch', () => {
 });
 
 describe('fromOklch', () => {
-  it('round-trips every sRGB colour to within one step per channel', () => {
-    fc.assert(
+  it('round-trips every sRGB colour to within one step per channel', async () => {
+    await fc.assert(
       fc.property(hexArb, (hex) => {
         const back = channels(fromOklch(toOklch(hex)));
         channels(hex).forEach((value, at) => {
@@ -53,8 +53,8 @@ describe('fromOklch', () => {
 });
 
 describe('mixOklch', () => {
-  it('returns the ends at 0 and 1', () => {
-    fc.assert(
+  it('returns the ends at 0 and 1', async () => {
+    await fc.assert(
       fc.property(hexArb, hexArb, (a, b) => {
         expect(mixOklch(a, b, 0)).toBe(a);
         expect(mixOklch(a, b, 1)).toBe(b);

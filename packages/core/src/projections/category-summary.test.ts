@@ -1,5 +1,5 @@
 import { currencyCode, money, parseRate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense } from '../ledger/build.ts';
 import { food, meta } from '../ledger/testing.ts';
@@ -66,13 +66,13 @@ describe('rollUpCategories', () => {
     expect(group?.children.map((c) => c.categoryId)).toEqual([groceries, food]);
   });
 
-  it('property: nothing is lost, doubled or reordered wrongly', () => {
+  it('property: nothing is lost, doubled or reordered wrongly', async () => {
     const ids = [food, fun, groceries, eatingOut, null];
     const node = fc.record({
       categoryId: fc.constantFrom(...ids),
       amount: fc.integer({ min: 1, max: 1_000_000 }).map(usd),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.uniqueArray(node, { selector: (n) => n.categoryId ?? '' }),
         (totals: SummaryCategoryNode[]) => {
@@ -196,8 +196,8 @@ describe('dailyAverage', () => {
     expect(dailyAverage(usd(500), march, day('2026-02-20')).days).toBe(1);
   });
 
-  it('never promises more than the total (property)', () => {
-    fc.assert(
+  it('never promises more than the total (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 100_000_000 }),
         fc.integer({ min: 0, max: 40 }),

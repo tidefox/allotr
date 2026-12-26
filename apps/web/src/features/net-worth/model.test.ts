@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { localDate, money, type LocalDate } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -51,8 +51,8 @@ describe('worthDays', () => {
       MAX_WORTH_DAYS,
     );
   });
-  it('is always a valid day count', () => {
-    fc.assert(
+  it('is always a valid day count', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 20_000 }),
         fc.integer({ min: 0, max: 20_000 }),

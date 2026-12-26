@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isUuid, sha1, utf8, UuidError, uuidv5 } from './uuid.ts';
 
@@ -67,8 +67,8 @@ describe('uuidv5', () => {
     expect(() => uuidv5('ledger', 'x')).toThrow(UuidError);
   });
 
-  it('is stable, versioned and varies with the namespace and the name', () => {
-    fc.assert(
+  it('is stable, versioned and varies with the namespace and the name', async () => {
+    await fc.assert(
       fc.property(fc.uuid(), fc.uuid(), fc.string(), (a, b, name) => {
         const id = uuidv5(a, name);
         expect(id).toBe(uuidv5(a, name));

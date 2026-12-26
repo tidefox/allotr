@@ -1,5 +1,5 @@
 import { addDays, isoWeekday, localDate, type LocalDate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { cyclesOf } from './cycles.ts';
 import { lastWorkingDayOfMonth, nextPayday } from './payday.ts';
@@ -43,8 +43,8 @@ describe('nextPayday', () => {
     );
   });
 
-  it('is after the given day, within 35 days, for every rule', () => {
-    fc.assert(
+  it('is after the given day, within 35 days, for every rule', async () => {
+    await fc.assert(
       fc.property(ruleArb, dayArb, dateArb, (rule, d, after) => {
         const next = nextPayday(rule, d, after);
         expect(next > after).toBe(true);
@@ -53,8 +53,8 @@ describe('nextPayday', () => {
     );
   });
 
-  it('last-working-day always lands on a weekday, the last of its month', () => {
-    fc.assert(
+  it('last-working-day always lands on a weekday, the last of its month', async () => {
+    await fc.assert(
       fc.property(dayArb, dateArb, (d, after) => {
         const next = nextPayday('last-working-day', d, after);
         expect(isoWeekday(next)).toBeLessThanOrEqual(5);
@@ -69,8 +69,8 @@ describe('nextPayday', () => {
     );
   });
 
-  it('is monotonic: a later start never gives an earlier payday', () => {
-    fc.assert(
+  it('is monotonic: a later start never gives an earlier payday', async () => {
+    await fc.assert(
       fc.property(ruleArb, dayArb, dateArb, fc.nat(60), (rule, d, a, n) => {
         expect(
           nextPayday(rule, d, addDays(a, n)) >= nextPayday(rule, d, a),

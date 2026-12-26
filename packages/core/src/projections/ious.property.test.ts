@@ -1,5 +1,5 @@
 import { addDays, localDate, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { borrow, lend, repayment, writeOffReceivable } from '../ledger/ious.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -277,8 +277,8 @@ function viewOf(built: Built, ledger = built.ledger): LedgerView {
 const opsArb = fc.array(opArb, { minLength: 1, maxLength: 14 });
 
 describe('IOU invariants', () => {
-  it('keeps Receivables and Payables equal to what the IOUs say is outstanding', () => {
-    fc.assert(
+  it('keeps Receivables and Payables equal to what the IOUs say is outstanding', async () => {
+    await fc.assert(
       fc.property(opsArb, fc.nat(45), (ops, offset) => {
         const built = play(ops);
         const v = viewOf(built);
@@ -287,8 +287,8 @@ describe('IOU invariants', () => {
     );
   });
 
-  it('nets what people owe the user against what the user owes', () => {
-    fc.assert(
+  it('nets what people owe the user against what the user owes', async () => {
+    await fc.assert(
       fc.property(opsArb, fc.nat(45), (ops, offset) => {
         const v = viewOf(play(ops));
         const totals = iouTotals(v, addDays(march, offset));
@@ -302,8 +302,8 @@ describe('IOU invariants', () => {
     );
   });
 
-  it('reserves exactly what is still owed, so a settled IOU leaves no reserve', () => {
-    fc.assert(
+  it('reserves exactly what is still owed, so a settled IOU leaves no reserve', async () => {
+    await fc.assert(
       fc.property(opsArb, fc.nat(45), (ops, offset) => {
         const built = play(ops);
         const v = viewOf(built);
@@ -316,8 +316,8 @@ describe('IOU invariants', () => {
     );
   });
 
-  it('never refills more than the loans took or the repayments brought back', () => {
-    fc.assert(
+  it('never refills more than the loans took or the repayments brought back', async () => {
+    await fc.assert(
       fc.property(opsArb, (ops) => {
         const built = play(ops);
         const v = viewOf(built);
@@ -345,8 +345,8 @@ describe('IOU invariants', () => {
     );
   });
 
-  it('covers a loan exactly: cover plus what was uncovered equals the loan', () => {
-    fc.assert(
+  it('covers a loan exactly: cover plus what was uncovered equals the loan', async () => {
+    await fc.assert(
       fc.property(opsArb, (ops) => {
         const built = play(ops);
         const fold = budgetFold(viewOf(built), today);
@@ -359,8 +359,8 @@ describe('IOU invariants', () => {
     );
   });
 
-  it('never counts a loan as spending', () => {
-    fc.assert(
+  it('never counts a loan as spending', async () => {
+    await fc.assert(
       fc.property(opsArb, (ops) => {
         const built = play(ops);
         const v = viewOf(built);
@@ -385,25 +385,29 @@ describe('IOU invariants', () => {
     );
   });
 
-  it('gives the same numbers when the ledger is replayed in any order', () => {
-    fc.assert(
-      fc.property(opsArb, fc.infiniteStream(fc.nat()), (ops, stream) => {
-        const built = play(ops);
-        const shuffled = [...built.ledger]
-          .map((t) => [t, stream.next().value as number] as const)
-          .sort((a, b) => a[1] - b[1])
-          .map(([t]) => t);
-        const a = viewOf(built);
-        const b = viewOf(built, shuffled);
-        expect(dailyFiguresOn(a, today)).toEqual(dailyFiguresOn(b, today));
-        expect(budgetStatus(a, today)).toEqual(budgetStatus(b, today));
-        expect(iouStatuses(a, today)).toEqual(iouStatuses(b, today));
-      }),
+  it('gives the same numbers when the ledger is replayed in any order', async () => {
+    await fc.assert(
+      fc.property(
+        opsArb,
+        fc.iterator(fc.nat(), { minLength: Number.POSITIVE_INFINITY }),
+        (ops, stream) => {
+          const built = play(ops);
+          const shuffled = [...built.ledger]
+            .map((t) => [t, stream.next().value as number] as const)
+            .sort((a, b) => a[1] - b[1])
+            .map(([t]) => t);
+          const a = viewOf(built);
+          const b = viewOf(built, shuffled);
+          expect(dailyFiguresOn(a, today)).toEqual(dailyFiguresOn(b, today));
+          expect(budgetStatus(a, today)).toEqual(budgetStatus(b, today));
+          expect(iouStatuses(a, today)).toEqual(iouStatuses(b, today));
+        },
+      ),
     );
   });
 
-  it('ties free money to the ledger: available is the counted balance less what is owed', () => {
-    fc.assert(
+  it('ties free money to the ledger: available is the counted balance less what is owed', async () => {
+    await fc.assert(
       fc.property(opsArb, (ops) => {
         const built = play(ops);
         const v = viewOf(built);

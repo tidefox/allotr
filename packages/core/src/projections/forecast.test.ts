@@ -1,5 +1,5 @@
 import { addDays, isoWeekday, localDate, type LocalDate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { spendingForecast, type SpendingDay } from './forecast.ts';
 
@@ -63,8 +63,8 @@ describe('spendingForecast', () => {
     expect(steps[5]).toBeGreaterThan(5 * (steps[0] ?? 0));
   });
 
-  it('keeps low ≤ mid ≤ high, all rising, low never below zero', () => {
-    fc.assert(
+  it('keeps low ≤ mid ≤ high, all rising, low never below zero', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -5000, max: 50000 }), {
           minLength: 1,

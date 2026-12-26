@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { reorder } from './reorder.ts';
 
 describe('reorder', () => {
@@ -27,8 +27,8 @@ describe('reorder', () => {
     expect(reorder(list, new Set(['a']), 'zzz', 'after')).toEqual(list);
   });
 
-  it('keeps every row exactly once', () => {
-    fc.assert(
+  it('keeps every row exactly once', async () => {
+    await fc.assert(
       fc.property(
         fc.uniqueArray(fc.string({ minLength: 1 }), {
           minLength: 2,

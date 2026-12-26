@@ -1,5 +1,5 @@
 import { addDays, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense, income } from '../ledger/build.ts';
 import { food, meta, salary } from '../ledger/testing.ts';
@@ -161,8 +161,8 @@ describe('cycle membership properties', () => {
     ];
   }
 
-  it('puts every entry in exactly one cycle and sums spending across them', () => {
-    fc.assert(
+  it('puts every entry in exactly one cycle and sums spending across them', async () => {
+    await fc.assert(
       fc.property(fc.array(entry, { maxLength: 25 }), (entries) => {
         const ledgerOf = build(entries, (i) => i);
         const v = view(ledgerOf);
@@ -192,8 +192,8 @@ describe('cycle membership properties', () => {
     );
   });
 
-  it('never changes a cycle when an entry moves within a day with no paycheck', () => {
-    fc.assert(
+  it('never changes a cycle when an entry moves within a day with no paycheck', async () => {
+    await fc.assert(
       fc.property(fc.array(entry, { maxLength: 25 }), (entries) => {
         const payDays = new Set(
           entries.filter((e) => e.pay).map((e) => e.offset),

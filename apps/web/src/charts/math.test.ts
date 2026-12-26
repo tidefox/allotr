@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   areaPath,
@@ -23,8 +23,8 @@ const pointsArb = fc
   .map((points) => points);
 
 describe('linearScale', () => {
-  it('maps the domain ends to the range ends', () => {
-    fc.assert(
+  it('maps the domain ends to the range ends', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1000, max: 1000 }),
         fc.integer({ min: 1, max: 1000 }),
@@ -60,8 +60,8 @@ describe('extent', () => {
 });
 
 describe('niceTicks', () => {
-  it('returns whole numbers that cover the data', () => {
-    fc.assert(
+  it('returns whole numbers that cover the data', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: 1_000_000 }),
         fc.integer({ min: 0, max: 1_000_000 }),
@@ -100,8 +100,8 @@ describe('monotoneSegments', () => {
     expect(areaPath([], 0)).toBe('');
   });
 
-  it('joins consecutive points end to end', () => {
-    fc.assert(
+  it('joins consecutive points end to end', async () => {
+    await fc.assert(
       fc.property(pointsArb, (points) => {
         const segments = monotoneSegments(points);
         for (let i = 1; i < segments.length; i += 1) {
@@ -111,8 +111,8 @@ describe('monotoneSegments', () => {
     );
   });
 
-  it('never leaves the two y values of its segment', () => {
-    fc.assert(
+  it('never leaves the two y values of its segment', async () => {
+    await fc.assert(
       fc.property(pointsArb, (points) => {
         for (const segment of monotoneSegments(points)) {
           const low = Math.min(segment.from.y, segment.to.y);
@@ -128,8 +128,8 @@ describe('monotoneSegments', () => {
     );
   });
 
-  it('stays inside the data envelope overall', () => {
-    fc.assert(
+  it('stays inside the data envelope overall', async () => {
+    await fc.assert(
       fc.property(pointsArb, (points) => {
         const range = extent(points.map((p) => p.y));
         if (range === undefined) return;
@@ -185,8 +185,8 @@ describe('monotoneSegments', () => {
 });
 
 describe('columnLayout', () => {
-  it('fills the width without overlap', () => {
-    fc.assert(
+  it('fills the width without overlap', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 40 }),
         fc.integer({ min: 40, max: 400 }),
@@ -238,8 +238,8 @@ describe('timelineLanes', () => {
     ]);
   });
 
-  it('keeps positions within the axis', () => {
-    fc.assert(
+  it('keeps positions within the axis', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -5, max: 60 }), { maxLength: 12 }),
         fc.integer({ min: 1, max: 31 }),

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { currencyCode, minorUnit } from './currency.ts';
 import { money } from './money.ts';
@@ -82,8 +82,8 @@ describe('convert', () => {
     return { numerator, denominator };
   };
 
-  it('stays within half a minor unit and ties to even', () => {
-    fc.assert(
+  it('stays within half a minor unit and ties to even', async () => {
+    await fc.assert(
       fc.property(
         amountArb,
         rateArb,
@@ -104,8 +104,8 @@ describe('convert', () => {
     );
   });
 
-  it('is the identity at rate 1 between currencies with equal minor units', () => {
-    fc.assert(
+  it('is the identity at rate 1 between currencies with equal minor units', async () => {
+    await fc.assert(
       fc.property(fc.maxSafeInteger(), (amount) => {
         expect(convert(money(amount, 'USD'), parseRate('1'), 'EUR')).toEqual(
           money(amount, 'EUR'),
@@ -147,8 +147,8 @@ describe('convertInverse', () => {
     ).toEqual(money(1000, 'USD'));
   });
 
-  it('agrees with convert when the rate is a power of ten', () => {
-    fc.assert(
+  it('agrees with convert when the rate is a power of ten', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1e12, max: 1e12 }),
         fc.constantFrom('0.01', '0.1', '1', '10', '100'),
@@ -169,8 +169,8 @@ describe('an implied rate as the only rate', () => {
   // A foreign payment leaves the rate it implied (docs/domain.md "Exchange
   // rates"). Reporting with only that rate gives back the paid amount, in
   // either direction, for any amount a person can pay.
-  it('converts the foreign amount to the paid amount and back, exactly', () => {
-    fc.assert(
+  it('converts the foreign amount to the paid amount and back, exactly', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1e9 }),
         fc.integer({ min: 1, max: 1e9 }),
@@ -207,8 +207,8 @@ describe('impliedRate', () => {
     ).toBe('rate.invalid');
   });
 
-  it('converts the sent amount back to within a minor unit of the received', () => {
-    fc.assert(
+  it('converts the sent amount back to within a minor unit of the received', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1e12 }),
         fc.integer({ min: 1, max: 1e12 }),
