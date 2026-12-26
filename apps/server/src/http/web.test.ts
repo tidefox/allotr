@@ -37,6 +37,13 @@ describe('web app serving', () => {
     expect(csp).not.toContain('unsafe-inline');
   });
 
+  it('serves index.html for a deep link', async () => {
+    const response = await app.request('/settings/themes/a/b/', page);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('<title>Allotr</title>');
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+  });
+
   it('caches hashed assets for a year', async () => {
     const response = await app.request('/assets/app-1234.js');
     expect(response.status).toBe(200);
