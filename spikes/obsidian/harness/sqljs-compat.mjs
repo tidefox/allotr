@@ -3,6 +3,7 @@
 // not updated yet). Uses the real migrations and made-up rows.
 // `sql.js-previous` is the version before the last bump: move it with each bump.
 //   node harness/sqljs-compat.mjs
+import './watchdog.mjs';
 import { deepStrictEqual } from 'node:assert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

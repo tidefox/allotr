@@ -1,6 +1,7 @@
 // Moving a ledger in through a vault file and out again, with a made-up
 // bundle (the example of architecture.md §5.1).
 //   node harness/migrate.mjs [chromium|webkit|all]
+import './watchdog.mjs';
 import { engines, newHarnessPage, startPlugin } from './lib.mjs';
 
 const which = process.argv[2] ?? 'chromium';
@@ -49,7 +50,7 @@ const exported = (page) =>
 
 async function importVia(page, path) {
   const before = await page.evaluate(() => window.harness.state.notices.length);
-  await page.evaluate(() => window.harness.runCommand('Allotr: Import Allotr export from vault'));
+  await page.evaluate(() => window.harness.runCommand('Allotr: Import export from vault'));
   await page.locator('.allotr-bundle-file', { hasText: path }).click();
   return before;
 }
@@ -97,7 +98,7 @@ async function run(engine, browser) {
   notes = await waitNotice(page, n, 'import done|refused|failed');
   const backups = await page.evaluate(() => window.harness.app.vault.getFiles().map((f) => f.path).filter((p) => p.startsWith('Allotr backup')));
   c('no backup file is written to the vault root', backups.length === 0, backups.join(', '));
-  await page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier Allotr copy from this device'));
+  await page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier copy from this device'));
   await page.locator('.allotr-safety-copy').first().waitFor();
   const copies = await page.locator('.allotr-safety-copy').allTextContents();
   c('a copy of the old data is kept on the device', copies.length === 1 && /1 accounts/.test(copies[0]), copies.join(' | '));
@@ -106,7 +107,7 @@ async function run(engine, browser) {
   c('replaced, not merged', ledger.accounts?.length === 1 && ledger.bills?.length === 1, `${ledger.accounts?.length} accounts`);
 
   // 4. Export command, and the round trip.
-  await page.evaluate(() => window.harness.runCommand('Allotr: Export Allotr data to vault'));
+  await page.evaluate(() => window.harness.runCommand('Allotr: Export data to vault'));
   await page.waitForFunction(() => window.harness.app.vault.getFiles().some((f) => f.path.startsWith('Allotr export')));
   const exportPath = await page.evaluate(() => window.harness.app.vault.getFiles().find((f) => f.path.startsWith('Allotr export')).path);
   const out = JSON.parse(await page.evaluate((p) => window.harness.readFile(p), exportPath));

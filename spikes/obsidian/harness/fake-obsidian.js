@@ -15,6 +15,25 @@
     document.body.appendChild(nav);
   }
 
+  // Obsidian's DOM additions that the plugin uses.
+  Node.prototype.createEl = function (tag, o) {
+    const el = (this.ownerDocument || this).createElement(tag);
+    const info = typeof o === 'string' ? { cls: o } : o || {};
+    if (info.cls) el.className = Array.isArray(info.cls) ? info.cls.join(' ') : info.cls;
+    if (info.text !== undefined) el.textContent = info.text;
+    this.appendChild(el);
+    return el;
+  };
+  Node.prototype.createDiv = function (o) { return this.createEl('div', o); };
+  Object.defineProperty(Node.prototype, 'doc', { configurable: true, get() { return this.ownerDocument || document; } });
+  Object.defineProperty(Node.prototype, 'win', { configurable: true, get() { return this.doc.defaultView || window; } });
+  // Obsidian calls these listeners when the element is moved to another window;
+  // `window.harness.migrate(el)` does the same after a test has moved one.
+  HTMLElement.prototype.onWindowMigrated = function (listener) {
+    (this._migrated ??= new Set()).add(listener);
+    return () => this._migrated.delete(listener);
+  };
+
   const Platform = {
     isDesktopApp: platform === 'desktop',
     isMobileApp: platform !== 'desktop',

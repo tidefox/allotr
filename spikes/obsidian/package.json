@@ -7,7 +7,7 @@
     "build": "node build.mjs",
     "typecheck": "tsc -p .",
     "lint": "node manifest.mjs && eslint .",
-    "harness": "node harness/run.mjs chromium && node harness/backup.mjs && node harness/devices.mjs && node harness/migrate.mjs && node harness/sqljs-compat.mjs"
+    "harness": "node harness/run.mjs chromium && node harness/backup.mjs && node harness/devices.mjs && node harness/migrate.mjs && node harness/popout-layout.mjs && node harness/sqljs-compat.mjs"
   },
   "dependencies": {
     "sql.js": "1.17.0"

@@ -1,5 +1,6 @@
 // Per-device vault snapshots, restore on start, pruning, atomic writes and the scheduler, with made-up data.
 //   node harness/backup.mjs [chromium|webkit|all]
+import './watchdog.mjs';
 import { createHash } from 'node:crypto';
 import { engines, newHarnessPage, startPlugin } from './lib.mjs';
 
@@ -178,12 +179,12 @@ async function run(engine, browser) {
 
   // 8. Command with data: asks first, keeps a copy on the device (not in the vault), restores.
   const notices8 = await page.evaluate(() => window.harness.state.notices.length);
-  await page.evaluate(() => window.harness.runCommand('Allotr: Restore Allotr data from vault backup'));
+  await page.evaluate(() => window.harness.runCommand('Allotr: Restore data from vault backup'));
   await page.locator('.allotr-confirm-replace').waitFor();
   await page.locator('.allotr-confirm-replace').click();
   await page.waitForFunction((n) => window.harness.state.notices.slice(n).some((m) => /import done/.test(m)), notices8, { timeout: 30000 });
   c('restore command with data writes no backup file to the vault root', (await files(page, 'Allotr backup')).length === 0);
-  await page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier Allotr copy from this device'));
+  await page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier copy from this device'));
   await page.locator('.allotr-safety-copy').first().waitFor();
   c('and keeps a copy of the replaced data on the device', (await page.locator('.allotr-safety-copy').count()) >= 1);
   await page.keyboard.press('Escape');

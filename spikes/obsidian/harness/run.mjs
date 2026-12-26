@@ -1,5 +1,6 @@
 // Drives the built plugin in Chromium and WebKit through a fake Obsidian.
 //   node harness/run.mjs [chromium|webkit|all] [--no-seed]
+import './watchdog.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { engines, newHarnessPage, ORIGIN, shotDir, startPlugin } from './lib.mjs';

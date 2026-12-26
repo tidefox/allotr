@@ -3,6 +3,7 @@
 // (its own IndexedDB and local storage) with its own fake vault; "sync" copies
 // files from one vault to the other, as a sync tool would. Made-up data only.
 //   node harness/devices.mjs [chromium|webkit|all] [quiet]
+import './watchdog.mjs';
 import { engines, newHarnessPage, startPlugin } from './lib.mjs';
 
 const which = process.argv[2] ?? 'chromium';
@@ -356,7 +357,7 @@ async function run(engine, browser) {
   await A2.page.waitForTimeout(500);
   c('the periodic check does not reopen a closed question', (await modals(A2.page)) === 0);
   c('the hold stays on', await A2.page.evaluate(() => window.plugin.backup.isHeld));
-  await A2.page.evaluate(() => window.harness.runCommand('Allotr: Check other devices for newer Allotr data'));
+  await A2.page.evaluate(() => window.harness.runCommand('Allotr: Check other devices for newer data'));
   c('the command asks again, once', (await modals(A2.page)) === 1);
 
   // The source is not warned about a device that only holds what it replaced from.
@@ -385,7 +386,7 @@ async function run(engine, browser) {
 
   // The share sheet: on a desktop the export downloads; on a phone it never falls back to a download.
   const downloadPromise = A.page.waitForEvent('download', { timeout: 15000 }).catch(() => null);
-  await A.page.evaluate(() => window.harness.runCommand('Allotr: Export Allotr data outside the vault'));
+  await A.page.evaluate(() => window.harness.runCommand('Allotr: Export data outside the vault'));
   await A.page.locator('.allotr-export-text').waitFor();
   await A.page.locator('.allotr-export-go').click();
   const download = await downloadPromise;
@@ -404,7 +405,7 @@ async function run(engine, browser) {
   // No share sheet in this browser: the phone must say so, not download.
   await P.page.evaluate(() => { delete Navigator.prototype.share; delete Navigator.prototype.canShare; });
   const phoneDownload = P.page.waitForEvent('download', { timeout: 4000 }).catch(() => null);
-  await P.page.evaluate(() => window.harness.runCommand('Allotr: Export Allotr data outside the vault'));
+  await P.page.evaluate(() => window.harness.runCommand('Allotr: Export data outside the vault'));
   await P.page.locator('.allotr-export-go').click();
   await P.page.waitForFunction(() => window.harness.state.notices.some((m) => /nothing was saved outside the vault/.test(m)), null, { timeout: 10000 });
   c('a phone without a share sheet reports failure', true);
@@ -510,7 +511,7 @@ async function quiet(engine, browser) {
   c('the sidecar arriving completes the step', (await modals(B.page)) === 0);
 
   // Safety copy: the state B replaced is listed on B and can be put back.
-  await B.page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier Allotr copy from this device'));
+  await B.page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier copy from this device'));
   await B.page.locator('.allotr-safety-copy').first().waitFor();
   const copies = await B.page.locator('.allotr-safety-copy').allTextContents();
   c('B lists the states it replaced (newest first)', copies.length >= 3 && /4 accounts/.test(copies[0]) && /before taking/.test(copies[0]), copies.join(' | '));
@@ -519,7 +520,7 @@ async function quiet(engine, browser) {
   await waitAccounts(B.page, 4);
   const restored = await accountNames(B.page);
   c('restoring a copy puts that state back', restored.includes('Late sidecar') && !restored.includes('Late file'), restored.join(','));
-  await B.page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier Allotr copy from this device'));
+  await B.page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier copy from this device'));
   await B.page.locator('.allotr-safety-copy').first().waitFor();
   const afterRestore = await B.page.locator('.allotr-safety-copy').allTextContents();
   c('the data a restore replaced is kept as a copy too', afterRestore.length > copies.length && /5 accounts/.test(afterRestore[0]), afterRestore[0]);
@@ -543,7 +544,7 @@ async function quiet(engine, browser) {
   await addAccount(D.page, idD, 'D jar');
   await sync(D.page, C.page, own(idD));
   await waitAccounts(C.page, 2);
-  await C.page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier Allotr copy from this device'));
+  await C.page.evaluate(() => window.harness.runCommand('Allotr: Restore an earlier copy from this device'));
   await C.page.locator('.allotr-safety-copy').first().click();
   await C.page.locator('.allotr-confirm-replace').click();
   await waitNames(C.page, (names) => names.length === 1 && names[0] === 'Ledger', 'the restored state');
