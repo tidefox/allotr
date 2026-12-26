@@ -1,20 +1,17 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "es2022",
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "lib": ["es2024", "dom", "dom.iterable"],
-    "types": ["node"],
-    // The base config sets this because Node runs those sources by stripping
+    "types": ["node", "vite/client"],
+    // The base config sets this because Node runs some sources by stripping
     // types; esbuild compiles the plugin, so TypeScript-only syntax is fine.
     "erasableSyntaxOnly": false,
-    // The plugin compiles the web app's sources, which use its `@/` alias.
     "paths": {
-      "@/*": ["../web/src/*"]
+      "@/*": ["./src/ui/*"]
     }
   },
-  "files": ["../web/node_modules/vite/client.d.ts"],
-  "include": ["src", "shims"]
+  "include": ["src", "scripts", "vite.config.ts"]
 }

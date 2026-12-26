@@ -24,15 +24,12 @@ const gen = join(here, 'gen');
 const webDist = join(gen, 'webdist');
 mkdirSync(gen, { recursive: true });
 
-// 1. The web app's CSS, built by its own Vite + Tailwind pipeline.
+// 1. The UI's CSS, built by Vite + Tailwind.
 if (!process.argv.includes('--skip-web')) {
-  // Relative: the web app's service worker step joins it onto its own root.
-  const web = join(root, 'apps/web');
-  execFileSync(
-    'npx',
-    ['vite', 'build', '--outDir', relative(web, webDist), '--emptyOutDir'],
-    { cwd: web, stdio: 'inherit' },
-  );
+  execFileSync('npx', ['vite', 'build', '--outDir', webDist, '--emptyOutDir'], {
+    cwd: here,
+    stdio: 'inherit',
+  });
 }
 const assets = join(webDist, 'assets');
 const cssFile = readdirSync(assets).find((f) => f.endsWith('.css'));
@@ -110,7 +107,7 @@ const migrationData = migrationFiles.map((name) => ({
 const require = createRequire(import.meta.url);
 const racDir = dirname(
   require.resolve('react-aria-components/package.json', {
-    paths: [join(root, 'apps/web')],
+    paths: [here],
   }),
 );
 
@@ -152,83 +149,14 @@ const shadowFlag = internalFile(
   'dist/private/flags/flags.mjs',
 );
 
-// 6. Node built-ins that survive in the server's import graph are replaced
-// by stubs that throw when used; the build lists them so they can be audited.
-const nodeUsers = new Map();
-const STATUS = {
-  400: 'Bad Request',
-  401: 'Unauthorized',
-  403: 'Forbidden',
-  404: 'Not Found',
-  409: 'Conflict',
-  413: 'Payload Too Large',
-  415: 'Unsupported Media Type',
-  422: 'Unprocessable Entity',
-  429: 'Too Many Requests',
-  500: 'Internal Server Error',
-  502: 'Bad Gateway',
-  503: 'Service Unavailable',
-};
-const stubFor = (name) => `
-const unavailable = (what) => function () { throw new Error('${name}.' + String(what) + ' is not available in the Obsidian plugin'); };
-const overrides = {
-  randomUUID: () => globalThis.crypto.randomUUID ? globalThis.crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, (c) => (c ^ (globalThis.crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)),
-  STATUS_CODES: ${JSON.stringify(STATUS)},
-};
-module.exports = new Proxy({ ...overrides }, {
-  get: (_t, key) => key === '__esModule' ? false : key === 'default' ? module.exports : ${name === 'node:crypto' ? '(key in overrides ? overrides[key] : unavailable(key))' : name === 'node:http' ? '(key in overrides ? overrides[key] : unavailable(key))' : 'unavailable(key)'},
-});`;
-
-const serverAliases = [
-  [/[\\/]auth[\\/]auth\.ts$/, 'shims/auth.ts'],
-  [/[\\/]http[\\/]entry-client\.ts$/, 'shims/entry-client.ts'],
-  [/[\\/]http[\\/]web\.ts$/, 'shims/web.ts'],
-  [/[\\/]http[\\/]client-ip\.ts$/, 'shims/client-ip.ts'],
-  [/[\\/]push[\\/]delivery\.ts$/, 'shims/push-delivery.ts'],
-  [/[\\/]src[\\/]theme-url\.ts$/, 'shims/theme-url.ts'],
-];
-
+// 6. The plugin's esbuild resolutions. A `node:` import fails the build.
 const plugin = {
-  name: 'allotr-spike',
+  name: 'allotr',
   setup(b) {
-    b.onResolve({ filter: /^node:/ }, (a) => {
-      nodeUsers.set(a.path, [
-        ...(nodeUsers.get(a.path) ?? []),
-        a.importer.replace(root, ''),
-      ]);
-      return { path: a.path, namespace: 'node-stub' };
-    });
-    b.onLoad({ filter: /.*/, namespace: 'node-stub' }, (a) => ({
-      contents: stubFor(a.path),
-      loader: 'js',
-    }));
-    b.onResolve({ filter: /^better-auth\/api$/ }, () => ({
-      path: join(here, 'shims/better-auth-api.ts'),
-    }));
-    b.onResolve({ filter: /^@hono\/node-server\/conninfo$/ }, () => ({
-      path: join(here, 'shims/conninfo.ts'),
-    }));
     b.onResolve({ filter: /^allotr:shadow-flag$/ }, () => ({
       path: shadowFlag,
     }));
     b.onResolve({ filter: /^react-aria$/ }, () => ({ path: reactAria }));
-    b.onResolve(
-      {
-        filter:
-          /[\\/](?:auth|entry-client|web|client-ip|delivery|theme-url)\.ts$/,
-      },
-      (a) => {
-        if (
-          !a.importer.includes('/apps/server/src/') ||
-          !a.path.startsWith('.')
-        )
-          return undefined;
-        const full = resolve(dirname(a.importer), a.path);
-        for (const [re, shim] of serverAliases)
-          if (re.test(full)) return { path: join(here, shim) };
-        return undefined;
-      },
-    );
     b.onResolve({ filter: /^virtual:/ }, (a) => ({
       path: a.path,
       namespace: 'virtual',
@@ -254,15 +182,15 @@ const plugin = {
 const mainJs = join(here, 'dist/main.js');
 const note = `built ${new Date().toISOString().slice(0, 16)}Z`;
 const result = await build({
-  entryPoints: [join(here, 'src/main.ts')],
+  entryPoints: [join(here, 'src/plugin/main.ts')],
   outfile: mainJs,
   bundle: true,
   platform: 'browser',
   format: 'cjs',
   target: 'es2022',
   external: ['obsidian'],
-  // The app's own config (its `@/` alias and JSX setting), for every file.
-  tsconfig: join(root, 'apps/web/tsconfig.json'),
+  // The `@/` alias and JSX setting.
+  tsconfig: join(here, 'tsconfig.json'),
   minify: !process.argv.includes('--no-minify'),
   legalComments: 'none',
   metafile: true,
@@ -316,13 +244,10 @@ const urls = [
   ...new Set([...js.matchAll(/https?:\/\/[a-z0-9.-]+/gi)].map((m) => m[0])),
 ];
 console.log('require() targets:', requires, 'bad:', badRequires);
-console.log('node: stubs and who pulled them:');
-for (const [name, who] of nodeUsers)
-  console.log('  ', name, '<-', [...new Set(who)].join(', '));
 writeFileSync(
   join(here, 'dist/audit.json'),
   JSON.stringify(
-    { requires, urls, nodeStubs: Object.fromEntries(nodeUsers) },
+    { requires, urls },
     null,
     2,
   ),

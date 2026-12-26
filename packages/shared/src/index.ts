@@ -1,8 +1,7 @@
 export const workspaceName = '@allotr/shared';
 
-export * from './auth.ts';
+export * from './session.ts';
 export { problemDetailsSchema, type ProblemDetails } from './problem.ts';
-export { serverEnvSchema, type ServerEnv } from './server-env.ts';
 export {
   addDays,
   DateError,
