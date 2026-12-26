@@ -1,6 +1,7 @@
 # Allotr — UI reference
 
-The web app's design system, components, patterns and screens. Decisions:
+The plugin UI's design system, components, patterns and screens. "The server"
+below means the in-process API. Decisions:
 [ADR 0026](adr/0026-visual-language-v3.md) (visual language),
 [0027](adr/0027-navigation-v3.md) (navigation),
 [0028](adr/0028-ui-foundation-v2.md) (foundation),
@@ -217,13 +218,7 @@ column setting, 4 from 1500.
 - **Status line** (≥ 600): mode block (filled, the current screen:
   `DASH`, `BUDGET`…), `cycle 15/28`, `payday fri oct 23 · 14d`, currency
   code, key hints, and on the right the sync state with the time of the
-  last refresh (`● synced 12:31`). Segments are split by 1 px seams. When a new service worker is waiting, an
-  `update` item shows before the sync state: "new version ready" with
-  `[reload]` and `[later]`. Reloading is the user's choice, so a typed entry is
-  never thrown away. On phones, where the status line is hidden, the same
-  offer is a one-line bar (chrome, `primary` text) between the command line
-  and the tab bar. It takes no room until a version waits, and its polite
-  live region announces it.
+  last refresh (`● synced 12:31`). Segments are split by 1 px seams.
 - **Overlay scrollbar.** Hide the native bar. Draw a 4 px thumb (7 px on hover
   or drag) over the right edge, which can be dragged, and clicking the track
   scrolls a page. It takes no width.

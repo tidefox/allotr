@@ -1,6 +1,6 @@
 # 0009. release-please on staging, tag on main
 
-- Status: Accepted
+- Status: Accepted; superseded in part by 0040
 - Date: 2026-09-27
 
 ## Context

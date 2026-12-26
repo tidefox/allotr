@@ -186,7 +186,7 @@ append-only facts are events so far; configuration entities follow.
   recorded with it are held back and returned as `held` for the conflict
   inbox. An event with a newer `schema`, or a payload that does not fit its
   type, throws `FactError`.
-- **The event log in server mode.** Table `events` (migration 0026) holds
+- **The event log.** Table `events` (migration 0026) holds
   the envelope plus `user_id`, with unique keys on `event_id` and on
   (`ledger_id`, `author`, `seq`). Each write path appends its event in the
   same database transaction as the rows: `appendTransaction` (every entry,
@@ -203,9 +203,8 @@ append-only facts are events so far; configuration entities follow.
   (a UUID, unique, on `users`); existing users were given a random v4 one by
   migration 0024. A new user is seeded by `seedLedger` in `packages/store`,
   in code rather than SQL triggers, with the starter categories, the Budget
-  and Savings pools and the Buffer with its first amount. Server mode runs
-  it once the user row is committed (Better Auth creates the user and its
-  hook then seeds, removing the user if seeding fails). Every seeded id is
+  and Savings pools and the Buffer with its first amount. The plugin runs it with the
+  local user's row, in one transaction. Every seeded id is
   `deterministicId(ledgerId, key)`, so two devices seeding one ledger agree.
   The keys are permanent, since changing one changes the id:
   `starter-category:<parent name or empty>/<name>`, `pool:budget`,
@@ -937,14 +936,11 @@ open.
 
 ## Entry source
 
-Every entry records how it reached the ledger: `source` is `api`, `import`
-or `system`. For an `api` entry, `client` says which kind of client sent it:
-`web` for the app (it sends `X-Allotr-Client: web`), `chat` for a chat
-gateway (`chat`). A caller that sends neither, and every entry from before
-migration 0018, has no client and reads as plain `api`. Entries show the
-combined value (`web`, `chat`, `api`, `import`, `system`) as `source`. The
-header is the caller's own claim, shown for information; nothing depends on
-it, and it never changes what a caller may do.
+Every entry records how it reached the ledger: `source` is `api`, `import` or
+`system`. For an `api` entry, `client` is `web` for the UI. Entries made before
+the server was removed may read `chat` or plain `api`. Entries show the
+combined value (`web`, `chat`, `api`, `import`, `system`) as `source`. It is
+shown for information; nothing depends on it.
 
 ## Edge cases
 
@@ -970,8 +966,7 @@ it, and it never changes what a caller may do.
   today's date and the figures it requests through tools.
 - LLM output is validated against the same Zod schemas as any other input.
 - The LLM never writes to the database. Its output becomes a **proposal**;
-  the server commits only after confirmation, or directly only when the
-  calling token has `write` scope.
+  the ledger is written only after the user confirms.
 - Figures in answers always come from fresh tool calls in the same turn.
 - `local-only` mode refuses cloud providers.
 
@@ -1058,12 +1053,5 @@ counterparties(id, user_id, name)
 fx_rates(id, user_id, base, quote, rate, as_of, source)
 currencies(code, numeric, minor_unit, active)          -- ISO 4217, read-only
 reconciliations(id, user_id, account_id, currency, on_date, stated_minor, computed_minor, adjustment_transaction_id, created_at)
-proposals(id, user_id, source, payload, status, created_at, expires_at, session_id)
-messages(id, identity_id, platform_msg_id UNIQUE, raw_text, received_at, parse_result)
-chat_sessions(id, user_id, origin_platform, origin_id, created_at, last_message_at, summary)
-chat_turns(id, session_id, role, content, created_at)
-assistant_notes(id, user_id, text, created_at, updated_at)
-webhooks(id, user_id, url, secret_hash, events[], active)
-push_subscriptions(id, user_id, kind, endpoint, keys)
 user_settings(user_id, key, value)
 ```

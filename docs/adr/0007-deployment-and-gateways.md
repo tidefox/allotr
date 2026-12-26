@@ -1,6 +1,6 @@
 # 0007. Single image, supervised server and gateway processes
 
-- Status: Accepted
+- Status: Superseded by 0040
 - Date: 2026-09-27
 
 ## Context
