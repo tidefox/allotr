@@ -47,10 +47,7 @@ const locale = 'en';
 export function TransactionsScreen() {
   const navigate = useNavigate();
   const raw = useSearch({ strict: false });
-  const view = useMemo(
-    () => viewOf(validateTransactionsSearch(raw as Record<string, unknown>)),
-    [raw],
-  );
+  const view = useMemo(() => viewOf(validateTransactionsSearch(raw)), [raw]);
   const wide = useFrameWidth() >= 1000;
 
   const today = useQuery(todayQuery);
@@ -67,9 +64,7 @@ export function TransactionsScreen() {
         replace,
         search: (prev) =>
           searchOf({
-            ...viewOf(
-              validateTransactionsSearch(prev as Record<string, unknown>),
-            ),
+            ...viewOf(validateTransactionsSearch(prev)),
             ...next,
           }),
       });
