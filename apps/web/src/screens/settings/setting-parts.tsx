@@ -318,8 +318,6 @@ export function FormRow({
 }: {
   label: string;
   value: string;
-  /** Kept for callers; the sheet shows its own explanation. */
-  hint?: string | undefined;
   onOpen: () => void;
 }) {
   return (

@@ -103,7 +103,6 @@ function PlanRows({ settings }: { settings: LedgerSettingsView }) {
       <FormRow
         label={t('settingsPolicies.payday.payFirst')}
         value={paySummary}
-        hint={t('settingsPolicies.payday.payFirstHint')}
         onOpen={() => {
           open('pay');
         }}
@@ -113,7 +112,6 @@ function PlanRows({ settings }: { settings: LedgerSettingsView }) {
         value={t('settingsPolicies.payday.monthsValue', {
           count: settings.emergencyMonths,
         })}
-        hint={t('settingsPolicies.payday.monthsHint')}
         onOpen={() => {
           open('months');
         }}
@@ -123,7 +121,6 @@ function PlanRows({ settings }: { settings: LedgerSettingsView }) {
         value={t('settingsPolicies.payday.writeOffValue', {
           count: settings.iouWriteOffAfterDays,
         })}
-        hint={t('settingsPolicies.payday.writeOffHint')}
         onOpen={() => {
           open('writeOff');
         }}

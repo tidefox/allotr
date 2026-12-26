@@ -49,14 +49,14 @@ export const accentNameSchema = z
 const accentsSchema = z
   .record(accentNameSchema, hexColorSchema)
   .refine((accents) => Object.keys(accents).length <= ACCENT_LIMIT, {
-    message: `At most ${String(ACCENT_LIMIT)} accents`,
+    error: `At most ${String(ACCENT_LIMIT)} accents`,
   })
   .refine(
     (accents) =>
       Object.keys(accents).every(
         (name) => !(NEUTRAL_SLOTS as readonly string[]).includes(name),
       ),
-    { message: 'An accent cannot be named after a neutral slot' },
+    { error: 'An accent cannot be named after a neutral slot' },
   );
 
 function shape<const Slots extends readonly string[], T>(
@@ -93,7 +93,7 @@ export const paletteSchema = z
     neutrals: z.strictObject(shape(NEUTRAL_SLOTS, hexColorSchema)),
     accents: accentsSchema.refine(
       (accents) => Object.keys(accents).length >= 1,
-      { message: 'At least one accent' },
+      { error: 'At least one accent' },
     ),
     hues: z.strictObject(shape(CANONICAL_HUES, accentNameSchema)),
   })

@@ -123,7 +123,6 @@ function RegionRows({ settings }: { settings: LedgerSettingsView }) {
       <FormRow
         label={t('settingsMoney.region.locale')}
         value={settings.locale}
-        hint={t('settingsMoney.region.localeHint')}
         onOpen={() => {
           open(true);
         }}
@@ -231,7 +230,6 @@ function PaydayRows({ settings }: { settings: LedgerSettingsView }) {
             ? t('settingsMoney.payday.overrideNone')
             : formatDay(settings.paydayOverride, locale)
         }
-        hint={t('settingsMoney.payday.overrideHint')}
         onOpen={() => {
           open(true);
         }}
