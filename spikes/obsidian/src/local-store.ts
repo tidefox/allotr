@@ -3,28 +3,18 @@
 // sync tool. Used for the device id and for dismissed warnings.
 import type { App } from 'obsidian';
 
-interface LocalStorageApp {
-  loadLocalStorage?: (key: string) => string | null;
-  saveLocalStorage?: (key: string, value: string | null) => void;
-}
-
 export function localGet(app: App, key: string): string | null {
-  const host = app as unknown as LocalStorageApp;
   try {
-    return typeof host.loadLocalStorage === 'function'
-      ? host.loadLocalStorage(key)
-      : window.localStorage.getItem(key);
+    const value: unknown = app.loadLocalStorage(key);
+    return typeof value === 'string' ? value : null;
   } catch {
     return null;
   }
 }
 
 export function localSet(app: App, key: string, value: string | null): void {
-  const host = app as unknown as LocalStorageApp;
   try {
-    if (typeof host.saveLocalStorage === 'function') host.saveLocalStorage(key, value);
-    else if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
+    app.saveLocalStorage(key, value);
   } catch {
     // Storage can be unavailable; callers treat a missing value as "not set".
   }
