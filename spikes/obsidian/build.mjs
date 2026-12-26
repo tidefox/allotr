@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
+import { manifest } from './manifest.mjs';
 
 const here = import.meta.dirname;
 const root = resolve(here, '../..');
@@ -83,15 +84,30 @@ const migrationData = migrationFiles.map((name) => ({ name, sql: readFileSync(jo
 
 const require = createRequire(import.meta.url);
 const racDir = dirname(require.resolve('react-aria-components/package.json', { paths: [join(root, 'apps/web')] }));
+
+// Files read from inside packages, past their public exports: a dependency
+// bump can move them, so fail here and say which one.
+function internalFile(dir, file) {
+  const path = join(dir, file);
+  if (!existsSync(path)) {
+    const { name, version } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    throw new Error(`${name}@${version} no longer has ${file}; update its path in spikes/obsidian/build.mjs`);
+  }
+  return path;
+}
+const packageDir = (pkg) => dirname(require.resolve(`${pkg}/package.json`, { paths: [racDir] }));
+
 // react-aria's umbrella entry is huge; PortalProvider has its own ESM file, and
 // it is the same module instance react-aria-components' overlays read.
-const reactAria = join(dirname(require.resolve('react-aria/package.json', { paths: [racDir] })), 'dist/exports/PortalProvider.mjs');
-const wasmBase64 = readFileSync(join(here, 'node_modules/sql.js/dist/sql-wasm-browser.wasm')).toString('base64');
+const reactAria = internalFile(packageDir('react-aria'), 'dist/exports/PortalProvider.mjs');
+// sql.js does not export its package.json.
+const wasmFile = internalFile(join(here, 'node_modules/sql.js'), 'dist/sql-wasm-browser.wasm');
+const wasmBase64 = readFileSync(wasmFile).toString('base64');
 
 // react-aria has opt-in shadow DOM support (ariaHideOutside, FocusScope, ...):
 // without it a modal popover marks the whole <body> inert, which locks focus
 // out of the popover (and would lock Obsidian's own UI).
-const shadowFlag = join(dirname(require.resolve('react-stately/package.json', { paths: [racDir] })), 'dist/private/flags/flags.mjs');
+const shadowFlag = internalFile(packageDir('react-stately'), 'dist/private/flags/flags.mjs');
 
 // 6. Node built-ins that survive in the server's import graph are replaced
 // by stubs that throw when used; the build lists them so they can be audited.
@@ -161,6 +177,10 @@ const result = await build({
   format: 'cjs',
   target: 'es2022',
   external: ['obsidian'],
+  // The app's own config (its `@/` alias), for every file. The plugin's
+  // tsconfig.json maps packages to their type declarations, which would bundle
+  // second copies of them.
+  tsconfig: join(root, 'apps/web/tsconfig.json'),
   minify: !process.argv.includes('--no-minify'),
   legalComments: 'none',
   metafile: true,
@@ -172,6 +192,7 @@ const result = await build({
     'import.meta.env.PROD': 'true',
     'import.meta.env.MODE': '"production"',
     __BUNDLE_NOTE__: JSON.stringify(note),
+    __PLUGIN_VERSION__: JSON.stringify(manifest.version),
   },
   plugins: [plugin],
 });
@@ -192,14 +213,7 @@ if (badRequires.length > 0) throw new Error(`unexpected require(): ${badRequires
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(mainJs, join(out, 'main.js'));
-writeFileSync(
-  join(out, 'manifest.json'),
-  JSON.stringify({
-    id: 'allotr', name: 'Allotr', version: '0.0.1-spike.15', minAppVersion: '1.5.0',
-    description: 'Spike S1: the Allotr budget app running inside Obsidian. Not for real data.',
-    author: 'Allotr contributors', isDesktopOnly: false,
-  }, null, 2) + '\n',
-);
+writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 const raw = readFileSync(join(out, 'main.js'));
 const sizes = { raw: raw.length, gzip: gzipSync(raw).length, wasmRaw: Buffer.from(wasmBase64, 'base64').length, appCss: css.length, fontCss: fontCss.length };
 writeFileSync(join(here, 'dist/sizes.json'), JSON.stringify(sizes, null, 2));

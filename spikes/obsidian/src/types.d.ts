@@ -23,3 +23,5 @@ declare module 'virtual:css' {
 declare module 'allotr:shadow-flag' {
   export function enableShadowDOM(): void;
 }
+/** The plugin's version from package.json, defined by build.mjs. */
+declare const __PLUGIN_VERSION__: string;
