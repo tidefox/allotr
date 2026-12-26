@@ -1,20 +1,11 @@
 # Security Policy
 
-> [!IMPORTANT]
-> Allotr is now only an Obsidian plugin. The server, web app, chat gateways,
-> CLI and container described in parts of this document have been removed, and
-> those parts have not been rewritten yet. Where they disagree, the code and
-> [AGENTS.md](AGENTS.md) are right.
-
 ## Supported versions
 
 | Version | Security fixes |
 |---|---|
-| Before 1.0 | Latest release and `main` only |
+| Before 1.0 | `main` only |
 | 1.0 and later | **Latest minor release only.** Upgrade to receive fixes |
-
-Upgrades from any version to the latest release within the same major version
-are supported in one step, with an automatic backup before migrations run.
 
 ## Reporting a vulnerability
 
@@ -28,24 +19,16 @@ you unless you prefer otherwise.
 
 ## Threat model summary
 
-Allotr stores personal financial data on a server its owner controls. The
-design (see [docs/adr/](docs/adr/)) addresses these threats:
+Allotr is an Obsidian plugin that keeps personal financial data on the user's
+devices and in their vault. It has no server, sign-in or network access.
 
-| Area | Threat | Planned controls |
+| Area | Threat | Controls |
 |---|---|---|
-| Web sessions | Account takeover, CSRF, XSS | Local accounts with TOTP 2FA, login rate limiting and lockout, `HttpOnly`/`Secure`/`SameSite` cookies, origin checks, strict Content-Security-Policy |
-| API and MCP tokens | Token theft or over-broad access | Tokens stored hashed and shown once; scopes (`read`, `propose`, `write`, `kiosk`); revocable |
-| Chat gateways | Impersonation, cross-user leaks | Identities linked by one-time code; per-user sessions; replies with personal figures are private in shared channels |
-| Gateway ↔ server | Spoofed internal calls | Gateways use only the public API with a per-install secret |
-| User-supplied URLs (webhooks, exchange-rate sources, notifications, OIDC, themes) | Server-side request forgery | One hardened HTTP client: private, loopback, link-local and metadata addresses blocked, re-checked after redirects; admin allowlist |
-| AI features | Prompt injection, wrong entries | AI is off by default; model output is schema-validated and never commits by itself; minimal context sent |
-| Data at rest | Stolen disk or backup | Encrypted backups; host full-disk encryption recommended. The live database is not encrypted in v1 ([ADR 0015](docs/adr/0015-encryption-at-rest.md)) |
-| Web Push signing key | Theft of the VAPID private key, which could send notifications to the instance's subscribed devices | Stored in `instance_settings` with the other instance secrets, never served, exported or logged. Not encrypted separately: a key supplied through the environment would sit on the same host as the database, so it would not protect against a stolen live volume, and a stolen backup is already encrypted. A thief with the database also holds the subscriptions, so the key adds no reach; rotate by deleting the `vapid_keys` row, after which devices subscribe again |
-| Instance admin | Reading other users' data | Not protected: anyone who controls the host can read the database. Multi-user means separate accounts, not protection from the admin |
-| Privacy | Data leaving the server | No telemetry; outbound calls are opt-in and disclosed ([ADR 0011](docs/adr/0011-no-telemetry.md)) |
-
-## Scope notes
-
-Allotr is designed to be self-hosted and not exposed directly to the internet.
-Reports about deployments that ignore the documented setup are still welcome,
-but may be treated as documentation fixes.
+| Vault files | A malformed or hostile export arrives through sync or import | Validated as a whole against a schema before anything changes; unknown fields refused; size limits |
+| Sync | Lost or half-written files, two devices overwriting each other | One writer per folder, verified writes, ancestry checks, a safety copy before any replacement |
+| Rendering | Script injection from names, notes or theme files | React escapes text; no HTML is built from user data; theme files are parsed, not executed |
+| Exports to spreadsheets | Formula injection from a note or name | CSV fields that start a formula are prefixed |
+| Data at rest | Stolen device, published or shared vault | Not encrypted by Allotr ([ADR 0036](docs/adr/0036-local-data-encryption.md)); use device and sync encryption, and do not publish the vault |
+| Other plugins | Another plugin reads the ledger | Not protected: plugins in one vault share its files and storage. Install only plugins you trust |
+| Supply chain | A malicious dependency in the build | Pinned versions and lockfile, secret scanning, review of updates |
+| Privacy | Data leaving the device | No outbound calls ([privacy](docs/privacy.md), [ADR 0011](docs/adr/0011-no-telemetry.md)) |

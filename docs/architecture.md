@@ -1,11 +1,5 @@
 # Allotr — Architecture
 
-> [!IMPORTANT]
-> Allotr is now only an Obsidian plugin. The server, web app, chat gateways,
-> CLI and container described in parts of this document have been removed, and
-> those parts have not been rewritten yet. Where they disagree, the code and
-> [AGENTS.md](../AGENTS.md) are right.
-
 How Allotr fits together. What it must do is in the [PRD](PRD.md); the ledger
 rules are in [domain.md](domain.md); the reasons for each choice are in the
 [ADRs](adr/).
@@ -13,159 +7,115 @@ rules are in [domain.md](domain.md); the reasons for each choice are in the
 ## 1. System overview
 
 ```
-┌──────────────────────── allotr image (s6-overlay) ────────────────────────┐
-│ ┌──────────────── server (always) ────────────────────────────────────┐   │
-│ │ core (pure) · API (Hono) · web app (static SPA) · grammar parser    │   │
-│ │ auth (Better Auth) · scheduler · Kysely → SQLite                    │   │
-│ │ ┌─ AI module (off unless enabled) ───────────────────────────────┐  │   │
-│ │ │ LLM fallback · assistant · MCP endpoint /mcp                   │  │   │
-│ │ └────────────────────────────────────────────────────────────────┘  │   │
-│ └───────────────────────────▲─────────────────────────────────────────┘   │
-│                             │ public HTTP API + per-install secret        │
-│ ┌───────────────────────────┴──────────────┐                              │
-│ │ gateway (idle until a platform is set)   │  Discord · Telegram · …      │
-│ └──────────────────────────────────────────┘                              │
-└───────────────────────────────────────────────────────────────────────────┘
-  optional: local LLM container          optional: ALLOTR_ROLE split
+┌──────────────────────── Obsidian (desktop or mobile) ─────────────────────┐
+│  apps/obsidian                                                            │
+│  ┌─ src/ui ────────────┐  fetch(Request)  ┌─ src/api ──────────────────┐  │
+│  │ React, in a shadow  │ ───────────────► │ Hono routes                │  │
+│  │ root in a view      │ ◄─────────────── │ store · core (pure)        │  │
+│  └─────────────────────┘                  │ Kysely → sql.js (WASM)     │  │
+│  ┌─ src/plugin ──────────────────────────┐└──────────────┬─────────────┘  │
+│  │ views, commands, saving, device sync  │◄──────────────┘                │
+│  └───────┬───────────────────────┬───────┘                                │
+└──────────┼───────────────────────┼────────────────────────────────────────┘
+      IndexedDB (database)     vault: Allotr/devices/<id>/  ◄─► any sync tool
 ```
 
-- **One image**, amd64 and arm64. s6-overlay supervises the `server` and
-  `gateway` processes and restarts them on crash ([ADR 0007](adr/0007-deployment-and-gateways.md)).
-- **The server is the only writer** to the database.
-- **Gateways are thin.** One gateway process hosts every enabled chat
-  platform and talks to the server only through the public API.
-- **AI is a module inside the server**, disabled by default. A local model,
-  if used, runs in its own container.
-- `ALLOTR_ROLE=server|gateway` runs a single role for split deployments;
-  the default `all` runs both. The image runs as uid 1000 and keeps its
-  database and backups in the `/data` volume (`deploy/docker-compose.yml`).
-
-**Local mode** (ADRs [0032](adr/0032-local-mode-event-log.md)–[0037](adr/0037-in-process-runtime.md),
-being built): the store, the API and the web UI run in-process inside a notes
-app's webview with no server. Each device appends events to its own files in
-the user's vault, the files sync with whatever tool the user already has, and a
-WASM SQLite database is a disposable cache of the fold. Server mode moves to
-the same event model, so both modes share one write path. So far the
-append-only facts (entries with postings, reversals, replacements and entry
-tags) are logged in the `events` table by `packages/store` in the same
-database transaction as their rows, and `foldFacts` in `packages/core` rebuilds
-those rows from the log; the server still reads the rows, not the fold.
+- **One process, no network.** The UI calls the API in memory
+  ([ADR 0037](adr/0037-in-process-runtime.md)); nothing listens on a port.
+- **The store is the only writer** to the database.
+- **One local user.** There is no sign-in.
+- **The vault is the durable copy.** The database is one device's working copy.
 
 ## 2. Components
 
-| Package / app | Responsibility | Rules |
+| Package / folder | Responsibility | Rules |
 |---|---|---|
 | `packages/core` | Domain types, ledger, projections, policy strategies, invariants | Pure TypeScript, **no I/O**. Fully unit- and property-tested |
-| `packages/parser` | Command grammar, alias resolution, LLM prompt and output schema | Depends on `core` and `shared` only |
-| `packages/shared` | Zod schemas, money and currency utilities, ISO 4217 table | Single source for HTTP, OpenAPI, MCP and LLM schemas |
-| `packages/store` | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework, auth or `node:*` imports, so the dialect is the caller's choice. The loaded ledger (chart, entries and the settings projections read) is cached per user between writes: the server wraps its dialect in `withLedgerCache`, which counts every statement that is not plainly a read (and every transaction that wrote) and drops what was loaded earlier. Nothing cached depends on "now", so figures are still computed for each request |
-| `apps/server` | HTTP API, auth, database driver and migrations, scheduler, AI module, serves the web build | Only app with database access; opens SQLite and hands the store a `Kysely<DB>` |
-| `apps/gateway` | Platform adapters (Discord, Telegram, …) | Uses the public API only; no database, no domain logic |
-| `apps/web` | React SPA/PWA | Talks to the API; no business rules beyond display |
-| `apps/cli` | Import/export, backup/restore, admin, stdio MCP bridge | Uses the API or `core` + database through the server's modules |
-| `apps/obsidian` | Obsidian plugin: the API and the web UI in one process, on a database kept by the plugin ([ADR 0037](adr/0037-in-process-runtime.md)) | Compiles `apps/server` and `apps/web` sources, with shims for server-only parts; not part of the container image |
+| `packages/shared` | Zod schemas, money and currency utilities, ISO 4217 table | Single source for the API and bundle shapes |
+| `packages/store` | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework or `node:*` imports. The loaded ledger is cached between writes (`withLedgerCache` counts every statement that is not plainly a read and drops what was loaded earlier). Nothing cached depends on "now" |
+| `apps/obsidian/src/api` | Hono routes, database setup and migrations, reminders | Reached only through HTTP-shaped requests |
+| `apps/obsidian/src/ui` | React screens, design system, messages | Computes no money figures ([ADR 0030](adr/0030-display-ratios.md)) |
+| `apps/obsidian/src/plugin` | Views, commands, persistence, vault copies, sync between devices, mobile layout | The only code that uses Obsidian's API |
 
-Dependency direction: `apps/* → packages/store | packages/parser →
-packages/core → packages/shared`. Nothing depends on an app; `store` and
-`parser` do not depend on each other.
-
-The one exception is `apps/obsidian`, which may depend on `apps/server` and
-`apps/web`: it runs both in one process, so it builds them into its bundle.
-No other app may depend on an app, and nothing depends on `apps/obsidian`
-(checked by `scripts/check-workspace-deps.ts`).
+Dependency direction: `apps/obsidian → packages/store → packages/core →
+packages/shared` (checked by `scripts/check-workspace-deps.ts`).
 
 ## 3. Technology stack
 
 | Concern | Choice | ADR |
 |---|---|---|
-| Language / runtime | TypeScript, Node.js 24 LTS | [0003](adr/0003-typescript-node-stack.md) |
-| Database | SQLite (WAL, STRICT tables), Postgres-ready | [0004](adr/0004-sqlite-kysely.md) |
+| Language | TypeScript; Node.js 24 LTS to build and test | [0003](adr/0003-typescript-node-stack.md) |
+| Database | SQLite compiled to WebAssembly (sql.js), STRICT tables | [0004](adr/0004-sqlite-kysely.md), [0032](adr/0032-local-mode-event-log.md) |
 | Query layer | Kysely, forward-only `.sql` migrations, generated types | [0004](adr/0004-sqlite-kysely.md) |
-| API | Hono, Zod schemas → OpenAPI 3.1, SSE | [0008](adr/0008-api-contract.md) |
-| Auth | Better Auth: local accounts, TOTP, OIDC, API tokens | [0006](adr/0006-auth.md) |
-| Web | React + Vite, TanStack Router/Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon 4.5.0 (compiled SVG), Geist and Geist Mono, palette themes, PWA | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md), [0027](adr/0027-navigation-v3.md), [0028](adr/0028-ui-foundation-v2.md); spec in [ui.md](ui.md) |
-| Charts / motion | In-house SVG chart kit (monotone curves, HTML labels); CSS transitions and View Transitions with generated easing tokens | [0028](adr/0028-ui-foundation-v2.md) |
-| AI | Vercel AI SDK (OpenAI-compatible default), MCP TypeScript SDK | [0008](adr/0008-api-contract.md) |
-| Chat | discord.js, grammY | [0007](adr/0007-deployment-and-gateways.md) |
+| API | Hono, Zod schemas → OpenAPI 3.1, in-process | [0008](adr/0008-api-contract.md), [0037](adr/0037-in-process-runtime.md) |
+| UI | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), Geist and Geist Mono, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md); spec in [ui.md](ui.md) |
+| Charts / motion | In-house SVG chart kit; CSS transitions and View Transitions with generated easing tokens | [0028](adr/0028-ui-foundation-v2.md) |
+| Build | esbuild for the plugin, Vite for its stylesheet | |
 | Monorepo | pnpm workspaces + Turborepo | [0003](adr/0003-typescript-node-stack.md) |
-| Quality | ESLint strict-type-checked, Prettier, Vitest, fast-check, Playwright | [0003](adr/0003-typescript-node-stack.md) |
-| Process supervision | s6-overlay | [0007](adr/0007-deployment-and-gateways.md) |
-| Release | release-please on `staging`, tag on `main` | [0009](adr/0009-release-on-staging.md) |
+| Quality | ESLint strict-type-checked plus Obsidian's rules, Prettier, Vitest, fast-check, Playwright | |
 
-## 4. Request flows
+The build writes one `main.js`, with the WASM, fonts and CSS inlined, and
+`manifest.json`. It fails on any `node:` import.
 
-### 4.1 Chat message
+## 4. Flows
+
+### 4.1 A request
+
+A screen calls `fetch` with a `/v1` path. The plugin hands it that request
+directly to the Hono app, which validates it, runs the store against the
+database and answers. After any request that is not a read, the database is
+marked changed and saved.
+
+### 4.2 Saving
+
+The database is exported and kept in IndexedDB, one record per vault, shortly
+after a change and when the app goes to the background. A JSON export
+([§5.2](#52-export)) then goes into the vault:
 
 ```
-chat message ─► gateway ─► POST /v1/messages {identity, platform_msg_id, text, ts}
-  ─► intake: linked identity → user · idempotency on platform_msg_id · store raw text
-  ─► parser, per line:
-       grammar.parse ── ok ──► Proposal(source=grammar)
-                    └─ fail ─► AI on?  llm.parse(line, minimal context) ─► Proposal(source=llm)
-                               AI off? reply with grammar help
-  ─► validate against core rules
-  ─► source=grammar ? commit : reply with [Confirm] [Edit] [Cancel]
-  ─► commit ─► ledger append ─► event ─► SSE ─► open dashboards refresh
-  ─► reply: receipt + left today + live daily
+Allotr/devices/<id>/latest.json    the newest export
+Allotr/devices/<id>/device.json    who wrote it, when, its hash and ancestors
+Allotr/devices/<id>/backups/       one dated copy per day, newest 7
 ```
 
-### 4.2 Web quick entry
+Each device writes only its own folder, so a sync tool never sees two writers
+for one file. Files are written aside, read back, then renamed.
 
-In M2 the form is structured fields only; the grammar line (M3) fills the same
-fields. The web app sends the typed line to the same parser endpoint, shows the
-result as editable fields, and posts a structured transaction on save.
-Offline entries are queued in the browser with client-generated idempotency
-keys and sent when the connection returns (M7).
+### 4.3 Another device's data
 
-### 4.3 Installable app and service worker
+On start, every 15 minutes and when such a file changes, the plugin compares
+other devices' exports with its own:
 
-The web app ships a manifest (SVG plus PNG and maskable icons) and a service
-worker built from `apps/web/src/sw/`. At build time the worker gets the list
-of every file in the build and a version hashed from their contents. It
-answers page loads with the cached `index.html` and build files from its
-cache; API paths (`/v1/`, `/healthz`, `/readyz`, `/openapi.json`) and every
-non-GET request go to the network untouched. Its cache holds build output
-only, never user data. A new build installs beside the old one, and the page
-offers **Reload** instead of switching by itself. Offline, the app still
-opens and shows an offline notice in place of figures; it does not show
-cached numbers. The worker also shows Web Push notifications and opens the
-app path a notification names (only a path inside the app), for a device whose
-user turned push on.
+- already held: nothing happens;
+- built on what this device holds: it is taken without asking;
+- both sides changed: the user is asked once, and nothing is written to the
+  vault until they decide.
 
-### 4.4 Assistant and MCP
+Before data is replaced, a safety copy is kept on the device (the newest five).
 
-The assistant (web panel and chat) and external MCP clients use one tool set:
-`get_today`, `query_report`, `list_transactions`, `simulate`,
-`propose_transaction`, and, with write scope, `add_transaction`, `transfer`,
-`reconcile`, `reverse`. Figures always come from fresh tool calls, never from
-conversation memory. Changes are proposals unless the token has `write`
-scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
+### 4.4 Events
+
+Entries with their postings, reversals, replacements and tags are also logged
+in the `events` table, in the same transaction as their rows, and `foldFacts`
+in `packages/core` can rebuild those rows from the log. Merging devices from
+that log ([ADRs 0032](adr/0032-local-mode-event-log.md)–[0035](adr/0035-event-schema-versioning.md))
+is not built yet; devices exchange whole exports as above.
 
 ## 5. API
 
-- REST under `/v1`, JSON, OpenAPI 3.1 generated at `/openapi.json` and
-  committed as `docs/openapi.json` (`make lint` fails when it is stale).
-- Errors use RFC 9457 problem details, with a stable `code` member where a
-  client may act on the error.
-- Authentication ([ADR 0006](adr/0006-auth.md)) is Better Auth under
-  `/v1/auth` (sign-in, TOTP 2FA, session list and revoke). The sign-in
-  code step takes a TOTP code or a single-use backup code; wrong codes of
-  either kind count toward one per-account 2FA lockout
-  (`account_temporarily_locked`), and five wrong codes end the challenge
-  (`too_many_attempts_request_new_code`). Onboarding
-  (`/v1/onboarding`, first user becomes admin), single-use invites
-  (`/v1/invites`), the current session (`/v1/session`) and instance settings
-  (`/v1/admin/settings`: registration mode, required 2FA, theme import from a URL) are Allotr routes.
-  While 2FA is required, turning it off is refused (`two_factor_required`)
-  and `/v1/session` reports `twoFactorEnforced`. Invite links open the web
-  app's public `/invite/<token>` page.
+- REST-shaped under `/v1`, JSON, OpenAPI 3.1 committed as `docs/openapi.json`
+  (`make lint` fails when it is stale). It is internal to the plugin and
+  carries no compatibility promise.
+- Errors use RFC 9457 problem details, with a stable `code` member where the
+  caller may act on the error.
+- `/v1/session` names the one local user.
 - Pools (ADR 0021) are served under `/v1/pools`: list with balances,
   add, and rename, switch or archive. `PUT /v1/accounts/{id}/pool` moves an
   account into a pool from a date. `GET`/`PATCH /v1/settings/ledger` carry
   `countSavingsInDaily`. A pool and an account may carry a `colour`
   (`series-1` to `series-8`) and an `icon` (the category icon set); both are
   optional on create and update, `null` clears them, and `null` on a read
-  means the web app falls back to its default (the pool's place among the
+  means the UI falls back to its default (the pool's place among the
   open pools, and for an account its pool's colour).
 - Budgets (ADR 0021) are served under `/v1/budgets`: the status for the
   current period (every budget's planned, carried, spent, left and held, free
@@ -214,7 +164,7 @@ scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
   `replacesId` and the version it replaced `replacedById`; the list leaves
   earlier versions and their undos out. An `Idempotency-Key` header on
   `POST /v1/transactions` makes a repeat return the entry it first created
-  (200) instead of recording another, as offline queues need. Each page
+  (200) instead of recording another, so a repeated tap cannot record twice. Each page
   of `GET /v1/transactions` carries `dayTotals`: for every day on the
   page, the net change all of that day's matching entries made to the
   user's own accounts (or the filtered account), in the default currency
@@ -270,7 +220,7 @@ scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
   report counted) and type (`type=expense|income`: entries posting to the
   expenses or income account, as `totals` reads them; `type=transfer`:
   transfers); an undo
-  matches whatever the entry it undoes matches. Every query is scoped to the signed-in user, and another
+  matches whatever the entry it undoes matches. Every query is scoped to the user, and another
   user's rows answer 404. Domain errors from `core` and `shared` become
   problem details whose `code` is the error code without its namespace
   (`ledger.unbalanced` → `unbalanced`).
@@ -335,37 +285,27 @@ scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
   the dark-scheme outline button fills, and converted. Themes stored as v1
   are read as v2 and written back as v2 with the next change, and every
   response keeps the v1 `tokens` for older clients. Deleting a theme in
-  use, or changing its scheme, puts that slot back on the default theme. The web
-  app caches the mode and the resolved role colours of any slot not on its
+  use, or changing its scheme, puts that slot back on the default theme. The UI
+  caches the mode and the resolved role colours of any slot not on its
   default theme in localStorage (`allotr.theme-roles`), with the per-device
   motion, haptics, celebrations and density settings beside them (density
-  is compact unless the device chose comfortable), so
-  `theme-init.js` paints them before the app loads. The web app sends v2
-  bodies. Its importers (`apps/web/src/features/themes/importers/`) read
-  a theme file (v1 or v2), a palette file (one palette, or several
-  flavours of a family in one JSON file), base16 or base24 YAML, and
-  terminal colour configs (TOML, key-value lines, JSON or an XML property
-  list of ANSI colours) in the browser; the shape of the text picks the
-  parser. One theme opens in the editor; a family's flavours are saved at
-  once. The importers live in `packages/shared/src/theme/import/`, so the
-  server reads the same shapes: when an admin allows it (`themeUrlImport`,
-  off by default, also on `/v1/session`),
-  `POST /v1/settings/themes/import-url` fetches an https address and
-  answers with the parsed themes, saving nothing. The fetch
-  (`apps/server/src/theme-url.ts`) refuses credentials in the URL and any
-  name that resolves to a loopback, private, link-local, carrier-grade
-  NAT, multicast, reserved or documentation address (IPv4, IPv6 and
-  IPv4-mapped), connects to the address it checked, follows no
-  redirects, and stops after 5 s or 64 KB; each user gets 10 an hour. The default themes'
-  roles and the spring easings are generated into
-  `apps/web/src/generated/tokens.css` (`pnpm --filter @allotr/web tokens`;
-  lint fails when it drifts). `/v1/settings/setup`
+  is compact unless the device chose comfortable). Its importers
+  (`apps/obsidian/src/ui/features/themes/importers/`, built on
+  `packages/shared/src/theme/import/`) read a theme file (v1 or v2), a
+  palette file (one palette, or several flavours of a family in one JSON
+  file), base16 or base24 YAML, and terminal colour configs (TOML, key-value
+  lines, JSON or an XML property list of ANSI colours); the shape of the text
+  picks the parser. One theme opens in the editor; a family's flavours are
+  saved at once. The default themes' roles and the spring easings are
+  generated into `apps/obsidian/src/ui/generated/tokens.css`
+  (`pnpm --filter @allotr/obsidian tokens`; lint fails when it drifts).
+  `/v1/settings/setup`
   holds a new user's progress through setup (currency and region, payday,
   spending accounts, savings, bills): the steps saved or skipped and whether
   it is finished. With nothing saved, a user who has any account counts as
   finished, so older ledgers never see it; opening setup saves its start,
-  and an import finishes it. The web app sends a user to `/setup` from
-  Today until it is finished. `/v1/rates` takes manual exchange rates, one
+  and an import finishes it. The UI sends a new ledger to `/setup` from
+  the Dashboard until it is finished. `/v1/rates` takes manual exchange rates, one
   per pair and day. `/v1/bills` is the minimal bill list the reserve needs;
   `POST /v1/bills/{id}/payments` marks a due date paid and needs either
   `paid`, to record the expense, or `transactionId`, to link one that
@@ -392,7 +332,7 @@ scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
   current one). Subcategories are rolled up by the server
   (`rollUpCategories` in `packages/core`, property-tested), each group lists
   its children largest first, and a merged category counts as the one it
-  merged into. The web app shows the top two children per card, expands to
+  merged into. The UI shows the top two children per card, expands to
   the rest, and takes the period and "always expand" from the user's ledger settings
   (`reportPeriod`, `categoryCards`), so every device shows the same views.
   Adding `series=N` (1 to 24) also returns `series`, spending per top-level
@@ -427,7 +367,7 @@ scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
   the current month when both are left out): pace spending (linked bill
   payments left out), a heat level from 0 to 4 against the busiest day, bills
   due, payday and unsettled IOU due dates. It is the `calendar` projection in
-  `packages/core`, computed on every request. The web calendar toggles the
+  `packages/core`, computed on every request. The calendar toggles the
   spending and dues layers and shows a table of the same days.
 - `GET /v1/accounts/{id}/history?days=30` gives an account's end-of-day
   balance for the last 7 to 365 days, in its own currency.
@@ -439,23 +379,8 @@ scope. See [domain.md § AI boundaries](domain.md#ai-boundaries).
   earliest day becomes the ledger's start, so the first cycle covers it.
 - `GET /v1/export?format=json|csv|beancount` downloads all ledger data
   (see [§5.2](#52-export)).
-- `POST /v1/user/delete` hard-deletes the signed-in user and every row
-  they own, then clears the session cookie. It needs the password and,
-  when 2FA is on, a TOTP or backup code; wrong ones count toward the
-  sign-in lockout. The only admin cannot leave while other users exist
-  (`last_admin`). Rows go by cascade from `users` (the ledger's
-  append-only triggers allow deletes once the user row is gone), plus the
-  user's `verifications` and `sign_in_failures`. It shares a lock with
-  onboarding and invites, so a join cannot race the last user leaving.
-- Cookie-authenticated writes must carry the instance's `Origin`. Password
-  sign-ins lock an account for 15 minutes after 5 failures, and sign-in and
-  2FA attempts are limited per client address. `ALLOTR_TRUSTED_PROXIES`
-  decides when `X-Forwarded-For` is believed.
-- Live updates via Server-Sent Events at `/v1/events`.
-- MCP at `/mcp` (Streamable HTTP, bearer token).
-- Versioning: additive changes only within `/v1`; breaking changes get a new
-  major that runs alongside the old one for at least two minor releases
-  ([ADR 0013](adr/0013-api-versioning.md)).
+- `GET /v1/reminders` and `POST /v1/reminders/read` serve the reminder feed
+  ([§8](#8-scheduled-jobs)).
 
 ### 5.1 Import bundle
 
@@ -493,7 +418,7 @@ dueOn?}]`, and `ownShare: {amount, category}` for a split bill), `iou_payment`
 Settings may carry `iouWriteOffAfterDays`.
 
 The budget setup (ADR 0021) is additive within version 1, so a bundle
-without it is still valid and an older server refuses a bundle that has it
+without it is still valid and an older build refuses a bundle that has it
 (unknown fields). `settings` may also carry `countSavingsInDaily`,
 `budgetPeriod` and `dailyMode`. `pools: [{name, kind, countsTowardDaily?,
 archived?, defaultFor?}]` lists the pools; `defaultFor: "on"|"off"` stands
@@ -565,15 +490,9 @@ bundle: `invalid_bundle`, `unsupported_bundle_version`, `invalid_reference`
 (all collected, at most 100), or the refused item's usual code while
 applying. Limits: 10 MB, 50,000 transactions and reconciliations, 1,000 of
 each other list.
-The import holds the database's write lock while it runs, roughly a second
-per thousand transactions, so a bundle near the limit takes tens of seconds;
-allow for that in a reverse proxy's timeout.
-
-The CLI posts a bundle for you:
-`allotr import <file.json> --server <url> [--email <address>]` checks the
-file first, then asks for the password and, when two-factor is on, the
-authenticator code, and signs out when done. It only prompts in an
-interactive terminal.
+The plugin imports a bundle with the **Import export from vault** command and
+in Settings → data. The command imports into a fresh database first and
+replaces the device's data only when that succeeds.
 
 ### 5.2 Export
 
@@ -611,78 +530,54 @@ interactive terminal.
   `custom "allotr-budget-group"`. Every entry balances per currency, so no
   price annotations are needed.
 
-`allotr export --server <url> [--format json|csv|beancount] [--out <file>]
-[--email <address>]` signs in as `import` does and saves the file under the
-server's suggested name, or `--out`. It never overwrites a file.
-
 ## 6. Data
 
-- One SQLite file per instance; every user-owned row carries `user_id`.
+- One database per vault on each device; user-owned rows carry `user_id`,
+  always the local user.
 - Money: integer minor units plus an ISO 4217 code on every posting
   ([ADR 0010](adr/0010-multi-currency.md)).
 - The ledger (`transactions`, `postings`) is append-only. Balances, cycles and
   reports are projections computed from it.
-- Migrations are forward-only SQL files, run at startup behind a lock after an
-  automatic backup.
+- Migrations are forward-only SQL files, built into the plugin and applied in
+  one transaction on load. A database with a migration the build does not know
+  is refused. Some tables from the server era stay, unused.
 - The logical model is described in [domain.md](domain.md#data-model).
 
 ## 7. Configuration
 
-| Source | Holds |
-|---|---|
-| Environment / Docker secrets | Bootstrap and secrets only: `ALLOTR_DATABASE_PATH`, `ALLOTR_BASE_URL`, `ALLOTR_SECRET_KEY`, `ALLOTR_HOST`, `ALLOTR_PORT`, `ALLOTR_LOG_LEVEL`, `ALLOTR_REMINDER_INTERVAL_SECONDS`, `ALLOTR_SIGN_IN_REQUESTS_PER_MINUTE`, `ALLOTR_TRUSTED_PROXIES`, `ALLOTR_ROLE` (documented in `.env.example` and `deploy/.env.example`) |
-| Admin UI (stored in the database) | Everything else: gateways, AI, exchange rates, OIDC, registration, notifications |
-| Per-user settings | Policies, defaults, locale, timezone, currency, themes |
-
-An environment variable can pre-seed or lock a UI setting ("managed by
-environment") for users who manage configuration in git.
+There are no environment variables or secrets. Settings (locale, timezone,
+default currency, payday, policies, themes) are kept in the database and travel
+with the export. Per-device preferences (density, motion, device name) stay on
+the device.
 
 ## 8. Scheduled jobs
 
-Digests, reminders, recurring posts, rollover prompts, exchange-rate fetches,
-backups and retention purges. Jobs are idempotent and keyed by
-(job, user, period) in the user's timezone. After downtime each missed period
-runs once; digests older than 24 hours are skipped. Correctness never depends
-on a job running, because figures are derived from the ledger.
-
-The reminder job is the first one. An in-process timer (every
-`ALLOTR_REMINDER_INTERVAL_SECONDS`, 900 by default) runs `runReminders`: for
-each user it asks the `dueReminders` projection in `packages/core` what is due
-today in the user's timezone (bills due today or tomorrow and unpaid, IOUs due
-today and weekly while overdue, the weekly review once per ISO week), records
-each in `reminders` under a unique (user, key) so it is made once, and pushes
-only the new ones. The in-app feed is `GET /v1/reminders` (Settings, and the
-Dashboard card for unread ones). Web Push is opt-in per device
-(`/v1/push/subscriptions`): the payload is encrypted (RFC 8291) and signed
-with the instance's VAPID key (RFC 8292) using `node:crypto`, so there is no
-push library; the user-supplied endpoint gets the same guard as theme URLs
-(https, public addresses only, pinned connection, no redirects). The VAPID
-pair is created at first start and stored in `instance_settings` (key
-`vapid_keys`); the database is plaintext by [ADR 0015](adr/0015-encryption-at-rest.md),
-and the private key gets no extra layer (threat model in [SECURITY.md](../SECURITY.md)).
-The hand-written encryption is pinned by the RFC 8291 example vector in
-`apps/server/src/push/web-push.test.ts`.
-A push service answering 404 or 410 removes the subscription.
+One job: reminders. While the plugin is loaded, every 15 minutes, it asks the
+`dueReminders` projection in `packages/core` what is due today (bills due today
+or tomorrow and unpaid, IOUs due today and weekly while overdue, the weekly
+review once per ISO week) and records each once. Nothing is sent outside the
+app. Correctness never depends on the job running, because figures are derived
+from the ledger.
 
 ## 9. Security and privacy
 
 See [SECURITY.md](../SECURITY.md) for the threat model. Architectural rules:
 
-- All user-supplied URLs go through one SSRF-safe HTTP client.
 - No telemetry; every outbound call is opt-in and listed in
   [privacy.md](privacy.md) ([ADR 0011](adr/0011-no-telemetry.md)).
+- Files from the vault are untrusted input: an import is validated whole before
+  anything changes.
 - AI output is untrusted input: schema-validated and never committed without
   the rules in [domain.md](domain.md#ai-boundaries).
 
-## 10. Repository layout (target)
+## 10. Repository layout
 
 ```
 allotr/
-├─ packages/  core/  parser/  shared/  store/
-├─ apps/      server/  web/  gateway/  cli/  obsidian/
+├─ packages/  core/  shared/  store/
+├─ apps/      obsidian/  (src/plugin, src/api, src/ui, harness, scripts)
 ├─ migrations/                 forward-only SQL
 ├─ testdata/  golden/  eval/  synthetic/   (private/ is git-ignored)
-├─ deploy/    docker-compose.yml  .env.example  s6/
 ├─ docs/      PRD.md  architecture.md  domain.md  grammar.md  ui.md  adr/
 └─ .github/   workflows/  ISSUE_TEMPLATE/
 ```
@@ -691,10 +586,9 @@ allotr/
 
 | Layer | What | Tool |
 |---|---|---|
-| Unit | Money, dates, daily calculation, policies | Vitest |
+| Unit | Money, dates, daily calculation, policies, UI models | Vitest |
 | Property | Random transaction sequences never break invariants | fast-check |
-| Golden | Grammar input → expected JSON | Vitest file snapshots |
-| Integration | API + SQLite + migrations | Vitest |
-| End-to-end replay | Synthetic ledgers imported, then timed undo, edit and back-dated steps → expected balances and today's figures | Vitest + `testdata/synthetic/` |
-| UI | Every signed-in route at 390, 820 and 1440 px with axe (WCAG 2.2 AA), screenshot comparisons and shell alignment checks ([ui.md §10](ui.md#10-testing)); keyboard navigation of the shell; kiosk sizes later | Playwright |
-| LLM eval | Field-level accuracy per model (nightly) | Custom harness |
+| Golden | Input → expected JSON | Vitest file snapshots |
+| Integration | API in-process + sql.js + migrations | Vitest |
+| Replay | Synthetic ledgers imported, then timed undo, edit and back-dated steps → expected figures | Vitest + `testdata/synthetic/` |
+| Plugin | The built plugin in a fake Obsidian: setup, entry, reload, devices, imports, layout, database compatibility | Playwright (`make e2e`) |

@@ -1,6 +1,6 @@
 # Allotr — Command grammar
 
-One grammar is used everywhere: web quick entry, chat gateways and MCP. It is
+One grammar is used for the command line. It is not built yet. It is
 deterministic, works offline and never needs AI. When AI is enabled, lines the
 grammar cannot parse are passed to the LLM, which returns a proposal for the
 user to confirm ([domain.md](domain.md#ai-boundaries)).
@@ -101,13 +101,6 @@ undo                              reverse the last entry
   always exact.
 - A foreign amount on an account in another currency asks for the charged
   amount unless it is given.
-
-## Chat platforms
-
-Each gateway renders the same command registry in its platform's style:
-slash commands where the platform expects them (for example in Discord
-server channels) and plain text elsewhere. Replying to a receipt with a new
-line replaces that entry; replying `undo` reverses it.
 
 ## Errors
 
