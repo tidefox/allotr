@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { money, moneyFromDecimal, moneyToDecimal } from './money.ts';
 import { errorCode, moneyArb } from './testing.ts';
@@ -70,8 +70,8 @@ describe('moneyToDecimal', () => {
     expect(moneyToDecimal(money(amountMinor, currency))).toBe(text);
   });
 
-  it('round-trips through moneyFromDecimal', () => {
-    fc.assert(
+  it('round-trips through moneyFromDecimal', async () => {
+    await fc.assert(
       fc.property(moneyArb, (m) => {
         expect(moneyFromDecimal(moneyToDecimal(m), m.currency)).toEqual(m);
       }),

@@ -1,5 +1,5 @@
 import { money, type Money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense, income, transfer } from '../ledger/build.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -212,8 +212,8 @@ describe('topPayees properties', () => {
       ),
     );
 
-  it('is ranked in a total order, each payee once', () => {
-    fc.assert(
+  it('is ranked in a total order, each payee once', async () => {
+    await fc.assert(
       fc.property(entries, fc.integer({ min: 1, max: 6 }), (xs, limit) => {
         for (const g of topPayees(view(ledgerOf(xs)), range, limit)) {
           expect(g.payees.length).toBeLessThanOrEqual(limit);
@@ -238,8 +238,8 @@ describe('topPayees properties', () => {
     );
   });
 
-  it('never lists more than was spent, and nothing is lost', () => {
-    fc.assert(
+  it('never lists more than was spent, and nothing is lost', async () => {
+    await fc.assert(
       fc.property(entries, fc.integer({ min: 1, max: 6 }), (xs, limit) => {
         const ledger = ledgerOf(xs);
         for (const g of topPayees(view(ledger), range, limit)) {
@@ -260,8 +260,8 @@ describe('topPayees properties', () => {
     );
   });
 
-  it('does not depend on the order of entries', () => {
-    fc.assert(
+  it('does not depend on the order of entries', async () => {
+    await fc.assert(
       fc.property(entries, (xs) => {
         const ledger = ledgerOf(xs);
         expect(topPayees(view([...ledger].reverse()), range, 10)).toEqual(

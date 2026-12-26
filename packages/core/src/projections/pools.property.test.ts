@@ -1,5 +1,5 @@
 import { addDays, localDate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { budgetGroupsOn } from '../ledger/balances.ts';
 import { testChart } from '../ledger/testing.ts';
@@ -73,8 +73,8 @@ function setupWith(moves: readonly PoolMove[]): PoolSetup {
 const dateArb = fc.nat(50).map((n) => addDays(start, n));
 
 describe('pool properties', () => {
-  it('never counts a savings pool while the setting is off', () => {
-    fc.assert(
+  it('never counts a savings pool while the setting is off', async () => {
+    await fc.assert(
       fc.property(
         fc.array(moveArb, { maxLength: 12 }),
         dateArb,
@@ -90,8 +90,8 @@ describe('pool properties', () => {
     );
   });
 
-  it('puts every user account in exactly one pool on every day', () => {
-    fc.assert(
+  it('puts every user account in exactly one pool on every day', async () => {
+    await fc.assert(
       fc.property(
         fc.array(moveArb, { maxLength: 12 }),
         dateArb,
@@ -105,8 +105,8 @@ describe('pool properties', () => {
     );
   });
 
-  it('does not depend on the order moves arrive in', () => {
-    fc.assert(
+  it('does not depend on the order moves arrive in', async () => {
+    await fc.assert(
       fc.property(
         fc.array(moveArb, { maxLength: 12 }),
         fc.boolean(),
@@ -131,8 +131,8 @@ describe('pool properties', () => {
     );
   });
 
-  it('matches the budget switches when no pool moves exist', () => {
-    fc.assert(
+  it('matches the budget switches when no pool moves exist', async () => {
+    await fc.assert(
       fc.property(dateArb, (date) => {
         const v = view([]);
         expect(groupsOn(v, date)).toEqual(budgetGroupsOn(chart, [], date));

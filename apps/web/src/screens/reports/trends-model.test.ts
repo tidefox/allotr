@@ -1,5 +1,5 @@
 import { money as sharedMoney } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { CategorySeriesView, CategoryView, Money } from '@allotr/shared';
 import {
@@ -193,8 +193,8 @@ describe('helpers', () => {
     expect(periodLabels(series, 'en')).toEqual(['aug 01', 'sep 01', 'oct 01']);
   });
 
-  it('keeps first and last ticks and never exceeds the maximum', () => {
-    fc.assert(
+  it('keeps first and last ticks and never exceeds the maximum', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 60 }),
         fc.integer({ min: 2, max: 10 }),

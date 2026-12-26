@@ -1,5 +1,5 @@
 import { monthsBetween, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { goalMonthlyNeeded, goalProgressBp } from './goals.ts';
 import { day } from './testing.ts';
@@ -67,8 +67,8 @@ describe('goalMonthlyNeeded', () => {
     ).toBeNull();
   });
 
-  it('never asks for less than what is missing over the months (property)', () => {
-    fc.assert(
+  it('never asks for less than what is missing over the months (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1_000_000_000 }),
         fc.integer({ min: 0, max: 3_000 }),
@@ -117,8 +117,8 @@ describe('goalProgressBp', () => {
     expect(goalProgressBp(money(250, 'USD'), money(100, 'USD'))).toBe(10_000);
   });
 
-  it('stays within 0..10 000, rises with savings and is exact at the ends (property)', () => {
-    fc.assert(
+  it('stays within 0..10 000, rises with savings and is exact at the ends (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: 4_000_000_000 }),
         fc.integer({ min: 1, max: 2_000_000_000 }),

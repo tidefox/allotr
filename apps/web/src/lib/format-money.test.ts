@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatMoney, formatMoneyShort, formatSigned } from './format-money.ts';
 
@@ -64,8 +64,8 @@ describe('formatMoneyShort', () => {
 describe('digits', () => {
   const digitsFor = { USD: 2, EUR: 2, JPY: 0, KWD: 3 } as const;
 
-  it('carry the minor amount for any currency, with every display mode', () => {
-    fc.assert(
+  it('carry the minor amount for any currency, with every display mode', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({
           min: -Number.MAX_SAFE_INTEGER,

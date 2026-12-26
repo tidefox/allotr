@@ -1,5 +1,5 @@
 import { addDays, currencyCode, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { food } from '../ledger/testing.ts';
 import { categoryId } from '../ledger/types.ts';
@@ -102,13 +102,13 @@ describe('categorySeries', () => {
     expect(series.totalAverage).toEqual(usd(4500));
   });
 
-  it('property: points match the single-period summary and add up', () => {
+  it('property: points match the single-period summary and add up', async () => {
     const entry = fc.record({
       offset: fc.integer({ min: 0, max: 120 }),
       amount: fc.integer({ min: 1, max: 100_000 }),
       category: fc.constantFrom(food, fun, groceries),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(entry, { maxLength: 30 }), (entries) => {
         const start = day('2026-02-18');
         const ledger = [
@@ -185,8 +185,8 @@ describe('averageOf', () => {
     );
   });
 
-  it('property: stays between the smallest and largest point, and rounds down', () => {
-    fc.assert(
+  it('property: stays between the smallest and largest point, and rounds down', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -1_000_000, max: 1_000_000 }), {
           minLength: 1,
@@ -223,8 +223,8 @@ describe('changeBp', () => {
     expect(changeBp(usd(10), usd(-5))).toBeNull();
   });
 
-  it('property: its sign follows the comparison with the average', () => {
-    fc.assert(
+  it('property: its sign follows the comparison with the average', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: 1_000_000 }),
         fc.integer({ min: 1, max: 1_000_000 }),

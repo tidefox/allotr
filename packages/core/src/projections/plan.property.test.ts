@@ -1,5 +1,5 @@
 import { addDays, localDate, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense } from '../ledger/build.ts';
 import { food } from '../ledger/testing.ts';
@@ -60,8 +60,8 @@ function ledgerOf(
 const todayArb = fc.nat(110).map((n) => addDays(start, n));
 
 describe('plan properties', () => {
-  it('never sets aside more than the paycheck, or less than nothing', () => {
-    fc.assert(
+  it('never sets aside more than the paycheck, or less than nothing', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 5_000_000 }),
         fc.integer({ min: 0, max: 5_000_000 }),
@@ -79,8 +79,8 @@ describe('plan properties', () => {
     );
   });
 
-  it('keeps net worth at the sum of the accounts on every day', () => {
-    fc.assert(
+  it('keeps net worth at the sum of the accounts on every day', async () => {
+    await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
         todayArb,
@@ -99,8 +99,8 @@ describe('plan properties', () => {
     );
   });
 
-  it('splits the paycheck into savings and what is left to plan', () => {
-    fc.assert(
+  it('splits the paycheck into savings and what is left to plan', async () => {
+    await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
         todayArb,
@@ -122,8 +122,8 @@ describe('plan properties', () => {
     );
   });
 
-  it('keeps emergency progress within 100% and the target at months of expenses', () => {
-    fc.assert(
+  it('keeps emergency progress within 100% and the target at months of expenses', async () => {
+    await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
         todayArb,
@@ -143,8 +143,8 @@ describe('plan properties', () => {
     );
   });
 
-  it('reaches the target in whole cycles at the rate of this cycle, or says nothing', () => {
-    fc.assert(
+  it('reaches the target in whole cycles at the rate of this cycle, or says nothing', async () => {
+    await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
         todayArb,
@@ -171,8 +171,8 @@ describe('plan properties', () => {
     );
   });
 
-  it('measures net worth change as today less the day before the window', () => {
-    fc.assert(
+  it('measures net worth change as today less the day before the window', async () => {
+    await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
         todayArb,
@@ -189,8 +189,8 @@ describe('plan properties', () => {
     );
   });
 
-  it('is the same whatever order the ledger arrives in', () => {
-    fc.assert(
+  it('is the same whatever order the ledger arrives in', async () => {
+    await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
         todayArb,

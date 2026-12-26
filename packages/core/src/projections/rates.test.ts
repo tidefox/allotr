@@ -1,5 +1,5 @@
 import { currencyCode, money, parseRate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { convertOn, totalOn } from './rates.ts';
 import { day, usd } from './testing.ts';
@@ -118,14 +118,14 @@ describe('totalOn', () => {
     });
   });
 
-  it('does not depend on the order of the amounts', () => {
+  it('does not depend on the order of the amounts', async () => {
     const amountArb = fc
       .tuple(
         fc.integer({ min: -1e9, max: 1e9 }),
         fc.constantFrom('USD', 'EUR', 'JPY', 'GBP'),
       )
       .map(([minor, currency]) => money(minor, currency));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(amountArb, { maxLength: 20 }), (amounts) => {
         const reversed = [...amounts].reverse();
         expect(totalOn(rates, reversed, usd, on)).toEqual(

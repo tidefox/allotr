@@ -1,12 +1,12 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { basisPointShares } from './shares.ts';
 
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
 describe('basisPointShares', () => {
-  it('adds up to the whole when every part is non-negative', () => {
-    fc.assert(
+  it('adds up to the whole when every part is non-negative', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: 0, max: 1e12 }), {
           minLength: 1,
@@ -28,8 +28,8 @@ describe('basisPointShares', () => {
     );
   });
 
-  it('keeps larger parts at least as large and every share within 0..10000', () => {
-    fc.assert(
+  it('keeps larger parts at least as large and every share within 0..10000', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -1e9, max: 1e9 }), {
           minLength: 1,
@@ -48,8 +48,8 @@ describe('basisPointShares', () => {
     );
   });
 
-  it('splits a share among parts that add up to it', () => {
-    fc.assert(
+  it('splits a share among parts that add up to it', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: 1, max: 1e9 }), {
           minLength: 1,

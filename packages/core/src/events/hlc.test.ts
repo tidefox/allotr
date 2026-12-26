@@ -1,5 +1,5 @@
 import { eventEnvelopeSchema, uuidv5 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   compareEvents,
@@ -35,19 +35,19 @@ const hlcArb = fc.record({
 const before = (a: string, b: string) => a < b;
 
 describe('encoding', () => {
-  it('is fixed-width and round-trips', () => {
+  it('is fixed-width and round-trips', async () => {
     expect(formatHlc({ ms: 1_000_000, counter: 2, node: 'a' })).toBe(
       '0000000f4240-0002-a',
     );
-    fc.assert(
+    await fc.assert(
       fc.property(hlcArb, (hlc) => {
         expect(parseHlc(formatHlc(hlc))).toEqual(hlc);
       }),
     );
   });
 
-  it('sorts with < in clock order', () => {
-    fc.assert(
+  it('sorts with < in clock order', async () => {
+    await fc.assert(
       fc.property(hlcArb, hlcArb, (a, b) => {
         const byFields =
           a.ms - b.ms ||
@@ -139,8 +139,8 @@ describe('tick and receive', () => {
     expect(tick(full, 6).counter).toBe(0);
   });
 
-  it('refuses a remote too far ahead of now, and only then', () => {
-    fc.assert(
+  it('refuses a remote too far ahead of now, and only then', async () => {
+    await fc.assert(
       fc.property(
         hlcArb,
         hlcArb,
@@ -196,8 +196,8 @@ describe('tick and receive', () => {
       }),
     );
 
-  it('is monotonic under any interleaving, with clocks going backwards', () => {
-    fc.assert(
+  it('is monotonic under any interleaving, with clocks going backwards', async () => {
+    await fc.assert(
       fc.property(fc.array(stepArb(4), { maxLength: 200 }), (steps) => {
         const clocks = [0, 1, 2, 3].map((n) => hlcStart(`n${String(n)}`, 1000));
         const sent: string[][] = [[], [], [], []];
@@ -253,8 +253,8 @@ describe('compareEvents', () => {
     ).toBe(0);
   });
 
-  it('is a total order', () => {
-    fc.assert(
+  it('is a total order', async () => {
+    await fc.assert(
       fc.property(eventArb, eventArb, eventArb, (a, b, c) => {
         expect(compareEvents(a, a)).toBe(0);
         expect(compareEvents(a, b)).toBe(-compareEvents(b, a) || 0);

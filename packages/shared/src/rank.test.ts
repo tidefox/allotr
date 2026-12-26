@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isRank, RankError, rankBetween, rankSequence } from './rank.ts';
 
@@ -29,8 +29,8 @@ describe('rankBetween', () => {
     expect(() => rankBetween('', null)).toThrow(RankError);
   });
 
-  it('always sorts strictly between its neighbours', () => {
-    fc.assert(
+  it('always sorts strictly between its neighbours', async () => {
+    await fc.assert(
       fc.property(
         fc.option(rankArb, { nil: null }),
         fc.option(rankArb, { nil: null }),
@@ -46,8 +46,8 @@ describe('rankBetween', () => {
     );
   });
 
-  it('keeps finding room after repeated inserts at one spot', () => {
-    fc.assert(
+  it('keeps finding room after repeated inserts at one spot', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.boolean(), { maxLength: 200 }), (sides) => {
         let low: string | null = null;
         let high: string | null = null;
@@ -63,8 +63,8 @@ describe('rankBetween', () => {
 });
 
 describe('rankSequence', () => {
-  it('returns ascending valid keys', () => {
-    fc.assert(
+  it('returns ascending valid keys', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.integer({ min: 0, max: 200 }),

@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { categoryId } from '../ledger/types.ts';
 import { rankTotals } from './ranked.ts';
@@ -36,8 +36,8 @@ describe('rankTotals', () => {
     expect(rankTotals([], 6)).toEqual({ top: [], other: null });
   });
 
-  it('never loses or makes money', () => {
-    fc.assert(
+  it('never loses or makes money', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -1_000_000, max: 1_000_000 }), {
           maxLength: 30,

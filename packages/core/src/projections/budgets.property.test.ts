@@ -1,5 +1,5 @@
 import { addDays, localDate, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense } from '../ledger/build.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -186,8 +186,8 @@ function make(
 const spendsArb = fc.array(spendArb, { maxLength: 14 });
 
 describe('budget properties', () => {
-  it('counts each expense line toward at most one budget, and all of it somewhere', () => {
-    fc.assert(
+  it('counts each expense line toward at most one budget, and all of it somewhere', async () => {
+    await fc.assert(
       fc.property(spendsArb, budgetsArb, todayArb, (spends, specs, today) => {
         const v = make(spends, budgetsOf(specs));
         const fold = budgetFold(v, today);
@@ -211,8 +211,8 @@ describe('budget properties', () => {
     );
   });
 
-  it('keeps free money equal to available less the holds', () => {
-    fc.assert(
+  it('keeps free money equal to available less the holds', async () => {
+    await fc.assert(
       fc.property(spendsArb, budgetsArb, todayArb, (spends, specs, today) => {
         const v = make(spends, [...budgetsOf(specs), buffer]);
         const status = budgetStatus(v, today);
@@ -234,8 +234,8 @@ describe('budget properties', () => {
     );
   });
 
-  it('leaves the daily number as it was when there are no budgets', () => {
-    fc.assert(
+  it('leaves the daily number as it was when there are no budgets', async () => {
+    await fc.assert(
       fc.property(spendsArb, todayArb, (spends, today) => {
         const plain = make(spends, []);
         const withoutBudgets: LedgerView = {
@@ -256,8 +256,8 @@ describe('budget properties', () => {
     );
   });
 
-  it('does not depend on the order the ledger arrives in', () => {
-    fc.assert(
+  it('does not depend on the order the ledger arrives in', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -277,8 +277,8 @@ describe('budget properties', () => {
     );
   });
 
-  it('keeps daily budgets out of the free-money daily number', () => {
-    fc.assert(
+  it('keeps daily budgets out of the free-money daily number', async () => {
+    await fc.assert(
       fc.property(spendsArb, budgetsArb, todayArb, (spends, specs, today) => {
         const daily = budgetsOf(specs).map((b): Budget => ({
           ...b,
@@ -293,8 +293,8 @@ describe('budget properties', () => {
     );
   });
 
-  it('lets spending inside a set-aside hold leave the daily number alone', () => {
-    fc.assert(
+  it('lets spending inside a set-aside hold leave the daily number alone', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         fc.integer({ min: 1, max: 50_000 }),
@@ -329,8 +329,8 @@ describe('budget properties', () => {
     );
   });
 
-  it('has no effect on spending outside the counted accounts', () => {
-    fc.assert(
+  it('has no effect on spending outside the counted accounts', async () => {
+    await fc.assert(
       fc.property(spendsArb, todayArb, (spends, today) => {
         const onlySavings = spends.map((s) => ({ ...s, account: savings }));
         const v = make(onlySavings, [
