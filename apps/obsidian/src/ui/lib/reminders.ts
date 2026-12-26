@@ -16,4 +16,3 @@ export function markRead(ids?: readonly string[]) {
     body: ids === undefined ? {} : { ids: [...ids] },
   });
 }
-

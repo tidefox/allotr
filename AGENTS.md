@@ -5,13 +5,14 @@ read [CONTRIBUTING.md](CONTRIBUTING.md); the rules here are consistent with it.
 
 ## Project
 
-Allotr is a self-hosted personal finance ledger with natural-language input.
+Allotr is a personal finance ledger that runs as an Obsidian plugin.
 Its core promise: **daily usable money comes only from on-budget accounts
 minus reserved bills; savings are never included.** It is a **public
 MIT-licensed repository**.
 
-Status: design complete, implementation starting at milestone M0. Accepted
-decisions are in `docs/adr/`; do not assume anything they do not cover.
+The plugin is the only product: there is no server, web app, chat gateway or
+container. Accepted decisions are in `docs/adr/`; do not assume anything they do
+not cover.
 
 ## Read first
 
@@ -21,16 +22,16 @@ decisions are in `docs/adr/`; do not assume anything they do not cover.
 | [docs/architecture.md](docs/architecture.md) | You add or change a component, flow, API or config |
 | [docs/domain.md](docs/domain.md) | You touch money, accounts, cycles, policies or `packages/core` |
 | [docs/grammar.md](docs/grammar.md) | You touch the parser or chat commands |
-| [docs/ui.md](docs/ui.md) | You touch `apps/web`: design system, components, patterns, screens |
+| [docs/ui.md](docs/ui.md) | You touch `apps/obsidian/src/ui`: design system, components, patterns, screens |
 | [docs/adr/](docs/adr/) | Before any hard-to-reverse choice |
 
 ## Stack
 
-TypeScript on Node.js 24 LTS · pnpm workspaces + Turborepo · SQLite via
-Kysely with forward-only SQL migrations · Hono + Zod (OpenAPI generated) ·
-Better Auth · React + Vite PWA · Vercel AI SDK + MCP SDK · discord.js, grammY
-· Vitest, fast-check, Playwright · ESLint strict-type-checked + Prettier ·
-one Docker image with s6-overlay.
+TypeScript · pnpm workspaces + Turborepo · sql.js behind Kysely with
+forward-only SQL migrations · Hono + Zod, called in-process (OpenAPI generated)
+· React, built with esbuild (Vite for the CSS) · Vitest, fast-check, a
+Playwright harness with a fake Obsidian · ESLint strict-type-checked +
+Prettier. Node.js 24 LTS builds and tests it.
 
 ## Hard rules
 
@@ -67,56 +68,40 @@ These always apply. Details are in `.agent/rules/`.
 
 ## Layout
 
-Current:
-
 ```
-AGENTS.md            this file — entry point for agents
-.agent/rules/        detailed rules, one topic per file
-docs/                PRD, architecture, domain, grammar
-docs/adr/            accepted Architecture Decision Records (public)
-docs/drafts/         proposals, specs, plans, scratch (git-ignored)
-packages/, apps/     workspace stubs (see target below)
-apps/obsidian/       Obsidian plugin: the API and web UI in one process (ADR 0037)
-scripts/             repository tooling, e.g. the dependency-direction check
-.github/             issue forms, PR template, workflows, CODEOWNERS, dependabot
-.gitmessage          commit message template
-```
-
-Target (created during M0), see [architecture.md §10](docs/architecture.md#10-repository-layout-target):
-
-```
-packages/core        domain, policies, invariants — pure, no I/O
-packages/parser      grammar, aliases, LLM schema
-packages/shared      Zod schemas, money and currency utilities
-packages/store       ledger persistence: Kysely queries, imports, exports, reports
-apps/server          API, auth, database driver, scheduler, AI module
-apps/web             React PWA
-apps/gateway         chat platform adapters (public API only)
-apps/cli             import/export, backup, admin
-apps/obsidian        Obsidian plugin (runs the API and web UI in-process)
-migrations/          forward-only SQL
-testdata/            golden/, eval/, synthetic/ (private/ is git-ignored)
+AGENTS.md              this file — entry point for agents
+.agent/rules/          detailed rules, one topic per file
+docs/                  PRD, architecture, domain, grammar
+docs/adr/              accepted Architecture Decision Records (public)
+docs/drafts/           proposals, specs, plans, scratch (git-ignored)
+packages/core          domain, policies, invariants — pure, no I/O
+packages/shared        Zod schemas, money and currency utilities
+packages/store         ledger persistence: Kysely queries, imports, exports, reports
+apps/obsidian          the plugin
+  src/plugin           Obsidian integration: views, storage, backups, sync
+  src/api              the in-process API and database setup
+  src/ui               the React UI
+  harness              drives the built plugin in a fake Obsidian
+migrations/            forward-only SQL
+testdata/              golden/, eval/, synthetic/ (private/ is git-ignored)
+scripts/               repository tooling, e.g. the dependency-direction check
+.github/               issue forms, PR template, workflows, CODEOWNERS, dependabot
+.gitmessage            commit message template
 ```
 
-Dependency direction: `apps/* → store | parser → core → shared`. Never import
-from an app, never give `core` I/O, and keep `store` free of Node-only APIs
-(it takes a `Kysely<DB>`; the driver belongs to the app).
-
-One exception: `apps/obsidian` may depend on `apps/server` and `apps/web` and
-compile their sources, because it runs both in one process
-([ADR 0037](docs/adr/0037-in-process-runtime.md)). No other app may, and
-nothing may depend on `apps/obsidian`.
+Dependency direction: `apps/obsidian → store → core → shared`. Never give
+`core` I/O, and keep `store` free of Node-only APIs (it takes a `Kysely<DB>`).
+`src/ui` reaches `src/api` only through HTTP-shaped requests.
 
 ## Commands
 
-Run `corepack enable` once for pnpm. Apps are stubs until the rest of M0 lands.
+Run `corepack enable` once for pnpm.
 
 ```
-make dev      start server, web and gateway in watch mode
 make test     unit, property, golden and integration tests
-make e2e      Playwright smoke tests at phone and desktop sizes
 make lint     ESLint, Prettier check, dependency direction, typecheck
-make build    production build and Docker image
+make build    build the plugin
+make e2e      build and drive it in a fake Obsidian
 ```
 
 ## Before you finish a task

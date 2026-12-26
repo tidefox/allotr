@@ -435,7 +435,7 @@ SOFTWARE.
 ### Remix Icon
 
 - Use: the interface icons, compiled to SVG components at build time by
-  `apps/web/scripts/generate-icons.ts` (pinned to 4.5.0)
+  `apps/obsidian/scripts/generate-icons.ts` (pinned to 4.5.0)
 - Source: <https://github.com/Remix-Design/RemixIcon>
 - Licence: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>
 

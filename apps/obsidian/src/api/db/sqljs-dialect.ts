@@ -1,4 +1,3 @@
-import { SqliteDialect } from 'kysely';
 import type { Database as SqlJsDatabase } from 'sql.js';
 
 // Adapts a sql.js database to the better-sqlite3 subset that Kysely's
@@ -64,8 +63,4 @@ export function sqlJsAdapter(db: SqlJsDatabase): SqliteDatabase {
       };
     },
   };
-}
-
-export function sqlJsDialect(db: SqlJsDatabase): SqliteDialect {
-  return new SqliteDialect({ database: sqlJsAdapter(db) });
 }

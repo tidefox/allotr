@@ -441,8 +441,7 @@ export default class AllotrPlugin extends Plugin {
     this.tickRunning = true;
     try {
       const summary = await runtime.exclusive(
-        () =>
-          runReminders(runtime.db, new Date()),
+        () => runReminders(runtime.db, new Date()),
         (s) => s.created > 0,
       );
       if (summary.created > 0)

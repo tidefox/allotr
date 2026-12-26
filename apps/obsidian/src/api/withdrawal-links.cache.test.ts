@@ -15,7 +15,7 @@ import {
 } from '@allotr/store';
 import { createKysely } from './db/database.ts';
 import { createTestSqlite } from './testing/database.ts';
-import { insertUser, } from './testing/database.ts';
+import { insertUser } from './testing/database.ts';
 
 // A withdrawal link written through the store shows in the cached ledger at
 // once, like any other write (packages/store/src/ledger-cache.ts): create,

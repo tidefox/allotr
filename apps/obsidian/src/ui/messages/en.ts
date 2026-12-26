@@ -621,25 +621,6 @@ export const en = {
         amountPositive: 'Enter an amount greater than zero.',
       },
     },
-    instance: {
-      modes: {
-        invite_only: 'people with an invite link',
-        open: 'anyone',
-        closed: 'nobody',
-      },
-      modeHints: {
-        invite_only: 'Create a link below for each person.',
-        open: 'Anyone who can reach this address can sign up.',
-        closed: 'Invite links stop working too.',
-      },
-      inviteTitle: 'Invite someone',
-      inviteIntro: 'Each link creates one account.',
-      days: { one: '{count} day', other: '{count} days' },
-      inviteLinkHint:
-        'Shown only now. Send it to the person you invite; it works until {when}.',
-      copy: 'Copy link',
-      copied: 'Copied.',
-    },
     appearance: {
       noThemes: 'No custom themes yet.',
       importHint:
@@ -649,22 +630,6 @@ export const en = {
         other: 'Imported {count} themes.',
       },
       importFailed: '“{file}” was not imported:',
-      importUrl: 'Or import from an address',
-      importUrlHint:
-        'This server fetches the file for you. Only public https addresses work.',
-      fetching: 'Fetching…',
-      urlReasons: {
-        not_https: 'Use an https:// address.',
-        credentials: 'Leave the user name and password out of the address.',
-        not_public:
-          'The address points at a private or local network, which the server may not fetch from.',
-        unresolved: 'The address could not be found.',
-        redirect: 'The address redirects elsewhere; give the final address.',
-        status: 'The address did not return a file.',
-        too_large: 'The file is larger than 64 KB.',
-        timeout: 'The address took more than 5 seconds to answer.',
-        network: 'The address could not be reached.',
-      },
       noRoom: {
         one: 'It has {count} theme, but there is room for {room} more.',
         other: 'It has {count} themes, but there is room for {room} more.',
@@ -690,48 +655,6 @@ export const en = {
         label: 'Download Beancount',
         hint: 'Every entry as a double-entry text ledger, undos included.',
       },
-    },
-    deleteAccount: {
-      title: 'delete account',
-      intro: 'Remove your account and all your data from this server for good.',
-      dialogTitle: 'Delete your account?',
-      what: 'This permanently deletes your account, sign-ins and two-factor setup, and every account, entry, bill, rate and setting in your ledger. It cannot be undone.',
-      exportFirst:
-        'Keep a copy first: a backup file can be imported into another Allotr ledger.',
-      codeHint:
-        'The 6-digit code from your authenticator app, or one of your backup codes.',
-      confirm: 'Delete my account and data',
-      deleting: 'Deleting…',
-    },
-    security: {
-      twoFactorOn:
-        'On. Signing in asks for a code from your authenticator app.',
-      twoFactorOff:
-        'Off. Turn it on to ask for a code from an authenticator app when you sign in.',
-      enforced:
-        'This instance requires two-factor authentication, so it cannot be turned off.',
-      password: 'Your password',
-      continue: 'Continue',
-      checking: 'Checking…',
-      turnOffSubmit: 'Turn off',
-      scanTitle: 'Add Allotr to your authenticator app',
-      scanIntro:
-        'Scan the code with your authenticator app, then enter the 6-digit code it shows.',
-      qrAlt: 'QR code for your authenticator app',
-      secretIntro: 'Cannot scan it? Enter this key instead:',
-      backupTitle: 'Backup codes',
-      backupIntro:
-        'Keep these somewhere safe. Each one signs you in once without your phone. They are not shown again.',
-      code: 'Code from the app',
-      codeHint: '6 digits.',
-      turnOnSubmit: 'Verify and turn on',
-      turnedOn: 'Two-factor authentication is on.',
-      turnedOff: 'Two-factor authentication is off.',
-      deviceOn: '{browser} on {system}',
-      unknownDevice: 'Unknown device',
-      thisDevice: 'This device',
-      revoked: '{name} signed out.',
-      revokedOthers: 'Every other device is signed out.',
     },
   },
   quickEntry: {
@@ -968,36 +891,17 @@ export const en = {
       expense_not_on_budget: 'The purchase is not paid from a budget account.',
       amount_not_positive: 'Enter an amount above zero.',
       currency_mismatch: 'The amount must be in the currency of both entries.',
-      theme_url_import_off:
-        'Importing themes from a URL is turned off on this server.',
       theme_unreadable:
         'The address does not hold a theme file, palette file or terminal colour config Allotr can read.',
       unauthenticated: 'You are signed out. Sign in again to continue.',
-      two_factor_enrollment_required:
-        'Set up two-factor authentication before you continue.',
-      onboarding_complete: 'Allotr is already set up. Sign in instead.',
-      registration_closed: 'This instance is not accepting new accounts.',
       cycle_not_found:
         'No cycle started on that day. It may have merged into another one after a paycheck was undone.',
-      wrong_password: 'The password is wrong.',
-      wrong_code: 'The code is wrong or has already been used.',
-      invalid_code: 'The code is wrong or has already been used.',
-      invalid_backup_code: 'The code is wrong or has already been used.',
-      too_many_attempts_request_new_code:
-        'Too many wrong codes. Sign in with your password again.',
-      code_required:
-        'Enter a code from your authenticator app or one of your backup codes.',
-      last_admin:
-        'You are the only administrator and other people use this instance, so your account cannot be deleted.',
-      account_temporarily_locked: 'Too many failed attempts. Try again later.',
       theme_name_taken: 'A theme with this name exists. Choose another name.',
       theme_limit:
         'You have reached the limit of custom themes. Delete one first.',
       theme_not_found: 'That theme no longer exists. Refresh and try again.',
       theme_scheme_mismatch:
         'That theme is for the other scheme. Refresh and try again.',
-      origin_mismatch:
-        'This request came from another site and was refused. Open Allotr from its own address.',
     },
   },
   today: {

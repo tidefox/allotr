@@ -4,8 +4,6 @@
 export const settingsData = {
   title: 'data',
   cancel: 'Cancel',
-  held: 'Turn on two-factor authentication under Account first. Until then, your ledger data cannot be exported or imported.',
-  heldAction: 'go to account',
   export: {
     download: 'download',
     formats: {
@@ -49,9 +47,5 @@ export const settingsData = {
       coverOverrides: 'Cover overrides',
       withdrawalLinks: 'Withdrawal links',
     },
-  },
-  deleteAccount: {
-    action: 'delete account…',
-    exportFirst: 'download JSON backup',
   },
 } as const;

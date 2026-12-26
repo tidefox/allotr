@@ -130,8 +130,7 @@ describe('appearance settings', () => {
   });
 
   it('needs a signed-in user', async () => {
-    const anonymous = await h.app.request('/v1/settings/appearance',
-    );
+    const anonymous = await h.app.request('/v1/settings/appearance');
     expect(anonymous.status).toBe(401);
   });
 });

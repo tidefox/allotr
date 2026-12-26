@@ -11,14 +11,8 @@ import { enableShadowDOM } from 'allotr:shadow-flag';
 import { createRoot } from 'react-dom/client';
 import { appCss } from 'virtual:css';
 import { ThemeProvider } from '../ui/components/theme-provider.tsx';
-import {
-  applyPrefs,
-  readPref,
-} from '../ui/lib/device-prefs.ts';
-import {
-  EmbedContext,
-  type EmbedHost,
-} from '../ui/lib/embed.tsx';
+import { applyPrefs, readPref } from '../ui/lib/device-prefs.ts';
+import { EmbedContext, type EmbedHost } from '../ui/lib/embed.tsx';
 import { createQueryClient } from '../ui/lib/query-client.ts';
 import { createAppRouter } from '../ui/router.tsx';
 import { followWindow } from './follow-window.ts';

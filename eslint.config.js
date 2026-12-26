@@ -18,9 +18,12 @@ export default tseslint.config(
       '**/test-results/',
       '**/playwright-report/',
       'docs/drafts/',
-      // Linted by its own config with the Obsidian plugin rules, through
-      // `pnpm --filter @allotr/obsidian lint`.
-      'apps/obsidian/',
+      // The plugin shell is linted by its own config with the Obsidian
+      // plugin rules, through `pnpm --filter @allotr/obsidian lint`.
+      'apps/obsidian/src/plugin/',
+      'apps/obsidian/harness/',
+      'apps/obsidian/gen/',
+      'apps/obsidian/*.mjs',
     ],
   },
   eslint.configs.recommended,
@@ -34,7 +37,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
+    files: ['apps/obsidian/src/ui/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat['recommended-latest']],
     rules: {
       // The router's documented pattern is `throw redirect(...)`.
@@ -78,7 +81,6 @@ export default tseslint.config(
     files: [
       'apps/**/*.{ts,tsx}',
       'packages/core/**/*.ts',
-      'packages/parser/**/*.ts',
       'packages/store/**/*.ts',
     ],
     rules: {

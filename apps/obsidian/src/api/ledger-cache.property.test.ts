@@ -20,7 +20,7 @@ import {
 } from '@allotr/store';
 import { createKysely } from './db/database.ts';
 import { createTestSqlite } from './testing/database.ts';
-import { insertUser, } from './testing/database.ts';
+import { insertUser } from './testing/database.ts';
 
 // The ledger cache never changes an answer (packages/store/src/ledger-cache.ts).
 // Random sequences of writes through the store's own functions are mixed with

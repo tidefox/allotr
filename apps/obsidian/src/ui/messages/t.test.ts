@@ -24,7 +24,7 @@ describe('t', () => {
 
 describe('errorCodeMessage', () => {
   it('knows catalogued codes and nothing else', () => {
-    expect(errorCodeMessage('registration_closed')).toBeDefined();
+    expect(errorCodeMessage('theme_limit')).toBeDefined();
     expect(errorCodeMessage('no_such_code')).toBeUndefined();
     expect(errorCodeMessage('toString')).toBeUndefined();
   });

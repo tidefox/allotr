@@ -246,11 +246,7 @@ const urls = [
 console.log('require() targets:', requires, 'bad:', badRequires);
 writeFileSync(
   join(here, 'dist/audit.json'),
-  JSON.stringify(
-    { requires, urls },
-    null,
-    2,
-  ),
+  JSON.stringify({ requires, urls }, null, 2),
 );
 if (badRequires.length > 0)
   throw new Error(`unexpected require(): ${badRequires.join(', ')}`);

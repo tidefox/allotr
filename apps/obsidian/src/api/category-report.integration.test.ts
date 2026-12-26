@@ -278,8 +278,7 @@ describe('GET /v1/reports/categories', () => {
       '/v1/reports/categories?period=month&month=2026-03',
     );
     expect((other.body as Summary).spending).toEqual([]);
-    const anonymous = await h.app.request('/v1/reports/categories',
-    );
+    const anonymous = await h.app.request('/v1/reports/categories');
     expect([401, 403]).toContain(anonymous.status);
   });
 });

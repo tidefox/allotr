@@ -1,16 +1,9 @@
-import {
-  markReadBodySchema,
-  reminderListSchema,
-} from '@allotr/shared';
+import { markReadBodySchema, reminderListSchema } from '@allotr/shared';
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
 import { listReminders, markRead } from '../../reminders.ts';
 import type { AppDeps, AppEnv } from '../env.ts';
 import { requireUser } from '../guards.ts';
-import {
-  forbidden,
-  json,
-    unauthenticated,
-} from '../openapi.ts';
+import { forbidden, json, unauthenticated } from '../openapi.ts';
 
 // The in-app reminder feed (ADR 0024).
 

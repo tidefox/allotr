@@ -1,8 +1,7 @@
 import { createContext, use } from 'react';
 
-// SPIKE (Obsidian plugin): seams that let the web app run embedded in
-// another page, inside a Shadow DOM, with the API answered in-process.
-// Everything defaults to the standalone behaviour, so main.tsx is untouched.
+// The seams between the UI and the plugin: it renders inside a Shadow DOM
+// with the API answered in-process.
 
 /** What the theme code writes `data-theme`, role colours and prefs onto. */
 export type ThemeTarget = Readonly<{
@@ -46,8 +45,4 @@ export function apiFetch(
   ...args: Parameters<typeof fetch>
 ): ReturnType<typeof fetch> {
   return (transport ?? fetch)(...args);
-}
-
-export function hasApiTransport(): boolean {
-  return transport !== undefined;
 }

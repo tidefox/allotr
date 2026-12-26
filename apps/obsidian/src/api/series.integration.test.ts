@@ -152,8 +152,7 @@ describe('cycle days', () => {
   });
 
   it('needs a signed-in user', async () => {
-    const response = await h.app.request('/v1/cycles/2026-03-15/days',
-    );
+    const response = await h.app.request('/v1/cycles/2026-03-15/days');
     expect(response.status).toBe(401);
   });
 });

@@ -1,7 +1,11 @@
 // The ledger database: sql.js behind Kysely, with the ledger cache, and the
 // forward-only migration runner.
 import { payeeKey } from '@allotr/core';
-import { withLedgerCache, type DB, type LedgerCacheOptions } from '@allotr/store';
+import {
+  withLedgerCache,
+  type DB,
+  type LedgerCacheOptions,
+} from '@allotr/store';
 import { Kysely, SqliteDialect } from 'kysely';
 import type { Database } from 'sql.js';
 import { sha256Hex } from './sha256.ts';

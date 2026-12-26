@@ -40,10 +40,8 @@ describe('describeProblem', () => {
 
   it('prefers the catalog text for a known code', () => {
     expect(
-      errorMessage(
-        problem(403, { code: 'registration_closed', detail: 'Closed.' }),
-      ),
-    ).toBe('This instance is not accepting new accounts.');
+      errorMessage(problem(409, { code: 'theme_limit', detail: 'Full.' })),
+    ).toBe('You have reached the limit of custom themes. Delete one first.');
   });
 
   it('uses the server detail for an unknown code', () => {

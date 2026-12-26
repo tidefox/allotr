@@ -26,7 +26,9 @@ export interface TestClient {
 }
 
 export function createClient(
-  app: { request(path: string, init?: RequestInit): Response | Promise<Response> },
+  app: {
+    request(path: string, init?: RequestInit): Response | Promise<Response>;
+  },
   userId?: string,
 ): TestClient {
   async function request(
@@ -60,8 +62,7 @@ export function createClient(
   return {
     request,
     get: (path) => request('GET', path),
-    post: (path, body, headers) =>
-      request('POST', path, body ?? {}, headers),
+    post: (path, body, headers) => request('POST', path, body ?? {}, headers),
     patch: (path, body) => request('PATCH', path, body ?? {}),
     put: (path, body) => request('PUT', path, body ?? {}),
     delete: (path) => request('DELETE', path),

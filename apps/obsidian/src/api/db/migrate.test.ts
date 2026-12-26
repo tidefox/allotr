@@ -8,7 +8,9 @@ const second = { name: '0002_second.sql', sql: 'CREATE TABLE b (id INTEGER);' };
 
 const tables = (db: InstanceType<typeof SQL.Database>) =>
   db
-    .exec("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")[0]
+    .exec(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    )[0]
     ?.values.flat();
 
 describe('migrate', () => {

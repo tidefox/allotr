@@ -231,7 +231,10 @@ describe('cached values', () => {
   });
 
   it('are kept for a bounded number of users, least recently used out', async () => {
-    const small = createKysely(createTestSqlite(), { maxUsers: 2, freeze: true });
+    const small = createKysely(createTestSqlite(), {
+      maxUsers: 2,
+      freeze: true,
+    });
     let loads = 0;
     const load = (user: string) =>
       cachedLoad(small, user, 'chart', null, () => {

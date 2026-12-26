@@ -6,7 +6,11 @@ import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 import sqlJsFactory from 'sql.js/dist/sql-wasm-browser.js';
 import wasmBase64 from 'virtual:wasm';
 import { migrations } from 'virtual:migrations';
-import { createKysely, migrate, prepareConnection } from '../api/db/database.ts';
+import {
+  createKysely,
+  migrate,
+  prepareConnection,
+} from '../api/db/database.ts';
 import { sha256Hex } from '../api/db/sha256.ts';
 import { createApp } from '../api/http/app.ts';
 import type { BlobStore } from './blob-store.ts';

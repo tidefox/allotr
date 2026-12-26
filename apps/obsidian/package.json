@@ -27,7 +27,6 @@
     "@hono/zod-openapi": "1.7.0",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
-    "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "hono": "5.0.5",
     "kysely": "catalog:",
@@ -35,7 +34,6 @@
     "react-aria": "3.54.0",
     "react-aria-components": "1.23.0",
     "react-dom": "catalog:",
-    "react-is": "19.3.1",
     "sql.js": "1.17.0",
     "tailwind-merge": "3.7.3",
     "zod": "catalog:"

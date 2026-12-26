@@ -5,7 +5,7 @@ Made-up ledgers with hand-worked expected figures. Each directory holds:
 - `bundle.json` — an import bundle (docs/architecture.md §5.1); `allotr
   import bundle.json --server <url>` accepts it as is.
 - `replay.json` — what happens after the import and what the figures must
-  be, replayed by `apps/server/src/replay.integration.test.ts`.
+  be, replayed by `apps/obsidian/src/api/replay.integration.test.ts`.
 
 ## replay.json
 
@@ -22,8 +22,6 @@ Made-up ledgers with hand-worked expected figures. Each directory holds:
     and `payday` only.
   - `cycles`: every cycle of `GET /v1/cycles`, newest first. Each needs
     `openedOn`; any other listed field is compared.
-    The web E2E test (`apps/web/e2e/cycles.spec.ts`) checks the
-    single-currency-month March cycle against it too.
 
 Steps run before a checkpoint at the same instant. Figures round down to
 the minor unit. Keep notes unique per day for entries a step targets.
