@@ -48,14 +48,23 @@ export function featureChecks(): Record<string, string> {
     'crypto.randomUUID': yes(typeof crypto?.randomUUID === 'function'),
     'crypto.subtle': yes(typeof crypto?.subtle === 'object'),
     IndexedDB: yes(typeof indexedDB === 'object'),
-    'View Transitions': yes(typeof (window.document as { startViewTransition?: unknown }).startViewTransition === 'function'),
+    'View Transitions': yes(
+      typeof (window.document as { startViewTransition?: unknown })
+        .startViewTransition === 'function',
+    ),
     ResizeObserver: yes(typeof ResizeObserver === 'function'),
     structuredClone: yes(typeof structuredClone === 'function'),
     'Shadow DOM': yes(typeof Element.prototype.attachShadow === 'function'),
-    'CSS container queries': yes(typeof CSS !== 'undefined' && CSS.supports('container-type: inline-size')),
-    'CSS @property': yes(typeof CSS !== 'undefined' && 'registerProperty' in CSS),
-    'isSecureContext': yes(window.isSecureContext),
-    'navigator.storage.persist': yes(typeof navigator.storage?.persist === 'function'),
+    'CSS container queries': yes(
+      typeof CSS !== 'undefined' && CSS.supports('container-type: inline-size'),
+    ),
+    'CSS @property': yes(
+      typeof CSS !== 'undefined' && 'registerProperty' in CSS,
+    ),
+    isSecureContext: yes(window.isSecureContext),
+    'navigator.storage.persist': yes(
+      typeof navigator.storage?.persist === 'function',
+    ),
   };
 }
 
@@ -87,7 +96,8 @@ export function environment(app: App, vaultKey: string): Env {
     `isPhone=${Platform.isPhone}`,
     `isTablet=${Platform.isTablet}`,
   ].join(', ');
-  const version = (obsidian as unknown as { apiVersion?: string }).apiVersion ?? 'unknown';
+  const version =
+    (obsidian as unknown as { apiVersion?: string }).apiVersion ?? 'unknown';
   return {
     platform,
     obsidianVersion: version,
@@ -99,7 +109,8 @@ export function environment(app: App, vaultKey: string): Env {
   void app;
 }
 
-const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] as number;
+const median = (xs: number[]) =>
+  [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] as number;
 
 /** Seeds a throwaway database and times the figures on it. */
 export async function seedBenchmark(
@@ -126,7 +137,9 @@ export async function seedBenchmark(
   try {
     onProgress(`building ${rows} rows...`);
     first = await Runtime.openThrowaway();
-    const seeded = await seedSynthetic(first.db, rows, (done) => onProgress(`seeding ${done}/${rows}`));
+    const seeded = await seedSynthetic(first.db, rows, (done) =>
+      onProgress(`seeding ${done}/${rows}`),
+    );
     result.seedMs = seeded.ms;
     onProgress('exporting...');
     const e0 = performance.now();
@@ -136,7 +149,10 @@ export async function seedBenchmark(
     first.discard();
     first = undefined;
     // Reopen from the blob like a real start, then time the figures.
-    const store: BlobStore = { ...noBlobStore, load: () => Promise.resolve(blob) };
+    const store: BlobStore = {
+      ...noBlobStore,
+      load: () => Promise.resolve(blob),
+    };
     onProgress('reopening from blob...');
     second = await Runtime.open({ store });
     result.openFromBlobMs = second.timings.openFromBlobMs ?? 0;
@@ -144,9 +160,14 @@ export async function seedBenchmark(
     const cold = await second.get('/v1/today');
     result.coldTodayMs = cold.ms;
     result.todayStatus = cold.status;
-    for (let i = 0; i < 3; i++) result.warmTodayMs.push((await second.get('/v1/today')).ms);
-    result.coldReportMs = (await second.get('/v1/reports/categories?period=month')).ms;
-    result.warmReportMs = (await second.get('/v1/reports/categories?period=month')).ms;
+    for (let i = 0; i < 3; i++)
+      result.warmTodayMs.push((await second.get('/v1/today')).ms);
+    result.coldReportMs = (
+      await second.get('/v1/reports/categories?period=month')
+    ).ms;
+    result.warmReportMs = (
+      await second.get('/v1/reports/categories?period=month')
+    ).ms;
   } catch (error) {
     result.error = String(error);
   } finally {
@@ -180,32 +201,45 @@ export async function buildReport(options: {
   const lines: string[] = [];
   lines.push(`# Allotr spike S1 report`);
   lines.push('');
-  lines.push(`Plugin ${options.pluginVersion} (${options.bundleNote}), ${new Date().toISOString()}`);
+  lines.push(
+    `Plugin ${options.pluginVersion} (${options.bundleNote}), ${new Date().toISOString()}`,
+  );
   lines.push('');
   lines.push('## Platform');
   lines.push(`- ${env.platform}`);
   lines.push(`- Obsidian API version: ${env.obsidianVersion}`);
-  lines.push(`- Language ${env.language}, DPR ${env.dpr}, viewport ${env.viewport}`);
+  lines.push(
+    `- Language ${env.language}, DPR ${env.dpr}, viewport ${env.viewport}`,
+  );
   lines.push(`- Vault key: ${env.vault}`);
   lines.push('');
   lines.push(...formatLayout(options.layouts ?? []));
   lines.push('## Features');
-  for (const [name, value] of Object.entries(featureChecks())) lines.push(`- ${name}: ${value}`);
+  for (const [name, value] of Object.entries(featureChecks()))
+    lines.push(`- ${name}: ${value}`);
   lines.push(`- Storage: ${await storageEstimate()}`);
   lines.push('');
   lines.push('## Timings (this vault)');
-  if (runtime === null) lines.push('- runtime not started (open the Allotr view first)');
+  if (runtime === null)
+    lines.push('- runtime not started (open the Allotr view first)');
   else {
     const t: Timings = runtime.timings;
     lines.push(`- wasm load: ${fmt(t.wasmMs)}`);
     lines.push(`- IndexedDB read of blob: ${fmt(t.blobReadMs)}`);
     lines.push(`- DB open from blob: ${fmt(t.openFromBlobMs)}`);
-    lines.push(`- migrations: ${fmt(t.migrationsMs)} (${t.migrationsApplied ?? 0} applied)`);
+    lines.push(
+      `- migrations: ${fmt(t.migrationsMs)} (${t.migrationsApplied ?? 0} applied)`,
+    );
     lines.push(`- build app + local user: ${fmt(t.buildAppMs)}`);
-    lines.push(`- /v1/today first: ${fmt(t.firstTodayMs)}, warm: ${fmt(t.warmTodayMs)}`);
-    lines.push(`- last save: export ${fmt(t.lastExportMs)}, total ${fmt(t.lastSaveMs)}, ${mb(t.lastSaveBytes ?? 0)} MB`);
+    lines.push(
+      `- /v1/today first: ${fmt(t.firstTodayMs)}, warm: ${fmt(t.warmTodayMs)}`,
+    );
+    lines.push(
+      `- last save: export ${fmt(t.lastExportMs)}, total ${fmt(t.lastSaveMs)}, ${mb(t.lastSaveBytes ?? 0)} MB`,
+    );
     lines.push(`- DB size (last saved/loaded): ${mb(runtime.dbBytes)} MB`);
-    if (runtime.lastError !== null) lines.push(`- last error: ${runtime.lastError}`);
+    if (runtime.lastError !== null)
+      lines.push(`- last error: ${runtime.lastError}`);
   }
   const memory = memorySnapshot();
   lines.push(

@@ -4,6 +4,8 @@ import { basename } from 'node:path';
 
 const limit = Number(process.env.HARNESS_TIMEOUT_MS ?? 900_000);
 setTimeout(() => {
-  console.log(`FAIL ${basename(process.argv[1] ?? 'harness')}: timed out after ${limit} ms`);
+  console.log(
+    `FAIL ${basename(process.argv[1] ?? 'harness')}: timed out after ${limit} ms`,
+  );
   process.exit(1);
 }, limit).unref();

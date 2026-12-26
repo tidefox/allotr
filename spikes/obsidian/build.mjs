@@ -5,7 +5,13 @@ import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import {
-  cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
@@ -20,9 +26,20 @@ mkdirSync(gen, { recursive: true });
 
 // 1. The web app's CSS, built by its own Vite + Tailwind pipeline.
 if (!process.argv.includes('--skip-web')) {
-  execFileSync('npx', ['vite', 'build', '--outDir', '../../spikes/obsidian/gen/webdist', '--emptyOutDir'], {
-    cwd: join(root, 'apps/web'), stdio: 'inherit',
-  });
+  execFileSync(
+    'npx',
+    [
+      'vite',
+      'build',
+      '--outDir',
+      '../../spikes/obsidian/gen/webdist',
+      '--emptyOutDir',
+    ],
+    {
+      cwd: join(root, 'apps/web'),
+      stdio: 'inherit',
+    },
+  );
 }
 const assets = join(webDist, 'assets');
 const cssFile = readdirSync(assets).find((f) => f.endsWith('.css'));
@@ -45,10 +62,14 @@ const fontCss = fontFaces
   .join('\n')
   .replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable')
   .replaceAll('Geist Variable', 'Allotr Geist Variable');
-css = css.replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable').replaceAll('Geist Variable', 'Allotr Geist Variable');
+css = css
+  .replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable')
+  .replaceAll('Geist Variable', 'Allotr Geist Variable');
 
 // 3. @property rules are ignored in shadow roots: hoist them to document.head.
-const properties = [...css.matchAll(/@property\s+--[a-z0-9-]+\{[^}]*\}/g)].map((m) => m[0]);
+const properties = [...css.matchAll(/@property\s+--[a-z0-9-]+\{[^}]*\}/g)].map(
+  (m) => m[0],
+);
 css = css.replace(/@property\s+--[a-z0-9-]+\{[^}]*\}/g, '');
 
 // 4. Selectors: there is no <html>/<body>/:root inside a shadow root. The
@@ -60,7 +81,8 @@ const before = css.length;
 // and every element without its own text size would grow. The root size is
 // what `:host{all:initial}` already gives; drop it.
 const rootSize = /(^|[},])(html\{[^}]*?)font-size:100%;?/;
-if (!rootSize.test(css)) throw new Error('html{font-size:100%} not found; check the .ar font size');
+if (!rootSize.test(css))
+  throw new Error('html{font-size:100%} not found; check the .ar font size');
 css = css.replace(rootSize, '$1$2');
 css = css
   .replaceAll('html,:host{', ':host,.ar{')
@@ -71,48 +93,89 @@ css = css
   .replace(/:root\b/g, '.ar')
   .replace(/(\d+(?:\.\d+)?)dvh/g, '$1%');
 const leftovers = css.match(/(?:^|[},\s])(?:html|body)(?=[\s,{:\[])|:root/g);
-if (leftovers) throw new Error(`unrewritten selectors: ${[...new Set(leftovers)].join(' | ')}`);
+if (leftovers)
+  throw new Error(
+    `unrewritten selectors: ${[...new Set(leftovers)].join(' | ')}`,
+  );
 writeFileSync(
   join(gen, 'css.json'),
   JSON.stringify({ appCss: css, fontCss, propertyCss: properties.join('\n') }),
 );
-console.log(`css: ${before} -> ${css.length} bytes, fonts ${fontCss.length}, @property rules ${properties.length}`);
+console.log(
+  `css: ${before} -> ${css.length} bytes, fonts ${fontCss.length}, @property rules ${properties.length}`,
+);
 
 // 5. Migrations, unchanged, as strings.
-const migrationFiles = readdirSync(join(root, 'migrations')).filter((f) => f.endsWith('.sql')).sort();
-const migrationData = migrationFiles.map((name) => ({ name, sql: readFileSync(join(root, 'migrations', name), 'utf8') }));
+const migrationFiles = readdirSync(join(root, 'migrations'))
+  .filter((f) => f.endsWith('.sql'))
+  .sort();
+const migrationData = migrationFiles.map((name) => ({
+  name,
+  sql: readFileSync(join(root, 'migrations', name), 'utf8'),
+}));
 
 const require = createRequire(import.meta.url);
-const racDir = dirname(require.resolve('react-aria-components/package.json', { paths: [join(root, 'apps/web')] }));
+const racDir = dirname(
+  require.resolve('react-aria-components/package.json', {
+    paths: [join(root, 'apps/web')],
+  }),
+);
 
 // Files read from inside packages, past their public exports: a dependency
 // bump can move them, so fail here and say which one.
 function internalFile(dir, file) {
   const path = join(dir, file);
   if (!existsSync(path)) {
-    const { name, version } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-    throw new Error(`${name}@${version} no longer has ${file}; update its path in spikes/obsidian/build.mjs`);
+    const { name, version } = JSON.parse(
+      readFileSync(join(dir, 'package.json'), 'utf8'),
+    );
+    throw new Error(
+      `${name}@${version} no longer has ${file}; update its path in spikes/obsidian/build.mjs`,
+    );
   }
   return path;
 }
-const packageDir = (pkg) => dirname(require.resolve(`${pkg}/package.json`, { paths: [racDir] }));
+const packageDir = (pkg) =>
+  dirname(require.resolve(`${pkg}/package.json`, { paths: [racDir] }));
 
 // react-aria's umbrella entry is huge; PortalProvider has its own ESM file, and
 // it is the same module instance react-aria-components' overlays read.
-const reactAria = internalFile(packageDir('react-aria'), 'dist/exports/PortalProvider.mjs');
+const reactAria = internalFile(
+  packageDir('react-aria'),
+  'dist/exports/PortalProvider.mjs',
+);
 // sql.js does not export its package.json.
-const wasmFile = internalFile(join(here, 'node_modules/sql.js'), 'dist/sql-wasm-browser.wasm');
+const wasmFile = internalFile(
+  join(here, 'node_modules/sql.js'),
+  'dist/sql-wasm-browser.wasm',
+);
 const wasmBase64 = readFileSync(wasmFile).toString('base64');
 
 // react-aria has opt-in shadow DOM support (ariaHideOutside, FocusScope, ...):
 // without it a modal popover marks the whole <body> inert, which locks focus
 // out of the popover (and would lock Obsidian's own UI).
-const shadowFlag = internalFile(packageDir('react-stately'), 'dist/private/flags/flags.mjs');
+const shadowFlag = internalFile(
+  packageDir('react-stately'),
+  'dist/private/flags/flags.mjs',
+);
 
 // 6. Node built-ins that survive in the server's import graph are replaced
 // by stubs that throw when used; the build lists them so they can be audited.
 const nodeUsers = new Map();
-const STATUS = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 413: 'Payload Too Large', 415: 'Unsupported Media Type', 422: 'Unprocessable Entity', 429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable' };
+const STATUS = {
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'Not Found',
+  409: 'Conflict',
+  413: 'Payload Too Large',
+  415: 'Unsupported Media Type',
+  422: 'Unprocessable Entity',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+  502: 'Bad Gateway',
+  503: 'Service Unavailable',
+};
 const stubFor = (name) => `
 const unavailable = (what) => function () { throw new Error('${name}.' + String(what) + ' is not available in the Obsidian plugin'); };
 const overrides = {
@@ -136,26 +199,54 @@ const plugin = {
   name: 'allotr-spike',
   setup(b) {
     b.onResolve({ filter: /^node:/ }, (a) => {
-      nodeUsers.set(a.path, [...(nodeUsers.get(a.path) ?? []), a.importer.replace(root, '')]);
+      nodeUsers.set(a.path, [
+        ...(nodeUsers.get(a.path) ?? []),
+        a.importer.replace(root, ''),
+      ]);
       return { path: a.path, namespace: 'node-stub' };
     });
-    b.onLoad({ filter: /.*/, namespace: 'node-stub' }, (a) => ({ contents: stubFor(a.path), loader: 'js' }));
-    b.onResolve({ filter: /^better-auth\/api$/ }, () => ({ path: join(here, 'shims/better-auth-api.ts') }));
-    b.onResolve({ filter: /^@hono\/node-server\/conninfo$/ }, () => ({ path: join(here, 'shims/conninfo.ts') }));
-    b.onResolve({ filter: /^allotr:shadow-flag$/ }, () => ({ path: shadowFlag }));
+    b.onLoad({ filter: /.*/, namespace: 'node-stub' }, (a) => ({
+      contents: stubFor(a.path),
+      loader: 'js',
+    }));
+    b.onResolve({ filter: /^better-auth\/api$/ }, () => ({
+      path: join(here, 'shims/better-auth-api.ts'),
+    }));
+    b.onResolve({ filter: /^@hono\/node-server\/conninfo$/ }, () => ({
+      path: join(here, 'shims/conninfo.ts'),
+    }));
+    b.onResolve({ filter: /^allotr:shadow-flag$/ }, () => ({
+      path: shadowFlag,
+    }));
     b.onResolve({ filter: /^react-aria$/ }, () => ({ path: reactAria }));
-    b.onResolve({ filter: /[\\/](?:auth|entry-client|web|client-ip|delivery|theme-url)\.ts$/ }, (a) => {
-      if (!a.importer.includes('/apps/server/src/') || !a.path.startsWith('.')) return undefined;
-      const full = resolve(dirname(a.importer), a.path);
-      for (const [re, shim] of serverAliases) if (re.test(full)) return { path: join(here, shim) };
-      return undefined;
-    });
-    b.onResolve({ filter: /^virtual:/ }, (a) => ({ path: a.path, namespace: 'virtual' }));
+    b.onResolve(
+      {
+        filter:
+          /[\\/](?:auth|entry-client|web|client-ip|delivery|theme-url)\.ts$/,
+      },
+      (a) => {
+        if (
+          !a.importer.includes('/apps/server/src/') ||
+          !a.path.startsWith('.')
+        )
+          return undefined;
+        const full = resolve(dirname(a.importer), a.path);
+        for (const [re, shim] of serverAliases)
+          if (re.test(full)) return { path: join(here, shim) };
+        return undefined;
+      },
+    );
+    b.onResolve({ filter: /^virtual:/ }, (a) => ({
+      path: a.path,
+      namespace: 'virtual',
+    }));
     b.onLoad({ filter: /^virtual:wasm$/, namespace: 'virtual' }, () => ({
-      contents: `export default ${JSON.stringify(wasmBase64)};`, loader: 'js',
+      contents: `export default ${JSON.stringify(wasmBase64)};`,
+      loader: 'js',
     }));
     b.onLoad({ filter: /^virtual:migrations$/, namespace: 'virtual' }, () => ({
-      contents: `export const migrations = ${JSON.stringify(migrationData)};`, loader: 'js',
+      contents: `export const migrations = ${JSON.stringify(migrationData)};`,
+      loader: 'js',
     }));
     b.onLoad({ filter: /^virtual:css$/, namespace: 'virtual' }, () => {
       const c = JSON.parse(readFileSync(join(gen, 'css.json'), 'utf8'));
@@ -185,7 +276,11 @@ const result = await build({
   legalComments: 'none',
   metafile: true,
   logLevel: 'warning',
-  nodePaths: [join(root, 'apps/web/node_modules'), join(root, 'apps/server/node_modules'), join(here, 'node_modules')],
+  nodePaths: [
+    join(root, 'apps/web/node_modules'),
+    join(root, 'apps/server/node_modules'),
+    join(here, 'node_modules'),
+  ],
   define: {
     'process.env.NODE_ENV': '"production"',
     'import.meta.env.DEV': 'false',
@@ -200,21 +295,43 @@ writeFileSync(join(here, 'dist/meta.json'), JSON.stringify(result.metafile));
 
 // 7. Audit: no Node built-ins, no network URLs the code would fetch.
 let js = readFileSync(mainJs, 'utf8');
-const requires = [...new Set([...js.matchAll(/require\(["']([^"']+)["']\)/g)].map((m) => m[1]))];
+const requires = [
+  ...new Set([...js.matchAll(/require\(["']([^"']+)["']\)/g)].map((m) => m[1])),
+];
 const badRequires = requires.filter((r) => r !== 'obsidian');
-const urls = [...new Set([...js.matchAll(/https?:\/\/[a-z0-9.-]+/gi)].map((m) => m[0]))];
+const urls = [
+  ...new Set([...js.matchAll(/https?:\/\/[a-z0-9.-]+/gi)].map((m) => m[0])),
+];
 console.log('require() targets:', requires, 'bad:', badRequires);
 console.log('node: stubs and who pulled them:');
-for (const [name, who] of nodeUsers) console.log('  ', name, '<-', [...new Set(who)].join(', '));
-writeFileSync(join(here, 'dist/audit.json'), JSON.stringify({ requires, urls, nodeStubs: Object.fromEntries(nodeUsers) }, null, 2));
-if (badRequires.length > 0) throw new Error(`unexpected require(): ${badRequires.join(', ')}`);
+for (const [name, who] of nodeUsers)
+  console.log('  ', name, '<-', [...new Set(who)].join(', '));
+writeFileSync(
+  join(here, 'dist/audit.json'),
+  JSON.stringify(
+    { requires, urls, nodeStubs: Object.fromEntries(nodeUsers) },
+    null,
+    2,
+  ),
+);
+if (badRequires.length > 0)
+  throw new Error(`unexpected require(): ${badRequires.join(', ')}`);
 
 // 8. Output folder.
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(mainJs, join(out, 'main.js'));
-writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+writeFileSync(
+  join(out, 'manifest.json'),
+  JSON.stringify(manifest, null, 2) + '\n',
+);
 const raw = readFileSync(join(out, 'main.js'));
-const sizes = { raw: raw.length, gzip: gzipSync(raw).length, wasmRaw: Buffer.from(wasmBase64, 'base64').length, appCss: css.length, fontCss: fontCss.length };
+const sizes = {
+  raw: raw.length,
+  gzip: gzipSync(raw).length,
+  wasmRaw: Buffer.from(wasmBase64, 'base64').length,
+  appCss: css.length,
+  fontCss: fontCss.length,
+};
 writeFileSync(join(here, 'dist/sizes.json'), JSON.stringify(sizes, null, 2));
 console.log(sizes);

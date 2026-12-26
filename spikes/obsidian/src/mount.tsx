@@ -1,5 +1,9 @@
 // Mounts the real apps/web React app inside a Shadow DOM root.
-import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClientProvider,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { Platform } from 'obsidian';
 import { UNSAFE_PortalProvider } from 'react-aria';
@@ -7,13 +11,24 @@ import { enableShadowDOM } from 'allotr:shadow-flag';
 import { createRoot } from 'react-dom/client';
 import { appCss } from 'virtual:css';
 import { ThemeProvider } from '../../../apps/web/src/components/theme-provider.tsx';
-import { applyPrefs, readPref } from '../../../apps/web/src/lib/device-prefs.ts';
-import { EmbedContext, type EmbedHost } from '../../../apps/web/src/lib/embed.tsx';
+import {
+  applyPrefs,
+  readPref,
+} from '../../../apps/web/src/lib/device-prefs.ts';
+import {
+  EmbedContext,
+  type EmbedHost,
+} from '../../../apps/web/src/lib/embed.tsx';
 import { createQueryClient } from '../../../apps/web/src/lib/query-client.ts';
 import { sessionQuery } from '../../../apps/web/src/lib/session.ts';
 import { createAppRouter } from '../../../apps/web/src/router.tsx';
 import { followWindow } from './follow-window.ts';
-import { trackBottomInset, trackStatusBar, type LayoutController, type LayoutSnapshot } from './layout.ts';
+import {
+  trackBottomInset,
+  trackStatusBar,
+  type LayoutController,
+  type LayoutSnapshot,
+} from './layout.ts';
 import type { Runtime } from './runtime.ts';
 
 // Must run before any overlay renders.
@@ -41,7 +56,12 @@ const EMBED_CSS = `
 // for the nodes of a pop-out window.
 function isEditable(node: EventTarget | undefined): boolean {
   const el = node as Partial<HTMLElement> | undefined;
-  return el?.isContentEditable === true || el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.tagName === 'SELECT';
+  return (
+    el?.isContentEditable === true ||
+    el?.tagName === 'INPUT' ||
+    el?.tagName === 'TEXTAREA' ||
+    el?.tagName === 'SELECT'
+  );
 }
 
 export interface Mounted {
@@ -59,7 +79,10 @@ function obsidianColorScheme(el: HTMLElement) {
   };
   const dispose = followWindow(el, (doc) => {
     const observer = new MutationObserver(notify);
-    observer.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(doc.body, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
     notify();
     return () => observer.disconnect();
   });
@@ -118,11 +141,18 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   wrapper.dataset['theme'] = scheme.prefersDark() ? 'dark' : 'light';
   applyPrefs(
     { documentElement: wrapper },
-    { motion: readPref('motion'), density: readPref('density'), hints: readPref('hints') },
+    {
+      motion: readPref('motion'),
+      density: readPref('density'),
+      hints: readPref('hints'),
+    },
   );
 
   const embed: EmbedHost = {
-    themeTarget: { documentElement: wrapper, querySelectorAll: () => [] as unknown as NodeListOf<Element> },
+    themeTarget: {
+      documentElement: wrapper,
+      querySelectorAll: () => [] as unknown as NodeListOf<Element>,
+    },
     colorScheme: scheme,
     root: shadow,
     keyTarget: wrapper,
@@ -134,7 +164,8 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   // every key; elsewhere only modified keys (Ctrl/Cmd+P and friends) pass.
   const keyGuard = (event: KeyboardEvent) => {
     const origin = event.composedPath()[0];
-    if (isEditable(origin) || !(event.ctrlKey || event.metaKey || event.altKey)) event.stopPropagation();
+    if (isEditable(origin) || !(event.ctrlKey || event.metaKey || event.altKey))
+      event.stopPropagation();
   };
   const keyEvents = ['keydown', 'keyup', 'keypress'] as const;
   for (const name of keyEvents) host.addEventListener(name, keyGuard);
@@ -147,7 +178,8 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   const topLayer = new MutationObserver((records) => {
     for (const record of records)
       for (const node of record.addedNodes)
-        if (node.nodeName === 'DIV') (node as Element).setAttribute('data-react-aria-top-layer', '');
+        if (node.nodeName === 'DIV')
+          (node as Element).setAttribute('data-react-aria-top-layer', '');
   });
   topLayer.observe(portals, { childList: true });
 
@@ -164,7 +196,10 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   });
 
   const queryClient = sharedQueryClient(runtime);
-  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/'] }));
+  const router = createAppRouter(
+    queryClient,
+    createMemoryHistory({ initialEntries: ['/'] }),
+  );
   const root = createRoot(rootEl);
   root.render(
     <EmbedContext value={embed}>

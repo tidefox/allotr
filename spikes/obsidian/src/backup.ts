@@ -58,11 +58,14 @@ export interface DeviceIdentity {
 }
 
 export const deviceDir = (id: string): string => `${DEVICES_DIR}/${id}`;
-export const latestPath = (id: string): string => `${deviceDir(id)}/latest.json`;
-export const sidecarPath = (id: string): string => `${deviceDir(id)}/device.json`;
+export const latestPath = (id: string): string =>
+  `${deviceDir(id)}/latest.json`;
+export const sidecarPath = (id: string): string =>
+  `${deviceDir(id)}/device.json`;
 export const datedDir = (id: string): string => `${deviceDir(id)}/backups`;
 /** Kept when a restore was declined and the first new write would replace the old latest. */
-export const declinedPath = (id: string): string => `${datedDir(id)}/allotr-before-new-data.json`;
+export const declinedPath = (id: string): string =>
+  `${datedDir(id)}/allotr-before-new-data.json`;
 
 export function datedPath(id: string, date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -134,11 +137,20 @@ export interface Snapshot {
 }
 
 /** Counts of a bundle, or null when the text is not an Allotr bundle (empty, cut short, other JSON). */
-function parseBundle(text: string): { accounts: number; entries: number } | null {
+function parseBundle(
+  text: string,
+): { accounts: number; entries: number } | null {
   try {
-    const bundle = JSON.parse(text) as { format?: unknown; accounts?: unknown[]; transactions?: unknown[] };
+    const bundle = JSON.parse(text) as {
+      format?: unknown;
+      accounts?: unknown[];
+      transactions?: unknown[];
+    };
     if (bundle.format !== 'allotr.bundle') return null;
-    return { accounts: bundle.accounts?.length ?? 0, entries: bundle.transactions?.length ?? 0 };
+    return {
+      accounts: bundle.accounts?.length ?? 0,
+      entries: bundle.transactions?.length ?? 0,
+    };
   } catch {
     return null;
   }
@@ -159,7 +171,11 @@ async function ensureDir(app: App, path: string): Promise<void> {
  * file; the checked temp file is still there if the app stops in between, and
  * readers fall back to it.
  */
-export async function atomicWrite(app: App, path: string, data: string): Promise<void> {
+export async function atomicWrite(
+  app: App,
+  path: string,
+  data: string,
+): Promise<void> {
   const { adapter } = app.vault;
   const tmp = `${path}.tmp`;
   await adapter.write(tmp, data);
@@ -172,7 +188,9 @@ export async function atomicWrite(app: App, path: string, data: string): Promise
   }
   if (back !== data) {
     await adapter.remove(tmp).catch(() => undefined);
-    throw new Error(`${path}: the file read back differently from what was written`);
+    throw new Error(
+      `${path}: the file read back differently from what was written`,
+    );
   }
   if (await adapter.exists(path)) await adapter.remove(path);
   await adapter.rename(tmp, path);
@@ -182,8 +200,14 @@ async function readSidecar(app: App, id: string): Promise<Sidecar | null> {
   const { adapter } = app.vault;
   try {
     if (!(await adapter.exists(sidecarPath(id)))) return null;
-    const side = JSON.parse(await adapter.read(sidecarPath(id))) as Partial<Sidecar>;
-    if (side.format !== 'allotr.device' || typeof side.savedAt !== 'number' || typeof side.sha256 !== 'string')
+    const side = JSON.parse(
+      await adapter.read(sidecarPath(id)),
+    ) as Partial<Sidecar>;
+    if (
+      side.format !== 'allotr.device' ||
+      typeof side.savedAt !== 'number' ||
+      typeof side.sha256 !== 'string'
+    )
       return null;
     return side as Sidecar;
   } catch {
@@ -191,7 +215,10 @@ async function readSidecar(app: App, id: string): Promise<Sidecar | null> {
   }
 }
 
-async function tryRead(app: App, path: string): Promise<{ text: string; mtime: number } | null> {
+async function tryRead(
+  app: App,
+  path: string,
+): Promise<{ text: string; mtime: number } | null> {
   const { adapter } = app.vault;
   try {
     if (!(await adapter.exists(path))) return null;
@@ -211,7 +238,12 @@ async function readDevice(app: App, id: string): Promise<Snapshot | null> {
   const dated: string[] = [];
   try {
     if (await adapter.exists(datedDir(id)))
-      dated.push(...(await adapter.list(datedDir(id))).files.filter((f) => DATED_RE.test(f)).sort().reverse());
+      dated.push(
+        ...(await adapter.list(datedDir(id))).files
+          .filter((f) => DATED_RE.test(f))
+          .sort()
+          .reverse(),
+      );
   } catch {
     // no dated copies readable
   }
@@ -220,7 +252,10 @@ async function readDevice(app: App, id: string): Promise<Snapshot | null> {
   for (const path of candidates) {
     const found = await tryRead(app, path);
     if (found === null) continue;
-    const counts = parseBundle(found.text) as { accounts: number; entries: number };
+    const counts = parseBundle(found.text) as {
+      accounts: number;
+      entries: number;
+    };
     const sha256 = sha256Hex(found.text);
     // The sidecar describes latest.json only; for anything else, or when the
     // two were delivered out of step, the file's own modified time is used.
@@ -238,7 +273,9 @@ async function readDevice(app: App, id: string): Promise<Snapshot | null> {
       recovered: !isLatest,
       trusted: isLatest && matches,
       ancestors: matches ? (side.ancestors ?? []) : [],
-      ...(matches && side.basedOn !== undefined ? { basedOn: side.basedOn } : {}),
+      ...(matches && side.basedOn !== undefined
+        ? { basedOn: side.basedOn }
+        : {}),
     };
   }
   return null;
@@ -262,7 +299,10 @@ export async function readSnapshots(app: App): Promise<Snapshot[]> {
   }
   const legacy = await tryRead(app, LEGACY_PATH);
   if (legacy !== null) {
-    const counts = parseBundle(legacy.text) as { accounts: number; entries: number };
+    const counts = parseBundle(legacy.text) as {
+      accounts: number;
+      entries: number;
+    };
     found.push({
       deviceId: LEGACY_ID,
       name: 'an earlier version (shared file)',
@@ -282,12 +322,17 @@ export async function readSnapshots(app: App): Promise<Snapshot[]> {
 /** The newest snapshot of any device, or null when the vault has none. */
 export async function readBest(app: App): Promise<Snapshot | null> {
   const all = await readSnapshots(app);
-  return all.reduce<Snapshot | null>((best, s) => (best === null || s.savedAt > best.savedAt ? s : best), null);
+  return all.reduce<Snapshot | null>(
+    (best, s) => (best === null || s.savedAt > best.savedAt ? s : best),
+    null,
+  );
 }
 
 function dismissedSet(app: App): Set<string> {
   try {
-    return new Set(JSON.parse(localGet(app, DISMISSED_KEY) ?? '[]') as string[]);
+    return new Set(
+      JSON.parse(localGet(app, DISMISSED_KEY) ?? '[]') as string[],
+    );
   } catch {
     return new Set();
   }
@@ -317,19 +362,32 @@ function keptSet(app: App): Set<string> {
 }
 
 function markKept(app: App, ...hashes: string[]): void {
-  localSet(app, KEPT_KEY, JSON.stringify([...new Set([...keptSet(app), ...hashes])].slice(-HELD_LIMIT)));
+  localSet(
+    app,
+    KEPT_KEY,
+    JSON.stringify(
+      [...new Set([...keptSet(app), ...hashes])].slice(-HELD_LIMIT),
+    ),
+  );
 }
 
 function remember(app: App, ...hashes: string[]): void {
   const held = heldSet(app);
   const fresh = hashes.filter((h) => !held.has(h));
   if (fresh.length === 0) return;
-  localSet(app, HELD_KEY, JSON.stringify([...held, ...fresh].slice(-HELD_LIMIT)));
+  localSet(
+    app,
+    HELD_KEY,
+    JSON.stringify([...held, ...fresh].slice(-HELD_LIMIT)),
+  );
 }
 
 /** "Keep mine" / "I have seen these": this device is not asked about these snapshots again. */
 export function dismiss(app: App, snapshots: Snapshot[]): void {
-  const all = [...dismissedSet(app), ...snapshots.map((s) => `${s.deviceId}:${s.sha256}`)].slice(-200);
+  const all = [
+    ...dismissedSet(app),
+    ...snapshots.map((s) => `${s.deviceId}:${s.sha256}`),
+  ].slice(-200);
   localSet(app, DISMISSED_KEY, JSON.stringify(all));
 }
 
@@ -347,8 +405,12 @@ function ancestryOf(s: Snapshot): Set<string> {
  */
 export function headsOf(snapshots: Snapshot[]): Snapshot[] {
   const newestFirst = [...snapshots].sort((a, b) => b.savedAt - a.savedAt);
-  const distinct = newestFirst.filter((s, i) => newestFirst.findIndex((o) => o.sha256 === s.sha256) === i);
-  return distinct.filter((s) => !distinct.some((o) => o !== s && ancestryOf(o).has(s.sha256)));
+  const distinct = newestFirst.filter(
+    (s, i) => newestFirst.findIndex((o) => o.sha256 === s.sha256) === i,
+  );
+  return distinct.filter(
+    (s) => !distinct.some((o) => o !== s && ancestryOf(o).has(s.sha256)),
+  );
 }
 
 /** What `classify` found out about the other devices. */
@@ -356,7 +418,11 @@ export type Verdict =
   | { kind: 'none' }
   /** One snapshot built from exactly what this device holds: adopt it without asking. `myHash` is what that was judged against. */
   | { kind: 'forward'; other: Snapshot; myHash: string }
-  | { kind: 'conflict'; other: Snapshot; mine: { accounts: number; entries: number } };
+  | {
+      kind: 'conflict';
+      other: Snapshot;
+      mine: { accounts: number; entries: number };
+    };
 
 export class VaultBackup {
   private runtime: Runtime | null = null;
@@ -396,7 +462,9 @@ export class VaultBackup {
     this.basedOn = side?.basedOn;
     this.ancestors = [
       ...(side?.ancestors ?? []),
-      ...(side?.basedOn === undefined ? [] : [side.basedOn.sha256, side.basedOn.selfSha256 ?? '']),
+      ...(side?.basedOn === undefined
+        ? []
+        : [side.basedOn.sha256, side.basedOn.selfSha256 ?? '']),
     ].filter((h) => h !== '');
     if (side !== null) remember(this.app, side.sha256, ...this.ancestors);
   }
@@ -469,7 +537,9 @@ export class VaultBackup {
   }
 
   private addAncestors(...hashes: string[]): void {
-    const merged = [...new Set([...hashes.filter((h) => h !== ''), ...this.ancestors])].slice(0, MAX_ANCESTORS);
+    const merged = [
+      ...new Set([...hashes.filter((h) => h !== ''), ...this.ancestors]),
+    ].slice(0, MAX_ANCESTORS);
     this.ancestorsDirty = true;
     this.ancestors = merged;
   }
@@ -496,13 +566,18 @@ export class VaultBackup {
     this.timer = undefined;
     const runtime = this.runtime;
     if (runtime === null || this.held) return this.chain;
-    this.chain = this.chain.then(() => this.write(runtime)).catch((error: unknown) => {
-      console.warn('[allotr] vault backup failed', error);
-      if (!this.warned) {
-        this.warned = true;
-        notice(`Allotr could not write its vault backup: ${String(error)}`, 15000);
-      }
-    });
+    this.chain = this.chain
+      .then(() => this.write(runtime))
+      .catch((error: unknown) => {
+        console.warn('[allotr] vault backup failed', error);
+        if (!this.warned) {
+          this.warned = true;
+          notice(
+            `Allotr could not write its vault backup: ${String(error)}`,
+            15000,
+          );
+        }
+      });
     return this.chain;
   }
 
@@ -532,23 +607,39 @@ export class VaultBackup {
         !mineIds.has(s.sha256) &&
         s.sha256 !== this.basedOn?.sha256 &&
         !held.has(s.sha256) &&
-        !(s.basedOn !== undefined && held.has(s.basedOn.sha256) && s.basedOn.selfSha256 === s.sha256) &&
+        !(
+          s.basedOn !== undefined &&
+          held.has(s.basedOn.sha256) &&
+          s.basedOn.selfSha256 === s.sha256
+        ) &&
         !dismissed.has(`${s.deviceId}:${s.sha256}`),
     );
     // A half-delivered file is not a disagreement; look again at the next check.
-    const ready = candidates.filter((s) => s.trusted || s.deviceId === LEGACY_ID);
-    if (ready.length < candidates.length) console.debug('[allotr] a snapshot is not fully delivered yet; looking again later');
+    const ready = candidates.filter(
+      (s) => s.trusted || s.deviceId === LEGACY_ID,
+    );
+    if (ready.length < candidates.length)
+      console.debug(
+        '[allotr] a snapshot is not fully delivered yet; looking again later',
+      );
     const heads = headsOf(ready);
     const [newest] = heads;
     if (newest === undefined) return { kind: 'none' };
     // Newest first: this device's state must come after (be newer than) anything it chose to override, or the
     // snapshot was built on top of the data that was overridden and the two really differ.
     const kept = keptSet(this.app);
-    const mineAt = [...mineIds].map((id) => newest.ancestors.indexOf(id)).filter((i) => i >= 0);
+    const mineAt = [...mineIds]
+      .map((id) => newest.ancestors.indexOf(id))
+      .filter((i) => i >= 0);
     const keptAt = newest.ancestors.flatMap((h, i) => (kept.has(h) ? [i] : []));
     const forward =
-      heads.length === 1 && newest.trusted && mineAt.length > 0 && (keptAt.length === 0 || Math.min(...mineAt) < Math.min(...keptAt));
-    return forward ? { kind: 'forward', other: newest, myHash } : { kind: 'conflict', other: newest, mine };
+      heads.length === 1 &&
+      newest.trusted &&
+      mineAt.length > 0 &&
+      (keptAt.length === 0 || Math.min(...mineAt) < Math.min(...keptAt));
+    return forward
+      ? { kind: 'forward', other: newest, myHash }
+      : { kind: 'conflict', other: newest, mine };
   }
 
   private async write(runtime: Runtime): Promise<void> {
@@ -564,12 +655,14 @@ export class VaultBackup {
     if (this.lastHash === null && (await adapter.exists(latestPath(self.id)))) {
       const old = await adapter.read(latestPath(self.id));
       if (old === text) this.lastHash = hash;
-      else if (this.preserveOld && parseBundle(old) !== null) await atomicWrite(this.app, declinedPath(self.id), old);
+      else if (this.preserveOld && parseBundle(old) !== null)
+        await atomicWrite(this.app, declinedPath(self.id), old);
       this.preserveOld = false;
     }
     let wrote = false;
     // The state the last sidecar described is now history.
-    if (this.sidecar !== null && this.sidecar.sha256 !== hash) this.addAncestors(this.sidecar.sha256);
+    if (this.sidecar !== null && this.sidecar.sha256 !== hash)
+      this.addAncestors(this.sidecar.sha256);
     if (hash !== this.lastHash) {
       await atomicWrite(this.app, latestPath(self.id), text);
       this.lastHash = hash;
@@ -581,14 +674,24 @@ export class VaultBackup {
       this.lastDated = `${dated}\n${hash}`;
       await this.prune(self.id);
     }
-    if (wrote || this.sidecar?.sha256 !== hash || this.basedOnDirty || this.ancestorsDirty || this.sidecar?.ancestors === undefined) {
+    if (
+      wrote ||
+      this.sidecar?.sha256 !== hash ||
+      this.basedOnDirty ||
+      this.ancestorsDirty ||
+      this.sidecar?.ancestors === undefined
+    ) {
       const side: Sidecar = {
         format: 'allotr.device',
         id: self.id,
         name: self.name,
-        savedAt: wrote || this.sidecar === null ? Date.now() : this.sidecar.savedAt,
+        savedAt:
+          wrote || this.sidecar === null ? Date.now() : this.sidecar.savedAt,
         sha256: hash,
-        ...(parseBundle(text) ?? { accounts: size.accounts, entries: size.entries }),
+        ...(parseBundle(text) ?? {
+          accounts: size.accounts,
+          entries: size.entries,
+        }),
         ancestors: this.ancestors.filter((h) => h !== hash),
         ...(this.basedOn === undefined ? {} : { basedOn: this.basedOn }),
       };
@@ -604,22 +707,37 @@ export class VaultBackup {
     const { adapter } = this.app.vault;
     const listing = await adapter.list(datedDir(id));
     const dated = listing.files.filter((f) => DATED_RE.test(f)).sort();
-    for (const path of dated.slice(0, Math.max(0, dated.length - KEEP_DATED))) await adapter.remove(path);
+    for (const path of dated.slice(0, Math.max(0, dated.length - KEEP_DATED)))
+      await adapter.remove(path);
     const now = Date.now();
-    const age = async (path: string): Promise<number> => now - ((await adapter.stat(path))?.mtime ?? now);
+    const age = async (path: string): Promise<number> =>
+      now - ((await adapter.stat(path))?.mtime ?? now);
     // Readers fall back to a finished `latest.json.tmp` when `latest.json` is
     // missing, so that one is kept until it is not needed.
     const folder = (await adapter.list(deviceDir(id))).files;
-    for (const path of [...listing.files, ...folder].filter((f) => f.endsWith('.tmp'))) {
-      const needed = path === `${latestPath(id)}.tmp` && !(await adapter.exists(latestPath(id)));
-      if (!needed && (await age(path)) > STALE_TMP_MS) await adapter.remove(path);
+    for (const path of [...listing.files, ...folder].filter((f) =>
+      f.endsWith('.tmp'),
+    )) {
+      const needed =
+        path === `${latestPath(id)}.tmp` &&
+        !(await adapter.exists(latestPath(id)));
+      if (!needed && (await age(path)) > STALE_TMP_MS)
+        await adapter.remove(path);
     }
-    if ((await adapter.exists(declinedPath(id))) && (await age(declinedPath(id))) > STALE_DECLINED_MS)
+    if (
+      (await adapter.exists(declinedPath(id))) &&
+      (await age(declinedPath(id))) > STALE_DECLINED_MS
+    )
       await adapter.remove(declinedPath(id));
   }
 }
 
-function button(parent: HTMLElement, label: string, cls: string, onClick: () => void): HTMLButtonElement {
+function button(
+  parent: HTMLElement,
+  label: string,
+  cls: string,
+  onClick: () => void,
+): HTMLButtonElement {
   const el = parent.createEl('button', { cls, text: label });
   el.addEventListener('click', onClick);
   return el;
@@ -661,14 +779,21 @@ export class DivergenceModal extends AllotrModal {
     app: App,
     private readonly other: Snapshot,
     private readonly mine: { accounts: number; entries: number },
-    private readonly actions: { replace: () => void; keep: () => void; saveBoth: () => Promise<void>; closed: () => void },
+    private readonly actions: {
+      replace: () => void;
+      keep: () => void;
+      saveBoth: () => Promise<void>;
+      closed: () => void;
+    },
   ) {
     super(app);
   }
 
   protected override render(): void {
     const el = this.contentEl;
-    el.createEl('h3', { text: 'Both this device and another have changed Allotr' });
+    el.createEl('h3', {
+      text: 'Both this device and another have changed Allotr',
+    });
     const body = el.createEl('p', { cls: 'allotr-divergence-text' });
     const { other, mine } = this;
     body.textContent =
@@ -676,12 +801,17 @@ export class DivergenceModal extends AllotrModal {
       `This device has ${mine.accounts} accounts and ${mine.entries} entries. ` +
       'The two are not merged: pick one. "Use theirs" first keeps a copy of this device\'s data here. Until you decide, this device does not write to the vault.';
     const row = el.createDiv({ cls: 'allotr-modal-row allotr-modal-row-wrap' });
-    const both = button(row, 'Keep both as files', 'allotr-divergence-both', () => {
-      both.disabled = true;
-      void this.actions.saveBoth().then(() => {
-        both.textContent = 'Saved both to the vault root';
-      });
-    });
+    const both = button(
+      row,
+      'Keep both as files',
+      'allotr-divergence-both',
+      () => {
+        both.disabled = true;
+        void this.actions.saveBoth().then(() => {
+          both.textContent = 'Saved both to the vault root';
+        });
+      },
+    );
     button(row, 'Keep mine', 'allotr-divergence-keep', () => {
       this.close();
       this.actions.keep();

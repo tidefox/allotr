@@ -5,5 +5,7 @@ export class ThemeUrlError extends Error {
   readonly reason = 'unavailable';
 }
 export const fetchThemeText = async (): Promise<never> => {
-  throw new ThemeUrlError('Importing a theme from a URL is not available here.');
+  throw new ThemeUrlError(
+    'Importing a theme from a URL is not available here.',
+  );
 };

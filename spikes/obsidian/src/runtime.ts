@@ -82,8 +82,9 @@ function migrate(sqlite: Database): { applied: number } {
       version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL
     ) STRICT`);
     const applied = new Map<string, string>();
-    for (const row of sqlite.exec('SELECT version, checksum FROM schema_migrations')[0]
-      ?.values ?? [])
+    for (const row of sqlite.exec(
+      'SELECT version, checksum FROM schema_migrations',
+    )[0]?.values ?? [])
       applied.set(String(row[0]), String(row[1]));
     const known = new Set(migrations.map((m) => m.name.replace(/\.sql$/, '')));
     for (const version of applied.keys())
@@ -102,11 +103,10 @@ function migrate(sqlite: Database): { applied: number } {
         continue;
       }
       sqlite.exec(m.sql);
-      sqlite.run('INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (?, ?, ?)', [
-        version,
-        checksum,
-        new Date().toISOString(),
-      ]);
+      sqlite.run(
+        'INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (?, ?, ?)',
+        [version, checksum, new Date().toISOString()],
+      );
       count++;
     }
     sqlite.run('COMMIT');
@@ -163,7 +163,8 @@ export class Runtime {
       info: () => undefined,
       debug: () => undefined,
       warn: () => undefined,
-      error: (...args: unknown[]) => options.log?.(`server error: ${args.map(describeLogArg).join(' ')}`),
+      error: (...args: unknown[]) =>
+        options.log?.(`server error: ${args.map(describeLogArg).join(' ')}`),
       child: () => logger,
     };
     this.app = createApp({
@@ -215,7 +216,11 @@ export class Runtime {
   readonly fetch: typeof fetch = async (input, init) => {
     if (this.closed) throw new TypeError('Allotr runtime is closed');
     const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url,
       API_ORIGIN,
     );
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -226,7 +231,8 @@ export class Runtime {
     } finally {
       if (method === 'GET' && url.pathname === '/v1/today') {
         const ms = now() - t0;
-        if (this.timings.firstTodayMs === undefined) this.timings.firstTodayMs = ms;
+        if (this.timings.firstTodayMs === undefined)
+          this.timings.firstTodayMs = ms;
         else this.timings.warmTodayMs = ms;
       }
       this.inflight--;
@@ -235,7 +241,10 @@ export class Runtime {
   };
 
   /** Runs work that touches the database outside the API (a save waits for it), then saves. */
-  async exclusive<T>(work: () => Promise<T>, changed: (result: T) => boolean = () => true): Promise<T> {
+  async exclusive<T>(
+    work: () => Promise<T>,
+    changed: (result: T) => boolean = () => true,
+  ): Promise<T> {
     if (this.closed) throw new TypeError('Allotr runtime is closed');
     this.inflight++;
     let result: T;
@@ -257,16 +266,21 @@ export class Runtime {
     this.dirty = true;
     if (this.options.store === undefined || this.closed) return;
     window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => void this.flush(), this.options.saveDelayMs ?? 1500);
+    this.saveTimer = window.setTimeout(
+      () => void this.flush(),
+      this.options.saveDelayMs ?? 1500,
+    );
   }
 
   /** Serialise and store the database now (waits for running requests). */
   flush(): Promise<void> {
     window.clearTimeout(this.saveTimer);
-    this.saving = this.saving.then(() => this.save()).catch((error: unknown) => {
-      this.lastError = String(error);
-      this.options.log?.(`save failed: ${String(error)}`);
-    });
+    this.saving = this.saving
+      .then(() => this.save())
+      .catch((error: unknown) => {
+        this.lastError = String(error);
+        this.options.log?.(`save failed: ${String(error)}`);
+      });
     return this.saving;
   }
 
@@ -300,9 +314,13 @@ export class Runtime {
   }
 
   /** Timed GET against the in-process API. */
-  async get(path: string): Promise<{ ms: number; status: number; bytes: number }> {
+  async get(
+    path: string,
+  ): Promise<{ ms: number; status: number; bytes: number }> {
     const t0 = now();
-    const response = await this.fetch(path, { headers: { accept: 'application/json', 'x-allotr-client': 'web' } });
+    const response = await this.fetch(path, {
+      headers: { accept: 'application/json', 'x-allotr-client': 'web' },
+    });
     const text = await response.text();
     return { ms: now() - t0, status: response.status, bytes: text.length };
   }
@@ -334,7 +352,10 @@ export class Runtime {
   /** Create a throwaway in-memory runtime (nothing is stored). */
   static async openThrowaway(log?: (m: string) => void): Promise<Runtime> {
     const { noBlobStore } = await import('./blob-store.ts');
-    return Runtime.open({ store: noBlobStore, ...(log === undefined ? {} : { log }) });
+    return Runtime.open({
+      store: noBlobStore,
+      ...(log === undefined ? {} : { log }),
+    });
   }
 }
 
@@ -382,7 +403,11 @@ async function ensureLocalUser(db: Kysely<DB>): Promise<void> {
       if (seeded !== undefined) return;
       if (row.ledger_id === '') {
         const ledgerId = window.crypto.randomUUID();
-        await trx.updateTable('users').set({ ledger_id: ledgerId }).where('id', '=', LOCAL_USER.id).execute();
+        await trx
+          .updateTable('users')
+          .set({ ledger_id: ledgerId })
+          .where('id', '=', LOCAL_USER.id)
+          .execute();
         row = { ...row, ledger_id: ledgerId };
       }
     }
@@ -398,17 +423,25 @@ async function ensureLocalUser(db: Kysely<DB>): Promise<void> {
 /** One implicit local user: every request is signed in as them. */
 function authStub() {
   const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
   return {
     api: {
-      getSession: () => Promise.resolve({ user: LOCAL_USER, session: { token: 'local' } }),
+      getSession: () =>
+        Promise.resolve({ user: LOCAL_USER, session: { token: 'local' } }),
     },
     handler: (request: Request) => {
       const path = new URL(request.url).pathname.replace('/v1/auth', '');
       if (path === '/get-session')
-        return Promise.resolve(json({ session: { token: 'local' }, user: LOCAL_USER }));
+        return Promise.resolve(
+          json({ session: { token: 'local' }, user: LOCAL_USER }),
+        );
       if (path === '/list-sessions') return Promise.resolve(json([]));
-      return Promise.resolve(json({ message: 'Not available in local mode.' }, 404));
+      return Promise.resolve(
+        json({ message: 'Not available in local mode.' }, 404),
+      );
     },
   };
 }

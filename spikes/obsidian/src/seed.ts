@@ -14,9 +14,21 @@ function prng(seed: number) {
 }
 
 const payees = [
-  'Corner Cafe', 'Fresh Mart', 'City Transit', 'Green Grocer', 'Book Nook',
-  'Pixel Cinema', 'Daily Bakery', 'Fuel Stop', 'Home Hardware', 'Noodle House',
-  'Pet Supplies', 'Pharmacy One', 'Streaming Co', 'Gym Club', 'Taxi Ride',
+  'Corner Cafe',
+  'Fresh Mart',
+  'City Transit',
+  'Green Grocer',
+  'Book Nook',
+  'Pixel Cinema',
+  'Daily Bakery',
+  'Fuel Stop',
+  'Home Hardware',
+  'Noodle House',
+  'Pet Supplies',
+  'Pharmacy One',
+  'Streaming Co',
+  'Gym Club',
+  'Taxi Ride',
 ];
 
 function isoDay(offsetFromToday: number): string {
@@ -40,7 +52,8 @@ export async function seedSynthetic(
     .where('user_id', '=', userId)
     .execute();
   const expense = rows.filter((r) => r.kind === 'expense').map((r) => r.id);
-  const salary = rows.find((r) => r.kind === 'income' && r.is_paycheck === 1)?.id as string;
+  const salary = rows.find((r) => r.kind === 'income' && r.is_paycheck === 1)
+    ?.id as string;
   const usd = 'USD' as never;
   const chunk = 500;
   let done = 0;

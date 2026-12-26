@@ -29,20 +29,26 @@ function open(): Promise<IDBDatabase> {
       request.result.createObjectStore(STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
+    request.onerror = () =>
+      reject(request.error ?? new Error('IndexedDB open failed'));
     request.onblocked = () => reject(new Error('IndexedDB open blocked'));
   });
 }
 
-async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function transact<T>(
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
       const request = work(tx.objectStore(STORE));
       tx.oncomplete = () => resolve(request.result);
-      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      tx.onerror = () =>
+        reject(tx.error ?? new Error('IndexedDB transaction failed'));
+      tx.onabort = () =>
+        reject(tx.error ?? new Error('IndexedDB transaction aborted'));
     });
   } finally {
     db.close();
@@ -51,17 +57,26 @@ async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStor
 
 /** This vault's copies, newest first. */
 export async function listSafetyCopies(key: string): Promise<SafetyCopy[]> {
-  const all = await transact<SafetyCopy[]>('readonly', (s) => s.getAll() as IDBRequest<SafetyCopy[]>);
+  const all = await transact<SafetyCopy[]>(
+    'readonly',
+    (s) => s.getAll() as IDBRequest<SafetyCopy[]>,
+  );
   return all.filter((c) => c.key === key).sort((a, b) => b.savedAt - a.savedAt);
 }
 
 /** Stores a copy and drops this vault's older ones beyond the newest five. A copy identical to the newest one is not stored twice. */
-export async function saveSafetyCopy(key: string, copy: Omit<SafetyCopy, 'id' | 'key' | 'savedAt'>): Promise<void> {
+export async function saveSafetyCopy(
+  key: string,
+  copy: Omit<SafetyCopy, 'id' | 'key' | 'savedAt'>,
+): Promise<void> {
   const existing = await listSafetyCopies(key);
   if (existing[0]?.text === copy.text) return;
   const savedAt = Math.max(Date.now(), (existing[0]?.savedAt ?? 0) + 1);
-  await transact('readwrite', (s) => s.put({ ...copy, id: `${key}|${savedAt}`, key, savedAt }));
-  for (const old of existing.slice(KEEP_SAFETY_COPIES - 1)) await transact('readwrite', (s) => s.delete(old.id));
+  await transact('readwrite', (s) =>
+    s.put({ ...copy, id: `${key}|${savedAt}`, key, savedAt }),
+  );
+  for (const old of existing.slice(KEEP_SAFETY_COPIES - 1))
+    await transact('readwrite', (s) => s.delete(old.id));
 }
 
 function localStamp(ms: number): string {
@@ -82,9 +97,11 @@ export class SafetyCopyModal extends AllotrModal {
 
   protected override render(): void {
     const el = this.contentEl;
-    el.createEl('h3', { text: 'Restore an earlier Allotr copy from this device' });
+    el.createEl('h3', {
+      text: 'Restore an earlier Allotr copy from this device',
+    });
     el.createEl('p', {
-      text: 'Allotr keeps a copy of this device\'s data before it takes another device\'s data or an import. Pick one to put back; the current data is kept as a copy first.',
+      text: "Allotr keeps a copy of this device's data before it takes another device's data or an import. Pick one to put back; the current data is kept as a copy first.",
     });
     if (this.copies.length === 0) {
       el.createEl('p', { cls: 'allotr-safety-none', text: 'No copies yet.' });

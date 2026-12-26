@@ -62,7 +62,8 @@ const viewStyles: StyleSet = {
     }
   },
   remove(doc) {
-    for (const id of [IDS.fonts, IDS.properties, IDS.view]) doc.getElementById(id)?.remove();
+    for (const id of [IDS.fonts, IDS.properties, IDS.view])
+      doc.getElementById(id)?.remove();
     // Only remove the marker if we added it (it is a <template>, ours).
     const marker = doc.getElementById(IDS.racPressable);
     if (marker?.tagName === 'TEMPLATE') marker.remove();
@@ -93,8 +94,10 @@ function retain(set: StyleSet, doc: Document): () => void {
   };
 }
 
-export const useViewStyles = (doc: Document): (() => void) => retain(viewStyles, doc);
-export const useModalStyles = (doc: Document): (() => void) => retain(modalStyles, doc);
+export const useViewStyles = (doc: Document): (() => void) =>
+  retain(viewStyles, doc);
+export const useModalStyles = (doc: Document): (() => void) =>
+  retain(modalStyles, doc);
 
 export function removeAllStyles(): void {
   for (const set of [viewStyles, modalStyles]) {

@@ -8,11 +8,27 @@
 import { Platform } from 'obsidian';
 
 /** Class names tried first, in order. */
-export const NAVBAR_SELECTORS = ['.mobile-navbar', '.mobile-navbar-container', '.floating-navbar', '.mobile-navbar-actions'];
+export const NAVBAR_SELECTORS = [
+  '.mobile-navbar',
+  '.mobile-navbar-container',
+  '.floating-navbar',
+  '.mobile-navbar-actions',
+];
 /** Variables that may carry the navbar height; informational and a last resort. */
-export const NAVBAR_VARS = ['--mobile-navbar-height', '--navbar-height', '--mobile-toolbar-height', '--safe-area-inset-bottom'];
+export const NAVBAR_VARS = [
+  '--mobile-navbar-height',
+  '--navbar-height',
+  '--mobile-toolbar-height',
+  '--safe-area-inset-bottom',
+];
 
-export type LayoutMethod = 'not mobile' | 'element' | 'element (class*=navbar)' | 'navbar hidden' | 'css variable' | 'none found';
+export type LayoutMethod =
+  | 'not mobile'
+  | 'element'
+  | 'element (class*=navbar)'
+  | 'navbar hidden'
+  | 'css variable'
+  | 'none found';
 
 export interface Box {
   top: number;
@@ -52,7 +68,9 @@ const box = (r: DOMRect): Box => ({
 });
 
 export function formatBox(b: Box | null): string {
-  return b === null ? 'none' : `top ${b.top}, bottom ${b.bottom}, left ${b.left}, right ${b.right}, height ${b.height}`;
+  return b === null
+    ? 'none'
+    : `top ${b.top}, bottom ${b.bottom}, left ${b.left}, right ${b.right}, height ${b.height}`;
 }
 
 interface Found {
@@ -62,10 +80,16 @@ interface Found {
 }
 
 function onScreen(rect: DOMRect, win: Window): boolean {
-  return rect.top < win.innerHeight && rect.bottom > 0 && rect.left < win.innerWidth && rect.right > 0;
+  return (
+    rect.top < win.innerHeight &&
+    rect.bottom > 0 &&
+    rect.left < win.innerWidth &&
+    rect.right > 0
+  );
 }
 
-const knownNavbars = (doc: Document) => NAVBAR_SELECTORS.flatMap((selector) => [...doc.querySelectorAll(selector)]);
+const knownNavbars = (doc: Document) =>
+  NAVBAR_SELECTORS.flatMap((selector) => [...doc.querySelectorAll(selector)]);
 
 /** A known navbar slid off the screen: it keeps its size, and there is nothing to keep clear of. */
 function hasSlidOffNavbar(doc: Document, win: Window): boolean {
@@ -88,7 +112,12 @@ function hasUndisplayedNavbar(doc: Document, win: Window): boolean {
   });
 }
 
-function usable(el: Element, view: HTMLElement, win: Window, rect: DOMRect): boolean {
+function usable(
+  el: Element,
+  view: HTMLElement,
+  win: Window,
+  rect: DOMRect,
+): boolean {
   if (rect.width <= 0 || rect.height <= 0) return false;
   // A hidden navbar is slid off the screen (`translate`, or `transform` before 1.16) and keeps its size.
   if (!onScreen(rect, win)) return false;
@@ -102,7 +131,8 @@ function findNavbar(doc: Document, view: HTMLElement): Found | null {
   const win = doc.defaultView ?? window;
   for (const selector of NAVBAR_SELECTORS) {
     for (const el of doc.querySelectorAll<HTMLElement>(selector))
-      if (usable(el, view, win, el.getBoundingClientRect())) return { el, selector, generic: false };
+      if (usable(el, view, win, el.getBoundingClientRect()))
+        return { el, selector, generic: false };
   }
   // Unknown class names: any visible element with "navbar" in a class, in the
   // lower half of the window; the lowest one wins.
@@ -110,7 +140,8 @@ function findNavbar(doc: Document, view: HTMLElement): Found | null {
   let bestBottom = -Infinity;
   for (const el of doc.querySelectorAll<HTMLElement>('[class*="navbar"]')) {
     const rect = el.getBoundingClientRect();
-    if (!usable(el, view, win, rect) || rect.bottom < win.innerHeight * 0.5) continue;
+    if (!usable(el, view, win, rect) || rect.bottom < win.innerHeight * 0.5)
+      continue;
     if (rect.bottom > bestBottom) {
       best = { el, selector: '[class*="navbar"]', generic: true };
       bestBottom = rect.bottom;
@@ -130,8 +161,19 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
   const win = doc.defaultView ?? window;
   const mobile = Platform.isMobile;
   let current: LayoutSnapshot = {
-    mobile, method: 'not mobile', navbarSelector: null, navbarClass: null, viewRect: null, navbarRect: null,
-    insetPx: 0, safeAreaPx: 0, appliedPaddingPx: 0, variables: {}, window: '', visualViewport: '', updates: 0,
+    mobile,
+    method: 'not mobile',
+    navbarSelector: null,
+    navbarClass: null,
+    viewRect: null,
+    navbarRect: null,
+    insetPx: 0,
+    safeAreaPx: 0,
+    appliedPaddingPx: 0,
+    variables: {},
+    window: '',
+    visualViewport: '',
+    updates: 0,
   };
   if (!mobile) {
     return { snapshot: () => current, dispose: () => undefined };
@@ -159,7 +201,10 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
     observed = el;
     if (el !== null) {
       resizeObserver.observe(el);
-      navAttrObserver.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+      navAttrObserver.observe(el, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden'],
+      });
     }
   }
 
@@ -223,7 +268,12 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
 
   // The navbar can appear, disappear or animate without the view resizing.
   const bodyObserver = new MutationObserver(schedule);
-  bodyObserver.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  bodyObserver.observe(doc.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class'],
+  });
   const onTransition = (event: Event) => {
     if (!event.composedPath().includes(host)) schedule();
   };
@@ -260,17 +310,32 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
 export function formatLayout(layouts: readonly LayoutSnapshot[]): string[] {
   const lines = ['## Layout'];
   const first = layouts[0];
-  if (first === undefined) return [...lines, '- no Allotr view open (open it, then refresh)', ''];
-  lines.push(`- Window ${first.window}, visualViewport ${first.visualViewport}`);
+  if (first === undefined)
+    return [...lines, '- no Allotr view open (open it, then refresh)', ''];
+  lines.push(
+    `- Window ${first.window}, visualViewport ${first.visualViewport}`,
+  );
   layouts.forEach((l, i) => {
-    lines.push(`- View ${i + 1}${layouts.length > 1 ? ` of ${layouts.length}` : ''}: mobile handling ${l.mobile ? 'on' : 'off (not mobile)'}`);
+    lines.push(
+      `- View ${i + 1}${layouts.length > 1 ? ` of ${layouts.length}` : ''}: mobile handling ${l.mobile ? 'on' : 'off (not mobile)'}`,
+    );
     lines.push(`  - view rect: ${formatBox(l.viewRect)}`);
     lines.push(`  - navbar rect: ${formatBox(l.navbarRect)}`);
-    lines.push(`  - navbar element: ${l.navbarSelector ?? 'none'}${l.navbarClass === null ? '' : ` (class "${l.navbarClass}")`}`);
+    lines.push(
+      `  - navbar element: ${l.navbarSelector ?? 'none'}${l.navbarClass === null ? '' : ` (class "${l.navbarClass}")`}`,
+    );
     lines.push(`  - inset (view bottom minus navbar top): ${l.insetPx} px`);
     lines.push(`  - method: ${l.method}`);
-    lines.push(`  - safe-area-inset-bottom: ${l.safeAreaPx} px; padding applied to the frame: ${l.appliedPaddingPx} px`);
-    lines.push(`  - variables: ${Object.entries(l.variables).map(([k, v]) => `${k}=${v}`).join(', ') || 'n/a'}`);
+    lines.push(
+      `  - safe-area-inset-bottom: ${l.safeAreaPx} px; padding applied to the frame: ${l.appliedPaddingPx} px`,
+    );
+    lines.push(
+      `  - variables: ${
+        Object.entries(l.variables)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(', ') || 'n/a'
+      }`,
+    );
     lines.push(`  - measurements taken: ${l.updates}`);
   });
   lines.push('');
@@ -305,12 +370,22 @@ export function trackStatusBar(host: HTMLElement): () => void {
     const rect = bar?.getBoundingClientRect();
     let height = 0;
     let width = 0;
-    if (rect !== undefined && rect.width > 0 && rect.height > 0 && win.getComputedStyle(bar as Element).display !== 'none') {
+    if (
+      rect !== undefined &&
+      rect.width > 0 &&
+      rect.height > 0 &&
+      win.getComputedStyle(bar as Element).display !== 'none'
+    ) {
       const overlapsX = rect.right > view.left && rect.left < view.right;
       const overlapsY = rect.bottom > view.top && rect.top < view.bottom;
       if (overlapsX && overlapsY) {
         height = Math.ceil(Math.max(0, view.bottom - rect.top));
-        width = Math.ceil(Math.max(0, Math.min(rect.right, view.right) - Math.max(rect.left, view.left)));
+        width = Math.ceil(
+          Math.max(
+            0,
+            Math.min(rect.right, view.right) - Math.max(rect.left, view.left),
+          ),
+        );
         // The bar's own right margin keeps it off the edge; cover that too.
         width += Math.max(0, Math.ceil(view.right - rect.right));
       }
@@ -329,11 +404,21 @@ export function trackStatusBar(host: HTMLElement): () => void {
   const watch = () => {
     mutationObserver.disconnect();
     const bar = doc.querySelector('.status-bar');
-    if (bar !== null) mutationObserver.observe(bar, { childList: true, subtree: true, characterData: true, attributes: true });
+    if (bar !== null)
+      mutationObserver.observe(bar, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+      });
     schedule();
   };
   const bodyObserver = new MutationObserver(watch);
-  bodyObserver.observe(doc.body, { childList: true, attributes: true, attributeFilter: ['class'] });
+  bodyObserver.observe(doc.body, {
+    childList: true,
+    attributes: true,
+    attributeFilter: ['class'],
+  });
   win.addEventListener('resize', schedule);
   // Moving between files changes the bar without any signal on the view.
   const timer = window.setInterval(schedule, 1000);

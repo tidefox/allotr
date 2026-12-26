@@ -3,7 +3,10 @@
 // document or window has to be set up again in the new one.
 
 /** Runs `attach` for the element's document now and after each move; returns a function that stops and cleans up. */
-export function followWindow(el: HTMLElement, attach: (doc: Document) => () => void): () => void {
+export function followWindow(
+  el: HTMLElement,
+  attach: (doc: Document) => () => void,
+): () => void {
   let detach = attach(el.doc);
   const unregister = el.onWindowMigrated(() => {
     detach();

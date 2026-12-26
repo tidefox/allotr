@@ -15,9 +15,13 @@ const root = resolve(import.meta.dirname, '../../..');
 // The wasm file the plugin ships, with the glue that loads it in Node.
 async function load(name) {
   const entry = require.resolve(name);
-  const wasmBinary = readFileSync(join(dirname(entry), 'sql-wasm-browser.wasm'));
+  const wasmBinary = readFileSync(
+    join(dirname(entry), 'sql-wasm-browser.wasm'),
+  );
   const init = require(join(dirname(entry), 'sql-wasm-browser.js'));
-  const { version } = JSON.parse(readFileSync(join(dirname(entry), '../package.json'), 'utf8'));
+  const { version } = JSON.parse(
+    readFileSync(join(dirname(entry), '../package.json'), 'utf8'),
+  );
   return { version, SQL: await init({ wasmBinary }) };
 }
 
@@ -30,19 +34,29 @@ function open({ SQL }, bytes) {
 
 function write(engine) {
   const db = open(engine);
-  const migrations = readdirSync(join(root, 'migrations')).filter((f) => f.endsWith('.sql')).sort();
-  for (const name of migrations) db.run(readFileSync(join(root, 'migrations', name), 'utf8'));
+  const migrations = readdirSync(join(root, 'migrations'))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const name of migrations)
+    db.run(readFileSync(join(root, 'migrations', name), 'utf8'));
   const at = '2026-03-02T08:00:00.000Z';
-  db.run('INSERT INTO users (id, name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [
-    'u1', 'Sample ผู้ใช้', 'sample@example.test', at, at,
-  ]);
-  db.run('INSERT INTO user_settings (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)', [
-    'u1', 'timeZone', JSON.stringify('UTC'), at,
-  ]);
-  db.run('CREATE TABLE compat_probe (i INTEGER, r REAL, t TEXT, b BLOB, n TEXT) STRICT');
+  db.run(
+    'INSERT INTO users (id, name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+    ['u1', 'Sample ผู้ใช้', 'sample@example.test', at, at],
+  );
+  db.run(
+    'INSERT INTO user_settings (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)',
+    ['u1', 'timeZone', JSON.stringify('UTC'), at],
+  );
+  db.run(
+    'CREATE TABLE compat_probe (i INTEGER, r REAL, t TEXT, b BLOB, n TEXT) STRICT',
+  );
   for (let i = 0; i < 2000; i++)
     db.run('INSERT INTO compat_probe VALUES (?, ?, ?, ?, NULL)', [
-      i === 0 ? Number.MAX_SAFE_INTEGER : -i * 1000, i / 7, `แถว ${i} €`, new Uint8Array([i % 256, 0, 255]),
+      i === 0 ? Number.MAX_SAFE_INTEGER : -i * 1000,
+      i / 7,
+      `แถว ${i} €`,
+      new Uint8Array([i % 256, 0, 255]),
     ]);
   const bytes = db.export();
   db.close();
@@ -51,13 +65,17 @@ function write(engine) {
 
 function dump(db) {
   const rows = (sql) => db.exec(sql)[0]?.values ?? [];
-  const schema = rows('SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name');
+  const schema = rows(
+    'SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name',
+  );
   return {
     integrity: rows('PRAGMA integrity_check'),
     foreignKeys: rows('PRAGMA foreign_key_check'),
     schema,
     tables: Object.fromEntries(
-      schema.filter(([type]) => type === 'table').map(([, name]) => [name, rows(`SELECT * FROM "${name}"`)]),
+      schema
+        .filter(([type]) => type === 'table')
+        .map(([, name]) => [name, rows(`SELECT * FROM "${name}"`)]),
     ),
   };
 }
@@ -66,7 +84,10 @@ const previous = await load('sql.js-previous');
 const current = await load('sql.js');
 let failures = 0;
 
-for (const [from, to] of [[previous, current], [current, previous]]) {
+for (const [from, to] of [
+  [previous, current],
+  [current, previous],
+]) {
   const label = `written by ${from.version}, opened by ${to.version}`;
   try {
     const written = write(from);

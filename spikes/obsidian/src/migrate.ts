@@ -32,8 +32,13 @@ export async function ledgerSize(runtime: Runtime): Promise<LedgerSize> {
 
 /** The ledger as a JSON bundle, as `GET /v1/export?format=json` serves it. */
 export async function exportBundle(runtime: Runtime): Promise<string> {
-  const response = await runtime.fetch('/v1/export?format=json', { headers: HEADERS });
-  if (!response.ok) throw new Error(`export failed: ${response.status} ${await response.text()}`);
+  const response = await runtime.fetch('/v1/export?format=json', {
+    headers: HEADERS,
+  });
+  if (!response.ok)
+    throw new Error(
+      `export failed: ${response.status} ${await response.text()}`,
+    );
   return response.text();
 }
 
@@ -49,13 +54,19 @@ function describeProblem(status: number, text: string): string {
       detail?: string;
       errors?: { path?: string; code?: string; message?: string }[];
     };
-    const head = [problem.code ?? problem.title ?? `HTTP ${status}`, problem.detail]
+    const head = [
+      problem.code ?? problem.title ?? `HTTP ${status}`,
+      problem.detail,
+    ]
       .filter(Boolean)
       .join(': ');
     const lines = (problem.errors ?? [])
       .slice(0, 5)
       .map((e) => `${e.path ?? ''} ${e.code ?? ''} ${e.message ?? ''}`.trim());
-    const more = (problem.errors?.length ?? 0) > 5 ? [`… and ${problem.errors!.length - 5} more`] : [];
+    const more =
+      (problem.errors?.length ?? 0) > 5
+        ? [`… and ${problem.errors!.length - 5} more`]
+        : [];
     return [head, ...lines, ...more].join('\n');
   } catch {
     return `HTTP ${status}: ${text.slice(0, 300)}`;
@@ -63,16 +74,29 @@ function describeProblem(status: number, text: string): string {
 }
 
 /** Imports a bundle into a throwaway database and returns that database's bytes. */
-export async function importIntoFresh(text: string, log?: (m: string) => void): Promise<ImportOutcome> {
+export async function importIntoFresh(
+  text: string,
+  log?: (m: string) => void,
+): Promise<ImportOutcome> {
   let body: unknown;
   try {
     body = JSON.parse(text);
   } catch {
     return { ok: false, message: 'The file is not JSON.' };
   }
-  if (typeof body !== 'object' || body === null || (body as { format?: unknown }).format !== 'allotr.bundle')
-    return { ok: false, message: 'The file is not an Allotr export (format "allotr.bundle").' };
-  const fresh = await Runtime.open({ store: noBlobStore, ...(log === undefined ? {} : { log }) });
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    (body as { format?: unknown }).format !== 'allotr.bundle'
+  )
+    return {
+      ok: false,
+      message: 'The file is not an Allotr export (format "allotr.bundle").',
+    };
+  const fresh = await Runtime.open({
+    store: noBlobStore,
+    ...(log === undefined ? {} : { log }),
+  });
   try {
     const response = await fresh.fetch('/v1/import', {
       method: 'POST',
@@ -80,7 +104,8 @@ export async function importIntoFresh(text: string, log?: (m: string) => void): 
       body: text,
     });
     const reply = await response.text();
-    if (!response.ok) return { ok: false, message: describeProblem(response.status, reply) };
+    if (!response.ok)
+      return { ok: false, message: describeProblem(response.status, reply) };
     const counts = JSON.parse(reply) as Record<string, number>;
     return { ok: true, counts, bytes: fresh.exportBytes() };
   } finally {
@@ -151,7 +176,10 @@ export class ReplaceConfirmModal extends AllotrModal {
     const row = el.createDiv({ cls: 'allotr-modal-row' });
     const cancel = row.createEl('button', { text: 'Cancel' });
     cancel.addEventListener('click', () => this.close());
-    const replace = row.createEl('button', { cls: 'mod-warning allotr-confirm-replace', text: 'Keep a copy and replace' });
+    const replace = row.createEl('button', {
+      cls: 'mod-warning allotr-confirm-replace',
+      text: 'Keep a copy and replace',
+    });
     replace.addEventListener('click', () => {
       this.close();
       this.onConfirm();
@@ -162,7 +190,8 @@ export class ReplaceConfirmModal extends AllotrModal {
 /** A vault path that does not exist yet: `<stem>.json`, `<stem> 2.json`, … */
 export function freePath(app: App, stem: string): string {
   let path = `${stem}.json`;
-  for (let i = 2; app.vault.getAbstractFileByPath(path) !== null; i++) path = `${stem} ${i}.json`;
+  for (let i = 2; app.vault.getAbstractFileByPath(path) !== null; i++)
+    path = `${stem} ${i}.json`;
   return path;
 }
 

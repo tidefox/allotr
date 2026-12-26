@@ -13,22 +13,39 @@ import { AllotrModal } from './modal.ts';
 export type OutsideResult = 'shared' | 'downloaded' | 'cancelled' | 'failed';
 
 /** `win` is the window of the dialog that was tapped: the share permission belongs to it. */
-export async function exportOutsideVault(text: string, filename: string, allowDownload: boolean, win: Window): Promise<OutsideResult> {
+export async function exportOutsideVault(
+  text: string,
+  filename: string,
+  allowDownload: boolean,
+  win: Window,
+): Promise<OutsideResult> {
   const type = 'application/json';
-  const { File, Blob, URL, navigator, document: doc } = win as Window & typeof globalThis;
+  const {
+    File,
+    Blob,
+    URL,
+    navigator,
+    document: doc,
+  } = win as Window & typeof globalThis;
   try {
     const file = new File([text], filename, { type });
-    if (typeof navigator.canShare === 'function' && typeof navigator.share === 'function' && navigator.canShare({ files: [file] })) {
+    if (
+      typeof navigator.canShare === 'function' &&
+      typeof navigator.share === 'function' &&
+      navigator.canShare({ files: [file] })
+    ) {
       try {
         await navigator.share({ files: [file], title: filename });
         return 'shared';
       } catch (error) {
         // By name: a DOMException from another window is not `instanceof` this one's.
-        if ((error as { name?: unknown } | null)?.name === 'AbortError') return 'cancelled';
+        if ((error as { name?: unknown } | null)?.name === 'AbortError')
+          return 'cancelled';
         // The share sheet refused; a desktop may still download.
       }
     }
-    if (!allowDownload || typeof URL.createObjectURL !== 'function') return 'failed';
+    if (!allowDownload || typeof URL.createObjectURL !== 'function')
+      return 'failed';
     const url = URL.createObjectURL(new Blob([text], { type }));
     const link = doc.body.createEl('a');
     link.href = url;
@@ -63,12 +80,23 @@ export class ExportOutsideModal extends AllotrModal {
       ? `Your export is ready (${this.counts}). Choose "Save to Files" or another app in the share sheet; keep it somewhere that is not in this vault.`
       : `Your export is ready (${this.counts}). It is saved through the share dialog or as a download; keep it somewhere that is not in this vault.`;
     const row = el.createDiv({ cls: 'allotr-modal-row' });
-    const cancel = row.createEl('button', { cls: 'allotr-export-cancel', text: 'Cancel' });
+    const cancel = row.createEl('button', {
+      cls: 'allotr-export-cancel',
+      text: 'Cancel',
+    });
     cancel.addEventListener('click', () => this.close());
-    const go = row.createEl('button', { cls: 'mod-cta allotr-export-go', text: Platform.isMobile ? 'Share…' : 'Save a copy' });
+    const go = row.createEl('button', {
+      cls: 'mod-cta allotr-export-go',
+      text: Platform.isMobile ? 'Share…' : 'Save a copy',
+    });
     go.addEventListener('click', () => {
       // First thing in the handler: nothing is awaited before the share call.
-      void exportOutsideVault(this.text, this.filename, !Platform.isMobile, this.contentEl.win).then((result) => {
+      void exportOutsideVault(
+        this.text,
+        this.filename,
+        !Platform.isMobile,
+        this.contentEl.win,
+      ).then((result) => {
         if (result === 'failed') {
           this.report(
             'Allotr could not share the export, so nothing was saved outside the vault. ' +
@@ -78,7 +106,10 @@ export class ExportOutsideModal extends AllotrModal {
         }
         this.close();
         if (result === 'shared') this.report('Allotr export shared.');
-        else if (result === 'downloaded') this.report('Allotr export downloaded. Keep it somewhere outside the vault.');
+        else if (result === 'downloaded')
+          this.report(
+            'Allotr export downloaded. Keep it somewhere outside the vault.',
+          );
       });
     });
   }

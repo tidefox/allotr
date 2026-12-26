@@ -1,4 +1,10 @@
-import { addIcon, ItemView, Plugin, type TFile, type WorkspaceLeaf } from 'obsidian';
+import {
+  addIcon,
+  ItemView,
+  Plugin,
+  type TFile,
+  type WorkspaceLeaf,
+} from 'obsidian';
 import { setApiTransport } from '../../../apps/web/src/lib/embed.tsx';
 import { indexedDbBlobStore } from './blob-store.ts';
 import { DiagnosticsModal } from './diagnostics-modal.ts';
@@ -31,7 +37,12 @@ import {
   type Snapshot,
 } from './backup.ts';
 import { localGet, localSet } from './local-store.ts';
-import { listSafetyCopies, SafetyCopyModal, saveSafetyCopy, type SafetyCopy } from './safety-copies.ts';
+import {
+  listSafetyCopies,
+  SafetyCopyModal,
+  saveSafetyCopy,
+  type SafetyCopy,
+} from './safety-copies.ts';
 import { ExportOutsideModal } from './share-export.ts';
 import { sha256Hex } from './sha256.ts';
 import { runReminders } from '../../../apps/server/src/reminders.ts';
@@ -53,7 +64,10 @@ class AllotrView extends ItemView {
   private torn = false;
   private releaseStyles: (() => void) | null = null;
 
-  constructor(leaf: WorkspaceLeaf, private readonly plugin: AllotrPlugin) {
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly plugin: AllotrPlugin,
+  ) {
     super(leaf);
   }
 
@@ -78,7 +92,10 @@ class AllotrView extends ItemView {
       if (this.torn) return;
       this.mounted = mountAllotr(el, runtime);
     } catch (error) {
-      el.createEl('pre', { cls: 'allotr-start-error', text: `Allotr could not start:\n${String(error)}` });
+      el.createEl('pre', {
+        cls: 'allotr-start-error',
+        text: `Allotr could not start:\n${String(error)}`,
+      });
     }
   }
 
@@ -121,7 +138,11 @@ export default class AllotrPlugin extends Plugin {
     addIcon(ICON, WALLET_SVG);
     this.registerView(VIEW_TYPE, (leaf) => new AllotrView(leaf, this));
     this.addRibbonIcon(ICON, 'Open Allotr', () => void this.openView());
-    this.addCommand({ id: 'open', name: 'Open', callback: () => void this.openView() });
+    this.addCommand({
+      id: 'open',
+      name: 'Open',
+      callback: () => void this.openView(),
+    });
     this.addCommand({
       id: 'diagnostics',
       name: 'Diagnostics',
@@ -132,15 +153,23 @@ export default class AllotrPlugin extends Plugin {
           vaultKey: () => this.key || this.vaultKey(),
           runtimeIfStarted: () => this.runtime,
           seedResults: this.seedResults,
-          layouts: () => [...this.views].map((v) => v.layout()).filter((l): l is LayoutSnapshot => l !== null),
-          bundleNote: typeof __BUNDLE_NOTE__ === 'string' ? __BUNDLE_NOTE__ : 'dev',
+          layouts: () =>
+            [...this.views]
+              .map((v) => v.layout())
+              .filter((l): l is LayoutSnapshot => l !== null),
+          bundleNote:
+            typeof __BUNDLE_NOTE__ === 'string' ? __BUNDLE_NOTE__ : 'dev',
         }).open();
       },
     });
     this.addCommand({
       id: 'import-bundle',
       name: 'Import export from vault',
-      callback: () => new BundlePickerModal(this.app, (file) => void this.importFile(file)).open(),
+      callback: () =>
+        new BundlePickerModal(
+          this.app,
+          (file) => void this.importFile(file),
+        ).open(),
     });
     this.addCommand({
       id: 'export-bundle',
@@ -169,7 +198,9 @@ export default class AllotrPlugin extends Plugin {
     });
     this.backup = new VaultBackup(this.app, () => this.device());
     // The server's scheduler (reminders) every 15 minutes while the plugin is loaded.
-    this.registerInterval(window.setInterval(() => void this.periodic(), 15 * 60 * 1000));
+    this.registerInterval(
+      window.setInterval(() => void this.periodic(), 15 * 60 * 1000),
+    );
     // Best-effort save when the page goes to the background or closes; the
     // vault backup follows the save.
     const flush = () => {
@@ -191,10 +222,17 @@ export default class AllotrPlugin extends Plugin {
   private watchVault(path: string): void {
     if (!path.startsWith(`${DEVICES_DIR}/`)) return;
     const [id, file] = path.slice(DEVICES_DIR.length + 1).split('/');
-    if (id === undefined || id === this.deviceId() || (file !== 'device.json' && file !== 'latest.json')) return;
+    if (
+      id === undefined ||
+      id === this.deviceId() ||
+      (file !== 'device.json' && file !== 'latest.json')
+    )
+      return;
     window.clearTimeout(this.watchTimer);
     this.watchTimer = window.setTimeout(() => {
-      this.checkDevices(false).catch((error: unknown) => console.warn('[allotr] device check failed', error));
+      this.checkDevices(false).catch((error: unknown) =>
+        console.warn('[allotr] device check failed', error),
+      );
     }, WATCH_DEBOUNCE_MS);
   }
 
@@ -221,7 +259,9 @@ export default class AllotrPlugin extends Plugin {
     const storageKey = 'allotr-spike-vault-id';
     let id = localGet(this.app, storageKey);
     if (id === null || id === '') {
-      id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+      id =
+        crypto.randomUUID?.() ??
+        Math.random().toString(36).slice(2) + Date.now().toString(36);
       localSet(this.app, storageKey, id);
     }
     return id;
@@ -320,7 +360,8 @@ export default class AllotrPlugin extends Plugin {
     while (this.checkRun !== null) await this.checkRun;
     const run = (async () => {
       // Taking a snapshot over can find that this device changed meanwhile: look again, a few times at most.
-      for (let round = 0; round < 3; round++) if (!(await this.checkOnce(manual))) break;
+      for (let round = 0; round < 3; round++)
+        if (!(await this.checkOnce(manual))) break;
     })();
     this.checkRun = run;
     try {
@@ -336,16 +377,22 @@ export default class AllotrPlugin extends Plugin {
     if (runtime === null || this.divergenceOpen || this.replacing) return false;
     if (await this.restoreIfEmpty(runtime)) return false;
     const verdict = await this.backup.classify(runtime);
-    if (runtime !== this.runtime || this.divergenceOpen || this.replacing) return false;
+    if (runtime !== this.runtime || this.divergenceOpen || this.replacing)
+      return false;
     if (verdict.kind === 'none') {
       if (this.backup.isHeld) this.backup.hold(false);
-      if (manual) notice('No other device has changes this device has not seen.');
+      if (manual)
+        notice('No other device has changes this device has not seen.');
       return false;
     }
     const { other } = verdict;
     if (verdict.kind === 'forward') {
-      const result = await this.replaceWith(other.text, other.name, other, { quiet: true, expect: verdict.myHash });
-      if (result === 'done' && manual) notice(`Allotr took over the newer data from ${other.name}.`);
+      const result = await this.replaceWith(other.text, other.name, other, {
+        quiet: true,
+        expect: verdict.myHash,
+      });
+      if (result === 'done' && manual)
+        notice(`Allotr took over the newer data from ${other.name}.`);
       return result === 'changed';
     }
     const { mine } = verdict;
@@ -355,7 +402,8 @@ export default class AllotrPlugin extends Plugin {
     this.asked.add(key);
     this.divergenceOpen = true;
     new DivergenceModal(this.app, other, mine, {
-      replace: () => void this.replaceWith(other.text, other.name, other, { quiet: true }),
+      replace: () =>
+        void this.replaceWith(other.text, other.name, other, { quiet: true }),
       keep: () => {
         dismiss(this.app, [other]);
         this.backup.keepMine(other);
@@ -365,7 +413,9 @@ export default class AllotrPlugin extends Plugin {
         await this.exportToVault('Allotr mine', false);
         const path = freePath(this.app, `Allotr ${other.name} ${stamp()}`);
         await this.app.vault.create(path, other.text);
-        notice(`Allotr saved both copies to the vault root; ${other.name}'s is ${path}`);
+        notice(
+          `Allotr saved both copies to the vault root; ${other.name}'s is ${path}`,
+        );
       },
       closed: () => {
         this.divergenceOpen = false;
@@ -394,10 +444,16 @@ export default class AllotrPlugin extends Plugin {
     this.tickRunning = true;
     try {
       const summary = await runtime.exclusive(
-        () => runReminders(runtime.db, () => Promise.reject(new Error('push is off')), new Date()),
+        () =>
+          runReminders(
+            runtime.db,
+            () => Promise.reject(new Error('push is off')),
+            new Date(),
+          ),
         (s) => s.created > 0,
       );
-      if (summary.created > 0) console.warn('[allotr] reminders created', summary.created);
+      if (summary.created > 0)
+        console.warn('[allotr] reminders created', summary.created);
     } catch (error) {
       console.warn('[allotr] reminder job failed', error);
     } finally {
@@ -412,16 +468,30 @@ export default class AllotrPlugin extends Plugin {
       notice('No Allotr backup found in the vault (Allotr/devices).');
       return;
     }
-    await this.importText(info.text, `the vault backup from ${info.name}`, info);
+    await this.importText(
+      info.text,
+      `the vault backup from ${info.name}`,
+      info,
+    );
   }
 
   /** The "Restore an earlier copy from this device" command: the copies kept before data was replaced. */
   async restoreFromLocalCopy(): Promise<void> {
     try {
       const copies = await listSafetyCopies(this.vaultKey());
-      new SafetyCopyModal(this.app, copies, (copy: SafetyCopy) => void this.importText(copy.text, `the copy from ${stamp(new Date(copy.savedAt))}`)).open();
+      new SafetyCopyModal(
+        this.app,
+        copies,
+        (copy: SafetyCopy) =>
+          void this.importText(
+            copy.text,
+            `the copy from ${stamp(new Date(copy.savedAt))}`,
+          ),
+      ).open();
     } catch (error) {
-      notice(`Allotr could not list the copies on this device: ${String(error)}`);
+      notice(
+        `Allotr could not list the copies on this device: ${String(error)}`,
+      );
     }
   }
 
@@ -465,13 +535,22 @@ export default class AllotrPlugin extends Plugin {
     }
   }
 
-  private async importText(text: string, name: string, from?: Snapshot): Promise<void> {
+  private async importText(
+    text: string,
+    name: string,
+    from?: Snapshot,
+  ): Promise<void> {
     try {
       const runtime = await this.getRuntime();
       const size = await ledgerSize(runtime);
-      if (size.accounts === 0 && size.entries === 0) await this.replaceWith(text, name, from);
+      if (size.accounts === 0 && size.entries === 0)
+        await this.replaceWith(text, name, from);
       else
-        new ReplaceConfirmModal(this.app, size, () => void this.replaceWith(text, name, from)).open();
+        new ReplaceConfirmModal(
+          this.app,
+          size,
+          () => void this.replaceWith(text, name, from),
+        ).open();
     } catch (error) {
       notice(`Allotr import failed: ${String(error)}`);
     }
@@ -491,15 +570,21 @@ export default class AllotrPlugin extends Plugin {
     opts: { quiet?: boolean; expect?: string } = {},
   ): Promise<'done' | 'refused' | 'changed' | 'busy'> {
     if (this.replacing) {
-      if (opts.quiet !== true) notice('Allotr is already importing. Try again in a moment.');
+      if (opts.quiet !== true)
+        notice('Allotr is already importing. Try again in a moment.');
       return 'busy';
     }
     this.replacing = true;
     try {
       console.debug(`[allotr] importing ${name}`);
-      const outcome = await importIntoFresh(text, (m) => console.warn('[allotr]', m));
+      const outcome = await importIntoFresh(text, (m) =>
+        console.warn('[allotr]', m),
+      );
       if (!outcome.ok) {
-        notice(`Allotr import refused, nothing changed:\n${outcome.message}`, 20000);
+        notice(
+          `Allotr import refused, nothing changed:\n${outcome.message}`,
+          20000,
+        );
         return 'refused';
       }
       const old = await this.getRuntime();
@@ -517,9 +602,16 @@ export default class AllotrPlugin extends Plugin {
       const size = await ledgerSize(old);
       if (size.accounts > 0 || size.entries > 0) {
         try {
-          await saveSafetyCopy(this.vaultKey(), { reason: `before taking ${name}`, ...size, text: current });
+          await saveSafetyCopy(this.vaultKey(), {
+            reason: `before taking ${name}`,
+            ...size,
+            text: current,
+          });
         } catch (error) {
-          notice(`Allotr import stopped, nothing changed: this device's data could not be kept as a copy first (${String(error)})`, 20000);
+          notice(
+            `Allotr import stopped, nothing changed: this device's data could not be kept as a copy first (${String(error)})`,
+            20000,
+          );
           if (reopen) await this.openView();
           return 'refused';
         }
@@ -533,17 +625,23 @@ export default class AllotrPlugin extends Plugin {
       // Before the new runtime starts its start-up check: that snapshot is what this device now holds.
       if (from !== undefined) this.backup.replacedBy(from);
       const fresh = await this.getRuntime();
-      if (from !== undefined) this.backup.derivedHash(sha256Hex(await exportBundle(fresh)));
+      if (from !== undefined)
+        this.backup.derivedHash(sha256Hex(await exportBundle(fresh)));
       // Data that does not come from a snapshot is the user's explicit choice: it wins over what
       // the other devices hold now, so they fast-forward to it instead of this device reverting.
       if (from === undefined) {
-        const others = (await readSnapshots(this.app)).filter((snap) => snap.deviceId !== this.device().id);
+        const others = (await readSnapshots(this.app)).filter(
+          (snap) => snap.deviceId !== this.device().id,
+        );
         dismiss(this.app, others);
         this.backup.keepOver(others);
       }
       this.backup.hold(false);
       this.backup.schedule();
-      if (opts.quiet === true) console.debug(`[allotr] took over ${name}: ${countsLine(outcome.counts)}`);
+      if (opts.quiet === true)
+        console.debug(
+          `[allotr] took over ${name}: ${countsLine(outcome.counts)}`,
+        );
       else notice(`Allotr import done: ${countsLine(outcome.counts)}`, 12000);
       if (reopen) await this.openView();
       return 'done';

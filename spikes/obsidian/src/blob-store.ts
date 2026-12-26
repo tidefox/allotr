@@ -15,7 +15,8 @@ function open(): Promise<IDBDatabase> {
       request.result.createObjectStore(STORE);
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
+    request.onerror = () =>
+      reject(request.error ?? new Error('IndexedDB open failed'));
     request.onblocked = () => reject(new Error('IndexedDB open blocked'));
   });
 }
@@ -30,8 +31,10 @@ async function run<T>(
       const tx = db.transaction(STORE, mode);
       const request = work(tx.objectStore(STORE));
       tx.oncomplete = () => resolve(request.result);
-      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      tx.onerror = () =>
+        reject(tx.error ?? new Error('IndexedDB transaction failed'));
+      tx.onabort = () =>
+        reject(tx.error ?? new Error('IndexedDB transaction aborted'));
     });
   } finally {
     db.close();

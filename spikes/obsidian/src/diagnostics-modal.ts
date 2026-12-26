@@ -24,7 +24,10 @@ export class DiagnosticsModal extends AllotrModal {
   private buttons: HTMLButtonElement[] = [];
   private busy = false;
 
-  constructor(app: App, private readonly host: DiagnosticsHost) {
+  constructor(
+    app: App,
+    private readonly host: DiagnosticsHost,
+  ) {
     super(app);
   }
 
@@ -37,7 +40,9 @@ export class DiagnosticsModal extends AllotrModal {
       cls: 'allotr-diagnostics-note',
       text: 'Seed buttons build a made-up ledger in a throwaway in-memory database; your own data is not touched. 50k can take a while and a lot of memory on a phone.',
     });
-    this.output = contentEl.createEl('pre', { cls: 'allotr-diagnostics-output' });
+    this.output = contentEl.createEl('pre', {
+      cls: 'allotr-diagnostics-output',
+    });
     const add = (label: string, onClick: () => void | Promise<void>) => {
       const b = row.createEl('button', { text: label });
       b.addEventListener('click', () => void onClick());
@@ -47,9 +52,12 @@ export class DiagnosticsModal extends AllotrModal {
     add('Refresh', () => this.refresh());
     add('Time /v1/today', async () => {
       const runtime = this.host.runtimeIfStarted();
-      if (runtime === null) return void new Notice('Open the Allotr view first.');
+      if (runtime === null)
+        return void new Notice('Open the Allotr view first.');
       const result = await runtime.get('/v1/today');
-      new Notice(`/v1/today: ${Math.round(result.ms)} ms (status ${result.status})`);
+      new Notice(
+        `/v1/today: ${Math.round(result.ms)} ms (status ${result.status})`,
+      );
       await this.refresh();
     });
     for (const rows of [5000, 50000]) {
@@ -83,7 +91,9 @@ export class DiagnosticsModal extends AllotrModal {
         const selection = doc.win.getSelection();
         selection?.removeAllRanges();
         selection?.addRange(range);
-        new Notice('Could not copy automatically; the report is selected, copy it by hand.');
+        new Notice(
+          'Could not copy automatically; the report is selected, copy it by hand.',
+        );
       }
     });
     void this.refresh();
