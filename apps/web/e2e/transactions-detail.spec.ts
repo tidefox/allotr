@@ -272,10 +272,11 @@ test('an entry moves up and down within its day by keyboard', async ({
   await expect
     .poll(() => listedNotes(page, 'Queue'))
     .toEqual(['Queue two', 'Queue three', 'Queue one']);
-  // At the top of the day there is nowhere further up. (Both buttons are
-  // disabled while the move saves, so wait for the one that is enabled.)
-  await expect(down).toBeEnabled();
+  // At the top of the day there is nowhere further up. Both buttons are
+  // disabled while the move saves, so check `up` first: `down` can still look
+  // enabled just before the save shows, and a press would then be lost.
   await expect(up).toBeDisabled();
+  await expect(down).toBeEnabled();
 
   await down.focus();
   await page.keyboard.press('Enter');
