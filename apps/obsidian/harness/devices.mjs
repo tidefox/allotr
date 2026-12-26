@@ -2,13 +2,23 @@
 // elsewhere, and reading damaged files. Each device is its own browser context
 // (its own IndexedDB and local storage) with its own fake vault; "sync" copies
 // files from one vault to the other, as a sync tool would. Made-up data only.
-//   node harness/devices.mjs [chromium|webkit|all] [quiet]
+//   node harness/devices.mjs [chromium|webkit|all] [warnings|late|quiet|retention|all]
 import './watchdog.mjs';
-import { engines, newHarnessPage, startPlugin } from './lib.mjs';
+import {
+  BACKUP_SETTLE_MS,
+  engines,
+  newHarnessPage,
+  startPlugin,
+} from './lib.mjs';
 
 const which = process.argv[2] ?? 'chromium';
-// "quiet" runs only the scenarios of the quiet sync (fast-forward, conflicts asked once, safety copies, retention).
+// "quiet" runs only the scenarios of the quiet sync (fast-forward, conflicts asked once, safety copies),
+// "retention" those of an explicit restore and of how long copies are kept,
+// "late" those of a file that arrives while the device is open, "warnings" the others.
 const part = process.argv[3] ?? 'all';
+if (!['all', 'warnings', 'late', 'quiet', 'retention'].includes(part))
+  throw new Error(`unknown part: ${part}`);
+const runs = (name) => part === 'all' || part === name;
 let failures = 0;
 function check(engine, name, ok, detail = '') {
   if (!ok) failures++;
@@ -329,7 +339,7 @@ async function run(engine, browser) {
     rt.markDirty();
     await rt.flush();
   });
-  await A.page.waitForTimeout(13000);
+  await A.page.waitForTimeout(BACKUP_SETTLE_MS);
   const wroteWhileHeld = (
     await A.page.evaluate((n) => window.harness.writes.slice(n), writesA)
   ).filter((p) => p.startsWith('Allotr/'));
@@ -538,136 +548,6 @@ async function run(engine, browser) {
   );
   await G.context.close();
 
-  // Late arrival: B saves and the file reaches A while A stays open; A saves later; A's next start still warns.
-  const A2 = await device(browser, `a2-${stamp}`);
-  const idA2 = await deviceId(A2.page);
-  w = await writesCount(A2.page);
-  await post(A2.page, '/v1/import', bundle(['Desk']));
-  await waitWritten(A2.page, `Allotr/devices/${idA2}/device.json`, w);
-  const B2 = await device(browser, `b2-${stamp}`);
-  const idB2 = await deviceId(B2.page);
-  await sync(A2.page, B2.page);
-  await restart(B2.page);
-  await waitAccounts(B2.page, 1);
-  w = await writesCount(B2.page);
-  await post(B2.page, '/v1/accounts', {
-    name: 'Phone only',
-    currency: 'EUR',
-    openingBalance: { amountMinor: 900, currency: 'EUR' },
-  });
-  await waitWritten(B2.page, `Allotr/devices/${idB2}/device.json`, w);
-  await sync(B2.page, A2.page, 'Allotr/', false); // arrives while A2 is open, without Obsidian being told
-  await A2.page.waitForTimeout(1200);
-  w = await writesCount(A2.page);
-  await post(A2.page, '/v1/accounts', {
-    name: 'Desk jar',
-    currency: 'EUR',
-    openingBalance: { amountMinor: 100, currency: 'EUR' },
-  });
-  await waitWritten(A2.page, `Allotr/devices/${idA2}/device.json`, w);
-  const sideA2 = JSON.parse(
-    await read(A2.page, `Allotr/devices/${idA2}/device.json`),
-  );
-  const sideB2 = JSON.parse(
-    await read(B2.page, `Allotr/devices/${idB2}/device.json`),
-  );
-  c(
-    'A saved after B (the case a time comparison misses)',
-    sideA2.savedAt > sideB2.savedAt,
-  );
-  await restart(A2.page);
-  await A2.page.locator('.allotr-divergence-text').waitFor();
-  const late = await modalText(A2.page, '.allotr-divergence-text');
-  c(
-    'A is warned although its own last save is later',
-    late.includes(sideB2.name) && /last saved 2 accounts/.test(late),
-    late,
-  );
-  await A2.page.locator('.allotr-divergence-keep').click();
-
-  // A device that stays open is warned by the periodic check, without a restart.
-  w = await writesCount(B2.page);
-  await post(B2.page, '/v1/accounts', {
-    name: 'Phone jar',
-    currency: 'EUR',
-    openingBalance: { amountMinor: 20, currency: 'EUR' },
-  });
-  await waitWritten(B2.page, `Allotr/devices/${idB2}/device.json`, w);
-  await sync(B2.page, A2.page, 'Allotr/', false);
-  await A2.page.evaluate(() => window.plugin.periodic());
-  await A2.page.locator('.allotr-divergence-text').waitFor();
-  c('the periodic check warns an open device', true);
-  // Closed without an answer: nothing is written meanwhile, and the periodic check does not ask again.
-  await A2.page.keyboard.press('Escape');
-  c('Escape closes the warning', (await modals(A2.page)) === 0);
-  const wA2 = await writesCount(A2.page);
-  await A2.page.evaluate(async () => {
-    const rt = await window.plugin.getRuntime();
-    rt.markDirty();
-    await rt.flush();
-  });
-  await A2.page.waitForTimeout(13000);
-  c(
-    'vault writes stay paused until the question is answered',
-    (await writesCount(A2.page)) === wA2,
-  );
-  await A2.page.evaluate(() =>
-    Promise.all([window.plugin.periodic(), window.plugin.periodic()]),
-  );
-  await A2.page.waitForTimeout(500);
-  c(
-    'the periodic check does not reopen a closed question',
-    (await modals(A2.page)) === 0,
-  );
-  c(
-    'the hold stays on',
-    await A2.page.evaluate(() => window.plugin.backup.isHeld),
-  );
-  await A2.page.evaluate(() =>
-    window.harness.runCommand('Allotr: Check other devices for newer data'),
-  );
-  c('the command asks again, once', (await modals(A2.page)) === 1);
-
-  // The source is not warned about a device that only holds what it replaced from.
-  await A2.page.keyboard.press('Escape');
-  await restart(A2.page);
-  await A2.page.locator('.allotr-divergence-replace').click();
-  await waitAccounts(A2.page, 3);
-  w = await writesCount(A2.page);
-  await A2.page.waitForTimeout(13000);
-  await sync(A2.page, B2.page);
-  const sideA2b = JSON.parse(
-    await read(A2.page, `Allotr/devices/${idA2}/device.json`),
-  );
-  c(
-    "A records the hash of its own export of B's data",
-    typeof sideA2b.basedOn?.selfSha256 === 'string',
-    JSON.stringify(sideA2b.basedOn),
-  );
-  await restart(B2.page);
-  c(
-    "B is not warned about A after A only took B's data",
-    (await modals(B2.page)) === 0,
-  );
-
-  // B keeps working after A took its data: A's snapshot is now older than B's, and is not news.
-  w = await writesCount(B2.page);
-  await post(B2.page, '/v1/accounts', {
-    name: 'Phone extra',
-    currency: 'EUR',
-    openingBalance: { amountMinor: 10, currency: 'EUR' },
-  });
-  await waitWritten(B2.page, `Allotr/devices/${idB2}/device.json`, w);
-  await sync(A2.page, B2.page);
-  await restart(B2.page);
-  c(
-    'B is not warned about an older snapshot built from its own earlier data',
-    (await modals(B2.page)) === 0,
-  );
-  await B2.page.evaluate(() => window.plugin.periodic());
-  await B2.page.waitForTimeout(500);
-  c('nor by the periodic check', (await modals(B2.page)) === 0);
-
   // The share sheet: on a desktop the export downloads; on a phone it never falls back to a download.
   const downloadPromise = A.page
     .waitForEvent('download', { timeout: 15000 })
@@ -745,8 +625,6 @@ async function run(engine, browser) {
     JSON.stringify(shared),
   );
   await P.context.close();
-  await A2.context.close();
-  await B2.context.close();
 
   const errors = [A, B].flatMap(({ page }) =>
     page.logs.filter((l) => l.startsWith('pageerror')),
@@ -756,22 +634,167 @@ async function run(engine, browser) {
   await B.context.close();
 }
 
-/** The quiet sync: fast-forward without asking, conflicts asked once, half-delivered files, safety copies, retention. */
+/** Another device's file reaches a device that is open, and what the warning then holds back. */
+async function late(engine, browser) {
+  const c = (name, ok, detail) => check(engine, name, ok, detail);
+  const stamp = Date.now();
+  let w;
+
+  // Late arrival: B saves and the file reaches A while A stays open; A saves later; A's next start still warns.
+  const A2 = await device(browser, `a2-${stamp}`);
+  const idA2 = await deviceId(A2.page);
+  w = await writesCount(A2.page);
+  await post(A2.page, '/v1/import', bundle(['Desk']));
+  await waitWritten(A2.page, `Allotr/devices/${idA2}/device.json`, w);
+  const B2 = await device(browser, `b2-${stamp}`);
+  const idB2 = await deviceId(B2.page);
+  await sync(A2.page, B2.page);
+  await restart(B2.page);
+  await waitAccounts(B2.page, 1);
+  w = await writesCount(B2.page);
+  await post(B2.page, '/v1/accounts', {
+    name: 'Phone only',
+    currency: 'EUR',
+    openingBalance: { amountMinor: 900, currency: 'EUR' },
+  });
+  await waitWritten(B2.page, `Allotr/devices/${idB2}/device.json`, w);
+  await sync(B2.page, A2.page, 'Allotr/', false); // arrives while A2 is open, without Obsidian being told
+  await A2.page.waitForTimeout(1200);
+  w = await writesCount(A2.page);
+  await post(A2.page, '/v1/accounts', {
+    name: 'Desk jar',
+    currency: 'EUR',
+    openingBalance: { amountMinor: 100, currency: 'EUR' },
+  });
+  await waitWritten(A2.page, `Allotr/devices/${idA2}/device.json`, w);
+  const sideA2 = JSON.parse(
+    await read(A2.page, `Allotr/devices/${idA2}/device.json`),
+  );
+  const sideB2 = JSON.parse(
+    await read(B2.page, `Allotr/devices/${idB2}/device.json`),
+  );
+  c(
+    'A saved after B (the case a time comparison misses)',
+    sideA2.savedAt > sideB2.savedAt,
+  );
+  await restart(A2.page);
+  await A2.page.locator('.allotr-divergence-text').waitFor();
+  const late = await modalText(A2.page, '.allotr-divergence-text');
+  c(
+    'A is warned although its own last save is later',
+    late.includes(sideB2.name) && /last saved 2 accounts/.test(late),
+    late,
+  );
+  await A2.page.locator('.allotr-divergence-keep').click();
+
+  // A device that stays open is warned by the periodic check, without a restart.
+  w = await writesCount(B2.page);
+  await post(B2.page, '/v1/accounts', {
+    name: 'Phone jar',
+    currency: 'EUR',
+    openingBalance: { amountMinor: 20, currency: 'EUR' },
+  });
+  await waitWritten(B2.page, `Allotr/devices/${idB2}/device.json`, w);
+  await sync(B2.page, A2.page, 'Allotr/', false);
+  await A2.page.evaluate(() => window.plugin.periodic());
+  await A2.page.locator('.allotr-divergence-text').waitFor();
+  c('the periodic check warns an open device', true);
+  // Closed without an answer: nothing is written meanwhile, and the periodic check does not ask again.
+  await A2.page.keyboard.press('Escape');
+  c('Escape closes the warning', (await modals(A2.page)) === 0);
+  const wA2 = await writesCount(A2.page);
+  await A2.page.evaluate(async () => {
+    const rt = await window.plugin.getRuntime();
+    rt.markDirty();
+    await rt.flush();
+  });
+  await A2.page.waitForTimeout(BACKUP_SETTLE_MS);
+  c(
+    'vault writes stay paused until the question is answered',
+    (await writesCount(A2.page)) === wA2,
+  );
+  await A2.page.evaluate(() =>
+    Promise.all([window.plugin.periodic(), window.plugin.periodic()]),
+  );
+  await A2.page.waitForTimeout(500);
+  c(
+    'the periodic check does not reopen a closed question',
+    (await modals(A2.page)) === 0,
+  );
+  c(
+    'the hold stays on',
+    await A2.page.evaluate(() => window.plugin.backup.isHeld),
+  );
+  await A2.page.evaluate(() =>
+    window.harness.runCommand('Allotr: Check other devices for newer data'),
+  );
+  c('the command asks again, once', (await modals(A2.page)) === 1);
+
+  // The source is not warned about a device that only holds what it replaced from.
+  await A2.page.keyboard.press('Escape');
+  await restart(A2.page);
+  await A2.page.locator('.allotr-divergence-replace').click();
+  await waitAccounts(A2.page, 3);
+  w = await writesCount(A2.page);
+  await A2.page.waitForTimeout(BACKUP_SETTLE_MS);
+  await sync(A2.page, B2.page);
+  const sideA2b = JSON.parse(
+    await read(A2.page, `Allotr/devices/${idA2}/device.json`),
+  );
+  c(
+    "A records the hash of its own export of B's data",
+    typeof sideA2b.basedOn?.selfSha256 === 'string',
+    JSON.stringify(sideA2b.basedOn),
+  );
+  await restart(B2.page);
+  c(
+    "B is not warned about A after A only took B's data",
+    (await modals(B2.page)) === 0,
+  );
+
+  // B keeps working after A took its data: A's snapshot is now older than B's, and is not news.
+  w = await writesCount(B2.page);
+  await post(B2.page, '/v1/accounts', {
+    name: 'Phone extra',
+    currency: 'EUR',
+    openingBalance: { amountMinor: 10, currency: 'EUR' },
+  });
+  await waitWritten(B2.page, `Allotr/devices/${idB2}/device.json`, w);
+  await sync(A2.page, B2.page);
+  await restart(B2.page);
+  c(
+    'B is not warned about an older snapshot built from its own earlier data',
+    (await modals(B2.page)) === 0,
+  );
+  await B2.page.evaluate(() => window.plugin.periodic());
+  await B2.page.waitForTimeout(500);
+  c('nor by the periodic check', (await modals(B2.page)) === 0);
+
+  const errors = [A2, B2].flatMap(({ page }) =>
+    page.logs.filter((l) => l.startsWith('pageerror')),
+  );
+  c('no page errors', errors.length === 0, errors.join(' | '));
+  await A2.context.close();
+  await B2.context.close();
+}
+
+const hasAccount = (page, name) =>
+  waitNames(page, (names) => names.includes(name), `account ${name}`);
+const addAccount = async (page, id, name) => {
+  const w = await writesCount(page);
+  await post(page, '/v1/accounts', {
+    name,
+    currency: 'EUR',
+    openingBalance: { amountMinor: 100, currency: 'EUR' },
+  });
+  await waitWritten(page, `Allotr/devices/${id}/device.json`, w);
+};
+const own = (id) => `Allotr/devices/${id}/`;
+
+/** The quiet sync: fast-forward without asking, conflicts asked once, half-delivered files, safety copies. */
 async function quiet(engine, browser) {
   const c = (name, ok, detail) => check(engine, name, ok, detail);
   const stamp = Date.now();
-  const hasAccount = (page, name) =>
-    waitNames(page, (names) => names.includes(name), `account ${name}`);
-  const addAccount = async (page, id, name) => {
-    const w = await writesCount(page);
-    await post(page, '/v1/accounts', {
-      name,
-      currency: 'EUR',
-      openingBalance: { amountMinor: 100, currency: 'EUR' },
-    });
-    await waitWritten(page, `Allotr/devices/${id}/device.json`, w);
-  };
-  const own = (id) => `Allotr/devices/${id}/`;
 
   // Fast-forward: A writes, B takes it (empty device), B edits, A takes B's edit with no dialog and no notice.
   const A = await device(browser, `qa-${stamp}`);
@@ -934,6 +957,12 @@ async function quiet(engine, browser) {
   c('no page errors', errorsQ.length === 0, errorsQ.join(' | '));
   await A.context.close();
   await B.context.close();
+}
+
+/** An explicit restore against later edits elsewhere, and how long copies are kept. */
+async function retention(engine, browser) {
+  const c = (name, ok, detail) => check(engine, name, ok, detail);
+  const stamp = Date.now();
 
   // An explicit restore wins: C takes D's edit, restores the earlier local copy, D edits on top of the
   // state C overrode, and C keeps the restored data instead of silently reverting.
@@ -941,7 +970,7 @@ async function quiet(engine, browser) {
   const idC = await deviceId(C.page);
   const D = await device(browser, `qd-${stamp}`);
   const idD = await deviceId(D.page);
-  w = await writesCount(C.page);
+  const w = await writesCount(C.page);
   await post(C.page, '/v1/import', bundle(['Ledger']));
   await waitWritten(C.page, `${own(idC)}device.json`, w);
   await sync(C.page, D.page, own(idC));
@@ -1074,8 +1103,10 @@ for (const [name, engine] of Object.entries(engines)) {
   if (which !== 'all' && which !== name) continue;
   const browser = await engine.launch();
   try {
-    if (part !== 'quiet') await run(name, browser);
-    await quiet(name, browser);
+    if (runs('warnings')) await run(name, browser);
+    if (runs('late')) await late(name, browser);
+    if (runs('quiet')) await quiet(name, browser);
+    if (runs('retention')) await retention(name, browser);
   } catch (error) {
     check(name, 'scenario', false, String(error));
     if (process.env.DEBUG)

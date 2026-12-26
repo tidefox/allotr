@@ -7,6 +7,16 @@
     "build": {
       "cache": false,
       "outputs": []
+    },
+    // The tests read these from outside the package; without them a changed
+    // migration or golden file would replay an old pass from the cache.
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/migrations/**",
+        "$TURBO_ROOT$/testdata/**",
+        "$TURBO_ROOT$/docs/openapi.json"
+      ]
     }
   }
 }

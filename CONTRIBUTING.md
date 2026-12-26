@@ -53,7 +53,10 @@ Before the first `make e2e`, install the browser with
 `pnpm --filter @allotr/obsidian exec playwright install --with-deps chromium`.
 
 CI runs `make lint`, `make test`, the plugin harness and a gitleaks secret scan
-on every pull request, including stacked PRs that target another feature branch.
+as parallel jobs on every pull request, including stacked PRs that target
+another feature branch. `make lint` and the harness run their own parts side by
+side; run one alone with, for example, `pnpm run lint:eslint` or
+`pnpm --filter @allotr/obsidian harness:backup`.
 
 ## Commit messages — Conventional Commits
 
