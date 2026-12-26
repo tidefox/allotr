@@ -148,7 +148,7 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
   // Once an element has been found, its absence means hidden: a height variable left behind is stale.
   let seenNavbar = false;
   // The observer of the host's own window: in a pop-out the main one does not see it.
-  const resizeObserver = new (win as Window & typeof globalThis).ResizeObserver(() => schedule());
+  const resizeObserver = new win.ResizeObserver(() => schedule());
   resizeObserver.observe(host);
   const navAttrObserver = new MutationObserver(() => schedule());
 
@@ -290,7 +290,7 @@ export function trackStatusBar(host: HTMLElement): () => void {
   if (Platform.isMobile) return () => undefined;
   let frame = 0;
   let observed: Element | null = null;
-  const resizeObserver = new (win as Window & typeof globalThis).ResizeObserver(() => schedule());
+  const resizeObserver = new win.ResizeObserver(() => schedule());
   resizeObserver.observe(host);
 
   function measure(): void {

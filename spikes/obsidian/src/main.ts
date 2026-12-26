@@ -394,7 +394,7 @@ export default class AllotrPlugin extends Plugin {
     this.tickRunning = true;
     try {
       const summary = await runtime.exclusive(
-        () => runReminders(runtime.db, (() => Promise.reject(new Error('push is off'))) as never, new Date()),
+        () => runReminders(runtime.db, () => Promise.reject(new Error('push is off')), new Date()),
         (s) => s.created > 0,
       );
       if (summary.created > 0) console.warn('[allotr] reminders created', summary.created);
