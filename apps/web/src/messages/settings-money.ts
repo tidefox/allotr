@@ -19,7 +19,6 @@ export const settingsMoney = {
     display: 'currency display',
     displayValue: 'symbol',
     locale: 'language and region',
-    localeHint: 'A tag such as en-US.',
     localeTitle: 'language and region',
     localeSample: 'Amounts look like {sample}. Use a tag such as en-US.',
     localeUnknown: 'Use a tag such as en-US or de-DE.',

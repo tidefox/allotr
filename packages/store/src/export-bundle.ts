@@ -225,19 +225,13 @@ export function toBundle(snapshot: Snapshot): Bundle {
         ...(a.creditLimitMinor === null
           ? {}
           : {
-              creditLimit: money(
-                a.creditLimitMinor,
-                a.currency as BundleAccount['currency'],
-              ),
+              creditLimit: money(a.creditLimitMinor, a.currency),
             }),
         ...(a.dueDay === null ? {} : { dueDay: a.dueDay }),
         ...(a.minPaymentMinor === null
           ? {}
           : {
-              minPayment: money(
-                a.minPaymentMinor,
-                a.currency as BundleAccount['currency'],
-              ),
+              minPayment: money(a.minPaymentMinor, a.currency),
             }),
         ...(a.subtype === null ? {} : { subtype: a.subtype }),
       },
