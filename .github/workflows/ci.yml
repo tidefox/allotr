@@ -124,8 +124,8 @@ jobs:
           RESULT: ${{ needs.e2e-suite.result }}
         run: test "$RESULT" = success
 
-  # The Obsidian plugin has its own lockfile outside the workspace and bundles
-  # the app's sources, so it needs both installs.
+  # `make lint` above covers the plugin's lint and typecheck; this job builds it
+  # and drives the result.
   obsidian-plugin:
     name: Obsidian plugin
     runs-on: ubuntu-latest
@@ -148,32 +148,19 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.PNPM_STORE }}
-          key: pnpm-obsidian-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'spikes/obsidian/pnpm-lock.yaml') }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Install the plugin's dependencies
-        working-directory: spikes/obsidian
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm typecheck
-        working-directory: spikes/obsidian
-
-      - run: pnpm lint
-        working-directory: spikes/obsidian
-
-      - run: pnpm build
-        working-directory: spikes/obsidian
+      - run: pnpm --filter @allotr/obsidian build
 
       - name: Install Chromium
-        working-directory: spikes/obsidian
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm --filter @allotr/obsidian exec playwright install --with-deps chromium
 
       # The built plugin driven through a fake Obsidian, and the database file
       # compatibility check.
-      - run: pnpm harness
-        working-directory: spikes/obsidian
+      - run: pnpm --filter @allotr/obsidian harness
 
   image:
     name: Image

@@ -1,7 +1,8 @@
 {
-  "name": "allotr-spike-s1-obsidian",
+  "name": "@allotr/obsidian",
   "private": true,
   "version": "0.0.1-spike.16",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -10,23 +11,32 @@
     "harness": "node harness/run.mjs chromium && node harness/backup.mjs && node harness/devices.mjs && node harness/migrate.mjs && node harness/popout-layout.mjs && node harness/sqljs-compat.mjs"
   },
   "dependencies": {
+    "@allotr/core": "workspace:*",
+    "@allotr/shared": "workspace:*",
+    "@allotr/store": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "kysely": "catalog:",
+    "react": "catalog:",
+    "react-aria": "3.54.0",
+    "react-dom": "catalog:",
     "sql.js": "1.17.0"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
-    "@types/node": "24.19.5",
+    "@allotr/server": "workspace:*",
+    "@allotr/web": "workspace:*",
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@types/sql.js": "1.16.1",
     "esbuild": "0.28.2",
-    "eslint": "10.17.0",
+    "eslint": "catalog:",
     "eslint-plugin-obsidianmd": "0.6.0",
     "obsidian": "1.16.0",
     "playwright": "1.66.1",
     "sql.js-previous": "npm:sql.js@1.14.1",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.77.0"
-  },
-  "engines": {
-    "node": ">=24 <25"
-  },
-  "packageManager": "pnpm@12.31.0"
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
 }

@@ -1,5 +1,6 @@
 // The Obsidian community-plugin rules, with type information. The root ESLint
-// config ignores spikes/. Run `node manifest.mjs` first (`pnpm lint` does).
+// config ignores this directory: its stricter rules are not applied here yet.
+// Run `node manifest.mjs` first (`pnpm lint` does).
 import { defineConfig, globalIgnores } from 'eslint/config';
 import obsidianmd from 'eslint-plugin-obsidianmd';
 

@@ -25,7 +25,7 @@ COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod \
       --filter "@allotr/server..." --filter "@allotr/gateway..." \
- && rm -rf apps/web apps/cli scripts deploy/.env.example
+ && rm -rf apps/web apps/cli apps/obsidian scripts deploy/.env.example
 COPY --from=web /app/apps/web/dist apps/web/dist
 
 # s6-overlay, verified against pinned checksums.

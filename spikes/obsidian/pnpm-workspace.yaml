@@ -1,5 +1,0 @@
-allowBuilds:
-  esbuild: false
-
-overrides:
-  '@types/node': 24.19.5

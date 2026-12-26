@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { manifest } from './manifest.mjs';
 
 const here = import.meta.dirname;
@@ -26,19 +26,12 @@ mkdirSync(gen, { recursive: true });
 
 // 1. The web app's CSS, built by its own Vite + Tailwind pipeline.
 if (!process.argv.includes('--skip-web')) {
+  // Relative: the web app's service worker step joins it onto its own root.
+  const web = join(root, 'apps/web');
   execFileSync(
     'npx',
-    [
-      'vite',
-      'build',
-      '--outDir',
-      '../../spikes/obsidian/gen/webdist',
-      '--emptyOutDir',
-    ],
-    {
-      cwd: join(root, 'apps/web'),
-      stdio: 'inherit',
-    },
+    ['vite', 'build', '--outDir', relative(web, webDist), '--emptyOutDir'],
+    { cwd: web, stdio: 'inherit' },
   );
 }
 const assets = join(webDist, 'assets');
@@ -130,7 +123,7 @@ function internalFile(dir, file) {
       readFileSync(join(dir, 'package.json'), 'utf8'),
     );
     throw new Error(
-      `${name}@${version} no longer has ${file}; update its path in spikes/obsidian/build.mjs`,
+      `${name}@${version} no longer has ${file}; update its path in apps/obsidian/build.mjs`,
     );
   }
   return path;
@@ -268,19 +261,12 @@ const result = await build({
   format: 'cjs',
   target: 'es2022',
   external: ['obsidian'],
-  // The app's own config (its `@/` alias), for every file. The plugin's
-  // tsconfig.json maps packages to their type declarations, which would bundle
-  // second copies of them.
+  // The app's own config (its `@/` alias and JSX setting), for every file.
   tsconfig: join(root, 'apps/web/tsconfig.json'),
   minify: !process.argv.includes('--no-minify'),
   legalComments: 'none',
   metafile: true,
   logLevel: 'warning',
-  nodePaths: [
-    join(root, 'apps/web/node_modules'),
-    join(root, 'apps/server/node_modules'),
-    join(here, 'node_modules'),
-  ],
   define: {
     'process.env.NODE_ENV': '"production"',
     'import.meta.env.DEV': 'false',
@@ -292,6 +278,33 @@ const result = await build({
   plugins: [plugin],
 });
 writeFileSync(join(here, 'dist/meta.json'), JSON.stringify(result.metafile));
+
+// One copy of each library that keeps state in module scope or React context.
+// A second copy still builds, then fails at run time ("No QueryClient set").
+const singletons = [
+  'react',
+  'react-dom',
+  '@tanstack/react-query',
+  '@tanstack/react-router',
+  'react-aria',
+  'react-aria-components',
+  'react-stately',
+];
+const duplicates = singletons.flatMap((name) => {
+  const marker = `node_modules/${name}/`;
+  const copies = new Set(
+    Object.keys(result.metafile.inputs)
+      .filter((input) => input.includes(marker))
+      .map((input) =>
+        input.slice(0, input.lastIndexOf(marker) + marker.length),
+      ),
+  );
+  return copies.size === 1
+    ? []
+    : [`${name}: ${copies.size} copies ${[...copies].join(' ')}`];
+});
+if (duplicates.length > 0)
+  throw new Error(`expected one copy of each:\n${duplicates.join('\n')}`);
 
 // 7. Audit: no Node built-ins, no network URLs the code would fetch.
 let js = readFileSync(mainJs, 'utf8');

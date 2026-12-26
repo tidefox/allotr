@@ -120,16 +120,14 @@ async function popout(engine, browser) {
         }),
       );
     const fromInput = window.popKeys;
-    host.shadowRoot
-      .querySelector('.ar')
-      .dispatchEvent(
-        new window.pop.KeyboardEvent('keydown', {
-          bubbles: true,
-          composed: true,
-          key: 'p',
-          ctrlKey: true,
-        }),
-      );
+    host.shadowRoot.querySelector('.ar').dispatchEvent(
+      new window.pop.KeyboardEvent('keydown', {
+        bubbles: true,
+        composed: true,
+        key: 'p',
+        ctrlKey: true,
+      }),
+    );
     input.remove();
     return [fromInput, window.popKeys];
   });

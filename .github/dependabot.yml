@@ -40,28 +40,8 @@ updates:
       # their accessible names include the visible text.
       - dependency-name: "@axe-core/playwright"
         versions: [">=4.14.0"]
-
-  # The Obsidian plugin sits outside the workspace, with its own lockfile.
-  - package-ecosystem: npm
-    directory: /spikes/obsidian
-    target-branch: dev
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    commit-message:
-      prefix: build
-      include: scope
-    groups:
-      obsidian:
-        patterns: ["*"]
-    ignore:
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
-      # The version before the last bump, kept to check database files;
-      # moved by hand when sql.js is bumped.
+      # The version before the Obsidian plugin's last sql.js bump, kept to
+      # check database files; moved by hand when sql.js is bumped.
       - dependency-name: sql.js-previous
 
   # Dockerfile arrives with the image work later in M0.
