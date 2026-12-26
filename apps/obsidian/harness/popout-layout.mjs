@@ -279,6 +279,62 @@ async function navbar(engine, browser) {
   );
   await reopen({ present: false, variable: true, style: {} });
   await expectInset('no navbar element ever: the variable is used', '48px');
+
+  // Obsidian 1.16's native interface: the bar is drawn outside the page and
+  // the old element stays, hidden.
+  await reopen({
+    present: true,
+    variable: false,
+    style: { visibility: 'hidden' },
+  });
+  const body = (classes, vars) =>
+    page.evaluate(
+      ([cls, v]) => {
+        for (const name of ['has-native-chrome', 'is-hidden-nav'])
+          document.body.classList.toggle(name, cls.includes(name));
+        for (const name of [
+          '--native-toolbar-clearance',
+          '--view-bottom-spacing',
+          '--keyboard-height',
+        ])
+          if (v[name] === undefined) document.body.style.removeProperty(name);
+          else document.body.style.setProperty(name, v[name]);
+      },
+      [classes, vars],
+    );
+  const native = ['has-native-chrome'];
+  await body(native, {});
+  await expectInset('native bar, no variables: the default', '76px');
+  const lowest = await page.evaluate(() =>
+    Math.max(
+      ...[
+        ...document
+          .querySelector('.allotr-host')
+          .shadowRoot.querySelectorAll('nav[data-slot="nav"] a'),
+      ].map((a) => a.getBoundingClientRect().bottom),
+    ),
+  );
+  c('native bar: the tabs end above it', lowest <= 844 - 76 + 0.5, `${lowest}`);
+  await body(native, { '--native-toolbar-clearance': '82px' });
+  await expectInset('native bar: its clearance variable is used', '82px');
+  await body(native, { '--view-bottom-spacing': 'calc(24px + 56px)' });
+  await expectInset('native bar: a calc() view spacing is resolved', '80px');
+  await body(native, {
+    '--native-toolbar-clearance': '82px',
+    '--view-bottom-spacing': '0',
+  });
+  await expectInset('native bar: a unitless 0 does no harm', '82px');
+  await body(native, {
+    '--native-toolbar-clearance': '82px',
+    '--keyboard-height': '300px',
+  });
+  await expectInset('native bar: 0 while the keyboard is up', '0px');
+  await body([...native, 'is-hidden-nav'], {
+    '--native-toolbar-clearance': '82px',
+  });
+  await expectInset('native bar hidden by Obsidian: 0', '0px');
+  await body([], {});
+  await expectInset('native interface off, no variables: 0', '0px');
   noPageErrors(c, page);
   await context.close();
 }

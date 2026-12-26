@@ -1,7 +1,7 @@
 {
   "name": "@allotr/obsidian",
   "private": true,
-  "version": "0.0.1-spike.16",
+  "version": "0.0.1-spike.17",
   "license": "MIT",
   "type": "module",
   "scripts": {
