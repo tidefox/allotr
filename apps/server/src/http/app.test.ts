@@ -29,6 +29,23 @@ describe('createApp', () => {
     expect(body).not.toContain('secret internal detail');
   });
 
+  it('turns a thrown non-error into the same generic problem', async () => {
+    const app = appWith(new Database(':memory:'));
+    app.get('/boom', () => {
+      // Deliberately not an Error: a library may do this.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw 'secret internal detail';
+    });
+
+    const response = await app.request('/boom');
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get('content-type')).toBe(
+      'application/problem+json',
+    );
+    expect(await response.text()).not.toContain('secret internal detail');
+  });
+
   it('reports not ready when the database is unavailable', async () => {
     const sqlite = new Database(':memory:');
     const app = appWith(sqlite);
