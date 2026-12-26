@@ -57,10 +57,16 @@ those rows from the log; the server still reads the rows, not the fold.
 | `apps/gateway` | Platform adapters (Discord, Telegram, …) | Uses the public API only; no database, no domain logic |
 | `apps/web` | React SPA/PWA | Talks to the API; no business rules beyond display |
 | `apps/cli` | Import/export, backup/restore, admin, stdio MCP bridge | Uses the API or `core` + database through the server's modules |
+| `apps/obsidian` | Obsidian plugin: the API and the web UI in one process, on a database kept by the plugin ([ADR 0037](adr/0037-in-process-runtime.md)) | Compiles `apps/server` and `apps/web` sources, with shims for server-only parts; not part of the container image |
 
 Dependency direction: `apps/* → packages/store | packages/parser →
 packages/core → packages/shared`. Nothing depends on an app; `store` and
 `parser` do not depend on each other.
+
+The one exception is `apps/obsidian`, which may depend on `apps/server` and
+`apps/web`: it runs both in one process, so it builds them into its bundle.
+No other app may depend on an app, and nothing depends on `apps/obsidian`
+(checked by `scripts/check-workspace-deps.ts`).
 
 ## 3. Technology stack
 
@@ -667,7 +673,7 @@ See [SECURITY.md](../SECURITY.md) for the threat model. Architectural rules:
 ```
 allotr/
 ├─ packages/  core/  parser/  shared/  store/
-├─ apps/      server/  web/  gateway/  cli/
+├─ apps/      server/  web/  gateway/  cli/  obsidian/
 ├─ migrations/                 forward-only SQL
 ├─ testdata/  golden/  eval/  synthetic/   (private/ is git-ignored)
 ├─ deploy/    docker-compose.yml  .env.example  s6/

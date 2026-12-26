@@ -85,6 +85,34 @@ describe('findViolations', () => {
     ]);
   });
 
+  it('lets the Obsidian plugin alone use the server and web apps', () => {
+    const web: Workspace = {
+      name: '@allotr/web',
+      kind: 'app',
+      dependencies: ['@allotr/shared'],
+    };
+    const plugin: Workspace = {
+      name: '@allotr/obsidian',
+      kind: 'app',
+      dependencies: ['@allotr/server', '@allotr/web', '@allotr/store'],
+    };
+    expect(findViolations([...valid, web, plugin])).toEqual([]);
+
+    const cli: Workspace = {
+      name: '@allotr/cli',
+      kind: 'app',
+      dependencies: ['@allotr/obsidian'],
+    };
+    const greedy = {
+      ...plugin,
+      dependencies: ['@allotr/cli'],
+    };
+    expect(findViolations([...valid, web, greedy, cli])).toEqual([
+      '@allotr/obsidian must not depend on app @allotr/cli',
+      '@allotr/cli must not depend on app @allotr/obsidian',
+    ]);
+  });
+
   it('rejects a package missing from the dependency map', () => {
     const unknown: Workspace = {
       name: '@allotr/extra',

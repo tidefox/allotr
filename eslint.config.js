@@ -18,8 +18,9 @@ export default tseslint.config(
       '**/test-results/',
       '**/playwright-report/',
       'docs/drafts/',
-      // Spikes are throwaway code with their own build; not linted.
-      'spikes/',
+      // Linted by its own config with the Obsidian plugin rules, through
+      // `pnpm --filter @allotr/obsidian lint`.
+      'apps/obsidian/',
     ],
   },
   eslint.configs.recommended,

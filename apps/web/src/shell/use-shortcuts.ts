@@ -15,6 +15,27 @@ function storage(): Storage | undefined {
   }
 }
 
+// Structural checks, not `instanceof`: in a pop-out window the host runs this
+// code against another window's DOM classes (Obsidian before 1.16).
+export function isKeyboardEvent(event: Event): event is KeyboardEvent {
+  return 'key' in event && typeof event.key === 'string';
+}
+
+export function isHtmlElement(
+  target: EventTarget | null,
+): target is HTMLElement {
+  return (
+    target !== null &&
+    'namespaceURI' in target &&
+    target.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+    'closest' in target
+  );
+}
+
+export function isHtmlInput(el: HTMLElement): el is HTMLInputElement {
+  return el.localName === 'input';
+}
+
 /** Where `step` sub-tabs from the current path leads, clamped; null if none. */
 export function adjacentSubTab(pathname: string, step: -1 | 1): string | null {
   const screen = screenOf(pathname);
@@ -38,8 +59,8 @@ export function useShortcuts() {
   useEffect(() => {
     const listenOn = keyTarget ?? window;
     const onKeyDown = (event: Event) => {
-      if (!(event instanceof KeyboardEvent)) return;
-      const el = event.target instanceof HTMLElement ? event.target : null;
+      if (!isKeyboardEvent(event)) return;
+      const el = isHtmlElement(event.target) ? event.target : null;
       const action = shortcutAction(
         {
           key: event.key,
@@ -92,7 +113,8 @@ export function useShortcuts() {
         case 'escape':
           // Overlays close themselves; this only leaves the command line.
           if (
-            el instanceof HTMLInputElement &&
+            el !== null &&
+            isHtmlInput(el) &&
             el.closest('[data-slot="command"]') !== null
           )
             el.blur();
