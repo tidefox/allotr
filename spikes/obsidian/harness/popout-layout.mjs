@@ -147,6 +147,10 @@ async function navbar(engine, browser) {
   };
   await reopen({ present: true, variable: true, style: { translate: '0 200px' } });
   await expectInset('view opened while slid off: 0', '0px');
+  await reopen({ present: true, variable: true, style: { display: 'none' } });
+  await expectInset('view opened while display:none: the variable is used', '48px');
+  await reopen({ present: true, variable: true, style: { visibility: 'hidden' } });
+  await expectInset('view opened while visibility:hidden: the variable is used', '48px');
   await reopen({ present: true, variable: true, style: { visibility: 'hidden', translate: '0 200px' } });
   await expectInset('view opened while hidden and slid off: 0', '0px');
   await reopen({ present: true, variable: false, style: { display: 'none' } });

@@ -65,16 +65,27 @@ function onScreen(rect: DOMRect, win: Window): boolean {
   return rect.top < win.innerHeight && rect.bottom > 0 && rect.left < win.innerWidth && rect.right > 0;
 }
 
-/** A known navbar element that is in the page but not showing: nothing to keep clear of. */
-function hasHiddenNavbar(doc: Document, win: Window): boolean {
-  return NAVBAR_SELECTORS.some((selector) =>
-    [...doc.querySelectorAll(selector)].some((el) => {
-      const style = win.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return true;
-      const rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0 && !onScreen(rect, win);
-    }),
-  );
+const knownNavbars = (doc: Document) => NAVBAR_SELECTORS.flatMap((selector) => [...doc.querySelectorAll(selector)]);
+
+/** A known navbar slid off the screen: it keeps its size, and there is nothing to keep clear of. */
+function hasSlidOffNavbar(doc: Document, win: Window): boolean {
+  return knownNavbars(doc).some((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && !onScreen(rect, win);
+  });
+}
+
+/**
+ * A known navbar element that is not rendered. On mobile 1.16 the native
+ * interface may draw its own bar while the old element stays like this, so
+ * the height variable, when set, is the better guess: covered content is
+ * worse than a gap.
+ */
+function hasUndisplayedNavbar(doc: Document, win: Window): boolean {
+  return knownNavbars(doc).some((el) => {
+    const style = win.getComputedStyle(el);
+    return style.display === 'none' || style.visibility === 'hidden';
+  });
 }
 
 function usable(el: Element, view: HTMLElement, win: Window, rect: DOMRect): boolean {
@@ -171,13 +182,15 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
       method = found.generic ? 'element (class*=navbar)' : 'element';
       inset = Math.max(0, viewRect.bottom - navRect.top);
       seenNavbar = true;
-    } else if (seenNavbar || hasHiddenNavbar(doc, win)) {
+    } else if (seenNavbar || hasSlidOffNavbar(doc, win)) {
       method = 'navbar hidden';
     } else {
       const fromVar = px(variables['--mobile-navbar-height'] ?? '');
       if (fromVar > 0) {
         method = 'css variable';
         inset = fromVar;
+      } else if (hasUndisplayedNavbar(doc, win)) {
+        method = 'navbar hidden';
       }
     }
     inset = Math.round(inset * 10) / 10;
