@@ -22,9 +22,9 @@
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.0",
     "better-auth": "1.7.32",
-    "better-sqlite3": "13.0.3",
+    "better-sqlite3": "13.2.0",
     "hono": "4.13.28",
-    "kysely": "0.29.7",
+    "kysely": "0.29.10",
     "pino": "10.4.0",
     "zod": "catalog:"
   },
