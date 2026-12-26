@@ -98,7 +98,7 @@ export async function seedSynthetic(
     done += n;
     onProgress?.(done);
     // Let the UI paint between chunks.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
   }
   return { ms: performance.now() - t0 };
 }

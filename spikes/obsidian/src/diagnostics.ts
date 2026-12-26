@@ -48,7 +48,7 @@ export function featureChecks(): Record<string, string> {
     'crypto.randomUUID': yes(typeof crypto?.randomUUID === 'function'),
     'crypto.subtle': yes(typeof crypto?.subtle === 'object'),
     IndexedDB: yes(typeof indexedDB === 'object'),
-    'View Transitions': yes(typeof (document as { startViewTransition?: unknown }).startViewTransition === 'function'),
+    'View Transitions': yes(typeof (window.document as { startViewTransition?: unknown }).startViewTransition === 'function'),
     ResizeObserver: yes(typeof ResizeObserver === 'function'),
     structuredClone: yes(typeof structuredClone === 'function'),
     'Shadow DOM': yes(typeof Element.prototype.attachShadow === 'function'),
@@ -71,7 +71,6 @@ export async function storageEstimate(): Promise<string> {
 
 export interface Env {
   platform: string;
-  userAgent: string;
   obsidianVersion: string;
   vault: string;
   language: string;
@@ -91,7 +90,6 @@ export function environment(app: App, vaultKey: string): Env {
   const version = (obsidian as unknown as { apiVersion?: string }).apiVersion ?? 'unknown';
   return {
     platform,
-    userAgent: navigator.userAgent,
     obsidianVersion: version,
     vault: vaultKey,
     language: navigator.language,
@@ -187,7 +185,6 @@ export async function buildReport(options: {
   lines.push('## Platform');
   lines.push(`- ${env.platform}`);
   lines.push(`- Obsidian API version: ${env.obsidianVersion}`);
-  lines.push(`- User agent: ${env.userAgent}`);
   lines.push(`- Language ${env.language}, DPR ${env.dpr}, viewport ${env.viewport}`);
   lines.push(`- Vault key: ${env.vault}`);
   lines.push('');

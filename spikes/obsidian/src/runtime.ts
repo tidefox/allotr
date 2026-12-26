@@ -142,7 +142,7 @@ export class Runtime {
   /** Number of API requests currently running; a save waits for zero. */
   private inflight = 0;
   private dirty = false;
-  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private saveTimer: number | undefined;
   private saving: Promise<void> = Promise.resolve();
   private closed = false;
   private listeners = new Set<() => void>();
@@ -256,13 +256,13 @@ export class Runtime {
   markDirty(): void {
     this.dirty = true;
     if (this.options.store === undefined || this.closed) return;
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => void this.flush(), this.options.saveDelayMs ?? 1500);
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => void this.flush(), this.options.saveDelayMs ?? 1500);
   }
 
   /** Serialise and store the database now (waits for running requests). */
   flush(): Promise<void> {
-    clearTimeout(this.saveTimer);
+    window.clearTimeout(this.saveTimer);
     this.saving = this.saving.then(() => this.save()).catch((error: unknown) => {
       this.lastError = String(error);
       this.options.log?.(`save failed: ${String(error)}`);
@@ -275,9 +275,9 @@ export class Runtime {
     // export() closes and reopens the SQLite connection: a transaction that
     // is awaiting something would be rolled back. Wait until none is running.
     for (let i = 0; this.inflight > 0 && i < 200; i++)
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await new Promise((resolve) => window.setTimeout(resolve, 25));
     if (this.inflight > 0) {
-      this.saveTimer = setTimeout(() => void this.flush(), 500);
+      this.saveTimer = window.setTimeout(() => void this.flush(), 500);
       return;
     }
     this.dirty = false;
@@ -309,7 +309,7 @@ export class Runtime {
 
   async close(): Promise<void> {
     if (this.closed) return;
-    clearTimeout(this.saveTimer);
+    window.clearTimeout(this.saveTimer);
     await this.flush();
     this.closed = true;
     await this.db.destroy().catch(() => undefined);
@@ -323,7 +323,7 @@ export class Runtime {
   /** For throwaway databases: close without saving. */
   discard(): void {
     this.closed = true;
-    clearTimeout(this.saveTimer);
+    window.clearTimeout(this.saveTimer);
     try {
       this.sqlite.close();
     } catch {
@@ -362,7 +362,7 @@ async function ensureLocalUser(db: Kysely<DB>): Promise<void> {
           name: LOCAL_USER.name,
           email: LOCAL_USER.email,
           role: 'admin',
-          ledger_id: globalThis.crypto.randomUUID(),
+          ledger_id: window.crypto.randomUUID(),
           created_at: at,
           updated_at: at,
         })
@@ -381,7 +381,7 @@ async function ensureLocalUser(db: Kysely<DB>): Promise<void> {
         .executeTakeFirst();
       if (seeded !== undefined) return;
       if (row.ledger_id === '') {
-        const ledgerId = globalThis.crypto.randomUUID();
+        const ledgerId = window.crypto.randomUUID();
         await trx.updateTable('users').set({ ledger_id: ledgerId }).where('id', '=', LOCAL_USER.id).execute();
         row = { ...row, ledger_id: ledgerId };
       }
