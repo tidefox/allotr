@@ -5,6 +5,11 @@
 // measured. The result is published as `--allotr-bottom-inset` on the host
 // element and applied by the embed CSS as padding-bottom on the `.ar` frame,
 // together with `env(safe-area-inset-bottom)`.
+//
+// Since mobile 1.16 the native interface (`has-native-chrome` on the body)
+// draws the bar outside the page and leaves the old element in place, hidden.
+// There is nothing to measure then, so the height comes from the variables
+// Obsidian sets.
 import { Platform } from 'obsidian';
 
 /** Class names tried first, in order. */
@@ -20,12 +25,19 @@ export const NAVBAR_VARS = [
   '--navbar-height',
   '--mobile-toolbar-height',
   '--safe-area-inset-bottom',
+  '--native-toolbar-clearance',
+  '--view-bottom-spacing',
+  '--keyboard-height',
 ];
+/** How far the iPhone's native bar reaches up from the bottom edge, for when no variable says. */
+const NATIVE_BAR_CLEARANCE = 76;
 
 export type LayoutMethod =
   | 'not mobile'
   | 'element'
   | 'element (class*=navbar)'
+  | 'native bar (variable)'
+  | 'native bar (default)'
   | 'navbar hidden'
   | 'css variable'
   | 'none found';
@@ -100,10 +112,8 @@ function hasSlidOffNavbar(doc: Document, win: Window): boolean {
 }
 
 /**
- * A known navbar element that is not rendered. On mobile 1.16 the native
- * interface may draw its own bar while the old element stays like this, so
- * the height variable, when set, is the better guess: covered content is
- * worse than a gap.
+ * A known navbar element that is not rendered. The height variable, when set,
+ * is the better guess: covered content is worse than a gap.
  */
 function hasUndisplayedNavbar(doc: Document, win: Window): boolean {
   return knownNavbars(doc).some((el) => {
@@ -153,6 +163,32 @@ function findNavbar(doc: Document, view: HTMLElement): Found | null {
 function px(value: string): number {
   const n = Number.parseFloat(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * How much of the view the native bar covers. The probe resolves the variables
+ * to pixels: read directly, they may be `calc()` expressions.
+ */
+function nativeInset(
+  probe: HTMLElement,
+  viewRect: DOMRect,
+  win: Window,
+): { method: LayoutMethod; inset: number } {
+  // Obsidian's own signal that the bars are hidden, e.g. in full screen.
+  if (probe.ownerDocument.body.classList.contains('is-hidden-nav'))
+    return { method: 'navbar hidden', inset: 0 };
+  const style = win.getComputedStyle(probe);
+  const spacing = px(style.paddingTop); // Already less the keyboard.
+  const clearance = px(style.paddingLeft);
+  const keyboard = px(style.paddingRight);
+  const known = spacing > 0 || clearance > 0;
+  // The bar is gone while the keyboard is up, and Obsidian ends the view above the keyboard.
+  const below = Math.max(0, win.innerHeight - viewRect.bottom, keyboard);
+  const fromEdge = known ? clearance : NATIVE_BAR_CLEARANCE;
+  return {
+    method: known ? 'native bar (variable)' : 'native bar (default)',
+    inset: Math.max(0, spacing, fromEdge - below),
+  };
 }
 
 /** Starts tracking. Does nothing (and reports "not mobile") off mobile. */
@@ -211,7 +247,8 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
   function measure(): void {
     frame = 0;
     const viewRect = host.getBoundingClientRect();
-    const found = findNavbar(doc, host);
+    const native = doc.body.classList.contains('has-native-chrome');
+    const found = native ? null : findNavbar(doc, host);
     observeNavbar(found?.el ?? null);
     const navRect = found?.el.getBoundingClientRect() ?? null;
     const safe = px(win.getComputedStyle(probe).paddingBottom);
@@ -223,7 +260,9 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
     }
     let method: LayoutMethod = 'none found';
     let inset = 0;
-    if (navRect !== null && found !== null) {
+    if (native) {
+      ({ method, inset } = nativeInset(probe, viewRect, win));
+    } else if (navRect !== null && found !== null) {
       method = found.generic ? 'element (class*=navbar)' : 'element';
       inset = Math.max(0, viewRect.bottom - navRect.top);
       seenNavbar = true;
