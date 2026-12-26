@@ -6,7 +6,7 @@ import {
   parseRate,
   type LocalDate,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   expense,
@@ -221,8 +221,8 @@ const viewArb = fc
 const todayArb = fc.constantFrom(...days);
 
 describe('cycle properties', () => {
-  it('has exactly one open cycle, and cycles follow each other', () => {
-    fc.assert(
+  it('has exactly one open cycle, and cycles follow each other', async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, (view, today) => {
         const cycles = cyclesOf(view, today);
         expect(cycles.filter((c) => c.closedOn === null)).toHaveLength(1);
@@ -249,8 +249,8 @@ function shuffled<T>(items: readonly T[], seed: number): T[] {
 }
 
 describe('replay properties', () => {
-  it('gives the same figures for any insertion order', () => {
-    fc.assert(
+  it('gives the same figures for any insertion order', async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, fc.nat(), (view, today, seed) => {
         const replayed = { ...view, ledger: shuffled(view.ledger, seed) };
         expect(dailyFiguresOn(replayed, today)).toEqual(
@@ -269,8 +269,8 @@ describe('replay properties', () => {
 
   // A hundred random ledgers, each checked for every later day: under the
   // parallel test run this can pass the 5 s default timeout.
-  it('applies a back-dated expense to that day and every day after', () => {
-    fc.assert(
+  it('applies a back-dated expense to that day and every day after', async () => {
+    await fc.assert(
       fc.property(
         viewArb,
         todayArb,
@@ -317,8 +317,8 @@ describe('replay properties', () => {
     );
   }, 30_000);
 
-  it('marks only the closed cycle a later entry is dated in as amended', () => {
-    fc.assert(
+  it('marks only the closed cycle a later entry is dated in as amended', async () => {
+    await fc.assert(
       fc.property(
         viewArb,
         todayArb,
@@ -363,8 +363,8 @@ describe('replay properties', () => {
 });
 
 describe('pace properties', () => {
-  it('leaves out exactly the linked bill payments, adjustments and their undos', () => {
-    fc.assert(
+  it('leaves out exactly the linked bill payments, adjustments and their undos', async () => {
+    await fc.assert(
       fc.property(
         viewArb,
         todayArb,
@@ -417,8 +417,8 @@ describe('pace properties', () => {
     );
   });
 
-  it('keeps pace spending when a bill is paid or a difference adjusted', () => {
-    fc.assert(
+  it('keeps pace spending when a bill is paid or a difference adjusted', async () => {
+    await fc.assert(
       fc.property(
         viewArb,
         todayArb,
@@ -478,8 +478,8 @@ describe('archive impact properties', () => {
     createdAt: '2026-06-01T00:00:00.000Z',
   });
 
-  it('drops left today by a whole write-off from an on-budget account', () => {
-    fc.assert(
+  it('drops left today by a whole write-off from an on-budget account', async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, amountArb, (view, today, amount) => {
         const entry = writeOff(chart, settleMeta(today), {
           accountId: card,
@@ -490,8 +490,8 @@ describe('archive impact properties', () => {
     );
   });
 
-  it('drops left today by at most a transfer to savings, never within the budget', () => {
-    fc.assert(
+  it('drops left today by at most a transfer to savings, never within the budget', async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, amountArb, (view, today, amount) => {
         const move = (toId: typeof card) =>
           transfer(chart, settleMeta(today), {
@@ -515,8 +515,8 @@ describe('archive impact properties', () => {
 });
 
 describe('bill properties', () => {
-  it("reserves exactly the cycle's bills not yet paid, at their listed amounts", () => {
-    fc.assert(
+  it("reserves exactly the cycle's bills not yet paid, at their listed amounts", async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, (view, today) => {
         const { reserved, cycleBills } = dailyFiguresOn(view, today);
         const unpaid = cycleBills
@@ -538,8 +538,8 @@ describe('paying a reserved bill', () => {
     createdAt: '2026-03-01T00:00:00.000Z',
   });
 
-  it('leaves todayAllowance and leftToday unchanged, and so does its undo', () => {
-    fc.assert(
+  it('leaves todayAllowance and leftToday unchanged, and so does its undo', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...slots),
         fc.integer({ min: 1, max: 5e6 }),
@@ -621,8 +621,8 @@ describe('paying a reserved bill', () => {
 });
 
 describe('chart series properties', () => {
-  it('splits available into on-budget money less reserved bills', () => {
-    fc.assert(
+  it('splits available into on-budget money less reserved bills', async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, (view, today) => {
         const { onBudget, reserved, available } = dailyFiguresOn(view, today);
         expect(onBudget.amountMinor - reserved.amountMinor).toBe(
@@ -632,8 +632,8 @@ describe('chart series properties', () => {
     );
   });
 
-  it("ends the cycle's past days on today's figures", () => {
-    fc.assert(
+  it("ends the cycle's past days on today's figures", async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, (view, today) => {
         const figures = dailyFiguresOn(view, today);
         const { days } = cycleDays(view, figures.cycle, today);
@@ -646,8 +646,8 @@ describe('chart series properties', () => {
     );
   });
 
-  it('paces evenly from the first day to the budget', () => {
-    fc.assert(
+  it('paces evenly from the first day to the budget', async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, (view, today) => {
         for (const cycle of cyclesOf(view, today)) {
           const { days, budget } = cycleDays(view, cycle, today);
@@ -666,8 +666,8 @@ describe('chart series properties', () => {
     );
   });
 
-  it("ends an account's history on its balance that day", () => {
-    fc.assert(
+  it("ends an account's history on its balance that day", async () => {
+    await fc.assert(
       fc.property(viewArb, todayArb, (view, today) => {
         for (const account of userAccounts) {
           const points = balanceHistory(

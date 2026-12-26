@@ -1,5 +1,5 @@
 import { daysBetween, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { creditAvailable, creditNextDue } from './credit.ts';
 import { day } from './testing.ts';
@@ -38,8 +38,8 @@ describe('creditAvailable', () => {
     ).toThrow();
   });
 
-  it('adds back exactly what was owed (property)', () => {
-    fc.assert(
+  it('adds back exactly what was owed (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1_000_000_000 }),
         fc.integer({ min: -2_000_000_000, max: 1_000_000 }),
@@ -83,8 +83,8 @@ describe('creditNextDue', () => {
     expect(creditNextDue(31, day('2027-01-01'))).toBe('2027-01-31');
   });
 
-  it('falls on the due day, or the month end, within a month of today (property)', () => {
-    fc.assert(
+  it('falls on the due day, or the month end, within a month of today (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 31 }),
         fc.integer({ min: 0, max: 366 * 8 }),

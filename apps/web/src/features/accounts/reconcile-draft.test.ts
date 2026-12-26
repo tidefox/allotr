@@ -1,5 +1,5 @@
 import { currencyCode, formatMoneyInput, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   newReconcileDraft,
@@ -143,8 +143,8 @@ describe('toReconcileCheck for a debt', () => {
     });
   });
 
-  it('reads any amount owed as typed, in 0-, 2- and 3-digit currencies', () => {
-    fc.assert(
+  it('reads any amount owed as typed, in 0-, 2- and 3-digit currencies', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom('JPY', 'USD', 'KWD'),
         fc.integer({ min: -1e9, max: 1e9 }),

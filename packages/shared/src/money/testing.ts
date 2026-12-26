@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { currencies } from './currency.ts';
 import { MoneyError, type MoneyErrorCode } from './errors.ts';
 import { money } from './money.ts';

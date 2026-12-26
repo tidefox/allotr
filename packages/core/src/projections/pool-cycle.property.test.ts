@@ -1,5 +1,5 @@
 import { addDays, localDate, money, type LocalDate } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { poolCycleFigures } from './pool-cycle.ts';
 import { poolId } from './pools.ts';
@@ -47,8 +47,8 @@ function ledgerOf(entries: readonly Entry[]) {
 }
 
 describe('pool cycle figure properties', () => {
-  it('never gives savings figures, whatever the setting', () => {
-    fc.assert(
+  it('never gives savings figures, whatever the setting', async () => {
+    await fc.assert(
       fc.property(
         fc.array(entryArb, { maxLength: 10 }),
         fc.boolean(),
@@ -62,8 +62,8 @@ describe('pool cycle figure properties', () => {
     );
   });
 
-  it('starts with the cycle income and parts from left by what was spent', () => {
-    fc.assert(
+  it('starts with the cycle income and parts from left by what was spent', async () => {
+    await fc.assert(
       fc.property(fc.array(entryArb, { maxLength: 10 }), (entries) => {
         const figures = poolCycleFigures(view(ledgerOf(entries)), today);
         const total = (kind: Entry['kind']) =>
@@ -79,8 +79,8 @@ describe('pool cycle figure properties', () => {
     );
   });
 
-  it('gives the same figures whatever order the ledger arrives in', () => {
-    fc.assert(
+  it('gives the same figures whatever order the ledger arrives in', async () => {
+    await fc.assert(
       fc.property(
         fc.array(entryArb, { maxLength: 10 }),
         fc.nat(),

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { CycleSummaryView } from '@allotr/shared';
 import {
@@ -56,8 +56,8 @@ describe('fractionsOf', () => {
     expect(fractionsOf([0, -3])).toEqual([0, 0]);
     expect(fractionsOf([])).toEqual([]);
   });
-  it('stays within 0..1 and keeps order', () => {
-    fc.assert(
+  it('stays within 0..1 and keeps order', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -1_000_000, max: 1_000_000 })),
         (values) => {

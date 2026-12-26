@@ -4,7 +4,7 @@ import {
   money,
   type CreateTransactionBody,
 } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   emptyPerson,
@@ -119,8 +119,8 @@ describe('evenShare', () => {
     expect(evenShare(1000, 2)).toBe(333);
   });
 
-  it('never gives the user less than anyone else, or a negative share', () => {
-    fc.assert(
+  it('never gives the user less than anyone else, or a negative share', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 10_000_000 }),
         fc.integer({ min: 1, max: 20 }),
@@ -175,8 +175,8 @@ describe('fillEven', () => {
     expect(fillEven(before, null, 'en-US')).toBe(before);
   });
 
-  it('always adds up to the bill with the own share', () => {
-    fc.assert(
+  it('always adds up to the bill with the own share', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 10_000_000 }),
         fc.integer({ min: 1, max: 20 }),

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Palette } from './palette.ts';
 import { resolveTheme } from './resolve.ts';
@@ -11,8 +11,8 @@ const SCHEMES: readonly ThemeScheme[] = ['light', 'dark'];
 describe.each(SCHEMES)('resolveTheme properties (%s)', (scheme) => {
   const palettes = arbitraryPalette(scheme);
 
-  it('resolves any well-formed palette with no failures', () => {
-    fc.assert(
+  it('resolves any well-formed palette with no failures', async () => {
+    await fc.assert(
       fc.property(palettes, (palette) => {
         expect(resolveTheme({ scheme, palette }).failures).toEqual([]);
       }),
@@ -20,8 +20,8 @@ describe.each(SCHEMES)('resolveTheme properties (%s)', (scheme) => {
     );
   });
 
-  it('is deterministic', () => {
-    fc.assert(
+  it('is deterministic', async () => {
+    await fc.assert(
       fc.property(palettes, (palette) => {
         expect(resolveTheme({ scheme, palette })).toEqual(
           resolveTheme({ scheme, palette }),
@@ -31,8 +31,8 @@ describe.each(SCHEMES)('resolveTheme properties (%s)', (scheme) => {
     );
   });
 
-  it('is idempotent: pinning the fitted colours needs no more fitting', () => {
-    fc.assert(
+  it('is idempotent: pinning the fitted colours needs no more fitting', async () => {
+    await fc.assert(
       fc.property(palettes, (palette) => {
         const first = resolveTheme({ scheme, palette });
         const pinned = Object.entries(first.fitted).map(

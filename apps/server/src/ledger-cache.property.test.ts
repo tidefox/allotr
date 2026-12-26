@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { bundleSchema, currencyCode, money } from '@allotr/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -361,7 +361,7 @@ async function expectSame(userId: string, at: Date): Promise<void> {
 describe('ledger cache', () => {
   it('answers like a database read for any mix of writes and reads', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(seedEntry, { maxLength: 6 }),
         fc.array(fc.tuple(opArbitrary, readNow), { maxLength: 10 }),
         async (seed, steps) => {

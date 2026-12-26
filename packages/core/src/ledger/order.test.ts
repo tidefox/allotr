@@ -1,5 +1,5 @@
 import { localDate, localTime, type LocalTime } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   compareEntries,
@@ -187,8 +187,8 @@ describe('order within a day (properties)', () => {
     }),
   );
 
-  it('keeps timed entries in time order and ranks unique', () => {
-    fc.assert(
+  it('keeps timed entries in time order and ranks unique', async () => {
+    await fc.assert(
       fc.property(fc.array(opArb, { maxLength: 60 }), (ops) => {
         let day: DaySlot[] = [];
         for (const op of ops) {

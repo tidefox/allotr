@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   SHORTCUTS_KEY,
@@ -94,8 +94,8 @@ describe('shortcutAction', () => {
     expect(shortcutAction(press({ target: text('A') }), true)).not.toBeNull();
   });
 
-  it('never produces an action while typing (except Esc) or with a modifier', () => {
-    fc.assert(
+  it('never produces an action while typing (except Esc) or with a modifier', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 3 }),
         fc.constantFrom('INPUT', 'TEXTAREA', 'SELECT'),
@@ -109,7 +109,7 @@ describe('shortcutAction', () => {
         },
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 3 }),
         fc.constantFrom('ctrlKey', 'metaKey', 'altKey'),

@@ -1,5 +1,5 @@
 import { money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { income } from '../ledger/build.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -87,8 +87,8 @@ describe('outside-funded expenses', () => {
     );
   });
 
-  it('never change balances, net worth or the daily number', () => {
-    fc.assert(
+  it('never change balances, net worth or the daily number', async () => {
+    await fc.assert(
       fc.property(
         fc.subarray(ledger.map((t) => t.id)),
         fc.boolean(),

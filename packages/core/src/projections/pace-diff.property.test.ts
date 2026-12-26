@@ -1,5 +1,5 @@
 import { addDays, localDate, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { cycleEndOn, cycleOn, cyclesOf } from './cycles.ts';
 import { dailyFiguresOn } from './daily.ts';
@@ -64,8 +64,8 @@ describe('paceDiff', () => {
     expect(diff.amountMinor).toBe(3);
   });
 
-  it('equals the pace less the spending of today in the cycle days (property)', () => {
-    fc.assert(
+  it('equals the pace less the spending of today in the cycle days (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.tuple(

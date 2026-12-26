@@ -1,5 +1,5 @@
 import { localDate, money, type LocalDate, type Money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   accountBalances,
@@ -221,8 +221,8 @@ const checkpoints: (LocalDate | undefined)[] = [
 ];
 
 describe('ledger invariants', () => {
-  it('every transaction balances per currency in its accounts’ currencies', () => {
-    fc.assert(
+  it('every transaction balances per currency in its accounts’ currencies', async () => {
+    await fc.assert(
       fc.property(ledgerArb, (ledger) => {
         for (const t of ledger) {
           const sums = new Map<string, number>();
@@ -248,8 +248,8 @@ describe('ledger invariants', () => {
     );
   });
 
-  it('all balances net to zero per currency on every day', () => {
-    fc.assert(
+  it('all balances net to zero per currency on every day', async () => {
+    await fc.assert(
       fc.property(ledgerArb, (ledger) => {
         for (const asOf of checkpoints) {
           const totals = new Map<string, number>();
@@ -265,8 +265,8 @@ describe('ledger invariants', () => {
     );
   });
 
-  it('never changes a committed transaction', () => {
-    fc.assert(
+  it('never changes a committed transaction', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.tuple(opArb, dayArb), { maxLength: 40 }),
         (ops) => {
@@ -287,8 +287,8 @@ describe('ledger invariants', () => {
     );
   });
 
-  it('gives the same figures whatever order the ledger arrives in', () => {
-    fc.assert(
+  it('gives the same figures whatever order the ledger arrives in', async () => {
+    await fc.assert(
       fc.property(
         ledgerArb.chain((ledger) =>
           fc.tuple(
@@ -312,8 +312,8 @@ describe('ledger invariants', () => {
     );
   });
 
-  it('a transaction followed by its reversal leaves every balance unchanged', () => {
-    fc.assert(
+  it('a transaction followed by its reversal leaves every balance unchanged', async () => {
+    await fc.assert(
       fc.property(ledgerArb, opArb, dayArb, (ledger, op, day) => {
         const extra = build(op, ledger, {
           id: transactionId('extra'),
@@ -354,8 +354,8 @@ describe('split entries', () => {
     maxLength: 8,
   });
 
-  it('balance per currency, and their lines add up to the total', () => {
-    fc.assert(
+  it('balance per currency, and their lines add up to the total', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(expense, income),
         linesArb,
@@ -397,8 +397,8 @@ describe('split entries', () => {
     );
   });
 
-  it('are refused when the lines miss the total', () => {
-    fc.assert(
+  it('are refused when the lines miss the total', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(expense, income),
         linesArb,

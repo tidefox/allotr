@@ -1,5 +1,5 @@
 import { addDays, localDate, money } from '@allotr/shared';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense } from '../ledger/build.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -232,8 +232,8 @@ const picksArb = fc.array(
 );
 
 describe('cover properties', () => {
-  it('splits every line into its own part, what covered it and what is uncovered', () => {
-    fc.assert(
+  it('splits every line into its own part, what covered it and what is uncovered', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -265,8 +265,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('never takes more from a budget than it had', () => {
-    fc.assert(
+  it('never takes more from a budget than it had', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -292,8 +292,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('keeps free money plentiful from touching any other source', () => {
-    fc.assert(
+  it('keeps free money plentiful from touching any other source', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 50_000 }),
         budgetsArb,
@@ -318,8 +318,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('lets free money cover exactly what it had after the line paid its own part', () => {
-    fc.assert(
+  it('lets free money cover exactly what it had after the line paid its own part', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 600_000 }),
         budgetsArb,
@@ -359,8 +359,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('restores no more than the cover took, and sends the rest to free money', () => {
-    fc.assert(
+  it('restores no more than the cover took, and sends the rest to free money', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -402,8 +402,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('keeps spent plus refunds equal to the net expense', () => {
-    fc.assert(
+  it('keeps spent plus refunds equal to the net expense', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -454,8 +454,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('gives the same numbers when replayed, whatever order the ledger arrives in', () => {
-    fc.assert(
+  it('gives the same numbers when replayed, whatever order the ledger arrives in', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -482,8 +482,8 @@ describe('cover properties', () => {
     );
   });
 
-  it('keeps the free-money daily number at available less holds', () => {
-    fc.assert(
+  it('keeps the free-money daily number at available less holds', async () => {
+    await fc.assert(
       fc.property(
         spendsArb,
         budgetsArb,
@@ -523,8 +523,8 @@ describe('cover used and totals properties', () => {
     todayArb,
   ] as const;
 
-  it('lists what each source covered per budget, adding up to the period cover', () => {
-    fc.assert(
+  it('lists what each source covered per budget, adding up to the period cover', async () => {
+    await fc.assert(
       fc.property(...arbs, (spends, specs, order, requests, today) => {
         const v = make(spends, budgetsOf(specs), {
           coverOrder: order,
@@ -560,8 +560,8 @@ describe('cover used and totals properties', () => {
     );
   });
 
-  it('adds every budget once, whatever the tree looks like', () => {
-    fc.assert(
+  it('adds every budget once, whatever the tree looks like', async () => {
+    await fc.assert(
       fc.property(...arbs, (spends, specs, order, requests, today) => {
         const v = make(spends, budgetsOf(specs), {
           coverOrder: order,
