@@ -12,7 +12,7 @@ export const NAVBAR_SELECTORS = ['.mobile-navbar', '.mobile-navbar-container', '
 /** Variables that may carry the navbar height; informational and a last resort. */
 export const NAVBAR_VARS = ['--mobile-navbar-height', '--navbar-height', '--mobile-toolbar-height', '--safe-area-inset-bottom'];
 
-export type LayoutMethod = 'not mobile' | 'element' | 'element (class*=navbar)' | 'css variable' | 'none found';
+export type LayoutMethod = 'not mobile' | 'element' | 'element (class*=navbar)' | 'navbar hidden' | 'css variable' | 'none found';
 
 export interface Box {
   top: number;
@@ -61,8 +61,26 @@ interface Found {
   generic: boolean;
 }
 
+function onScreen(rect: DOMRect, win: Window): boolean {
+  return rect.top < win.innerHeight && rect.bottom > 0 && rect.left < win.innerWidth && rect.right > 0;
+}
+
+/** A known navbar element that is in the page but not showing: nothing to keep clear of. */
+function hasHiddenNavbar(doc: Document, win: Window): boolean {
+  return NAVBAR_SELECTORS.some((selector) =>
+    [...doc.querySelectorAll(selector)].some((el) => {
+      const style = win.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return true;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && !onScreen(rect, win);
+    }),
+  );
+}
+
 function usable(el: Element, view: HTMLElement, win: Window, rect: DOMRect): boolean {
   if (rect.width <= 0 || rect.height <= 0) return false;
+  // A hidden navbar is slid off the screen (`translate`, or `transform` before 1.16) and keeps its size.
+  if (!onScreen(rect, win)) return false;
   if (el.contains(view) || view.contains(el)) return false;
   if (rect.height > win.innerHeight * 0.4) return false;
   const style = win.getComputedStyle(el);
@@ -116,6 +134,8 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
   let updates = 0;
   let frame = 0;
   let observed: Element | null = null;
+  // Once an element has been found, its absence means hidden: a height variable left behind is stale.
+  let seenNavbar = false;
   const resizeObserver = new ResizeObserver(() => schedule());
   resizeObserver.observe(host);
   const navAttrObserver = new MutationObserver(() => schedule());
@@ -149,6 +169,9 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
     if (navRect !== null && found !== null) {
       method = found.generic ? 'element (class*=navbar)' : 'element';
       inset = Math.max(0, viewRect.bottom - navRect.top);
+      seenNavbar = true;
+    } else if (seenNavbar || hasHiddenNavbar(doc, win)) {
+      method = 'navbar hidden';
     } else {
       const fromVar = px(variables['--mobile-navbar-height'] ?? '');
       if (fromVar > 0) {
