@@ -1,5 +1,11 @@
 # Security Policy
 
+> [!IMPORTANT]
+> Allotr is now only an Obsidian plugin. The server, web app, chat gateways,
+> CLI and container described in parts of this document have been removed, and
+> those parts have not been rewritten yet. Where they disagree, the code and
+> [AGENTS.md](AGENTS.md) are right.
+
 ## Supported versions
 
 | Version | Security fixes |

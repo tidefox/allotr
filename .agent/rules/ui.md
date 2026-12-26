@@ -3,7 +3,7 @@
 Accepted in [ADR 0026](../../docs/adr/0026-visual-language-v3.md),
 [0027](../../docs/adr/0027-navigation-v3.md) and
 [0028](../../docs/adr/0028-ui-foundation-v2.md). The full spec is
-[docs/ui.md](../../docs/ui.md). Read it before you touch `apps/web`.
+[docs/ui.md](../../docs/ui.md). Read it before you touch `apps/obsidian/src/ui`.
 
 ## Always
 
@@ -48,8 +48,8 @@ Accepted in [ADR 0026](../../docs/adr/0026-visual-language-v3.md),
 
 ## Tests for any UI change
 
-- Playwright at 390, 820 and 1440 px with axe, plus a keyboard path for the
-  change.
+- Check new screens in the plugin harness at phone and desktop sizes, and a
+  keyboard path through them.
 - Update screenshot baselines on purpose only, and say why in the PR.
 - Unit or property tests for any new pure helper (chart maths, column
   templates, formatter).

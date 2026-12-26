@@ -1,6 +1,6 @@
 import type { ThemeTokens } from './tokens.ts';
 
-// The built-in themes. apps/web/src/styles.css repeats these values; a web
+// The built-in themes. apps/obsidian/src/ui/styles.css repeats these values; a web
 // test fails if they drift apart.
 
 export const lightTheme: ThemeTokens = {

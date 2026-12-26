@@ -19,7 +19,7 @@ Tooling enforces most of this; the rest is on you.
   with Zod schemas from `packages/shared`.
 - `packages/core` has no I/O: no database, network, filesystem, clock or
   randomness. Pass time (`now`, the user's timezone) and IDs in.
-- Only `packages/store` and `apps/server` talk to the database, through
+- Only `packages/store` and `apps/obsidian/src/api` talk to the database, through
   Kysely: the store holds the queries, the server owns the driver.
 - Gateways and the web app use the public API only.
 

@@ -35,12 +35,10 @@ You need Node.js 24 (see `.nvmrc`), pnpm through Corepack, GNU Make and git.
 
 ```sh
 corepack enable          # provides the pnpm version pinned in package.json
-cp .env.example .env     # local configuration; never commit .env
 make test                # installs dependencies on first run, then tests
-make e2e                 # browser smoke tests (Playwright, see below)
 make lint                # ESLint, Prettier, dependency direction, typecheck
-make dev                 # watch mode
-make build               # production build and container image
+make build               # build the Obsidian plugin
+make e2e                 # build and drive it in a fake Obsidian
 make format              # apply Prettier
 ```
 
@@ -48,21 +46,14 @@ If `corepack enable` cannot write to a system directory, use
 `corepack enable --install-directory ~/.local/bin pnpm`.
 
 The workspace is a pnpm monorepo run by Turborepo. Dependencies point one way:
-`apps/* → packages/parser → packages/core → packages/shared`. Apps never
-import from each other, and `packages/*` never do I/O; `make lint` checks
-both.
+`apps/obsidian → packages/store → packages/core → packages/shared`, and
+`packages/*` never do I/O; `make lint` checks both.
 
-`make dev` serves the web app at http://localhost:5173 and forwards `/v1` to
-the API on port 8080. Before the first `make e2e`, install the browser with
-`pnpm --filter @allotr/web exec playwright install --with-deps chromium`.
+Before the first `make e2e`, install the browser with
+`pnpm --filter @allotr/obsidian exec playwright install --with-deps chromium`.
 
-To try the container, copy `deploy/.env.example` to `deploy/.env`, set the
-secret key, and run `docker compose -f deploy/docker-compose.yml up --build`.
-
-CI runs `make lint`, `make test`, the `make e2e` suites (one job per screen
-size and one for the component gallery, side by side), an amd64 and arm64
-image build with a compose smoke test, and a gitleaks secret scan on every
-pull request, including stacked PRs that target another feature branch.
+CI runs `make lint`, `make test`, the plugin harness and a gitleaks secret scan
+on every pull request, including stacked PRs that target another feature branch.
 
 ## Commit messages — Conventional Commits
 
@@ -83,7 +74,7 @@ BREAKING CHANGE: <what breaks and how to migrate>
 | `docs`, `test`, `build`, `ci`, `chore` | Everything else | none |
 | `!` or `BREAKING CHANGE:` | Incompatible change | major |
 
-Scopes: `core`, `parser`, `api`, `web`, `discord`, `telegram`, `cli`, `deploy`,
+Scopes: `core`, `shared`, `store`, `obsidian`, `api`, `web`,
 `deps`, `adr`.
 
 Use the repo's commit template:

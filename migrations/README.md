@@ -12,4 +12,4 @@ after copying the database to `backups/` next to it (the newest five are kept).
 - Do not use `BEGIN`, `COMMIT` or `VACUUM`; the runner owns the transaction.
 - Keep SQL portable where practical so a Postgres dialect can follow.
 - After adding a migration, run `pnpm --filter @allotr/server db:codegen` and
-  commit the regenerated `apps/server/src/db/schema.ts`.
+  commit the regenerated `packages/store/src/schema.ts`.

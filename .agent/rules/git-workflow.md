@@ -39,7 +39,7 @@ BREAKING CHANGE: <what breaks and how to migrate>
 
 - Subject: imperative, lower case, no trailing period, ≤ 72 characters.
 - Types: `feat` `fix` `perf` `refactor` `docs` `test` `build` `ci` `chore` `revert`.
-- Scopes: `core` `parser` `api` `web` `discord` `telegram` `cli` `deploy` `deps` `adr`.
+- Scopes: `core` `shared` `store` `obsidian` `api` `web` `deps` `adr`.
 - Breaking change: `!` after type/scope and a `BREAKING CHANGE:` footer.
 - Template: `.gitmessage`.
 - **Sign off every commit** with `git commit -s` (DCO,

@@ -2,9 +2,8 @@
   "$schema": "https://turborepo.com/schema.json",
   "extends": ["//"],
   "tasks": {
-    // The build compiles sources and CSS from apps/web, apps/server and
-    // migrations/, and writes outside this package (see build.mjs), so it is
-    // never restored from cache. The root `^build` builds apps/web first.
+    // The build also reads migrations/ and writes outside this package (see
+    // build.mjs), so it is never restored from cache.
     "build": {
       "cache": false,
       "outputs": []
