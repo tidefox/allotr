@@ -24,7 +24,7 @@
     "better-auth": "1.7.32",
     "better-sqlite3": "13.2.0",
     "hono": "4.13.28",
-    "kysely": "0.29.10",
+    "kysely": "catalog:",
     "pino": "10.4.0",
     "zod": "catalog:"
   },

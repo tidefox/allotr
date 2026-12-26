@@ -1,0 +1,42 @@
+{
+  "name": "@allotr/obsidian",
+  "private": true,
+  "version": "0.0.1-spike.16",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p .",
+    "lint": "node manifest.mjs && eslint .",
+    "harness": "node harness/run.mjs chromium && node harness/backup.mjs && node harness/devices.mjs && node harness/migrate.mjs && node harness/popout-layout.mjs && node harness/sqljs-compat.mjs"
+  },
+  "dependencies": {
+    "@allotr/core": "workspace:*",
+    "@allotr/shared": "workspace:*",
+    "@allotr/store": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "kysely": "catalog:",
+    "react": "catalog:",
+    "react-aria": "3.54.0",
+    "react-dom": "catalog:",
+    "sql.js": "1.17.0"
+  },
+  "devDependencies": {
+    "@allotr/server": "workspace:*",
+    "@allotr/web": "workspace:*",
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@types/sql.js": "1.16.1",
+    "esbuild": "0.28.2",
+    "eslint": "catalog:",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "obsidian": "1.16.0",
+    "playwright": "1.66.1",
+    "sql.js-previous": "npm:sql.js@1.14.1",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}
