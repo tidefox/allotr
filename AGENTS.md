@@ -76,6 +76,7 @@ docs/                PRD, architecture, domain, grammar
 docs/adr/            accepted Architecture Decision Records (public)
 docs/drafts/         proposals, specs, plans, scratch (git-ignored)
 packages/, apps/     workspace stubs (see target below)
+apps/obsidian/       Obsidian plugin: the API and web UI in one process (ADR 0037)
 scripts/             repository tooling, e.g. the dependency-direction check
 .github/             issue forms, PR template, workflows, CODEOWNERS, dependabot
 .gitmessage          commit message template
@@ -92,6 +93,7 @@ apps/server          API, auth, database driver, scheduler, AI module
 apps/web             React PWA
 apps/gateway         chat platform adapters (public API only)
 apps/cli             import/export, backup, admin
+apps/obsidian        Obsidian plugin (runs the API and web UI in-process)
 migrations/          forward-only SQL
 testdata/            golden/, eval/, synthetic/ (private/ is git-ignored)
 ```
@@ -99,6 +101,11 @@ testdata/            golden/, eval/, synthetic/ (private/ is git-ignored)
 Dependency direction: `apps/* → store | parser → core → shared`. Never import
 from an app, never give `core` I/O, and keep `store` free of Node-only APIs
 (it takes a `Kysely<DB>`; the driver belongs to the app).
+
+One exception: `apps/obsidian` may depend on `apps/server` and `apps/web` and
+compile their sources, because it runs both in one process
+([ADR 0037](docs/adr/0037-in-process-runtime.md)). No other app may, and
+nothing may depend on `apps/obsidian`.
 
 ## Commands
 

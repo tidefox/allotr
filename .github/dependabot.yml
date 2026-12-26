@@ -40,6 +40,9 @@ updates:
       # their accessible names include the visible text.
       - dependency-name: "@axe-core/playwright"
         versions: [">=4.14.0"]
+      # The version before the Obsidian plugin's last sql.js bump, kept to
+      # check database files; moved by hand when sql.js is bumped.
+      - dependency-name: sql.js-previous
 
   # Dockerfile arrives with the image work later in M0.
   - package-ecosystem: docker

@@ -14,7 +14,7 @@
   "dependencies": {
     "@allotr/core": "workspace:*",
     "@allotr/shared": "workspace:*",
-    "kysely": "0.29.10",
+    "kysely": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
