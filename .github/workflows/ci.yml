@@ -11,85 +11,94 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A pull request keeps only its newest run; every push to dev gets its own,
+  # so merges in a row do not wait for each other.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: Lint and test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable pnpm through Corepack
-        run: |
-          corepack enable pnpm
-          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-
-      - name: Cache pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
+      - uses: ./.github/actions/setup
 
       - name: Cache Turborepo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
+          key: turbo-lint-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-lint-${{ runner.os }}-
 
-      - run: pnpm install --frozen-lockfile
-
-      # ESLint, Prettier, dependency direction and typecheck.
+      # ESLint, Prettier, dependency direction, generated files and typecheck,
+      # side by side.
       - run: make lint
 
-      - run: make test
-
-  # `make lint` above covers the plugin's lint and typecheck; this job builds it
-  # and drives the result.
-  obsidian-plugin:
-    name: Obsidian plugin
+  test:
+    name: Test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup
 
-      - name: Enable pnpm through Corepack
-        run: |
-          corepack enable pnpm
-          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-
-      - name: Cache pnpm store
+      - name: Cache Turborepo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
+          path: .turbo/cache
+          key: turbo-test-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-test-${{ runner.os }}-
 
-      - run: pnpm install --frozen-lockfile
+      - run: make test
+
+  # The rulesets require a check with this name. It runs even when a job above
+  # fails, because a skipped required check counts as passed.
+  check:
+    name: Lint and test
+    needs: [lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Lint and Test both passed
+        env:
+          LINT: ${{ needs.lint.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "lint: $LINT, test: $TEST"
+          [ "$LINT" = success ] && [ "$TEST" = success ]
+
+  # The lint job covers the plugin's lint and typecheck; this job builds it and
+  # drives the result.
+  obsidian-plugin:
+    name: Obsidian plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
 
       - run: pnpm --filter @allotr/obsidian build
 
+      # The runner image already has Chromium's system libraries, so no
+      # --with-deps; headless runs need only the shell.
       - name: Install Chromium
-        run: pnpm --filter @allotr/obsidian exec playwright install --with-deps chromium
+        run: pnpm --filter @allotr/obsidian exec playwright install --only-shell chromium
 
       # The built plugin driven through a fake Obsidian, and the database file
-      # compatibility check.
+      # compatibility check, side by side.
       - run: pnpm --filter @allotr/obsidian harness
 
   secrets:

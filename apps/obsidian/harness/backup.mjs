@@ -2,7 +2,12 @@
 //   node harness/backup.mjs [chromium|webkit|all]
 import './watchdog.mjs';
 import { createHash } from 'node:crypto';
-import { engines, newHarnessPage, startPlugin } from './lib.mjs';
+import {
+  BACKUP_SETTLE_MS,
+  engines,
+  newHarnessPage,
+  startPlugin,
+} from './lib.mjs';
 
 const which = process.argv[2] ?? 'chromium';
 let failures = 0;
@@ -177,7 +182,7 @@ async function run(engine, browser) {
       return rt.flush();
     }),
   );
-  await page.waitForTimeout(13000);
+  await page.waitForTimeout(BACKUP_SETTLE_MS);
   c('unchanged bundle is not rewritten', (await writesCount(page)) === w);
 
   // 3. Pruning keeps the newest 7 dated copies.
@@ -300,7 +305,7 @@ async function run(engine, browser) {
     'Not now leaves the ledger empty',
     after.accounts.length === 0 && after.transactions.length === 0,
   );
-  await page.waitForTimeout(13000);
+  await page.waitForTimeout(BACKUP_SETTLE_MS);
   c(
     'empty ledger never overwrites the backup',
     JSON.parse(await read(page, LATEST)).accounts.length === 2,
@@ -401,7 +406,7 @@ async function run(engine, browser) {
       currency: 'EUR',
       openingBalance: { amountMinor: 1, currency: 'EUR' },
     });
-    await page.waitForTimeout(13000);
+    await page.waitForTimeout(BACKUP_SETTLE_MS);
   }
   const fails = await page.evaluate(
     (n) =>
