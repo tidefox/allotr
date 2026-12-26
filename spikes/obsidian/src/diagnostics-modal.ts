@@ -1,4 +1,4 @@
-import { Modal, Notice, type App } from 'obsidian';
+import { Notice, type App } from 'obsidian';
 import {
   buildReport,
   environment,
@@ -6,6 +6,7 @@ import {
   type SeedResult,
 } from './diagnostics.ts';
 import type { LayoutSnapshot } from './layout.ts';
+import { AllotrModal } from './modal.ts';
 import type { Runtime } from './runtime.ts';
 
 export interface DiagnosticsHost {
@@ -18,7 +19,7 @@ export interface DiagnosticsHost {
   readonly layouts: () => LayoutSnapshot[];
 }
 
-export class DiagnosticsModal extends Modal {
+export class DiagnosticsModal extends AllotrModal {
   private output!: HTMLPreElement;
   private buttons: HTMLButtonElement[] = [];
   private busy = false;
@@ -27,23 +28,20 @@ export class DiagnosticsModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const { contentEl } = this;
-    contentEl.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Allotr: diagnostics';
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0';
-    this.output = document.createElement('pre');
-    this.output.style.cssText =
-      'white-space:pre-wrap;user-select:text;max-height:55vh;overflow:auto;font-size:11px;line-height:1.35;border:1px solid var(--background-modifier-border);padding:8px';
-    this.output.className = 'allotr-diagnostics-output';
+    const { doc } = contentEl;
+    contentEl.createEl('h3', { text: 'Allotr: diagnostics' });
+    const row = contentEl.createDiv({ cls: 'allotr-diagnostics-row' });
+    contentEl.createEl('p', {
+      cls: 'allotr-diagnostics-note',
+      text: 'Seed buttons build a made-up ledger in a throwaway in-memory database; your own data is not touched. 50k can take a while and a lot of memory on a phone.',
+    });
+    this.output = contentEl.createEl('pre', { cls: 'allotr-diagnostics-output' });
     const add = (label: string, onClick: () => void | Promise<void>) => {
-      const b = document.createElement('button');
-      b.textContent = label;
+      const b = row.createEl('button', { text: label });
       b.addEventListener('click', () => void onClick());
       this.buttons.push(b);
-      row.append(b);
       return b;
     };
     add('Refresh', () => this.refresh());
@@ -76,23 +74,18 @@ export class DiagnosticsModal extends Modal {
     add('Copy report', async () => {
       const text = await this.report();
       try {
-        await navigator.clipboard.writeText(text);
+        await doc.win.navigator.clipboard.writeText(text);
         new Notice('Report copied.');
       } catch {
         // Clipboard may be blocked: select the text so it can be copied by hand.
-        const range = document.createRange();
+        const range = doc.createRange();
         range.selectNodeContents(this.output);
-        const selection = window.getSelection();
+        const selection = doc.win.getSelection();
         selection?.removeAllRanges();
         selection?.addRange(range);
         new Notice('Could not copy automatically; the report is selected, copy it by hand.');
       }
     });
-    const note = document.createElement('p');
-    note.style.cssText = 'font-size:11px;opacity:.7';
-    note.textContent =
-      'Seed buttons build a made-up ledger in a throwaway in-memory database; your own data is not touched. 50k can take a while and a lot of memory on a phone.';
-    contentEl.append(title, row, note, this.output);
     void this.refresh();
   }
 
@@ -109,9 +102,5 @@ export class DiagnosticsModal extends Modal {
 
   private async refresh(): Promise<void> {
     this.output.textContent = await this.report();
-  }
-
-  override onClose(): void {
-    this.contentEl.replaceChildren();
   }
 }

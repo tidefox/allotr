@@ -126,17 +126,18 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
     return { snapshot: () => current, dispose: () => undefined };
   }
 
+  // Inside the shadow root, where mount.tsx's stylesheet styles it.
   const probe = doc.createElement('div');
-  probe.style.cssText =
-    'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
-  host.append(probe);
+  probe.className = 'allotr-probe';
+  (host.shadowRoot ?? host).append(probe);
 
   let updates = 0;
   let frame = 0;
   let observed: Element | null = null;
   // Once an element has been found, its absence means hidden: a height variable left behind is stale.
   let seenNavbar = false;
-  const resizeObserver = new ResizeObserver(() => schedule());
+  // The observer of the host's own window: in a pop-out the main one does not see it.
+  const resizeObserver = new (win as Window & typeof globalThis).ResizeObserver(() => schedule());
   resizeObserver.observe(host);
   const navAttrObserver = new MutationObserver(() => schedule());
 
@@ -219,7 +220,7 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
   win.visualViewport?.addEventListener('resize', schedule);
   win.visualViewport?.addEventListener('scroll', schedule);
   // Safety net for changes none of the above signals.
-  const timer = win.setInterval(schedule, 1000);
+  const timer = window.setInterval(schedule, 1000);
   measure();
 
   return {
@@ -229,7 +230,7 @@ export function trackBottomInset(host: HTMLElement): LayoutController {
     },
     dispose() {
       if (frame !== 0) win.cancelAnimationFrame(frame);
-      win.clearInterval(timer);
+      window.clearInterval(timer);
       resizeObserver.disconnect();
       navAttrObserver.disconnect();
       bodyObserver.disconnect();
@@ -276,7 +277,7 @@ export function trackStatusBar(host: HTMLElement): () => void {
   if (Platform.isMobile) return () => undefined;
   let frame = 0;
   let observed: Element | null = null;
-  const resizeObserver = new ResizeObserver(() => schedule());
+  const resizeObserver = new (win as Window & typeof globalThis).ResizeObserver(() => schedule());
   resizeObserver.observe(host);
 
   function measure(): void {
@@ -322,12 +323,12 @@ export function trackStatusBar(host: HTMLElement): () => void {
   bodyObserver.observe(doc.body, { childList: true, attributes: true, attributeFilter: ['class'] });
   win.addEventListener('resize', schedule);
   // Moving between files changes the bar without any signal on the view.
-  const timer = win.setInterval(schedule, 1000);
+  const timer = window.setInterval(schedule, 1000);
   watch();
 
   return () => {
     if (frame !== 0) win.cancelAnimationFrame(frame);
-    win.clearInterval(timer);
+    window.clearInterval(timer);
     resizeObserver.disconnect();
     mutationObserver.disconnect();
     bodyObserver.disconnect();

@@ -3,7 +3,8 @@
 // (not in the vault, where every copy would be synced to every device), the
 // newest few per vault, and "Restore an earlier Allotr copy from this device"
 // lists them.
-import { App, Modal } from 'obsidian';
+import type { App } from 'obsidian';
+import { AllotrModal } from './modal.ts';
 
 const DB_NAME = 'allotr-spike-safety';
 const STORE = 'copies';
@@ -70,7 +71,7 @@ function localStamp(ms: number): string {
 }
 
 /** Lists this device's safety copies; calls back with the chosen one. */
-export class SafetyCopyModal extends Modal {
+export class SafetyCopyModal extends AllotrModal {
   constructor(
     app: App,
     private readonly copies: SafetyCopy[],
@@ -79,39 +80,26 @@ export class SafetyCopyModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const el = this.contentEl;
-    el.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Restore an earlier Allotr copy from this device';
-    const hint = document.createElement('p');
-    hint.textContent =
-      'Allotr keeps a copy of this device\'s data before it takes another device\'s data or an import. Pick one to put back; the current data is kept as a copy first.';
-    el.append(title, hint);
+    el.createEl('h3', { text: 'Restore an earlier Allotr copy from this device' });
+    el.createEl('p', {
+      text: 'Allotr keeps a copy of this device\'s data before it takes another device\'s data or an import. Pick one to put back; the current data is kept as a copy first.',
+    });
     if (this.copies.length === 0) {
-      const none = document.createElement('p');
-      none.className = 'allotr-safety-none';
-      none.textContent = 'No copies yet.';
-      el.append(none);
+      el.createEl('p', { cls: 'allotr-safety-none', text: 'No copies yet.' });
       return;
     }
-    const list = document.createElement('div');
-    list.style.cssText = 'display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto';
+    const list = el.createDiv({ cls: 'allotr-modal-list' });
     for (const copy of this.copies) {
-      const button = document.createElement('button');
-      button.className = 'allotr-safety-copy';
-      button.style.cssText = 'text-align:left;height:auto;padding:6px 10px;white-space:normal';
-      button.textContent = `${localStamp(copy.savedAt)}: ${copy.accounts} accounts, ${copy.entries} entries (${copy.reason})`;
+      const button = list.createEl('button', {
+        cls: 'allotr-modal-item allotr-safety-copy',
+        text: `${localStamp(copy.savedAt)}: ${copy.accounts} accounts, ${copy.entries} entries (${copy.reason})`,
+      });
       button.addEventListener('click', () => {
         this.close();
         this.onPick(copy);
       });
-      list.append(button);
     }
-    el.append(list);
-  }
-
-  override onClose(): void {
-    this.contentEl.replaceChildren();
   }
 }

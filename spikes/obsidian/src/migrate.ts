@@ -2,8 +2,9 @@
 // (architecture.md §5.1, §5.2). A bundle is imported into a fresh in-memory
 // database first; the device's stored database is replaced only once that
 // import has succeeded, so a refused bundle leaves the old data as it was.
-import { App, Modal, Notice, type TFile } from 'obsidian';
+import { App, Notice, type TFile } from 'obsidian';
 import { noBlobStore } from './blob-store.ts';
+import { AllotrModal } from './modal.ts';
 import { LOCAL_USER, Runtime } from './runtime.ts';
 
 const HEADERS = { 'x-allotr-client': 'web', accept: 'application/json' };
@@ -95,7 +96,7 @@ export function countsLine(counts: Record<string, number>): string {
 }
 
 /** Lists the vault's .json files, newest first; calls back with the chosen one. */
-export class BundlePickerModal extends Modal {
+export class BundlePickerModal extends AllotrModal {
   constructor(
     app: App,
     private readonly onPick: (file: TFile) => void,
@@ -103,48 +104,36 @@ export class BundlePickerModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const el = this.contentEl;
-    el.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Import an Allotr export';
-    const hint = document.createElement('p');
-    hint.textContent =
-      'Pick the JSON file you exported from your Allotr server (Settings, Data, Export, JSON, or `allotr export --format json`). Put it anywhere in this vault first.';
-    el.append(title, hint);
+    el.createEl('h3', { text: 'Import an Allotr export' });
+    el.createEl('p', {
+      text: 'Pick the JSON file you exported from your Allotr server (Settings, Data, Export, JSON, or `allotr export --format json`). Put it anywhere in this vault first.',
+    });
     const files = this.app.vault
       .getFiles()
       .filter((f) => f.extension === 'json' && !f.path.startsWith('.'))
       .sort((a, b) => b.stat.mtime - a.stat.mtime);
     if (files.length === 0) {
-      const none = document.createElement('p');
-      none.textContent = 'No .json files in this vault yet.';
-      el.append(none);
+      el.createEl('p', { text: 'No .json files in this vault yet.' });
       return;
     }
-    const list = document.createElement('div');
-    list.style.cssText = 'display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto';
+    const list = el.createDiv({ cls: 'allotr-modal-list' });
     for (const file of files) {
-      const button = document.createElement('button');
-      button.className = 'allotr-bundle-file';
-      button.style.cssText = 'text-align:left;height:auto;padding:6px 10px;white-space:normal';
-      button.textContent = `${file.path} (${Math.ceil(file.stat.size / 1024)} KB)`;
+      const button = list.createEl('button', {
+        cls: 'allotr-modal-item allotr-bundle-file',
+        text: `${file.path} (${Math.ceil(file.stat.size / 1024)} KB)`,
+      });
       button.addEventListener('click', () => {
         this.close();
         this.onPick(file);
       });
-      list.append(button);
     }
-    el.append(list);
-  }
-
-  override onClose(): void {
-    this.contentEl.replaceChildren();
   }
 }
 
 /** Asks before replacing the data already on this device. */
-export class ReplaceConfirmModal extends Modal {
+export class ReplaceConfirmModal extends AllotrModal {
   constructor(
     app: App,
     private readonly size: LedgerSize,
@@ -153,31 +142,20 @@ export class ReplaceConfirmModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const el = this.contentEl;
-    el.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Replace the Allotr data on this device?';
-    const body = document.createElement('p');
-    body.textContent = `This device already has ${this.size.accounts} accounts and ${this.size.entries} entries. A copy is kept on this device first (the command "Restore an earlier Allotr copy from this device" puts it back), then they are replaced. Nothing is merged.`;
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
-    const cancel = document.createElement('button');
-    cancel.textContent = 'Cancel';
+    el.createEl('h3', { text: 'Replace the Allotr data on this device?' });
+    el.createEl('p', {
+      text: `This device already has ${this.size.accounts} accounts and ${this.size.entries} entries. A copy is kept on this device first (the command "Allotr: Restore an earlier copy from this device" puts it back), then they are replaced. Nothing is merged.`,
+    });
+    const row = el.createDiv({ cls: 'allotr-modal-row' });
+    const cancel = row.createEl('button', { text: 'Cancel' });
     cancel.addEventListener('click', () => this.close());
-    const replace = document.createElement('button');
-    replace.className = 'mod-warning allotr-confirm-replace';
-    replace.textContent = 'Keep a copy and replace';
+    const replace = row.createEl('button', { cls: 'mod-warning allotr-confirm-replace', text: 'Keep a copy and replace' });
     replace.addEventListener('click', () => {
       this.close();
       this.onConfirm();
     });
-    row.append(cancel, replace);
-    el.append(title, body, row);
-  }
-
-  override onClose(): void {
-    this.contentEl.replaceChildren();
   }
 }
 

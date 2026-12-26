@@ -28,9 +28,10 @@
 //
 // Files are written to `<name>.tmp`, read back, then renamed, so a save that is
 // cut short (the app suspended mid-write) leaves the previous file intact.
-import { App, Modal, Platform } from 'obsidian';
+import { App, Platform } from 'obsidian';
 import { exportBundle, ledgerSize, notice } from './migrate.ts';
 import { localGet, localSet } from './local-store.ts';
+import { AllotrModal } from './modal.ts';
 import type { Runtime } from './runtime.ts';
 import { sha256Hex } from './sha256.ts';
 
@@ -360,7 +361,7 @@ export type Verdict =
 export class VaultBackup {
   private runtime: Runtime | null = null;
   private unsubscribe: (() => void) | null = null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private timer: number | undefined;
   private chain: Promise<void> = Promise.resolve();
   private lastHash: string | null = null;
   private lastDated = '';
@@ -410,7 +411,7 @@ export class VaultBackup {
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.runtime = null;
-    clearTimeout(this.timer);
+    window.clearTimeout(this.timer);
     this.timer = undefined;
   }
 
@@ -475,8 +476,8 @@ export class VaultBackup {
 
   schedule(): void {
     if (this.runtime === null || this.held) return;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.writeNow(), this.debounceMs);
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.writeNow(), this.debounceMs);
   }
 
   /** Writes now if a write is pending (page hiding); never throws. */
@@ -491,7 +492,7 @@ export class VaultBackup {
   }
 
   writeNow(): Promise<void> {
-    clearTimeout(this.timer);
+    window.clearTimeout(this.timer);
     this.timer = undefined;
     const runtime = this.runtime;
     if (runtime === null || this.held) return this.chain;
@@ -536,7 +537,7 @@ export class VaultBackup {
     );
     // A half-delivered file is not a disagreement; look again at the next check.
     const ready = candidates.filter((s) => s.trusted || s.deviceId === LEGACY_ID);
-    if (ready.length < candidates.length) console.info('[allotr] a snapshot is not fully delivered yet; looking again later');
+    if (ready.length < candidates.length) console.debug('[allotr] a snapshot is not fully delivered yet; looking again later');
     const heads = headsOf(ready);
     const [newest] = heads;
     if (newest === undefined) return { kind: 'none' };
@@ -618,16 +619,14 @@ export class VaultBackup {
   }
 }
 
-function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
-  const el = document.createElement('button');
-  el.className = className;
-  el.textContent = label;
+function button(parent: HTMLElement, label: string, cls: string, onClick: () => void): HTMLButtonElement {
+  const el = parent.createEl('button', { cls, text: label });
   el.addEventListener('click', onClick);
   return el;
 }
 
 /** Offers to restore an empty device from the vault backup. */
-export class RestoreModal extends Modal {
+export class RestoreModal extends AllotrModal {
   constructor(
     app: App,
     private readonly info: Snapshot,
@@ -637,36 +636,27 @@ export class RestoreModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const el = this.contentEl;
-    el.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Restore your Allotr data?';
-    const body = document.createElement('p');
-    body.className = 'allotr-restore-text';
-    body.textContent = `Restore your Allotr data from the vault backup (${this.info.name}, ${this.info.date}, ${this.info.accounts} accounts, ${this.info.entries} entries)?`;
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
-    row.append(
-      button('Not now', 'allotr-restore-later', () => {
-        this.close();
-        this.onDecline();
-      }),
-      button('Restore', 'mod-cta allotr-restore-go', () => {
-        this.close();
-        this.onRestore();
-      }),
-    );
-    el.append(title, body, row);
-  }
-
-  override onClose(): void {
-    this.contentEl.replaceChildren();
+    el.createEl('h3', { text: 'Restore your Allotr data?' });
+    el.createEl('p', {
+      cls: 'allotr-restore-text',
+      text: `Restore your Allotr data from the vault backup (${this.info.name}, ${this.info.date}, ${this.info.accounts} accounts, ${this.info.entries} entries)?`,
+    });
+    const row = el.createDiv({ cls: 'allotr-modal-row' });
+    button(row, 'Not now', 'allotr-restore-later', () => {
+      this.close();
+      this.onDecline();
+    });
+    button(row, 'Restore', 'mod-cta allotr-restore-go', () => {
+      this.close();
+      this.onRestore();
+    });
   }
 }
 
 /** A real conflict: this device and another both changed since they last agreed. Asked once per snapshot. */
-export class DivergenceModal extends Modal {
+export class DivergenceModal extends AllotrModal {
   constructor(
     app: App,
     private readonly other: Snapshot,
@@ -676,42 +666,34 @@ export class DivergenceModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const el = this.contentEl;
-    el.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Both this device and another have changed Allotr';
-    const body = document.createElement('p');
-    body.className = 'allotr-divergence-text';
+    el.createEl('h3', { text: 'Both this device and another have changed Allotr' });
+    const body = el.createEl('p', { cls: 'allotr-divergence-text' });
     const { other, mine } = this;
     body.textContent =
       `${other.name} last saved ${other.accounts} accounts and ${other.entries} entries at ${other.date}. ` +
       `This device has ${mine.accounts} accounts and ${mine.entries} entries. ` +
       'The two are not merged: pick one. "Use theirs" first keeps a copy of this device\'s data here. Until you decide, this device does not write to the vault.';
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
-    const both = button('Keep both as files', 'allotr-divergence-both', () => {
+    const row = el.createDiv({ cls: 'allotr-modal-row allotr-modal-row-wrap' });
+    const both = button(row, 'Keep both as files', 'allotr-divergence-both', () => {
       both.disabled = true;
       void this.actions.saveBoth().then(() => {
         both.textContent = 'Saved both to the vault root';
       });
     });
-    row.append(
-      both,
-      button('Keep mine', 'allotr-divergence-keep', () => {
-        this.close();
-        this.actions.keep();
-      }),
-      button('Use theirs', 'mod-cta allotr-divergence-replace', () => {
-        this.close();
-        this.actions.replace();
-      }),
-    );
-    el.append(title, body, row);
+    button(row, 'Keep mine', 'allotr-divergence-keep', () => {
+      this.close();
+      this.actions.keep();
+    });
+    button(row, 'Use theirs', 'mod-cta allotr-divergence-replace', () => {
+      this.close();
+      this.actions.replace();
+    });
   }
 
   override onClose(): void {
-    this.contentEl.replaceChildren();
+    super.onClose();
     this.actions.closed();
   }
 }

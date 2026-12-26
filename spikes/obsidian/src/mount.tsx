@@ -12,6 +12,7 @@ import { EmbedContext, type EmbedHost } from '../../../apps/web/src/lib/embed.ts
 import { createQueryClient } from '../../../apps/web/src/lib/query-client.ts';
 import { sessionQuery } from '../../../apps/web/src/lib/session.ts';
 import { createAppRouter } from '../../../apps/web/src/router.tsx';
+import { followWindow } from './follow-window.ts';
 import { trackBottomInset, trackStatusBar, type LayoutController, type LayoutSnapshot } from './layout.ts';
 import type { Runtime } from './runtime.ts';
 
@@ -26,6 +27,8 @@ const EMBED_CSS = `
 .ar { position: relative; box-sizing: border-box; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; }
 /* Mobile: keep the frame above Obsidian's floating navbar (layout.ts sets the inset on the host). */
 .ar-mobile { padding-bottom: max(var(--allotr-bottom-inset, 0px), env(safe-area-inset-bottom, 0px)); }
+/* Measures the safe area for layout.ts. */
+.allotr-probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding-bottom: env(safe-area-inset-bottom, 0px); }
 /* Desktop: Obsidian's status bar floats over the bottom-right corner. The app's status line grows to its height and keeps its content to the left of it (layout.ts). */
 .ar [data-slot="status"] { height: max(var(--h-status), var(--allotr-statusbar-h, 0px)); padding-right: var(--allotr-statusbar-w, 0px); box-sizing: border-box; }
 .ar-app { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; contain: layout paint; }
@@ -34,9 +37,11 @@ const EMBED_CSS = `
 .ar-portals > * { pointer-events: auto; }
 `;
 
+// By property, not `instanceof HTMLElement`: before Obsidian 1.16 that is false
+// for the nodes of a pop-out window.
 function isEditable(node: EventTarget | undefined): boolean {
-  if (!(node instanceof HTMLElement)) return false;
-  return node.isContentEditable || node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT';
+  const el = node as Partial<HTMLElement> | undefined;
+  return el?.isContentEditable === true || el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.tagName === 'SELECT';
 }
 
 export interface Mounted {
@@ -46,15 +51,27 @@ export interface Mounted {
   unmount(): void;
 }
 
-/** Follows Obsidian's light/dark class on <body>. */
-function obsidianColorScheme(doc: Document) {
+/** Follows Obsidian's light/dark class on the <body> of the window the view is in. */
+function obsidianColorScheme(el: HTMLElement) {
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+  const dispose = followWindow(el, (doc) => {
+    const observer = new MutationObserver(notify);
+    observer.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
+    notify();
+    return () => observer.disconnect();
+  });
   return {
-    prefersDark: () => doc.body.classList.contains('theme-dark'),
+    prefersDark: () => el.doc.body.classList.contains('theme-dark'),
     subscribe(onChange: () => void) {
-      const observer = new MutationObserver(onChange);
-      observer.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
-      return () => observer.disconnect();
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
     },
+    dispose,
   };
 }
 
@@ -97,7 +114,7 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   shadow.append(style, wrapper);
 
   // The pre-paint work theme-init.js does on a normal page.
-  const scheme = obsidianColorScheme(doc);
+  const scheme = obsidianColorScheme(host);
   wrapper.dataset['theme'] = scheme.prefersDark() ? 'dark' : 'light';
   applyPrefs(
     { documentElement: wrapper },
@@ -115,8 +132,7 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   // already handled the event (React listens inside the shadow root), so
   // stopping it here only hides it from the page. Editable targets keep
   // every key; elsewhere only modified keys (Ctrl/Cmd+P and friends) pass.
-  const keyGuard = (event: Event) => {
-    if (!(event instanceof KeyboardEvent)) return;
+  const keyGuard = (event: KeyboardEvent) => {
     const origin = event.composedPath()[0];
     if (isEditable(origin) || !(event.ctrlKey || event.metaKey || event.altKey)) event.stopPropagation();
   };
@@ -131,12 +147,21 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   const topLayer = new MutationObserver((records) => {
     for (const record of records)
       for (const node of record.addedNodes)
-        if (node instanceof HTMLElement && node.tagName === 'DIV') node.setAttribute('data-react-aria-top-layer', '');
+        if (node.nodeName === 'DIV') (node as Element).setAttribute('data-react-aria-top-layer', '');
   });
   topLayer.observe(portals, { childList: true });
 
-  const layout: LayoutController = trackBottomInset(host);
-  const stopStatusBar = trackStatusBar(host);
+  // Both measure against one document and window: start again after a move.
+  let layout: LayoutController;
+  const stopLayout = followWindow(host, () => {
+    layout = trackBottomInset(host);
+    const stopStatusBar = trackStatusBar(host);
+    const current = layout;
+    return () => {
+      current.dispose();
+      stopStatusBar();
+    };
+  });
 
   const queryClient = sharedQueryClient(runtime);
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/'] }));
@@ -158,8 +183,8 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
     host,
     layout: () => layout.snapshot(),
     unmount() {
-      layout.dispose();
-      stopStatusBar();
+      stopLayout();
+      scheme.dispose();
       root.unmount();
       topLayer.disconnect();
       for (const name of keyEvents) host.removeEventListener(name, keyGuard);

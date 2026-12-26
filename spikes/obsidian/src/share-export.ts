@@ -7,12 +7,15 @@
 // error. The share call has to run inside the tap that asked for it (browsers
 // expire that permission within seconds), so the export is built first and a
 // button in a small dialog makes the call.
-import { App, Modal, Platform } from 'obsidian';
+import { App, Platform } from 'obsidian';
+import { AllotrModal } from './modal.ts';
 
 export type OutsideResult = 'shared' | 'downloaded' | 'cancelled' | 'failed';
 
-export async function exportOutsideVault(text: string, filename: string, allowDownload: boolean): Promise<OutsideResult> {
+/** `win` is the window of the dialog that was tapped: the share permission belongs to it. */
+export async function exportOutsideVault(text: string, filename: string, allowDownload: boolean, win: Window): Promise<OutsideResult> {
   const type = 'application/json';
+  const { File, Blob, URL, navigator, document: doc } = win as Window & typeof globalThis;
   try {
     const file = new File([text], filename, { type });
     if (typeof navigator.canShare === 'function' && typeof navigator.share === 'function' && navigator.canShare({ files: [file] })) {
@@ -20,20 +23,20 @@ export async function exportOutsideVault(text: string, filename: string, allowDo
         await navigator.share({ files: [file], title: filename });
         return 'shared';
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
+        // By name: a DOMException from another window is not `instanceof` this one's.
+        if ((error as { name?: unknown } | null)?.name === 'AbortError') return 'cancelled';
         // The share sheet refused; a desktop may still download.
       }
     }
     if (!allowDownload || typeof URL.createObjectURL !== 'function') return 'failed';
     const url = URL.createObjectURL(new Blob([text], { type }));
-    const link = document.createElement('a');
+    const link = doc.body.createEl('a');
     link.href = url;
     link.download = filename;
-    link.style.display = 'none';
-    document.body.append(link);
+    link.hidden = true;
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return 'downloaded';
   } catch {
     return 'failed';
@@ -41,7 +44,7 @@ export async function exportOutsideVault(text: string, filename: string, allowDo
 }
 
 /** The tap that makes the share call. The export is already built when this opens. */
-export class ExportOutsideModal extends Modal {
+export class ExportOutsideModal extends AllotrModal {
   constructor(
     app: App,
     private readonly text: string,
@@ -52,32 +55,24 @@ export class ExportOutsideModal extends Modal {
     super(app);
   }
 
-  override onOpen(): void {
+  protected override render(): void {
     const el = this.contentEl;
-    el.replaceChildren();
-    const title = document.createElement('h3');
-    title.textContent = 'Export Allotr data outside the vault';
-    const body = document.createElement('p');
-    body.className = 'allotr-export-text';
+    el.createEl('h3', { text: 'Export Allotr data outside the vault' });
+    const body = el.createEl('p', { cls: 'allotr-export-text' });
     body.textContent = Platform.isMobile
       ? `Your export is ready (${this.counts}). Choose "Save to Files" or another app in the share sheet; keep it somewhere that is not in this vault.`
       : `Your export is ready (${this.counts}). It is saved through the share dialog or as a download; keep it somewhere that is not in this vault.`;
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
-    const cancel = document.createElement('button');
-    cancel.textContent = 'Cancel';
-    cancel.className = 'allotr-export-cancel';
+    const row = el.createDiv({ cls: 'allotr-modal-row' });
+    const cancel = row.createEl('button', { cls: 'allotr-export-cancel', text: 'Cancel' });
     cancel.addEventListener('click', () => this.close());
-    const go = document.createElement('button');
-    go.textContent = Platform.isMobile ? 'Share…' : 'Save a copy';
-    go.className = 'mod-cta allotr-export-go';
+    const go = row.createEl('button', { cls: 'mod-cta allotr-export-go', text: Platform.isMobile ? 'Share…' : 'Save a copy' });
     go.addEventListener('click', () => {
       // First thing in the handler: nothing is awaited before the share call.
-      void exportOutsideVault(this.text, this.filename, !Platform.isMobile).then((result) => {
+      void exportOutsideVault(this.text, this.filename, !Platform.isMobile, this.contentEl.win).then((result) => {
         if (result === 'failed') {
           this.report(
             'Allotr could not share the export, so nothing was saved outside the vault. ' +
-              'Try again, or use "Export Allotr data to vault" and copy the file out yourself.',
+              'Try again, or use "Allotr: Export data to vault" and copy the file out yourself.',
           );
           return;
         }
@@ -86,11 +81,5 @@ export class ExportOutsideModal extends Modal {
         else if (result === 'downloaded') this.report('Allotr export downloaded. Keep it somewhere outside the vault.');
       });
     });
-    row.append(cancel, go);
-    el.append(title, body, row);
-  }
-
-  override onClose(): void {
-    this.contentEl.replaceChildren();
   }
 }

@@ -4,7 +4,8 @@ import { indexedDbBlobStore } from './blob-store.ts';
 import { DiagnosticsModal } from './diagnostics-modal.ts';
 import type { SeedResult } from './diagnostics.ts';
 import type { LayoutSnapshot } from './layout.ts';
-import { installHeadStyles, removeHeadStyles } from './head-styles.ts';
+import { followWindow } from './follow-window.ts';
+import { removeAllStyles, useViewStyles } from './head-styles.ts';
 import {
   BundlePickerModal,
   countsLine,
@@ -50,6 +51,7 @@ const WALLET_SVG =
 class AllotrView extends ItemView {
   private mounted: Mounted | null = null;
   private torn = false;
+  private releaseStyles: (() => void) | null = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: AllotrPlugin) {
     super(leaf);
@@ -68,19 +70,15 @@ class AllotrView extends ItemView {
   override async onOpen(): Promise<void> {
     const el = this.contentEl;
     el.replaceChildren();
-    el.style.padding = '0';
-    el.style.overflow = 'hidden';
-    el.style.height = '100%';
+    el.classList.add('allotr-view-content');
+    this.releaseStyles ??= followWindow(el, useViewStyles);
     this.plugin.views.add(this);
     try {
       const runtime = await this.plugin.getRuntime();
       if (this.torn) return;
       this.mounted = mountAllotr(el, runtime);
     } catch (error) {
-      const pre = document.createElement('pre');
-      pre.style.cssText = 'white-space:pre-wrap;padding:12px;user-select:text';
-      pre.textContent = `Allotr could not start:\n${String(error)}`;
-      el.append(pre);
+      el.createEl('pre', { cls: 'allotr-start-error', text: `Allotr could not start:\n${String(error)}` });
     }
   }
 
@@ -96,6 +94,8 @@ class AllotrView extends ItemView {
     this.torn = true;
     this.mounted?.unmount();
     this.mounted = null;
+    this.releaseStyles?.();
+    this.releaseStyles = null;
     this.plugin.views.delete(this);
   }
 }
@@ -115,10 +115,9 @@ export default class AllotrPlugin extends Plugin {
   private checkRun: Promise<void> | null = null;
   /** Conflicts the dialog was already shown for in this session; the periodic check does not show them again. */
   private readonly asked = new Set<string>();
-  private watchTimer: ReturnType<typeof setTimeout> | undefined;
+  private watchTimer: number | undefined;
 
   override async onload(): Promise<void> {
-    installHeadStyles(document);
     addIcon(ICON, WALLET_SVG);
     this.registerView(VIEW_TYPE, (leaf) => new AllotrView(leaf, this));
     this.addRibbonIcon(ICON, 'Open Allotr', () => void this.openView());
@@ -176,8 +175,10 @@ export default class AllotrPlugin extends Plugin {
     const flush = () => {
       void this.runtime?.flush().then(() => this.backup.flushPending());
     };
-    this.registerDomEvent(document, 'visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flush();
+    // The main window's document, not the focused one: it is the one that lives as long as the plugin.
+    const mainDocument = window.document;
+    this.registerDomEvent(mainDocument, 'visibilitychange', () => {
+      if (mainDocument.visibilityState === 'hidden') flush();
     });
     this.registerDomEvent(window, 'pagehide', flush);
     // A sync tool delivering another device's files shows up without waiting for the 15 minutes.
@@ -191,20 +192,20 @@ export default class AllotrPlugin extends Plugin {
     if (!path.startsWith(`${DEVICES_DIR}/`)) return;
     const [id, file] = path.slice(DEVICES_DIR.length + 1).split('/');
     if (id === undefined || id === this.deviceId() || (file !== 'device.json' && file !== 'latest.json')) return;
-    clearTimeout(this.watchTimer);
-    this.watchTimer = setTimeout(() => {
+    window.clearTimeout(this.watchTimer);
+    this.watchTimer = window.setTimeout(() => {
       this.checkDevices(false).catch((error: unknown) => console.warn('[allotr] device check failed', error));
     }, WATCH_DEBOUNCE_MS);
   }
 
   override onunload(): void {
-    clearTimeout(this.watchTimer);
+    window.clearTimeout(this.watchTimer);
     for (const view of [...this.views]) view.teardown();
     const runtime = this.runtime;
     this.runtime = null;
     this.runtimePromise = null;
     setApiTransport(undefined);
-    removeHeadStyles(document);
+    removeAllStyles();
     // Saves, then backs up to the vault and closes the database (these finish after unload).
     void (async () => {
       if (runtime === null) return;
@@ -495,7 +496,7 @@ export default class AllotrPlugin extends Plugin {
     }
     this.replacing = true;
     try {
-      console.info(`[allotr] importing ${name}`);
+      console.debug(`[allotr] importing ${name}`);
       const outcome = await importIntoFresh(text, (m) => console.warn('[allotr]', m));
       if (!outcome.ok) {
         notice(`Allotr import refused, nothing changed:\n${outcome.message}`, 20000);
@@ -542,7 +543,7 @@ export default class AllotrPlugin extends Plugin {
       }
       this.backup.hold(false);
       this.backup.schedule();
-      if (opts.quiet === true) console.info(`[allotr] took over ${name}: ${countsLine(outcome.counts)}`);
+      if (opts.quiet === true) console.debug(`[allotr] took over ${name}: ${countsLine(outcome.counts)}`);
       else notice(`Allotr import done: ${countsLine(outcome.counts)}`, 12000);
       if (reopen) await this.openView();
       return 'done';
