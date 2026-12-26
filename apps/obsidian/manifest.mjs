@@ -15,7 +15,7 @@ export const manifest = {
   version,
   minAppVersion: '1.13.0',
   description:
-    'Spike S1: the Allotr budget app running as an in-vault plugin. Not for real data.',
+    'Budget from paycheck to paycheck: see what you can spend today, with savings and bill money kept apart.',
   author: 'Allotr contributors',
   isDesktopOnly: false,
 };
