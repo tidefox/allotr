@@ -41,7 +41,6 @@ export const VIEW_TYPE = 'allotr-view';
 const ICON = 'allotr-wallet';
 /** A change to another device's files is checked this long after the last one, so a sync that delivers several files is read once. */
 const WATCH_DEBOUNCE_MS = 3000;
-const PLUGIN_VERSION = '0.0.1-spike.15';
 
 declare const __BUNDLE_NOTE__: string;
 
@@ -123,14 +122,14 @@ export default class AllotrPlugin extends Plugin {
     addIcon(ICON, WALLET_SVG);
     this.registerView(VIEW_TYPE, (leaf) => new AllotrView(leaf, this));
     this.addRibbonIcon(ICON, 'Open Allotr', () => void this.openView());
-    this.addCommand({ id: 'open', name: 'Open Allotr', callback: () => void this.openView() });
+    this.addCommand({ id: 'open', name: 'Open', callback: () => void this.openView() });
     this.addCommand({
       id: 'diagnostics',
       name: 'Diagnostics',
       callback: () => {
         new DiagnosticsModal(this.app, {
           app: this.app,
-          version: PLUGIN_VERSION,
+          version: __PLUGIN_VERSION__,
           vaultKey: () => this.key || this.vaultKey(),
           runtimeIfStarted: () => this.runtime,
           seedResults: this.seedResults,
@@ -141,32 +140,32 @@ export default class AllotrPlugin extends Plugin {
     });
     this.addCommand({
       id: 'import-bundle',
-      name: 'Import Allotr export from vault',
+      name: 'Import export from vault',
       callback: () => new BundlePickerModal(this.app, (file) => void this.importFile(file)).open(),
     });
     this.addCommand({
       id: 'export-bundle',
-      name: 'Export Allotr data to vault',
+      name: 'Export data to vault',
       callback: () => void this.exportToVault('Allotr export'),
     });
     this.addCommand({
       id: 'export-outside-vault',
-      name: 'Export Allotr data outside the vault',
+      name: 'Export data outside the vault',
       callback: () => void this.exportOutside(),
     });
     this.addCommand({
       id: 'check-devices',
-      name: 'Check other devices for newer Allotr data',
+      name: 'Check other devices for newer data',
       callback: () => void this.checkDevices(true),
     });
     this.addCommand({
       id: 'restore-local-copy',
-      name: 'Restore an earlier Allotr copy from this device',
+      name: 'Restore an earlier copy from this device',
       callback: () => void this.restoreFromLocalCopy(),
     });
     this.addCommand({
       id: 'restore-backup',
-      name: 'Restore Allotr data from vault backup',
+      name: 'Restore data from vault backup',
       callback: () => void this.restoreFromBackup(),
     });
     this.backup = new VaultBackup(this.app, () => this.device());
