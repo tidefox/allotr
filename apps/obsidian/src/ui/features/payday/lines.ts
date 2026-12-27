@@ -1,6 +1,5 @@
 import {
   formatMoneyInput,
-  money,
   MoneyError,
   parseMoney,
   type ConfirmPlanBody,
@@ -32,16 +31,15 @@ export function initialTexts(
   );
 }
 
-/** An amount that may be zero; null when the text is not an amount. */
+/** An amount above zero; null when the text is not one. */
 function parseAmount(
   text: string,
   currency: string,
   locale: string,
 ): Money | null {
-  if (text.trim() === '') return money(0, currency);
   try {
     const amount = parseMoney(text, currency, locale);
-    return amount.amountMinor < 0 ? null : amount;
+    return amount.amountMinor > 0 ? amount : null;
   } catch (error) {
     if (error instanceof MoneyError) return null;
     throw error;
@@ -51,6 +49,12 @@ function parseAmount(
 export type ConfirmResult =
   { ok: true; body: ConfirmPlanBody } | { ok: false; invalid: string[] };
 
+/**
+ * The confirm request: only the lines with an amount. An empty line changes
+ * nothing, neither a budget that exists nor a category without one. A budget
+ * cannot be planned at zero (the server refuses it), so that is reported next
+ * to its field.
+ */
 export function toConfirmBody(
   lines: readonly Line[],
   texts: Readonly<Record<string, string>>,
@@ -62,14 +66,16 @@ export function toConfirmBody(
   const budgets: ConfirmPlanBody['budgets'] = [];
   for (const line of lines) {
     const key = lineKey(line);
-    const amount = parseAmount(texts[key] ?? '', currency, locale);
+    const text = (texts[key] ?? '').trim();
+    if (text === '') continue;
+    const amount = parseAmount(text, currency, locale);
     if (amount === null) {
       invalid.push(key);
       continue;
     }
     if (line.budgetId !== null)
       budgets.push({ budgetId: line.budgetId, amount });
-    else if (line.categoryId !== null && amount.amountMinor > 0)
+    else if (line.categoryId !== null)
       budgets.push({ categoryId: line.categoryId, amount });
   }
   if (invalid.length > 0) return { ok: false, invalid };

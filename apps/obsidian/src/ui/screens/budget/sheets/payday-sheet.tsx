@@ -1,29 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
+import { Input, Label, Text, TextField } from 'react-aria-components';
 import type {
   AccountView,
   BudgetStatusView,
   CategoryView,
   PaydayPlanView,
 } from '@allotr/shared';
-import { Button } from '@/components/buttons';
+import { ChoiceField, fieldClass } from '@/components/form-fields';
 import { Sheet } from '@/components/sheet';
+import { KeyFigures } from '@/components/stats';
 import { initialTexts, lineKey, toConfirmBody } from '@/features/payday/lines';
 import { budgetQueryKeys, budgetsQuery } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { paydayPlanQuery, confirmPaydayPlan } from '@/lib/plan';
-import { describeProblem } from '@/lib/problem';
+import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
-import {
-  ChoiceField,
-  TextField,
-} from '@/screens/transactions/detail/fields.tsx';
+import { SectionHead } from '../detail-parts.tsx';
+import { More, SheetForm, SheetStatus } from '../form-parts.tsx';
 
 const locale = 'en';
 
+type Line = PaydayPlanView['lines'][number];
+
 /**
- * The payday sheet (ADR 0021): the savings line first, then one amount per
+ * The payday sheet (ADR 0021): where the paycheck goes, then one amount per
  * budget, confirmed in one request. The server suggests every figure and
  * does the posting; nothing is summed here.
  */
@@ -43,7 +45,8 @@ export function PaydaySheet({
     budgets.data !== undefined &&
     categories.data !== undefined &&
     accounts.data !== undefined;
-  const failed = plan.isError || budgets.isError;
+  const failure =
+    plan.error ?? budgets.error ?? categories.error ?? accounts.error;
   return (
     <Sheet
       isOpen={open}
@@ -51,7 +54,7 @@ export function PaydaySheet({
         if (!next) onClose();
       }}
       title={t('budgetGoalsIous.payday.title')}
-      closeLabel={t('budgetGoalsIous.close')}
+      closeLabel={t('budgetForms.close')}
     >
       {ready ? (
         <PlanForm
@@ -62,14 +65,11 @@ export function PaydaySheet({
           onClose={onClose}
         />
       ) : (
-        <p
-          role={failed ? 'alert' : 'status'}
-          className="px-pad py-4 text-text-muted"
-        >
-          {failed
-            ? describeProblem(plan.error ?? budgets.error).message
-            : t('budgetGoalsIous.payday.loading')}
-        </p>
+        <SheetStatus failed={failure !== null}>
+          {failure === null
+            ? t('budgetGoalsIous.payday.loading')
+            : errorMessage(failure)}
+        </SheetStatus>
       )}
     </Sheet>
   );
@@ -89,18 +89,23 @@ function PlanForm({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const currency = plan.income.currency;
   const open = accounts.filter((a) => !a.archived);
   const spending = open.filter((a) => a.budgetGroup === 'on');
   const saving = open.filter((a) => a.budgetGroup === 'off');
-  const [texts, setTexts] = useState(() => initialTexts(plan.lines, locale));
+  const [initial] = useState(() => initialTexts(plan.lines, locale));
+  const [texts, setTexts] = useState(initial);
   const [from, setFrom] = useState(spending[0]?.id ?? '');
   const [to, setTo] = useState(saving[0]?.id ?? '');
-  const [invalid, setInvalid] = useState<string[]>([]);
+  const [invalid, setInvalid] = useState<readonly string[]>([]);
+  const [more, setMore] = useState(false);
   const confirm = useMutation({
     mutationFn: confirmPaydayPlan,
     onSuccess: () => {
-      for (const queryKey of [...budgetQueryKeys, ['accounts']])
+      for (const queryKey of [
+        ...budgetQueryKeys,
+        ['accounts'],
+        ['transactions'],
+      ])
         void queryClient.invalidateQueries({ queryKey });
       onClose();
     },
@@ -108,149 +113,161 @@ function PlanForm({
   const hasSavings = plan.savings.amountMinor > 0;
   const moves = hasSavings && from !== '' && to !== '';
 
-  const nameOf = (line: PaydayPlanView['lines'][number]) =>
+  if (plan.income.amountMinor <= 0)
+    return <SheetStatus>{t('budgetGoalsIous.payday.noIncome')}</SheetStatus>;
+
+  const nameOf = (line: Line) =>
     line.budgetId !== null
       ? (budgets.budgets.find((b) => b.id === line.budgetId)?.name ?? '')
       : (categories.find((c) => c.id === line.categoryId)?.name ?? '');
+  const accountName = (id: string) =>
+    accounts.find((a) => a.id === id)?.name ?? '';
 
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
+  const submit = () => {
     const result = toConfirmBody(
       plan.lines,
       texts,
-      currency,
+      plan.income.currency,
       locale,
       moves ? { fromAccountId: from, toAccountId: to } : undefined,
     );
-    if (!result.ok) {
-      setInvalid(result.invalid);
-      return;
-    }
-    setInvalid([]);
-    confirm.mutate(result.body);
+    setInvalid(result.ok ? [] : result.invalid);
+    if (result.ok) confirm.mutate(result.body);
   };
 
-  if (plan.income.amountMinor <= 0)
-    return (
-      <p className="px-pad py-4 font-sans">
-        {t('budgetGoalsIous.payday.noIncome')}
-      </p>
-    );
-
   return (
-    <form
-      className="flex flex-col gap-3 px-pad py-3"
-      noValidate
+    <SheetForm
       onSubmit={submit}
+      onClose={onClose}
+      pending={confirm.isPending}
+      error={confirm.isError ? errorMessage(confirm.error) : null}
+      submitLabel={t('budgetGoalsIous.payday.confirm')}
     >
-      <p className="num">
-        {t('budgetGoalsIous.payday.income', {
-          amount: formatMoney(plan.income, 'symbol', locale),
-        })}
-      </p>
-      <section
-        aria-label={t('budgetGoalsIous.payday.savings')}
-        className="flex flex-col gap-2 border border-outline p-2"
-      >
-        <h3 className="font-semibold">{t('budgetGoalsIous.payday.savings')}</h3>
-        {hasSavings ? (
-          <>
-            <p className="num">
-              {t('budgetGoalsIous.payday.savingsLine', {
-                amount: formatMoney(plan.savings, 'symbol', locale),
-              })}
-            </p>
-            {saving.length === 0 ? (
-              <p className="font-sans text-text-muted">
-                {t('budgetGoalsIous.payday.noSavingsAccount')}
-              </p>
-            ) : (
-              <>
-                <ChoiceField
-                  label={t('budgetGoalsIous.payday.from')}
-                  value={from}
-                  choices={spending.map((a) => ({ id: a.id, label: a.name }))}
-                  placeholder={t('budgetGoalsIous.payday.from')}
-                  onChange={setFrom}
-                />
-                <ChoiceField
-                  label={t('budgetGoalsIous.payday.to')}
-                  value={to}
-                  choices={saving.map((a) => ({ id: a.id, label: a.name }))}
-                  placeholder={t('budgetGoalsIous.payday.to')}
-                  onChange={setTo}
-                />
-              </>
-            )}
-          </>
-        ) : (
-          <p className="font-sans text-text-muted">
-            {t('budgetGoalsIous.payday.noSavingsLine')}
-          </p>
-        )}
-      </section>
-      <p className="num">
-        {t('budgetGoalsIous.payday.toPlan', {
-          amount: formatMoney(plan.toPlan, 'symbol', locale),
-        })}
-      </p>
+      <KeyFigures
+        figures={[
+          {
+            label: t('budgetGoalsIous.payday.income'),
+            figure: formatMoney(plan.income, 'symbol', locale),
+          },
+          ...(hasSavings
+            ? [
+                {
+                  label: t('budgetGoalsIous.payday.savings'),
+                  figure: formatMoney(plan.savings, 'symbol', locale),
+                },
+              ]
+            : []),
+          {
+            label: t('budgetGoalsIous.payday.toPlan'),
+            figure: formatMoney(plan.toPlan, 'symbol', locale),
+          },
+        ]}
+      />
+      {!hasSavings ? null : saving.length === 0 ? (
+        <p className="font-ui text-text-muted">
+          {t('budgetGoalsIous.payday.noSavingsAccount')}
+        </p>
+      ) : (
+        <More
+          open={more}
+          onToggle={() => {
+            setMore(!more);
+          }}
+          summary={[
+            t('budgetGoalsIous.payday.route', {
+              from: accountName(from),
+              to: accountName(to),
+            }),
+          ]}
+        >
+          <ChoiceField
+            label={t('budgetGoalsIous.payday.from')}
+            value={from}
+            choices={spending.map((a) => ({ id: a.id, label: a.name }))}
+            placeholder=""
+            onChange={setFrom}
+          />
+          <ChoiceField
+            label={t('budgetGoalsIous.payday.to')}
+            value={to}
+            choices={saving.map((a) => ({ id: a.id, label: a.name }))}
+            placeholder=""
+            onChange={setTo}
+          />
+        </More>
+      )}
       {plan.lines.length === 0 ? (
-        <p className="font-sans text-text-muted">
+        <p className="font-ui text-text-muted">
           {t('budgetGoalsIous.payday.noLines')}
         </p>
       ) : (
-        <div className="flex flex-col gap-2">
-          <h3 className="font-semibold">
-            {t('budgetGoalsIous.payday.budgets')}
-          </h3>
+        <div className="flex flex-col gap-1">
+          <SectionHead title={t('budgetGoalsIous.payday.budgets')} />
           {plan.lines.map((line) => {
             const key = lineKey(line);
-            const hint =
-              line.suggested.amountMinor > 0
-                ? line.current.amountMinor > 0
-                  ? t('budgetGoalsIous.payday.planned', {
-                      amount: formatMoney(line.current, 'symbol', locale),
-                    })
-                  : t('budgetGoalsIous.payday.suggested', {
-                      amount: formatMoney(line.suggested, 'symbol', locale),
-                    })
-                : undefined;
             return (
-              <TextField
+              <PlanLine
                 key={key}
-                label={
-                  hint === undefined
-                    ? nameOf(line)
-                    : `${nameOf(line)} · ${hint}`
-                }
+                name={nameOf(line)}
+                hint={hintOf(line, texts[key] !== initial[key])}
                 value={texts[key] ?? ''}
-                inputMode="decimal"
-                error={
-                  invalid.includes(key)
-                    ? t('budgetGoalsIous.payday.amountError')
-                    : undefined
-                }
+                invalid={invalid.includes(key)}
                 onChange={(value) => {
                   setTexts((current) => ({ ...current, [key]: value }));
+                  setInvalid((now) => now.filter((other) => other !== key));
                 }}
               />
             );
           })}
         </div>
       )}
-      {confirm.isError ? (
-        <p role="alert" className="text-negative">
-          {describeProblem(confirm.error).message}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-end gap-2">
-        <Button onPress={onClose}>{t('budgetGoalsIous.cancel')}</Button>
-        <Button kind="primary" type="submit" isDisabled={confirm.isPending}>
-          {confirm.isPending
-            ? t('budgetGoalsIous.saving')
-            : t('budgetGoalsIous.payday.confirm')}
-        </Button>
+    </SheetForm>
+  );
+}
+
+/** What a budget had before the amount was changed, or what is usual. */
+function hintOf(line: Line, changed: boolean): string {
+  if (line.current.amountMinor > 0)
+    return changed
+      ? t('budgetGoalsIous.payday.was', {
+          amount: formatMoney(line.current, 'symbol', locale),
+        })
+      : '';
+  return line.suggested.amountMinor > 0
+    ? t('budgetGoalsIous.payday.usual', {
+        amount: formatMoney(line.suggested, 'symbol', locale),
+      })
+    : '';
+}
+
+/** `Food  was $480.00  [500.00]`: one budget, its amount on the right. */
+function PlanLine({
+  name,
+  hint,
+  value,
+  invalid,
+  onChange,
+}: {
+  name: string;
+  hint: string;
+  value: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <TextField value={value} onChange={onChange} isInvalid={invalid}>
+      <div className="grid grid-cols-[minmax(0,1fr)_calc(var(--u)*13)] items-center gap-x-2">
+        <Label className="flex min-w-0 items-baseline justify-between gap-2">
+          <span className="truncate font-ui">{name}</span>{' '}
+          <span className="shrink-0 text-text-muted">{hint}</span>
+        </Label>
+        <Input inputMode="decimal" className={`${fieldClass} text-right`} />
       </div>
-    </form>
+      {invalid ? (
+        <Text slot="errorMessage" className="block text-right text-negative">
+          {t('budgetGoalsIous.payday.amountError')}
+        </Text>
+      ) : null}
+    </TextField>
   );
 }
