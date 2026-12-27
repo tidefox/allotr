@@ -8,11 +8,7 @@ import {
   type IncomeClass,
   type TagView,
 } from '@allotr/shared';
-import {
-  BracketButton,
-  PrimaryButton,
-  ToggleGroup,
-} from '@/components/buttons';
+import { Button, ToggleGroup } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { ColourField, IconField } from '@/components/style-fields';
 import {
@@ -68,19 +64,17 @@ function Actions({
 }) {
   return (
     <div className="flex items-center justify-end gap-2">
-      <BracketButton onPress={onCancel}>
-        {t('settingsCategories.cancel')}
-      </BracketButton>
-      <PrimaryButton type="submit" isDisabled={pending || disabled}>
+      <Button onPress={onCancel}>{t('settingsCategories.cancel')}</Button>
+      <Button kind="primary" type="submit" isDisabled={pending || disabled}>
         {pending ? working : label}
-      </PrimaryButton>
+      </Button>
     </div>
   );
 }
 
 function Failure({ message }: { message: string | null }) {
   return message === null ? null : (
-    <p role="alert" className="text-small text-negative">
+    <p role="alert" className="text-negative">
       {message}
     </p>
   );
@@ -139,7 +133,7 @@ function IncomeClassField({
         onChange={onChange}
         className="flex-wrap self-start"
       />
-      <p className="font-sans text-small text-text-muted">
+      <p className="font-sans text-text-muted">
         {t('settingsCategories.create.incomeClass')}
         {': '}
         {t('settingsCategories.create.incomeClassHint')}
@@ -190,7 +184,11 @@ export function CreateSheet({
       }
       onClose={onClose}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         <TextField
           label={t('settingsCategories.create.name')}
           value={name}
@@ -213,7 +211,7 @@ export function CreateSheet({
               onChange={setPaycheck}
               className="self-start"
             />
-            <p className="font-sans text-small text-text-muted">
+            <p className="font-sans text-text-muted">
               {t('settingsCategories.create.paycheck')}
               {': '}
               {t('settingsCategories.create.paycheckHint')}
@@ -295,7 +293,11 @@ export function RenameSheet({
       title={t('settingsCategories.rename.title', { name: category.name })}
       onClose={onClose}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         <TextField
           label={t('settingsCategories.create.name')}
           value={name}
@@ -318,7 +320,7 @@ export function RenameSheet({
               onChange={setPaycheck}
               className="self-start"
             />
-            <p className="font-sans text-small text-text-muted">
+            <p className="font-sans text-text-muted">
               {t('settingsCategories.create.paycheck')}
               {': '}
               {t('settingsCategories.create.paycheckHint')}
@@ -376,9 +378,13 @@ export function StyleSheet({
       title={t('settingsCategories.style.title', { name: category.name })}
       onClose={onClose}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         <ColourField value={colour} onChange={setColour} />
-        <p className="font-sans text-small text-text-muted">
+        <p className="font-sans text-text-muted">
           {t('settingsCategories.style.colourHint')}
         </p>
         <IconField value={icon} colour={colour} onChange={setIcon} />
@@ -437,8 +443,12 @@ export function MoveSheet({
       title={t('settingsCategories.move.title', { name: category.name })}
       onClose={onClose}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
+        <p className="font-sans text-text-muted">
           {hasChildren
             ? t('settingsCategories.move.hasChildren')
             : choices.length === 0
@@ -530,8 +540,12 @@ export function ArchiveSheet({
       )}
       onClose={onClose}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
+        <p className="font-sans text-text-muted">
           {hasChildren
             ? t('settingsCategories.archive.hasChildren')
             : inUse
@@ -541,7 +555,7 @@ export function ArchiveSheet({
                 : t('settingsCategories.archive.intro')}
         </p>
         {!asking || hasChildren ? null : targets.length === 0 ? (
-          <p className="font-sans text-small">
+          <p className="font-sans">
             {t('settingsCategories.archive.noTargets', {
               kind: t(
                 `settingsCategories.kinds.${category.kind}`,
@@ -621,7 +635,11 @@ export function TagSheet({
       }
       onClose={onClose}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         <TextField
           label={t('settingsCategories.tags.name')}
           value={name}

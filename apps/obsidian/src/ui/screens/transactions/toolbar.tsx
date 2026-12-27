@@ -90,12 +90,15 @@ export function TransactionsToolbar({
         aria-label={t('transactions.list.search')}
         value={text}
         onChange={setText}
-        className="flex min-w-0 flex-1 items-center gap-2 px-3 text-text-muted"
+        className="relative flex min-w-0 flex-1 items-center bg-canvas text-text-muted"
       >
-        <IconSearchLine aria-hidden="true" className="size-[1.15em] shrink-0" />
+        <IconSearchLine
+          aria-hidden="true"
+          className="pointer-events-none absolute left-pad size-4"
+        />
         <Input
           placeholder={t('transactions.list.search')}
-          className="h-full min-w-0 flex-1 bg-canvas text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="h-full min-w-0 flex-1 truncate bg-canvas pr-2 pl-10 text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
       </SearchField>
       <MenuButton

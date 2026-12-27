@@ -1,15 +1,11 @@
+import { ButtonLink } from '@/components/button-link';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { AccountView, Money, PoolView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { LeftBar, SkeletonTile, seriesText } from '@/components/bars';
-import {
-  BracketButton,
-  Brackets,
-  Tag,
-  bracketClass,
-} from '@/components/buttons';
+import { Bar, SkeletonTile, seriesText } from '@/components/bars';
+import { Button, Tag } from '@/components/buttons';
 import { SectionTitle, Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
@@ -38,12 +34,7 @@ import {
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { barFraction } from '@/shell/summary-math';
-import {
-  AccountIcon,
-  accountIcon,
-  lineColour,
-  type RowAction,
-} from '../account-list.tsx';
+import { AccountIcon, lineColour, type RowAction } from '../account-list.tsx';
 import { accountColour } from '../accounts-model.ts';
 import { historyChart } from './detail-model.ts';
 
@@ -54,7 +45,7 @@ const RECENT = 5;
 // The mockup's recent row: date, category icon, payee, amount.
 const recentColumns: readonly RowColumn[] = [
   { width: '7ch' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];
@@ -82,7 +73,7 @@ function DetailFrame({
 }) {
   if (bare) {
     return (
-      <section aria-label={t('accountDetail.title')} className="px-3 py-2.5">
+      <section aria-label={t('accountDetail.title')} className="px-pad py-2.5">
         {children}
       </section>
     );
@@ -90,7 +81,6 @@ function DetailFrame({
   return (
     <Tile
       title={t('accountDetail.title')}
-      icon={account === undefined ? undefined : accountIcon(account)}
       subtitle={
         account === undefined
           ? undefined
@@ -128,14 +118,14 @@ export function AccountDetail({
     return (
       <DetailFrame bare={bare} account={undefined}>
         <div role="alert" className="flex flex-col items-start gap-2 py-3">
-          <p className="text-small">{t('accountDetail.failed')}</p>
-          <BracketButton
+          <p>{t('accountDetail.failed')}</p>
+          <Button
             onPress={() => {
               void accounts.refetch();
             }}
           >
             {t('accountDetail.retry')}
-          </BracketButton>
+          </Button>
         </div>
       </DetailFrame>
     );
@@ -145,7 +135,7 @@ export function AccountDetail({
   if (account === undefined) {
     return (
       <DetailFrame bare={bare} account={undefined}>
-        <p role="alert" className="py-3 text-small">
+        <p role="alert" className="py-3">
           {t('accountDetail.failed')}
         </p>
       </DetailFrame>
@@ -177,7 +167,7 @@ export function AccountDetail({
         </h3>
         <span
           className={cn(
-            'shrink-0 text-big leading-[1.15] font-semibold tracking-[-0.01em]',
+            'shrink-0 text-big font-semibold',
             account.balance.amountMinor < 0 && 'text-negative',
           )}
         >
@@ -244,33 +234,33 @@ export function AccountDetail({
       <Recent accountId={account.id} />
 
       {account.archived ? null : (
-        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t pt-2.5">
-          <BracketButton
+        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t-2 pt-2.5">
+          <Button
             icon={IconCheckLine}
             onPress={() => {
               onAction('reconcile', account);
             }}
           >
             {t('accountDetail.actions.reconcile')}
-          </BracketButton>
-          <BracketButton
+          </Button>
+          <Button
             icon={IconArrowLeftRightLine}
             onPress={() => {
               onAction('transfer', account);
             }}
           >
             {t('accountDetail.actions.transfer')}
-          </BracketButton>
-          <BracketButton
+          </Button>
+          <Button
             icon={IconPencilLine}
             onPress={() => {
               onAction('rename', account);
             }}
           >
             {t('accountDetail.actions.edit')}
-          </BracketButton>
+          </Button>
           <MenuButton
-            variant="bracket"
+            variant="icon"
             icon={IconMore2Line}
             label={t('accountDetail.actions.more', { name: account.name })}
             title={account.name}
@@ -304,12 +294,12 @@ export function AccountDetail({
 function CreditLine({ limit, available }: { limit: Money; available: Money }) {
   return (
     <div className="mt-2">
-      <LeftBar
-        fraction={barFraction(available.amountMinor, limit.amountMinor)}
-        height={4}
+      <Bar
+        value={barFraction(available.amountMinor, limit.amountMinor)}
+        fillClassName="bg-positive"
         label={t('accountDetail.credit.bar')}
       />
-      <p className="num truncate pt-0.5 text-tiny text-text-muted">
+      <p className="num truncate pt-0.5 text-text-muted">
         {t('accountDetail.credit.free', {
           free: formatMoney(available, 'symbol', locale),
           limit: formatMoney(limit, 'symbol', locale),
@@ -351,7 +341,7 @@ function History({
   const name = account.name;
   if (history.isError)
     return (
-      <p role="alert" className="my-2.5 text-small text-negative">
+      <p role="alert" className="my-2.5 text-negative">
         {t('accountDetail.history.failed')}
       </p>
     );
@@ -361,7 +351,7 @@ function History({
   const last = points[points.length - 1];
   if (first === undefined || last === undefined)
     return (
-      <p className="my-2.5 text-small text-text-muted">
+      <p className="my-2.5 text-text-muted">
         {t('accountDetail.history.empty')}
       </p>
     );
@@ -422,7 +412,7 @@ function Recent({ accountId }: { accountId: string }) {
   const body = () => {
     if (entries.isError)
       return (
-        <p role="alert" className="px-3 text-small text-negative">
+        <p role="alert" className="px-pad text-negative">
           {t('accountDetail.recent.failed')}
         </p>
       );
@@ -439,7 +429,7 @@ function Recent({ accountId }: { accountId: string }) {
     );
     if (rows.length === 0)
       return (
-        <p className="flex min-h-row items-center px-3 text-text-muted">
+        <p className="flex min-h-row items-center px-pad text-text-muted">
           {t('accountDetail.recent.empty')}
         </p>
       );
@@ -497,17 +487,18 @@ function Recent({ accountId }: { accountId: string }) {
   return (
     <section
       aria-label={t('accountDetail.recent.title')}
-      className="-mx-3 flex flex-col [&>:last-child]:border-b-0"
+      className="-mx-pad flex flex-col [&>:last-child]:border-b-0"
     >
-      <div className="flex items-center justify-between gap-2 px-3">
+      <div className="flex items-center justify-between gap-2 px-pad">
         <SectionTitle>{t('accountDetail.recent.title')}</SectionTitle>
-        <Link
+        <ButtonLink
           to="/transactions"
           search={{ accounts: [accountId], period: 'all' }}
-          className={cn(bracketClass, 'mt-2')}
+          kind="bare"
+          className="mt-2"
         >
-          <Brackets>{t('accountDetail.recent.all')}</Brackets>
-        </Link>
+          {t('accountDetail.recent.all')}
+        </ButtonLink>
       </div>
       {body()}
     </section>

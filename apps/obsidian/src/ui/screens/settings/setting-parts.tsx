@@ -1,21 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
-import {
-  Button,
-  Input,
-  Label,
-  Link,
-  Text,
-  TextField as AriaTextField,
-} from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import type { UpdateLedgerSettingsBody } from '@allotr/shared';
 import {
-  BracketButton,
-  Brackets,
-  PrimaryButton,
+  Button,
   SettingRowFace,
   Tag,
-  bracketClass,
   settingRowClass,
 } from '@/components/buttons';
 import { MenuButton, MenuRadioItem, MenuSection } from '@/components/menu';
@@ -44,7 +34,7 @@ import { t } from '@/messages/t';
 const settingColumns: readonly RowColumn[] = [
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
-  { width: '1.125rem' },
+  { width: '1rem' },
 ];
 
 /**
@@ -103,7 +93,7 @@ export function Notice({
     <p
       {...(role === undefined ? {} : { role })}
       className={cn(
-        'px-3 py-2 font-ui text-small',
+        'px-pad py-2 font-ui',
         tone === 'negative' ? 'text-negative' : 'text-text-muted',
       )}
     >
@@ -116,36 +106,9 @@ export function Notice({
 export function FailureLine({ error }: { error: unknown }) {
   if (error === null || error === undefined) return null;
   return (
-    <p role="alert" className="text-small text-negative">
+    <p role="alert" className="text-negative">
       {errorMessage(error)}
     </p>
-  );
-}
-
-/** A download link styled like a `[bracket]` button. */
-export function BracketLink({
-  href,
-  label,
-  accessibleName,
-  download = false,
-}: {
-  href: string;
-  label: string;
-  /** A fuller name when several links share the same visible label. */
-  accessibleName?: string;
-  download?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      {...(accessibleName === undefined
-        ? {}
-        : { 'aria-label': accessibleName })}
-      {...(download ? { download: true } : {})}
-      className={bracketClass}
-    >
-      <Brackets>{label}</Brackets>
-    </Link>
   );
 }
 
@@ -211,16 +174,20 @@ export function FormRow({
   onOpen: () => void;
 }) {
   return (
-    <Button aria-haspopup="dialog" onPress={onOpen} className={settingRowClass}>
+    <AriaButton
+      aria-haspopup="dialog"
+      onPress={onOpen}
+      className={settingRowClass}
+    >
       <SettingRowFace label={label} value={value} />
-    </Button>
+    </AriaButton>
   );
 }
 
 /** A row for a setting that is planned (ADR 0029): no control, tagged. */
 export function PlannedRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid min-h-row w-full max-w-[45rem] grid-cols-[minmax(0,1fr)_auto_1.125rem] items-center gap-x-2.5 border-b px-3">
+    <div className="grid min-h-row w-full max-w-[45rem] grid-cols-[minmax(0,1fr)_auto_1.125rem] items-center gap-x-2.5 px-pad">
       <span className="min-w-0 truncate text-text-muted">
         {label}
         <PlannedTag />
@@ -233,13 +200,9 @@ export function PlannedRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The mockup's `planned` tag (`tagp`): a small warning-toned outline. */
+/** The `planned` tag after a setting's name. */
 export function PlannedTag() {
-  return (
-    <Tag tone="warning" className="ml-1.5 align-[1px]">
-      {t('settingsShell.planned')}
-    </Tag>
-  );
+  return <Tag className="ml-2">{t('settingsShell.planned')}</Tag>;
 }
 
 /** A muted explanation under the rows of a tile. */
@@ -253,7 +216,7 @@ export function Note({
   return (
     <p
       className={cn(
-        'px-3 py-2 font-ui text-small',
+        'px-pad py-2 font-ui',
         tone === 'warning' ? 'text-text' : 'text-text-muted',
       )}
     >
@@ -266,7 +229,7 @@ export function Note({
 export function SaveError({ error }: { error: unknown }) {
   if (error === null || error === undefined) return null;
   return (
-    <p role="alert" className="px-3 py-2 text-small text-negative">
+    <p role="alert" className="px-pad py-2 text-negative">
       {describeProblem(error).message}
     </p>
   );
@@ -275,13 +238,11 @@ export function SaveError({ error }: { error: unknown }) {
 /** A tile body for a failed read, with a retry. */
 export function Failed({ retry }: { retry: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-2 px-3 py-2 text-small">
+    <div role="alert" className="flex items-center gap-2 px-pad py-2">
       <span className="text-negative">
         {t('settingsMoney.common.loadFailed')}
       </span>
-      <BracketButton onPress={retry}>
-        {t('settingsMoney.common.retry')}
-      </BracketButton>
+      <Button onPress={retry}>{t('settingsMoney.common.retry')}</Button>
     </div>
   );
 }
@@ -338,21 +299,23 @@ export function EditSheet({
       title={title}
       closeLabel={t('settingsMoney.common.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         {children}
         {error === undefined || error === null ? null : (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {describeProblem(error).message}
           </p>
         )}
         <div className="flex items-center justify-end gap-2">
           {extra}
-          <BracketButton onPress={onClose}>
-            {t('settingsMoney.common.cancel')}
-          </BracketButton>
-          <PrimaryButton type="submit" isDisabled={pending}>
+          <Button onPress={onClose}>{t('settingsMoney.common.cancel')}</Button>
+          <Button kind="primary" type="submit" isDisabled={pending}>
             {pending ? t('settingsMoney.common.saving') : submitLabel}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

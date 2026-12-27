@@ -1,6 +1,6 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import type { AccountView, CategoryView } from '@allotr/shared';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import {
   addLine,
   amountExample,
@@ -142,7 +142,7 @@ export function EntryFields({
 
       {isSplit(draft) ? (
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-small text-text-muted">
+          <legend className="text-text-muted">
             {t('quickEntry.split.legend')}
           </legend>
           {draft.lines.map((line, index) => (
@@ -167,24 +167,22 @@ export function EntryFields({
                 inputMode="decimal"
               />
               {draft.lines.length > 2 ? (
-                <BracketButton
-                  tone="destructive"
+                <Button
+                  kind="danger"
                   aria-label={t('quickEntry.split.remove', { n: index + 1 })}
                   onPress={() => {
                     setDraft((d) => removeLine(d, index));
                   }}
                 >
                   −
-                </BracketButton>
+                </Button>
               ) : null}
             </FormRow>
           ))}
           <p
             role="status"
             className={
-              errors.lines === undefined
-                ? 'text-small text-text-muted'
-                : 'text-small text-negative'
+              errors.lines === undefined ? 'text-text-muted' : 'text-negative'
             }
           >
             {errors.lines === undefined
@@ -192,20 +190,20 @@ export function EntryFields({
               : draftErrorText(errors.lines, example(lineCurrency))}
           </p>
           <div className="flex gap-2">
-            <BracketButton
+            <Button
               onPress={() => {
                 setDraft(addLine);
               }}
             >
               {t('quickEntry.split.add')}
-            </BracketButton>
-            <BracketButton
+            </Button>
+            <Button
               onPress={() => {
                 setDraft(endSplit);
               }}
             >
               {t('quickEntry.split.end')}
-            </BracketButton>
+            </Button>
           </div>
         </fieldset>
       ) : (
@@ -230,13 +228,13 @@ export function EntryFields({
           />
           {draft.kind === 'transfer' || withPeople ? null : (
             <div>
-              <BracketButton
+              <Button
                 onPress={() => {
                   setDraft(startSplit);
                 }}
               >
                 {t('quickEntry.split.start')}
-              </BracketButton>
+              </Button>
             </div>
           )}
         </>
@@ -257,7 +255,7 @@ export function EntryFields({
             }}
           />
           {draft.funding === 'outside' ? (
-            <p className="text-small text-text-muted">
+            <p className="text-text-muted">
               {t('quickEntry.funding.outsideHint')}
             </p>
           ) : null}

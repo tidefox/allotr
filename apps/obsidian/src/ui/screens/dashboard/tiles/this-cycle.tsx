@@ -1,8 +1,7 @@
+import { ButtonLink } from '@/components/button-link';
 import { money as moneyOf, type Money, type TodayView } from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { SkeletonTile } from '@/components/bars';
-import { Brackets, bracketClass } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { KeyFigures } from '@/components/stats';
@@ -13,7 +12,6 @@ import { formatDay, formatTerminalDate } from '@/features/today/format';
 import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import { budgetsQuery } from '@/lib/budgets';
 import { cycleDaysQuery, todayQuery } from '@/lib/ledger';
-import { IconFundsLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { TileFailed } from './tile-failed.tsx';
@@ -91,7 +89,6 @@ export function ThisCycleTile() {
   return (
     <Tile
       title={t('dashboardTiles.thisCycle.title')}
-      icon={IconFundsLine}
       subtitle={
         first === undefined || last === undefined
           ? undefined
@@ -103,13 +100,9 @@ export function ThisCycleTile() {
             })
       }
       actions={
-        <Link
-          to="/reports/$sub"
-          params={{ sub: 'cycles' }}
-          className={bracketClass}
-        >
-          <Brackets>{t('dashboardTiles.thisCycle.history')}</Brackets>
-        </Link>
+        <ButtonLink to="/reports/$sub" params={{ sub: 'cycles' }}>
+          {t('dashboardTiles.thisCycle.history')}
+        </ButtonLink>
       }
       span={2}
       rows={2}
@@ -138,7 +131,7 @@ export function ThisCycleTile() {
               <>
                 {String(view.daysOver)}
                 {view.day > 0 ? (
-                  <span className="text-[0.7em] text-text-muted">
+                  <span className="text-text-muted">
                     {t('dashboardTiles.thisCycle.daysOverOf', {
                       day: view.day,
                     })}
@@ -157,7 +150,7 @@ export function ThisCycleTile() {
       ) : (
         <>
           <Chart
-            className="p-0"
+            className="px-0 pt-4 pb-0"
             height={compact ? 130 : 150}
             grow
             label={t('dashboardTiles.thisCycle.chartLabel')}
@@ -331,7 +324,7 @@ export function Formula({
   return (
     <p
       className={cn(
-        'mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 border-t pt-2 text-[0.75rem] text-text-muted compact:mt-1.5 compact:flex-nowrap compact:gap-x-2 compact:pt-1.5 compact:text-[0.6875rem]',
+        'mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 border-t-2 pt-2 text-text-muted compact:mt-1.5 compact:flex-nowrap compact:gap-x-2 compact:pt-1.5',
         className,
       )}
     >

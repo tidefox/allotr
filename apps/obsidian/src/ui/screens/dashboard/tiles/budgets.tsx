@@ -1,13 +1,11 @@
+import { ButtonLink } from '@/components/button-link';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { SkeletonTile } from '@/components/bars';
-import { Brackets, bracketClass } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { ChartLegend } from '@/charts/chart';
-import { IconPieChart2Line } from '@/generated/icons';
 import { budgetsQuery } from '@/lib/budgets';
 import { categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
@@ -67,20 +65,15 @@ export function BudgetsTile() {
   return (
     <Tile
       title={title}
-      icon={IconPieChart2Line}
       subtitle={t(
         compact || !roomy
           ? 'dashboardTiles.budgets.subtitleCompact'
           : 'dashboardTiles.budgets.subtitle',
       )}
       actions={
-        <Link
-          to="/budget/$sub"
-          params={{ sub: 'budgets' }}
-          className={bracketClass}
-        >
-          <Brackets>{t('dashboardTiles.budgets.all')}</Brackets>
-        </Link>
+        <ButtonLink to="/budget/$sub" params={{ sub: 'budgets' }}>
+          {t('dashboardTiles.budgets.all')}
+        </ButtonLink>
       }
       bodyClassName="px-0"
     >
@@ -112,12 +105,11 @@ export function BudgetsTile() {
               barLabel={t('dashboardTiles.budgets.barLabel', {
                 name: row.name,
               })}
-              className="border-b-0"
             />
           ))}
           {pace === null ? null : (
             <ChartLegend
-              className="px-3 pb-2 pt-1"
+              className="px-pad pb-2 pt-1"
               items={[
                 {
                   label: t('dashboardTiles.budgets.pace', {

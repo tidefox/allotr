@@ -6,7 +6,7 @@ import type {
   CategoryView,
   PaydayPlanView,
 } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { initialTexts, lineKey, toConfirmBody } from '@/features/payday/lines';
 import { budgetQueryKeys, budgetsQuery } from '@/lib/budgets';
@@ -64,7 +64,7 @@ export function PaydaySheet({
       ) : (
         <p
           role={failed ? 'alert' : 'status'}
-          className="px-3 py-4 text-small text-text-muted"
+          className="px-pad py-4 text-text-muted"
         >
           {failed
             ? describeProblem(plan.error ?? budgets.error).message
@@ -132,14 +132,18 @@ function PlanForm({
 
   if (plan.income.amountMinor <= 0)
     return (
-      <p className="px-3 py-4 font-sans text-small">
+      <p className="px-pad py-4 font-sans">
         {t('budgetGoalsIous.payday.noIncome')}
       </p>
     );
 
   return (
-    <form className="flex flex-col gap-3 p-3" noValidate onSubmit={submit}>
-      <p className="num text-small">
+    <form
+      className="flex flex-col gap-3 px-pad py-3"
+      noValidate
+      onSubmit={submit}
+    >
+      <p className="num">
         {t('budgetGoalsIous.payday.income', {
           amount: formatMoney(plan.income, 'symbol', locale),
         })}
@@ -148,18 +152,16 @@ function PlanForm({
         aria-label={t('budgetGoalsIous.payday.savings')}
         className="flex flex-col gap-2 border border-outline p-2"
       >
-        <h3 className="text-small font-semibold">
-          {t('budgetGoalsIous.payday.savings')}
-        </h3>
+        <h3 className="font-semibold">{t('budgetGoalsIous.payday.savings')}</h3>
         {hasSavings ? (
           <>
-            <p className="num text-small">
+            <p className="num">
               {t('budgetGoalsIous.payday.savingsLine', {
                 amount: formatMoney(plan.savings, 'symbol', locale),
               })}
             </p>
             {saving.length === 0 ? (
-              <p className="font-sans text-small text-text-muted">
+              <p className="font-sans text-text-muted">
                 {t('budgetGoalsIous.payday.noSavingsAccount')}
               </p>
             ) : (
@@ -182,23 +184,23 @@ function PlanForm({
             )}
           </>
         ) : (
-          <p className="font-sans text-small text-text-muted">
+          <p className="font-sans text-text-muted">
             {t('budgetGoalsIous.payday.noSavingsLine')}
           </p>
         )}
       </section>
-      <p className="num text-small">
+      <p className="num">
         {t('budgetGoalsIous.payday.toPlan', {
           amount: formatMoney(plan.toPlan, 'symbol', locale),
         })}
       </p>
       {plan.lines.length === 0 ? (
-        <p className="font-sans text-small text-text-muted">
+        <p className="font-sans text-text-muted">
           {t('budgetGoalsIous.payday.noLines')}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <h3 className="text-small font-semibold">
+          <h3 className="font-semibold">
             {t('budgetGoalsIous.payday.budgets')}
           </h3>
           {plan.lines.map((line) => {
@@ -237,19 +239,17 @@ function PlanForm({
         </div>
       )}
       {confirm.isError ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {describeProblem(confirm.error).message}
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
-        <BracketButton onPress={onClose}>
-          {t('budgetGoalsIous.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={confirm.isPending}>
+        <Button onPress={onClose}>{t('budgetGoalsIous.cancel')}</Button>
+        <Button kind="primary" type="submit" isDisabled={confirm.isPending}>
           {confirm.isPending
             ? t('budgetGoalsIous.saving')
             : t('budgetGoalsIous.payday.confirm')}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );

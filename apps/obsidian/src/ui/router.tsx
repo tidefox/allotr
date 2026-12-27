@@ -19,7 +19,7 @@ import { isSubTab, subTabs } from './nav-items.ts';
 import { queryOrCached } from '@/lib/query-client';
 import { sessionQuery } from '@/lib/session';
 import { setupQuery } from '@/lib/setup';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { CenterTile } from '@/components/center-tile';
 import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
@@ -67,15 +67,15 @@ function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <CenterTile title={t('errors.pageTitle')}>
-      <p className="mt-2 text-small text-text-muted">{errorMessage(error)}</p>
-      <BracketButton
+      <p className="mt-2 text-text-muted">{errorMessage(error)}</p>
+      <Button
         className="mt-3"
         onPress={() => {
           void router.invalidate();
         }}
       >
         {t('errors.retry')}
-      </BracketButton>
+      </Button>
     </CenterTile>
   );
 }

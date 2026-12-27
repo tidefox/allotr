@@ -1,3 +1,4 @@
+import { ButtonLink } from '@/components/button-link';
 import {
   CUSTOM_THEME_LIMIT,
   PALETTE_THEMES,
@@ -10,17 +11,14 @@ import {
 } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, FileTrigger } from 'react-aria-components';
-import { BracketButton, ToggleGroup } from '@/components/buttons';
+import { Button as AriaButton, FileTrigger } from 'react-aria-components';
+import { Button, ToggleGroup } from '@/components/buttons';
 import { Grid, Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { useTheme } from '@/components/theme-provider';
 import {
   IconCheckboxBlankCircleLine,
   IconDownload2Line,
-  IconKeyboardLine,
-  IconLayoutGridLine,
-  IconPaletteLine,
   IconRadioButtonLine,
 } from '@/generated/icons';
 import { appearanceQuery, deleteTheme, themesQuery } from '@/lib/appearance';
@@ -35,13 +33,7 @@ import {
   themeFileName,
   themeFileText,
 } from './app-model.ts';
-import {
-  BracketLink,
-  CheckControl,
-  KvList,
-  KvRow,
-  Swatches,
-} from './app-parts.tsx';
+import { CheckControl, KvList, KvRow, Swatches } from './app-parts.tsx';
 import { AccentRow } from './accent-row.tsx';
 import { PlannedTag } from './setting-parts.tsx';
 import { useThemeImport } from './use-theme-import.ts';
@@ -118,21 +110,17 @@ function DeleteSheet({
           : t('settings.appearance.deleteTitle', { name: theme.name })
       }
     >
-      <div className="flex flex-col gap-3 p-3">
-        <p className="font-ui text-small">
-          {t('settings.appearance.deleteBody')}
-        </p>
+      <div className="flex flex-col gap-3 px-pad py-3">
+        <p className="font-ui">{t('settings.appearance.deleteBody')}</p>
         {remove.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {describeProblem(remove.error).message}
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('settingsApp.themes.cancel')}
-          </BracketButton>
-          <BracketButton
-            tone="destructive"
+          <Button onPress={onClose}>{t('settingsApp.themes.cancel')}</Button>
+          <Button
+            kind="danger"
             isDisabled={remove.isPending}
             onPress={() => {
               if (theme !== null) remove.mutate(theme.id);
@@ -141,7 +129,7 @@ function DeleteSheet({
             {remove.isPending
               ? t('settingsApp.themes.deleting')
               : t('settingsApp.themes.confirmDelete')}
-          </BracketButton>
+          </Button>
         </div>
       </div>
     </Sheet>
@@ -167,11 +155,11 @@ function PaletteRow({
 }) {
   const Radio = selected ? IconRadioButtonLine : IconCheckboxBlankCircleLine;
   return (
-    <div className="flex min-h-row items-center border-b">
-      <Button
+    <div className="flex min-h-row items-center">
+      <AriaButton
         aria-pressed={selected}
         onPress={onPick}
-        className="press grid min-h-row min-w-0 flex-1 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 text-left"
+        className="press grid min-h-row min-w-0 flex-1 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 px-pad text-left"
       >
         <Radio aria-hidden="true" className="size-4 text-primary" />
         <span className="min-w-0 truncate font-ui">
@@ -187,16 +175,16 @@ function PaletteRow({
           )}
         </span>
         <Swatches theme={theme} roles={SWATCH_ROLES} />
-      </Button>
+      </AriaButton>
       {custom === undefined ? null : (
         <span className="flex shrink-0 items-center pr-1.5">
-          <BracketLink to="/settings/themes/$id" params={{ id: custom.id }}>
+          <ButtonLink to="/settings/themes/$id" params={{ id: custom.id }}>
             <span aria-hidden="true">{t('settingsApp.themes.edit')}</span>
             <span className="sr-only">
               {t('settingsApp.themes.editLabel', { name: custom.name })}
             </span>
-          </BracketLink>
-          <BracketButton
+          </ButtonLink>
+          <Button
             icon={IconDownload2Line}
             aria-label={t('settingsApp.themes.downloadLabel', {
               name: custom.name,
@@ -205,15 +193,15 @@ function PaletteRow({
               downloadTheme(custom);
             }}
           />
-          <BracketButton
-            tone="destructive"
+          <Button
+            kind="danger"
             aria-label={t('settingsApp.themes.deleteLabel', {
               name: custom.name,
             })}
             onPress={onDelete}
           >
             <span aria-hidden="true">{t('settingsApp.themes.delete')}</span>
-          </BracketButton>
+          </Button>
         </span>
       )}
     </div>
@@ -247,7 +235,6 @@ function PaletteTile({
   return (
     <Tile
       title={t('settingsApp.palette.title')}
-      icon={IconPaletteLine}
       bodyClassName="px-0 pb-0"
       actions={
         full || customThemes === undefined ? null : (
@@ -259,13 +246,13 @@ function PaletteTile({
                 if (file !== undefined) void importer.fromFile(file);
               }}
             >
-              <BracketButton isDisabled={importer.busy}>
+              <Button isDisabled={importer.busy}>
                 {t('settingsApp.themes.import')}
-              </BracketButton>
+              </Button>
             </FileTrigger>
-            <BracketLink to="/settings/themes/new">
+            <ButtonLink to="/settings/themes/new">
               {t('settingsApp.themes.create')}
-            </BracketLink>
+            </ButtonLink>
           </>
         )
       }
@@ -273,7 +260,7 @@ function PaletteTile({
       <p aria-live="polite" className="sr-only">
         {announcement || importer.done}
       </p>
-      <div className="border-b px-3 py-2">
+      <div className="px-pad py-2">
         <KvList>
           <KvRow label={t('settingsApp.palette.mode')}>
             <ToggleGroup
@@ -313,7 +300,7 @@ function PaletteTile({
         ))}
       </div>
       {credited.length === 0 ? null : (
-        <ul data-testid="theme-credits" className="px-3 py-1">
+        <ul data-testid="theme-credits" className="px-pad py-1">
           {credited.map((theme) =>
             theme.credit === undefined ? null : (
               <li key={theme.id}>
@@ -321,7 +308,7 @@ function PaletteTile({
                   href={theme.credit.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-hit items-center font-ui text-tiny text-text-muted underline underline-offset-2"
+                  className="inline-flex min-h-hit items-center font-ui text-text-muted underline underline-offset-2"
                 >
                   {t('settingsApp.palette.credit', {
                     name: theme.name,
@@ -335,18 +322,18 @@ function PaletteTile({
         </ul>
       )}
       {saveError ? (
-        <p role="status" className="px-3 py-1 text-small text-negative">
+        <p role="status" className="px-pad py-1 text-negative">
           {t('settingsApp.palette.notSaved')}
         </p>
       ) : null}
       {full || customThemes === undefined ? null : (
-        <p className="px-3 py-2 font-ui text-tiny text-text-muted">
+        <p className="px-pad py-2 font-ui text-text-muted">
           {t('settings.appearance.importHint')}
         </p>
       )}
       <div role="alert" data-testid="import-problems">
         {importer.refused === null ? null : (
-          <div className="border-t px-3 py-2 text-small">
+          <div className="border-t-2 px-pad py-2">
             <p className="text-negative">
               {t('settings.appearance.importFailed', {
                 file: importer.refused.source,
@@ -416,7 +403,7 @@ function InterfaceTile() {
   );
   const still = useEffectiveMotion() !== 'full';
   return (
-    <Tile title={t('settingsApp.interface.title')} icon={IconKeyboardLine}>
+    <Tile title={t('settingsApp.interface.title')}>
       <KvList>
         <KvRow label={t('settingsApp.interface.density')}>
           <ToggleGroup
@@ -483,7 +470,6 @@ function PlannedTile({ item }: { item: 'tabs' | 'topBar' | 'layouts' }) {
   return (
     <Tile
       title={t(`settingsApp.planned.${item}`)}
-      icon={item === 'tabs' ? IconLayoutGridLine : undefined}
       subtitle={t('settingsApp.planned.title')}
     >
       <p className="font-ui text-text-muted">
@@ -497,7 +483,7 @@ export function AppTab() {
   const { customThemes, customPalettes } = useTheme();
   const session = useQuery(sessionQuery).data;
   return (
-    <Grid columns={2} className="min-h-full content-start">
+    <Grid columns={2} className="min-h-full">
       <PaletteTile
         userId={session?.user.id ?? ''}
         customThemes={customThemes}

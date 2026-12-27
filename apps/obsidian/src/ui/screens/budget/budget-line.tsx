@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Amount } from '@/components/amount';
-import { Bar, seriesBg, type SeriesColor } from '@/components/bars';
-import { isNearLimit } from '@/components/bars-math';
+import { Bar } from '@/components/bars';
+import { isNearLimit } from '@/components/cubes';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon } from '@/components/states';
 import { IconArrowDownSLine, IconArrowRightSLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
@@ -21,11 +21,11 @@ import type { BudgetRow } from '@/screens/dashboard/tiles/budgets';
  */
 export const budgetLineColumns: readonly RowColumn[] = [
   { width: '1.5rem' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(5rem, 1.6fr)' },
   { width: 'minmax(2.25rem, 1.4fr)' },
-  { width: '11ch', from: 'medium' },
-  { width: '11ch' },
+  { width: amountTrack(11), from: 'medium' },
+  { width: amountTrack(11) },
 ];
 
 export function BudgetLine({
@@ -98,7 +98,6 @@ export function BudgetLine({
         over={row.over}
         near={!row.over && isNearLimit(row.fraction)}
         pace={row.setAside ? undefined : pace}
-        fillClassName={seriesBg[`series-${String(row.colour)}` as SeriesColor]}
         label={barLabel}
       />
     </div>,

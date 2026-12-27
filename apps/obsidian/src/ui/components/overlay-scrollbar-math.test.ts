@@ -1,41 +1,48 @@
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  overflows,
-  scrollTopFromThumb,
-  thumbOffset,
-  thumbSize,
-} from './overlay-scrollbar-math.ts';
+import { dragTo, overflows, thumbCubes } from './overlay-scrollbar-math.ts';
 
 describe('overlay scrollbar maths', () => {
   it('needs no thumb when the content fits', () => {
     expect(overflows(400, 400)).toBe(false);
-    expect(thumbSize(400, 300)).toBe(400);
-    expect(thumbOffset(400, 300, 0)).toBe(0);
+    expect(thumbCubes(400, 300, 0, 8)).toEqual({ offset: 0, size: 50 });
   });
 
   it('sizes the thumb by the visible share, with a floor', () => {
-    expect(thumbSize(400, 800)).toBe(200);
-    expect(thumbSize(400, 400_000)).toBe(24);
+    expect(thumbCubes(400, 800, 0, 8).size).toBe(25);
+    expect(thumbCubes(400, 400_000, 0, 8).size).toBe(3);
   });
 
   it('puts the thumb at the ends for the ends of the scroll range', () => {
-    expect(thumbOffset(400, 800, 0)).toBe(0);
-    expect(thumbOffset(400, 800, 400)).toBe(200);
-    expect(thumbOffset(400, 800, 9999)).toBe(200);
+    expect(thumbCubes(400, 800, 0, 8).offset).toBe(0);
+    expect(thumbCubes(400, 800, 400, 8).offset).toBe(25);
+    expect(thumbCubes(400, 800, 9999, 8).offset).toBe(25);
   });
 
-  it('maps a thumb offset back to scrollTop', () => {
-    expect(scrollTopFromThumb(400, 800, 100)).toBe(200);
-    expect(scrollTopFromThumb(400, 800, -5)).toBe(0);
-    expect(scrollTopFromThumb(400, 800, 999)).toBe(400);
-    expect(scrollTopFromThumb(400, 300, 50)).toBe(0);
+  it('moves in whole cubes, inside the track, for any pane', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 3000 }),
+        fc.integer({ min: 0, max: 100_000 }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.constantFrom(7, 8, 9),
+        (viewport, content, at, cube) => {
+          const top = at * Math.max(0, content - viewport);
+          const { offset, size } = thumbCubes(viewport, content, top, cube);
+          expect(Number.isInteger(offset) && Number.isInteger(size)).toBe(true);
+          expect(offset).toBeGreaterThanOrEqual(0);
+          expect((offset + size) * cube).toBeLessThanOrEqual(viewport);
+        },
+      ),
+    );
   });
 
-  it('round-trips', () => {
-    for (const top of [0, 37, 150, 400]) {
-      expect(
-        scrollTopFromThumb(400, 800, thumbOffset(400, 800, top)),
-      ).toBeCloseTo(top);
-    }
+  it('drags the content the whole way over the free track', () => {
+    const thumb = thumbCubes(400, 800, 0, 8);
+    expect(dragTo(400, 800, thumb, 8, 0, 100)).toBe(200);
+    expect(dragTo(400, 800, thumb, 8, 0, 200)).toBe(400);
+    expect(dragTo(400, 800, thumb, 8, 0, 999)).toBe(400);
+    expect(dragTo(400, 800, thumb, 8, 200, -999)).toBe(0);
+    expect(dragTo(400, 300, thumb, 8, 0, 50)).toBe(0);
   });
 });

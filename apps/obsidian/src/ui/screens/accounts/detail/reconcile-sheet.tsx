@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import type { AccountView, ReconcileResultView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
   newReconcileDraft,
@@ -108,8 +108,12 @@ export function ReconcileSheet({
       closeLabel={t('accounts.close')}
     >
       {checked === undefined || outcome === undefined ? (
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
-          <p className="font-sans text-small text-text-muted">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="flex flex-col gap-3 px-pad py-3"
+        >
+          <p className="font-sans text-text-muted">
             {mode === 'owed'
               ? t('accounts.reconcileFlow.owedIntro')
               : t('accounts.reconcileFlow.intro')}
@@ -132,7 +136,7 @@ export function ReconcileSheet({
             inputMode="decimal"
             autoFocus
           />
-          <p className="-mt-2 text-tiny text-text-muted">
+          <p className="-mt-2 text-text-muted">
             {mode === 'owed'
               ? t('accounts.reconcileFlow.owedHint')
               : t('accounts.reconcileFlow.balanceHint')}
@@ -147,33 +151,32 @@ export function ReconcileSheet({
             placeholder="YYYY-MM-DD"
           />
           {compare.isError ? (
-            <p role="alert" className="text-small text-negative">
+            <p role="alert" className="text-negative">
               {t('accountDetail.reconcileSheet.failed')}
             </p>
           ) : null}
           <div className="flex items-center justify-end gap-2">
-            <BracketButton onPress={onClose}>
-              {t('accounts.cancel')}
-            </BracketButton>
-            <PrimaryButton
+            <Button onPress={onClose}>{t('accounts.cancel')}</Button>
+            <Button
+              kind="primary"
               type="submit"
               isDisabled={compare.isPending || today === undefined}
             >
               {compare.isPending
                 ? t('accounts.reconcileFlow.checking')
                 : t('accounts.reconcileFlow.check')}
-            </PrimaryButton>
+            </Button>
           </div>
         </form>
       ) : (
-        <div className="flex flex-col gap-3 p-3">
+        <div className="flex flex-col gap-3 px-pad py-3">
           {outcome.kind === 'match' ? (
-            <p role="status" className="font-sans text-small">
+            <p role="status" className="font-sans">
               {t('accounts.announce.reconciled', { name: account.name })}
             </p>
           ) : (
             <>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-small">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
                 <dt className="text-text-muted">
                   {mode === 'owed'
                     ? t('accounts.reconcileFlow.ledgerOwed')
@@ -191,10 +194,7 @@ export function ReconcileSheet({
                 </dt>
                 <dd className="num">{fmt(outcome.amount)}</dd>
               </dl>
-              <p
-                role={adjusted ? undefined : 'status'}
-                className="font-sans text-small"
-              >
+              <p role={adjusted ? undefined : 'status'} className="font-sans">
                 {adjusted
                   ? t('accounts.announce.adjusted', { name: account.name })
                   : t(`accounts.reconcileFlow.${outcome.says}`, {
@@ -204,7 +204,7 @@ export function ReconcileSheet({
               </p>
               {adjusted ? null : (
                 <>
-                  <p className="font-sans text-small text-text-muted">
+                  <p className="font-sans text-text-muted">
                     {t(
                       outcome.adjust === 'expense'
                         ? 'accounts.reconcileFlow.adjustExpense'
@@ -220,7 +220,7 @@ export function ReconcileSheet({
                     {t('accounts.reconcileFlow.undoHint')}
                   </p>
                   {adjust.isError ? (
-                    <p role="alert" className="text-small text-negative">
+                    <p role="alert" className="text-negative">
                       {t('accountDetail.reconcileSheet.adjustFailed')}
                     </p>
                   ) : null}
@@ -231,15 +231,16 @@ export function ReconcileSheet({
           <div className="flex items-center justify-end gap-2">
             {outcome.kind === 'difference' && !adjusted ? (
               <>
-                <BracketButton
+                <Button
                   onPress={() => {
                     setChecked(undefined);
                     adjust.reset();
                   }}
                 >
                   {t('accountDetail.reconcileSheet.again')}
-                </BracketButton>
-                <PrimaryButton
+                </Button>
+                <Button
+                  kind="primary"
                   isDisabled={adjust.isPending}
                   onPress={() => {
                     adjust.mutate(checked);
@@ -248,12 +249,12 @@ export function ReconcileSheet({
                   {adjust.isPending
                     ? t('accounts.reconcileFlow.adjusting')
                     : t('accounts.reconcileFlow.adjust')}
-                </PrimaryButton>
+                </Button>
               </>
             ) : (
-              <PrimaryButton onPress={onClose}>
+              <Button kind="primary" onPress={onClose}>
                 {t('accounts.close')}
-              </PrimaryButton>
+              </Button>
             )}
           </div>
         </div>

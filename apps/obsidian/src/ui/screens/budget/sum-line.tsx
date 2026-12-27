@@ -22,7 +22,7 @@ export function SumLine({
   return (
     <p
       className={cn(
-        'flex flex-wrap gap-x-[1.125rem] gap-y-1 pt-0.5 pb-1.5 text-[0.75rem] text-text-muted',
+        'flex flex-wrap gap-x-[1.125rem] gap-y-1 pt-0.5 pb-1.5 text-text-muted',
         className,
       )}
     >

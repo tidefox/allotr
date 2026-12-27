@@ -5,7 +5,7 @@ import {
 } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { amountExample } from '@/features/quick-entry/draft';
 import {
@@ -72,7 +72,7 @@ export function GoalSheet({
           onClose={onClose}
         />
       ) : (
-        <p role="status" className="px-3 py-4 text-small text-text-muted">
+        <p role="status" className="px-pad py-4 text-text-muted">
           {t('budgetGoalsIous.payday.loading')}
         </p>
       )}
@@ -130,13 +130,17 @@ function GoalForm({
 
   if (goal === undefined && choices.length === 0)
     return (
-      <p className="px-3 py-4 font-sans text-small">
+      <p className="px-pad py-4 font-sans">
         {t('budgetGoalsIous.goals.form.none')}
       </p>
     );
 
   return (
-    <form className="flex flex-col gap-3 p-3" noValidate onSubmit={submit}>
+    <form
+      className="flex flex-col gap-3 px-pad py-3"
+      noValidate
+      onSubmit={submit}
+    >
       <TextField
         label={t('budgetGoalsIous.goals.form.name')}
         value={name}
@@ -174,15 +178,13 @@ function GoalForm({
         onChange={setDate}
       />
       {add.isError ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {describeProblem(add.error).message}
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
-        <BracketButton onPress={onClose}>
-          {t('budgetGoalsIous.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={add.isPending}>
+        <Button onPress={onClose}>{t('budgetGoalsIous.cancel')}</Button>
+        <Button kind="primary" type="submit" isDisabled={add.isPending}>
           {add.isPending
             ? t('budgetGoalsIous.saving')
             : t(
@@ -190,7 +192,7 @@ function GoalForm({
                   ? 'budgetGoalsIous.goals.form.submit'
                   : 'budgetGoalsIous.goals.form.save',
               )}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );

@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Button,
   Header,
@@ -12,28 +12,30 @@ import {
 } from 'react-aria-components';
 import {
   IconArrowDownSLine,
+  IconArrowUpSLine,
   IconCheckLine,
   type IconProps,
 } from '@/generated/icons';
 import { cn } from '@/lib/utils';
 import {
-  Brackets,
-  bracketClass,
+  buttonClass,
   SettingRowFace,
   menuButtonClass,
   settingRowClass,
   stripButtonClass,
 } from './buttons.tsx';
 import { menuPresentation } from './menu-placement.ts';
+import { ScrollCubes } from './overlay-scrollbar.tsx';
 import { Sheet } from './sheet.tsx';
 import { useFrameWidth } from './use-frame-width.ts';
 
 // A menu is a popover from 600 px and a bottom sheet below (docs/ui.md §4).
-// The items are the same React Aria menu in both. Rows are 30 px in
-// popovers and 44 px in sheets. Nested fold groups are not implemented.
+// The items are the same React Aria menu in both, one row (`h-row`) tall.
+// Nested fold groups are not implemented.
 
-const rowClass =
-  'press flex min-h-[1.875rem] items-center gap-2 px-3 text-small outline-none ';
+/** The panel of a popover: a pane with an edge, since it lies over others. */
+export const popoverClass =
+  'enter-pop min-w-[var(--trigger-width)] border border-outline bg-canvas text-text';
 
 export type MenuItemProps = {
   id: string;
@@ -62,17 +64,18 @@ export function MenuItem({
       textValue={label}
       {...(onAction === undefined ? {} : { onAction })}
       className={cn(
-        rowClass,
-        'focus:bg-card',
+        'press flex min-h-row items-center gap-2 px-pad outline-none focus:bg-card',
         destructive && 'text-negative',
-        indent && 'pl-7',
+        indent && 'pl-8',
       )}
     >
       {({ selectionMode, isSelected }) => (
         <>
           {selectionMode === 'none' ? null : (
             <span className="flex size-4 shrink-0 items-center justify-center">
-              {isSelected ? <IconCheckLine className="size-4" /> : null}
+              {isSelected ? (
+                <IconCheckLine className="size-4 text-primary" />
+              ) : null}
             </span>
           )}
           {Icon === undefined ? null : (
@@ -80,7 +83,7 @@ export function MenuItem({
           )}
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {hint === undefined ? null : (
-            <kbd className="shrink-0 text-tiny text-text-muted">{hint}</kbd>
+            <kbd className="shrink-0 text-text-muted">{hint}</kbd>
           )}
         </>
       )}
@@ -107,12 +110,7 @@ export function MenuSection({
     <AriaMenuSection>
       {title === undefined ? null : (
         <Header
-          className={cn(
-            'px-3 pt-2 pb-1 text-text-muted',
-            note
-              ? 'font-ui text-small'
-              : 'text-tiny font-semibold tracking-wide uppercase',
-          )}
+          className={cn('px-pad pt-2 text-text-muted', note && 'font-ui')}
         >
           {title}
         </Header>
@@ -123,7 +121,7 @@ export function MenuSection({
 }
 
 export function MenuSeparator() {
-  return <Separator className="my-1 border-t border-outline-variant" />;
+  return <Separator className="my-1 border-t-2" />;
 }
 
 export type MenuButtonProps = {
@@ -142,14 +140,13 @@ export type MenuButtonProps = {
   onSelectionChange?: (keys: Selection) => void;
   className?: string;
   /**
-   * `bordered` (default): muted label, value and ▾ in a box (`ddb`). `strip`: a
-   * full-height strip button showing icon, value and ▾, with the label as
-   * its accessible name; the value hides on phones. `bracket`: `[⋮]`, the
-   * icon in brackets with the label as its accessible name. `row`: a full
-   * width list row (`r click`): muted label, the value on the right and a
-   * faint ▾.
+   * `field` (default): muted label, value and ▾ on `card`. `strip`: a pane of
+   * a strip showing icon, value and ▾, with the label as its accessible name;
+   * the value hides on phones. `icon`: the icon alone (`⋮`), with the label
+   * as its accessible name. `row`: a full width settings row: muted label,
+   * the value on the right and a faint ▾.
    */
-  variant?: 'bordered' | 'strip' | 'bracket' | 'row';
+  variant?: 'field' | 'strip' | 'icon' | 'row';
   /** Strip only: false leaves out the ▾ (the mockup's period and filter). */
   chevron?: boolean;
   /** Strip only: a filled count after the text, for example active filters. */
@@ -159,7 +156,7 @@ export type MenuButtonProps = {
   children: ReactNode;
 };
 
-/** A bordered `label value ▾` control (`ddb`) that opens a menu. */
+/** A `label value ▾` control that opens a menu. */
 export function MenuButton({
   label,
   value,
@@ -172,7 +169,7 @@ export function MenuButton({
   selectedKeys,
   onSelectionChange,
   className,
-  variant = 'bordered',
+  variant = 'field',
   chevron = true,
   badge,
   placement = 'bottom start',
@@ -187,7 +184,7 @@ export function MenuButton({
   };
 
   const strip = variant === 'strip';
-  const bracket = variant === 'bracket';
+  const iconFace = variant === 'icon';
   const row = variant === 'row';
   // The strip face shows only the value, so the name carries both (the
   // visible text stays part of the name, WCAG 2.5.3).
@@ -196,40 +193,45 @@ export function MenuButton({
     .join(', ');
   const faceClass = strip
     ? stripButtonClass
-    : bracket
-      ? bracketClass
+    : iconFace
+      ? cn(buttonClass('bare'), 'px-0 text-text')
       : row
         ? settingRowClass
         : menuButtonClass;
   const named = strip
     ? { 'aria-label': stripName }
-    : bracket
+    : iconFace
       ? { 'aria-label': label }
       : {};
-  const face = bracket ? (
-    <Brackets icon={Icon} />
+  // The arrow points to where the menu opens.
+  const Arrow = placement === 'top end' ? IconArrowUpSLine : IconArrowDownSLine;
+  const face = iconFace ? (
+    Icon === undefined ? null : (
+      <Icon className="size-4" />
+    )
   ) : row ? (
     <SettingRowFace label={label} value={value} />
   ) : strip ? (
     <>
-      {Icon === undefined ? null : <Icon className="size-[1.15em] shrink-0" />}
+      {Icon === undefined ? null : (
+        <Icon className="size-4 shrink-0 text-primary" />
+      )}
       {/* With no value the label shows, as the filter's word does. */}
       <span className="min-w-0 truncate compact:hidden">{value ?? label}</span>
       {badge === undefined ? null : (
-        <span className="bg-primary px-[5px] text-[0.6875rem] font-semibold text-on-primary">
+        <span className="bg-primary px-1 font-semibold text-on-primary">
           {badge}
         </span>
       )}
-      {chevron ? (
-        <IconArrowDownSLine className="size-[1.15em] shrink-0" />
-      ) : null}
+      {chevron ? <Arrow className="size-4 shrink-0 text-text-muted" /> : null}
     </>
   ) : (
     <>
-      {Icon === undefined ? null : <Icon className="size-3.5" />}
+      {Icon === undefined ? null : <Icon className="size-4 shrink-0" />}
       <span
         className={cn(
-          value !== undefined && 'text-text-muted',
+          // Short of room, the value stays and the label gives way.
+          value !== undefined && 'min-w-0 shrink-9999 truncate text-text-muted',
           iconOnly && 'sr-only',
         )}
       >
@@ -238,11 +240,15 @@ export function MenuButton({
       {value === undefined || iconOnly ? null : (
         <span className="min-w-0 truncate">{value}</span>
       )}
-      {iconOnly ? null : <IconArrowDownSLine className="size-3.5 shrink-0" />}
+      {iconOnly ? null : (
+        <Arrow className="ml-auto size-4 shrink-0 text-text-muted" />
+      )}
     </>
   );
+  const list = useRef<HTMLDivElement>(null);
   const menu = (
     <AriaMenu
+      ref={list}
       aria-label={title ?? label}
       selectionMode={selectionMode}
       {...(selectedKeys === undefined ? {} : { selectedKeys })}
@@ -265,10 +271,9 @@ export function MenuButton({
         : {})}
       className={cn(
         'min-w-48 py-1 outline-none',
-        presentation === 'sheet'
-          ? '[&_[role^=menuitem]]:min-h-[2.75rem]'
-          : // The popover's own max-height is overridden by the position it computes.
-            'max-h-[20rem] overflow-auto',
+        // The menu scrolls itself, so the arrow keys bring an item into view.
+        // The popover's own max-height is overridden by the position it computes.
+        presentation === 'popover' && 'scroll max-h-80',
       )}
     >
       {children}
@@ -300,11 +305,9 @@ export function MenuButton({
       <Button {...named} className={cn(faceClass, className)}>
         {face}
       </Button>
-      <Popover
-        placement={placement}
-        className="enter-pop max-h-[24rem] min-w-[var(--trigger-width)] overflow-auto border border-outline bg-chrome text-text"
-      >
+      <Popover placement={placement} className={popoverClass}>
         {menu}
+        <ScrollCubes of={list} />
       </Popover>
     </MenuTrigger>
   );

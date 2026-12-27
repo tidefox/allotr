@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { AccountView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Split, Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { Stats, type Stat } from '@/components/stats';
@@ -13,14 +13,7 @@ import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { worthDays } from '@/features/net-worth/model';
 import { formatTerminalDate } from '@/features/today/format';
-import {
-  IconAddLine,
-  IconBankCardLine,
-  IconBankLine,
-  IconCheckLine,
-  IconLineChartLine,
-  IconSafe2Line,
-} from '@/generated/icons';
+import { IconAddLine } from '@/generated/icons';
 import { poolsQuery } from '@/lib/budgets';
 import { useAutoSelectFirst } from '@/lib/auto-select';
 import { formatMoney } from '@/lib/format-money';
@@ -167,7 +160,6 @@ export function AccountsScreen() {
     return [
       {
         label: t('accountsScreen.stats.netWorth'),
-        icon: IconLineChartLine,
         figure:
           worth.data === undefined ? (
             '…'
@@ -191,11 +183,9 @@ export function AccountsScreen() {
               )}
             </>
           ),
-        tone: 'primary',
       },
       {
         label: t('accountsScreen.stats.savings'),
-        icon: IconSafe2Line,
         figure: (
           <Amount amount={accounts.data.totals.off.amount} locale={locale} />
         ),
@@ -204,7 +194,6 @@ export function AccountsScreen() {
       },
       {
         label: t('accountsScreen.stats.credit'),
-        icon: IconBankCardLine,
         // Signed as the server sends it: negative while money is owed.
         figure:
           owed.amount.amountMinor === 0 ? (
@@ -212,9 +201,7 @@ export function AccountsScreen() {
           ) : (
             <Amount amount={owed.amount} locale={locale} />
           ),
-        ...(owed.amount.amountMinor < 0
-          ? { figureTone: 'negative' as const }
-          : {}),
+        ...(owed.amount.amountMinor < 0 ? { tone: 'negative' as const } : {}),
         sub:
           owed.missingRates.length > 0
             ? t('accountsScreen.stats.creditMissing', {
@@ -245,13 +232,12 @@ export function AccountsScreen() {
       },
       {
         label: t('accountsScreen.stats.reconcile'),
-        icon: IconCheckLine,
         // On a phone only when an account needs a look, on a row of its own.
         phone: looks.length === 0 ? 'hide' : 'wide',
         figure: (
           <>
             {looks.length}{' '}
-            <span className="text-[0.6em] font-normal text-text-muted">
+            <span className="font-normal text-text-muted">
               {looks.length === 0
                 ? t('accountsScreen.stats.reconcileNone')
                 : t('accountsScreen.stats.reconcileLooks', {
@@ -286,19 +272,16 @@ export function AccountsScreen() {
   let body;
   if (failed) {
     body = (
-      <div
-        role="alert"
-        className="flex items-center gap-2 px-3 py-2 text-small"
-      >
+      <div role="alert" className="flex items-center gap-2 px-pad py-2">
         <span className="text-negative">{t('accountsScreen.failed')}</span>
-        <BracketButton
+        <Button
           onPress={() => {
             void accounts.refetch();
             void pools.refetch();
           }}
         >
           {t('accountsScreen.retry')}
-        </BracketButton>
+        </Button>
       </div>
     );
   } else if (groups === undefined) {
@@ -336,21 +319,20 @@ export function AccountsScreen() {
 
   return (
     <>
-      <div className="flex min-h-full flex-col wide:h-full wide:min-h-0 [&>:last-child]:flex-1">
+      <div className="flex min-h-full flex-col gap-1 wide:h-full wide:min-h-0 [&>:last-child]:flex-1">
         {stats === undefined ? null : <Stats stats={stats} />}
         <Split
           fill
           list={
             <Tile
               title={t('accountsScreen.list.title')}
-              icon={IconBankLine}
               subtitle={
                 counts === undefined
                   ? undefined
                   : `${t('accountsScreen.list.accounts', { count: counts.accounts })} ${t('accountsScreen.list.inPools', { count: counts.pools })}`
               }
               actions={
-                <BracketButton
+                <Button
                   icon={IconAddLine}
                   aria-label={t('accountsScreen.add.name')}
                   onPress={() => {
@@ -358,7 +340,7 @@ export function AccountsScreen() {
                   }}
                 >
                   {t('accountsScreen.add.action')}
-                </BracketButton>
+                </Button>
               }
               className="min-h-full wide:min-h-0 wide:flex-1"
               bodyClassName="px-0 pb-0"
@@ -372,7 +354,6 @@ export function AccountsScreen() {
               ? (detail(false) ?? (
                   <Tile
                     title={t('accountsScreen.detail.title')}
-                    icon={IconBankLine}
                     className="h-full wide:min-h-0 wide:flex-1"
                   >
                     <EmptyState

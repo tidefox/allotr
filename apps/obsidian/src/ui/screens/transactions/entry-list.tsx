@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react';
 import {
-  Button,
+  Button as AriaButton,
   GridList,
   GridListItem,
   useDragAndDrop,
 } from 'react-aria-components';
 import { Amount, type AmountKind } from '@/components/amount';
-import { BracketButton, Chip, Tag } from '@/components/buttons';
+import { Button, Chip, Tag } from '@/components/buttons';
+import { Toolbar } from '@/components/layout';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import { IconFilter3Line, IconMoneyDollarCircleLine } from '@/generated/icons';
 import { useRevealSelected } from '@/lib/auto-select';
@@ -23,11 +24,11 @@ import { dropMove, type Move } from './reorder-model.ts';
 // category go below 600 px, the account below 1000 px.
 const columns: readonly RowColumn[] = [
   { width: '5ch', from: 'medium' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: '18ch', at: { medium: '16ch' }, from: 'medium' },
   { width: '18ch', from: 'wide' },
-  { width: '13ch', at: { compact: 'auto' } },
+  { width: amountTrack(13), at: { compact: 'auto' } },
 ];
 
 function kindOf(row: TxRow): AmountKind {
@@ -172,12 +173,12 @@ function MovableDay({
           textValue={row.payee}
           className="press relative block scroll-mt-10 cursor-pointer outline-none data-[dragging]:bg-card data-[drop-target]:bg-card"
         >
-          <Button
+          <AriaButton
             slot="drag"
             className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0 focus-visible:right-0 focus-visible:z-10 focus-visible:bg-chrome focus-visible:px-2 focus-visible:text-small focus-visible:text-primary"
           >
             ⠿
-          </Button>
+          </AriaButton>
           <Row
             className="cv-row"
             columns={columns}
@@ -202,11 +203,7 @@ export function ChipBar({
 }) {
   if (chips.length === 0) return null;
   return (
-    <div
-      role="group"
-      aria-label={t('transactions.list.chips')}
-      className="flex flex-wrap items-center gap-1.5 border-r border-b bg-chrome px-3 py-1.5 text-small text-text-muted"
-    >
+    <Toolbar role="group" aria-label={t('transactions.list.chips')}>
       <IconFilter3Line aria-hidden="true" className="size-4 shrink-0" />
       {chips.map((chip) => (
         <Chip
@@ -219,10 +216,8 @@ export function ChipBar({
           }}
         />
       ))}
-      <BracketButton onPress={onClear}>
-        {t('transactions.list.clear')}
-      </BracketButton>
-    </div>
+      <Button onPress={onClear}>{t('transactions.list.clear')}</Button>
+    </Toolbar>
   );
 }
 
@@ -281,7 +276,7 @@ export function EntryList({
   return (
     <div ref={root}>
       {summary.length === 0 ? null : (
-        <p className="flex flex-wrap gap-x-[1.125rem] gap-y-1 px-3 pt-0.5 pb-1.5 text-small text-text-muted">
+        <p className="flex flex-wrap gap-x-[1.125rem] gap-y-1 px-pad pt-0.5 pb-1.5 text-text-muted">
           {summary.map((part) => {
             const value = (
               <b
@@ -327,13 +322,10 @@ export function EntryList({
           <section
             key={section.key}
             aria-label={section.title ?? t('transactions.list.title')}
-            // Seams run between rows only: a group's last row has none.
-            className="[&>:last-child]:border-b-0 [&_[role=row]:last-child>:last-child]:border-b-0"
           >
             {section.title === null ? null : (
-              <h3 // A `chrome` band, so a day reads apart from its rows.
-                className="sticky top-0 z-[1] flex items-center gap-2 border-b border-outline bg-chrome px-3 py-1.5 text-small text-text-muted"
-              >
+              // A thin `chrome` line keeps a day apart from the one before.
+              <h3 className="sticky top-0 z-[1] flex h-row items-center gap-2 border-t-2 bg-canvas px-pad text-text-muted">
                 <span className="min-w-0 flex-1 truncate font-semibold text-text">
                   {section.heading ?? section.title}
                   {section.today === true ? (
@@ -373,14 +365,14 @@ export function EntryList({
         ))
       )}
       {hasMore ? (
-        <div ref={sentinel} className="border-b px-3 py-1">
-          <BracketButton isDisabled={loadingMore} onPress={onLoadMore}>
+        <div ref={sentinel} className="px-pad py-1">
+          <Button isDisabled={loadingMore} onPress={onLoadMore}>
             {t(
               loadingMore
                 ? 'transactions.list.loadingMore'
                 : 'transactions.list.more',
             )}
-          </BracketButton>
+          </Button>
         </div>
       ) : null}
     </div>

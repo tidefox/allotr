@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { BillView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Tile } from '@/components/layout';
-import { IconBillLine } from '@/generated/icons';
 import { formatTerminalDate } from '@/features/today/format';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
@@ -18,8 +17,8 @@ function Fact({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b py-1.5">
-      <dt className="text-small text-text-muted">{label}</dt>
+    <div className="flex items-baseline justify-between gap-3 py-1.5">
+      <dt className="text-text-muted">{label}</dt>
       <dd className="min-w-0 truncate text-right font-sans">{children}</dd>
     </div>
   );
@@ -42,11 +41,8 @@ export function BillDetail({
   return (
     <Tile
       title={bill.name}
-      icon={IconBillLine}
       subtitle={bill.active ? t('billForm.active') : t('billForm.pausedTitle')}
-      actions={
-        <BracketButton onPress={onEdit}>{t('billForm.edit')}</BracketButton>
-      }
+      actions={<Button onPress={onEdit}>{t('billForm.edit')}</Button>}
       className="h-full"
     >
       <dl>
@@ -67,11 +63,9 @@ export function BillDetail({
         </Fact>
         <Fact label={t('billForm.category')}>{category}</Fact>
       </dl>
-      <h3 className="pt-3 pb-1 text-small text-text-muted">
-        {t('billDetail.payments')}
-      </h3>
+      <h3 className="pt-3 pb-1 text-text-muted">{t('billDetail.payments')}</h3>
       {bill.payments.length === 0 ? (
-        <p className="text-small text-text-muted">{t('billDetail.none')}</p>
+        <p className="text-text-muted">{t('billDetail.none')}</p>
       ) : (
         <ul>
           {[...bill.payments]
@@ -80,7 +74,7 @@ export function BillDetail({
             .map((p) => (
               <li
                 key={p.dueOn}
-                className="flex items-baseline justify-between gap-3 border-b py-1.5 text-small"
+                className="flex items-baseline justify-between gap-3 py-1.5"
               >
                 <span className="text-text-muted">
                   {formatTerminalDate(p.dueOn, locale)}

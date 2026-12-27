@@ -4,21 +4,14 @@ import { useNavigate } from '@tanstack/react-router';
 import { type BillView, type LocalDate } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Split, Stack, Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { EmptyState } from '@/components/states';
 import { Timeline } from '@/charts/timeline';
-import {
-  IconAddLine,
-  IconBillLine,
-  IconCalendar2Line,
-  IconCalendarCheckLine,
-  IconCalendarLine,
-  IconMore2Line,
-} from '@/generated/icons';
+import { IconAddLine, IconBillLine, IconMore2Line } from '@/generated/icons';
 import { formatTerminalDate } from '@/features/today/format';
 import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import { accountsQuery, todayQuery } from '@/lib/ledger';
@@ -46,10 +39,10 @@ const money = (amount: Parameters<typeof formatMoney>[0]) =>
 // the account first and keeps the tag.
 const billColumns: readonly RowColumn[] = [
   { width: '7ch' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: '11ch', from: 'medium' },
-  { width: '10ch' },
+  { width: amountTrack(10) },
   { width: 'auto' },
   { width: 'auto' },
 ];
@@ -144,7 +137,7 @@ function BillRow({
         item.accountId === null ? null : (
           <span key="x" className="flex justify-end">
             <MenuButton
-              variant="bracket"
+              variant="icon"
               icon={IconMore2Line}
               label={t('budgetBills.paid.actionsOf', { name })}
               title={name}
@@ -220,14 +213,14 @@ export function BillsTab() {
           title={t('budgetBills.failed')}
           hint=""
           action={
-            <BracketButton
+            <Button
               onPress={() => {
                 void today.refetch();
                 void bills.refetch();
               }}
             >
               {t('budgetBills.retry')}
-            </BracketButton>
+            </Button>
           }
         />
       </Tile>
@@ -286,7 +279,6 @@ export function BillsTab() {
     <>
       <Tile
         title={t('budgetBills.upcoming.title')}
-        icon={IconBillLine}
         subtitle={t('budgetBills.upcoming.subtitle', {
           count: view.upcoming.length,
         })}
@@ -298,12 +290,12 @@ export function BillsTab() {
           />
         ) : (
           <>
-            <p className="num pb-1.5 text-tiny text-text-muted">
+            <p className="num pb-1.5 text-text-muted">
               {t('budgetBills.upcoming.stillSetAside', {
                 amount: money(today.data.reservedBills),
               })}
             </p>
-            <ul className="-mx-3">
+            <ul className="-mx-pad">
               {view.upcoming.map((item) => (
                 <li key={item.id}>
                   <BillRow
@@ -322,7 +314,6 @@ export function BillsTab() {
       </Tile>
       <Tile
         title={t('budgetBills.paid.title')}
-        icon={IconCalendarCheckLine}
         subtitle={money(today.data.allocation.paidBills)}
       >
         {view.paid.length === 0 ? (
@@ -331,7 +322,7 @@ export function BillsTab() {
             hint={t('budgetBills.paid.emptyHint')}
           />
         ) : (
-          <ul className="-mx-3">
+          <ul className="-mx-pad">
             {view.paid.map((item) => (
               <li key={item.id}>
                 <BillRow
@@ -350,10 +341,9 @@ export function BillsTab() {
       {bills.data.bills.some((b) => !b.active) ? (
         <Tile
           title={t('billForm.pausedTitle')}
-          icon={IconBillLine}
           subtitle={t('billForm.pausedSubtitle')}
         >
-          <ul className="-mx-3">
+          <ul className="-mx-pad">
             {bills.data.bills
               .filter((b) => !b.active)
               .map((bill) => (
@@ -384,13 +374,13 @@ export function BillsTab() {
                       </span>,
                       null,
                       <span key="x" className="flex justify-end">
-                        <BracketButton
+                        <Button
                           onPress={() => {
                             setEditing(bill);
                           }}
                         >
                           {t('billForm.edit')}
-                        </BracketButton>
+                        </Button>
                       </span>,
                     ]}
                   />
@@ -402,10 +392,9 @@ export function BillsTab() {
       {view.later.length === 0 ? null : (
         <Tile
           title={t('budgetBills.later.title')}
-          icon={IconCalendarLine}
           subtitle={t('budgetBills.later.subtitle')}
         >
-          <ul className="-mx-3">
+          <ul className="-mx-pad">
             {view.later.map((bill) => (
               <li key={bill.id}>
                 <Row
@@ -435,7 +424,7 @@ export function BillsTab() {
                     null,
                     <span key="x" className="flex justify-end">
                       <MenuButton
-                        variant="bracket"
+                        variant="icon"
                         icon={IconMore2Line}
                         label={t('budgetBills.paid.actionsOf', {
                           name: bill.name,
@@ -479,13 +468,12 @@ export function BillsTab() {
       )}
       <Tile
         title={t('budgetBills.timeline.title')}
-        icon={IconCalendar2Line}
         subtitle={t('budgetBills.timeline.subtitle', {
           from: formatTerminalDate(opened, locale),
           to: formatTerminalDate(today.data.cycleEnd, locale),
         })}
         actions={
-          <BracketButton
+          <Button
             icon={IconAddLine}
             aria-label={t('billForm.addLabel')}
             onPress={() => {
@@ -493,7 +481,7 @@ export function BillsTab() {
             }}
           >
             {t('billForm.add')}
-          </BracketButton>
+          </Button>
         }
       >
         <Timeline
@@ -536,11 +524,7 @@ export function BillsTab() {
           detail={
             <div className="h-full">
               {selected === undefined ? (
-                <Tile
-                  title={t('billForm.edit')}
-                  icon={IconBillLine}
-                  className="h-full"
-                >
+                <Tile title={t('billForm.edit')} className="h-full">
                   <EmptyState
                     title={t('billDetail.pick')}
                     hint={t('billDetail.pickHint')}

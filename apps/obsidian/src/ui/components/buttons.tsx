@@ -1,127 +1,99 @@
-import type { ComponentType, ReactNode } from 'react';
+import { use, type ComponentType, type ReactNode } from 'react';
 import {
-  Button,
+  Button as AriaButton,
   ToggleButton,
   ToggleButtonGroup,
-  type ButtonProps,
+  type ButtonProps as AriaButtonProps,
 } from 'react-aria-components';
 import type { IconProps } from '@/generated/icons';
 import { IconArrowDownSLine, IconCloseLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
+import { ButtonKindContext, type ButtonKind } from './button-kind.ts';
 
-// Controls (docs/ui.md §4). Focus ring and cursor come from the base layer;
-// every control is at least 26 design px tall.
+// Controls (docs/ui.md §4). They sit on `card` and step up to `card-raised`
+// under the pointer. Focus ring and cursor come from the base layer. Every
+// control is at least one line tall (`h-hit`), and taller on a phone.
 
-type Tone = 'default' | 'destructive';
+/** The accent fill of the main action, also for one that is not a `Button`. */
+export const accentClass =
+  'bg-primary font-semibold text-on-primary hover:bg-primary-hover hover:brightness-110 pressed:brightness-90';
 
-/** The `[label]` face: classes shared by bracket buttons, links and menus. */
-export const bracketClass =
-  'press inline-flex min-h-hit min-w-hit shrink-0 items-center justify-center px-[3px] whitespace-nowrap text-primary compact:text-[0.7188rem]';
+const kinds: Record<ButtonKind, string> = {
+  plain: 'bg-card hover:bg-card-raised pressed:bg-card-raised',
+  primary: accentClass,
+  danger: 'bg-card text-negative hover:bg-card-raised pressed:bg-card-raised',
+  bare: 'text-primary hover:bg-card pressed:bg-card-raised',
+};
 
-/** `[` icon label `]`: the brackets in `outline`, decorative. */
-export function Brackets({
-  icon: Icon,
-  children,
-}: {
-  icon?: ComponentType<IconProps> | undefined;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      <span aria-hidden="true" className="text-outline">
-        [
-      </span>
-      {Icon === undefined ? null : (
-        <Icon
-          className={cn(
-            'size-3.5 shrink-0',
-            children === undefined || children === null ? null : 'mr-[3px]',
-          )}
-        />
-      )}
-      {children === undefined || children === null ? null : (
-        <span>{children}</span>
-      )}
-      <span aria-hidden="true" className="text-outline">
-        ]
-      </span>
-    </>
+/** The face of a `Button`, for a link that looks like one. */
+export function buttonClass(kind: ButtonKind = 'plain'): string {
+  return cn(
+    'inline-flex h-hit min-w-hit shrink-0 items-center justify-center gap-2 px-2 align-top whitespace-nowrap',
+    kinds[kind],
   );
 }
 
-/** `[pay]`: brackets in `outline`, label in `primary` (`negative` if destructive). */
-export function BracketButton({
-  icon,
-  tone = 'default',
+/** `[k]`: the key that does the same as a control; hidden with key hints off. */
+export function KeyHint({ children }: { children: string }) {
+  return (
+    <kbd aria-hidden="true" className="text-text-muted narrow:hidden">
+      [{children}]
+    </kbd>
+  );
+}
+
+/** A button: `pay`, `edit [e]`, `save`. See `ButtonKind` for which to use. */
+export function Button({
+  icon: Icon,
+  kind,
+  hint,
   className,
   children,
   ...props
-}: Omit<ButtonProps, 'children' | 'className'> & {
+}: Omit<AriaButtonProps, 'children' | 'className'> & {
   icon?: ComponentType<IconProps>;
-  tone?: Tone;
+  /** `plain`, or `bare` in a title bar. */
+  kind?: ButtonKind;
+  /** The key that does the same, for example `e`. */
+  hint?: string;
   className?: string;
   /** Left out for an icon-only button, which needs an `aria-label`. */
   children?: ReactNode;
 }) {
+  const inherited = use(ButtonKindContext);
   return (
-    <Button
+    <AriaButton
       {...props}
       className={cn(
-        bracketClass,
-        tone === 'destructive' && 'text-negative',
-        'disabled:cursor-not-allowed disabled:text-text-muted',
+        buttonClass(kind ?? inherited),
+        'disabled:cursor-not-allowed disabled:bg-card disabled:text-text-muted disabled:brightness-100',
         className,
       )}
     >
-      <Brackets icon={icon}>{children}</Brackets>
-    </Button>
-  );
-}
-
-/** The one filled action of a strip (for example **+ new**). */
-export function PrimaryButton({
-  icon: Icon,
-  className,
-  children,
-  ...props
-}: Omit<ButtonProps, 'children' | 'className'> & {
-  icon?: ComponentType<IconProps>;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Button
-      {...props}
-      className={cn(
-        'inline-flex min-h-hit min-w-hit items-center justify-center gap-1 bg-primary px-3 text-small font-semibold text-on-primary',
-        'hover:brightness-110 pressed:brightness-90 disabled:cursor-not-allowed disabled:bg-card disabled:text-text-muted',
-        className,
-      )}
-    >
-      {Icon === undefined ? null : <Icon className="size-3.5" />}
+      {Icon === undefined ? null : <Icon className="size-4 shrink-0" />}
       {children}
-    </Button>
+      {hint === undefined ? null : <KeyHint>{hint}</KeyHint>}
+    </AriaButton>
   );
 }
 
 /**
- * A full-height button in a strip (title strip, command line): a 1 px seam
- * on its left, muted until hovered. `hbtn` in the locked design.
+ * A full-height pane of a strip (title strip, command line) that is a
+ * control. The strip leaves half a cube between its panes.
  */
 export const stripButtonClass =
-  'press flex h-full min-w-10 shrink-0 items-center justify-center gap-1.5 border-l px-3 whitespace-nowrap text-text-muted hover:text-text';
+  'press flex h-full min-w-10 shrink-0 items-center justify-center gap-2 bg-canvas px-3 whitespace-nowrap';
 
-/** A bordered control face (`ddb`): muted label, value, ▾. The menu is in menu.tsx. */
+/** A choice: muted label, value, ▾ on `card`. The menu is in menu.tsx. */
 export const menuButtonClass =
-  'press inline-flex min-h-7 min-w-hit max-w-full items-center gap-1.5 border border-outline bg-canvas pr-1.5 pl-2.5 text-small whitespace-nowrap';
+  'inline-flex h-hit min-w-hit max-w-full items-center gap-2 bg-card px-2 align-top whitespace-nowrap hover:bg-card-raised';
 
 /**
- * A settings row that is itself the control (`r click`): label, value, ▾.
- * Capped at a readable width, so on a wide screen the value stays next to
- * its label instead of a thousand pixels away.
+ * A settings row that is itself the control: label, value, ▾. Capped at a
+ * readable width, so on a wide screen the value stays next to its label.
  */
 export const settingRowClass =
-  'press grid min-h-row w-full max-w-[45rem] grid-cols-[minmax(0,1fr)_auto_1.125rem] items-center gap-x-2.5 border-b px-3 text-left';
+  'press grid min-h-field w-full max-w-[calc(var(--u)*90)] grid-cols-[minmax(0,1fr)_auto_calc(var(--u)*2)] items-center gap-x-2 px-pad text-left';
 
 /** The cells of a `settingRowClass` control. */
 export function SettingRowFace({
@@ -140,12 +112,10 @@ export function SettingRowFace({
         {label}
         {tag}
       </span>
-      <span className="min-w-0 truncate font-ui whitespace-nowrap">
-        {value}
-      </span>
+      <span className="min-w-0 truncate font-ui">{value}</span>
       <IconArrowDownSLine
         aria-hidden="true"
-        className="size-[1.15em] text-text-muted"
+        className="size-4 text-text-muted"
       />
     </>
   );
@@ -157,7 +127,7 @@ export type ToggleOption<Id extends string> = Readonly<{
   icon?: ComponentType<IconProps>;
 }>;
 
-/** Bordered segments; the pressed segment is filled `primary`. */
+/** A few choices side by side; the chosen one is filled `primary`. */
 export function ToggleGroup<Id extends string>({
   label,
   options,
@@ -181,20 +151,19 @@ export function ToggleGroup<Id extends string>({
         const [next] = [...keys];
         if (next !== undefined) onChange(next as Id);
       }}
-      className={cn('inline-flex border border-outline', className)}
+      className={cn('inline-flex max-w-full flex-wrap', className)}
     >
       {options.map(({ id, label: text, icon: Icon }) => (
         <ToggleButton
           key={id}
           id={id}
           className={cn(
-            'press inline-flex min-h-hit min-w-hit items-center gap-1 px-2 text-small',
-            'selected:bg-primary selected:text-on-primary selected:hover:bg-primary',
-            'not-first:border-l not-first:border-outline',
+            'inline-flex h-hit min-w-hit items-center justify-center gap-2 bg-card px-3 hover:bg-card-raised',
+            'selected:bg-primary selected:font-semibold selected:text-on-primary',
           )}
         >
-          {Icon === undefined ? null : <Icon className="size-3.5" />}
-          {text}
+          {Icon === undefined ? null : <Icon className="size-4 shrink-0" />}
+          <span className="truncate">{text}</span>
         </ToggleButton>
       ))}
     </ToggleButtonGroup>
@@ -203,16 +172,15 @@ export function ToggleGroup<Id extends string>({
 
 export type TagTone = 'muted' | 'warning' | 'negative' | 'positive';
 
-// The border takes the label's colour, except muted (an `outline` border)
-// and warning, whose colour is not fitted for text: it keeps a `text` label.
 const tagTone: Record<TagTone, string> = {
-  muted: 'border-outline text-text-muted',
-  warning: 'border-warning text-text',
-  negative: 'border-current text-negative',
-  positive: 'border-current text-positive',
+  muted: 'text-text-muted',
+  // `warning` is fitted for marks, not text, so it colours a cube.
+  warning: 'text-text',
+  negative: 'text-negative',
+  positive: 'text-positive',
 };
 
-/** A bordered tag in the number font: `3d`, `9d late`, `✓ paid`, `review`. */
+/** A word about an item, in the colour of what it means: `3d`, `9d late`, `✓ paid`. */
 export function Tag({
   tone = 'muted',
   className,
@@ -225,11 +193,14 @@ export function Tag({
   return (
     <span
       className={cn(
-        'inline-flex items-center border px-[5px] text-tiny leading-4 whitespace-nowrap compact:px-[3px]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap',
         tagTone[tone],
         className,
       )}
     >
+      {tone === 'warning' ? (
+        <span aria-hidden="true" className="size-2 shrink-0 bg-warning" />
+      ) : null}
       {children}
     </span>
   );
@@ -250,18 +221,18 @@ export function Chip({
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex min-h-hit min-w-0 items-center gap-1 border border-outline bg-canvas pr-0.5 pl-2 text-small text-text">
+    <span className="inline-flex h-hit min-w-0 items-center gap-2 bg-card pl-2">
       {kind === undefined ? null : (
         <span className="shrink-0 text-text-muted">{kind}</span>
       )}
       <span className="truncate">{label}</span>
-      <Button
+      <AriaButton
         aria-label={removeLabel}
         onPress={onRemove}
-        className="press flex size-6 shrink-0 items-center justify-center text-text-muted hover:text-text"
+        className="flex size-hit shrink-0 items-center justify-center text-text-muted hover:bg-card-raised hover:text-text"
       >
-        <IconCloseLine className="size-3.5" />
-      </Button>
+        <IconCloseLine className="size-4" />
+      </AriaButton>
     </span>
   );
 }

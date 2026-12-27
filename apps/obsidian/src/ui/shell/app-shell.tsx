@@ -12,7 +12,8 @@ import { useShortcuts } from './use-shortcuts.ts';
 
 // The signed-in frame (docs/ui.md §3). One CSS grid places the navigation
 // pieces in the same row tracks as the summary bar, title strip and command
-// line, so the alignment rules hold by construction:
+// line, so the alignment rules hold by construction. Half a cube of `chrome`
+// shows between them:
 //
 //   wide / medium            compact
 //   logo    summary          summary
@@ -31,16 +32,16 @@ export function AppShell({ children }: { children?: ReactNode }) {
     <Frame className="h-dvh">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-primary focus:px-3 focus:py-2 focus:text-on-primary"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-primary focus:px-pad focus:py-2 focus:text-on-primary"
       >
         {t('nav.skip')}
       </a>
       <div
         data-shell
         className={[
-          'grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_var(--h-strip)_minmax(0,1fr)_auto_auto_auto]',
-          'medium:grid-cols-[4.5rem_minmax(0,1fr)] medium:grid-rows-[var(--h-topbar)_var(--h-strip)_minmax(0,1fr)_auto_auto]',
-          'wide:grid-cols-[13.25rem_minmax(0,1fr)]',
+          'grid h-full min-h-0 gap-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_var(--h-strip)_minmax(0,1fr)_auto_auto_auto]',
+          'medium:grid-cols-[calc(var(--u)*7)_minmax(0,1fr)] medium:grid-rows-[var(--h-topbar)_var(--h-strip)_minmax(0,1fr)_auto_auto]',
+          'wide:grid-cols-[calc(var(--u)*27)_minmax(0,1fr)]',
         ].join(' ')}
       >
         <Navigation />

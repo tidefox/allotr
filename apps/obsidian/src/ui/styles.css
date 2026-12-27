@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 @import './generated/tokens.css';
 
@@ -14,19 +13,27 @@
 @custom-variant pressed (&[data-pressed]);
 
 /*
- * Allotr terminal design system (ADRs 0016, 0026, 0028; docs/ui.md).
+ * Allotr's cube grid (ADRs 0016, 0028, 0041; docs/ui.md).
  *
  * Colour: every theme resolves to the same roles, each fitted to WCAG 2.2 AA
  * by the resolver in @allotr/shared. generated/tokens.css holds the default
  * theme of each scheme plus the motion easings; any other theme is painted
- * over them as custom properties on <html> by public/theme-init.js.
+ * over them as custom properties on the root.
  *
- * Surfaces are flat and opaque: no radius, no shadow, no alpha. Depth comes
- * from the roles canvas < chrome < card and 1 px seams.
+ * Surfaces are flat and opaque: no radius, no shadow, no alpha (the scrollbar
+ * is the one exception). Panes are `canvas`, half a cube of `chrome` shows
+ * between them, and controls sit on `card`.
  *
- * Size: the root is 100 % and everything is in rem, taken from the design px
- * in docs/ui.md §2.3 divided by 16.
+ * Size: the cube `--u` is the unit (docs/ui.md §2.3). A character is one cube
+ * wide and a line of text three tall. `--spacing` is half a cube, so `p-2` is
+ * one cube and `h-6` a line. The root is 100 % and the cube is in rem.
  */
+@property --u {
+  /* Registered so that script can read it in px. */
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 8px;
+}
 html {
   font-size: 100%;
   /* Overlay scrollbars (OverlayScrollbar) replace the native bar. */
@@ -41,26 +48,22 @@ html::-webkit-scrollbar {
  * them below.
  */
 :root {
-  --fs-base: 0.8125rem;
-  --lh-base: 1.25;
-  --fs-small: 0.7188rem;
-  --lh-small: 1.2;
-  --fs-tiny: 0.6875rem;
-  --lh-tiny: 1.15;
-  --fs-big: 1.625rem;
-  --fs-stat: 1.25rem;
-  --fs-stat-sub: 1.25rem;
-  --fs-hero: 1.625rem;
-  --fs-hero-sub: 1.1875rem;
-  --fs-pulse: 1.1875rem;
-  --fs-title: 0.75rem;
-  --h-strip: 2.25rem;
-  --h-bar: 2rem;
-  --h-status: 1.5rem;
-  --h-row: 1.875rem;
-  --h-cmd: 2.625rem;
-  --h-tab: 2.875rem;
-  --h-topbar: 5.125rem;
+  --u: 0.5rem;
+  /* Text: a Geist Mono character is 0.6 em wide. */
+  --fs-base: calc(var(--u) / 0.6);
+  --lh-base: calc(var(--u) * 3);
+  /* Heights in cubes. */
+  --h-row: calc(var(--u) * 3);
+  --h-hit: calc(var(--u) * 3);
+  --h-field: calc(var(--u) * 4);
+  --h-bar: calc(var(--u) * 4);
+  --h-strip: calc(var(--u) * 4);
+  --h-cmd: calc(var(--u) * 5);
+  --h-status: calc(var(--u) * 3);
+  --h-tab: calc(var(--u) * 6);
+  --h-topbar: calc(var(--u) * 11);
+  /* A pane's side padding. */
+  --pad: calc(var(--u) * 2);
 }
 
 /*
@@ -83,48 +86,39 @@ html::-webkit-scrollbar {
   /* No radius anywhere (ADR 0026). */
   --radius-*: initial;
 
-  --font-ui: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-num: 'Geist Mono Variable', ui-monospace, monospace;
-  /* Interface text is monospace (the page default); content text opts
-     into the proportional face with font-ui or its alias font-sans. */
+  /* Content text (names, notes) is marked font-ui or its alias font-sans, so
+     a text font setting (ADR 0029) can give it another face. */
+  --font-ui: var(--font-num);
   --default-font-family: var(--font-num);
   --font-sans: var(--font-ui);
   --font-mono: var(--font-num);
 }
 
 @theme inline {
-  /* Text scale (docs/ui.md §2.3): the values follow the frame, see .scale. */
+  /* Half a cube: every numeric utility follows the cube. */
+  --spacing: calc(var(--u) / 2);
+
+  /* Text scale (docs/ui.md §2.3): one size, and two for figures. */
   --text-base: var(--fs-base);
   --text-base--line-height: var(--lh-base);
-  --text-small: var(--fs-small);
-  --text-small--line-height: var(--lh-small);
-  --text-tiny: var(--fs-tiny);
-  --text-tiny--line-height: var(--lh-tiny);
-  --text-big: var(--fs-big);
-  --text-big--line-height: 1.1;
-  --text-stat: var(--fs-stat);
-  --text-stat--line-height: 1.05;
-  --text-stat-sub: var(--fs-stat-sub);
-  --text-stat-sub--line-height: 1.1;
-  --text-hero: var(--fs-hero);
-  --text-hero--line-height: 1;
-  --text-hero-sub: var(--fs-hero-sub);
-  --text-hero-sub--line-height: 1.05;
-  --text-pulse: var(--fs-pulse);
-  --text-pulse--line-height: 1.2;
-  --text-title: var(--fs-title);
-  --text-title--line-height: 1.45;
+  --text-big: calc(var(--u) * 2.5);
+  --text-big--line-height: calc(var(--u) * 3);
+  --text-figure: calc(var(--u) * 3);
+  --text-figure--line-height: calc(var(--u) * 5);
 
-  /* Heights (docs/ui.md §2.3). */
-  --spacing-strip: var(--h-strip);
-  --spacing-bar: var(--h-bar);
-  --spacing-status: var(--h-status);
+  /* Heights and the pane padding (docs/ui.md §2.3). Name a new one in
+     lib/utils.ts too. */
   --spacing-row: var(--h-row);
+  --spacing-hit: var(--h-hit);
+  --spacing-field: var(--h-field);
+  --spacing-bar: var(--h-bar);
+  --spacing-strip: var(--h-strip);
   --spacing-cmd: var(--h-cmd);
+  --spacing-status: var(--h-status);
   --spacing-tab: var(--h-tab);
   --spacing-topbar: var(--h-topbar);
-  /* The hit target stays >= 24 CSS px (WCAG 2.2); 26 px as in the mockup. */
-  --spacing-hit: 1.625rem;
+  --spacing-pad: var(--pad);
 
   /* Every role as a colour utility: bg-card, text-text-muted… */
   --color-canvas: var(--canvas);
@@ -171,8 +165,9 @@ html::-webkit-scrollbar {
 }
 
 @layer base {
+  /* A line inside a pane is `chrome`, like the gaps between panes. */
   * {
-    @apply border-outline-variant;
+    @apply border-chrome;
   }
 
   /* React Aria's press rule, kept here because the CSP blocks the inline
@@ -184,8 +179,9 @@ html::-webkit-scrollbar {
     font-feature-settings: 'tnum' 1;
   }
   body {
-    @apply bg-canvas font-num text-base text-text antialiased;
+    @apply bg-chrome font-num text-base text-text antialiased;
     font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
     overflow-x: hidden;
   }
   ::selection {
@@ -206,6 +202,16 @@ html::-webkit-scrollbar {
   button {
     text-align: inherit;
   }
+  kbd {
+    font: inherit;
+  }
+  /* iOS zooms the page to a focused field whose text is under 16 px. */
+  @media (pointer: coarse) {
+    input,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
 }
 
 /*
@@ -225,33 +231,23 @@ html::-webkit-scrollbar {
   font-size: var(--fs-base);
   line-height: var(--lh-base);
 }
-@container frame (width >= 1000px) {
-  .scale {
-    --fs-stat: 2rem;
-    --fs-stat-sub: 1.625rem;
-    --fs-hero: 2.125rem;
-    --fs-hero-sub: 1.4375rem;
-    --fs-pulse: 1.4375rem;
-    --h-topbar: 6.5rem;
-  }
-}
+/*
+ * Touch sizes: rows, buttons and fields five cubes tall. They follow the app
+ * frame, so a sheet over a wide frame (`data-roomy`) keeps the pointer sizes
+ * though the sheet itself is narrow. In a row or a title bar (`tight`) a
+ * button gives up a cube, so neighbours do not touch.
+ */
 @container frame (width < 600px) {
-  .scale {
-    --fs-base: 0.75rem;
-    --fs-small: 0.6563rem;
-    --fs-tiny: 0.625rem;
-    --fs-big: 1.25rem;
-    --fs-stat: 1.25rem;
-    --fs-stat-sub: 1rem;
-    --fs-hero: 1.25rem;
-    --fs-hero-sub: 0.9375rem;
-    --fs-pulse: 1rem;
-    --fs-title: 0.7188rem;
-    --h-strip: 2.125rem;
-    --h-bar: 1.75rem;
-    --h-row: 2.375rem;
-    --h-cmd: 2.5rem;
+  .scale:not([data-roomy]) {
+    --h-row: calc(var(--u) * 5);
+    --h-hit: calc(var(--u) * 5);
+    --h-field: calc(var(--u) * 5);
+    --h-strip: calc(var(--u) * 5);
     --h-topbar: auto;
+    --pad: calc(var(--u) * 1.5);
+  }
+  .scale:not([data-roomy]) .tight {
+    --h-hit: calc(var(--u) * 4);
   }
 }
 
@@ -260,11 +256,7 @@ html::-webkit-scrollbar {
  * transform. Reduced motion zeroes the duration through the tokens.
  */
 @layer components {
-  /*
-   * A 3 px accent edge (`--edge`, `primary` by default). It is drawn inside
-   * the padding box rather than as `border-left`: next to a bottom border a
-   * left border is mitred, which slants the accent's ends.
-   */
+  /* A half-cube accent edge (`--edge`, `primary` by default) on the left. */
   .edge {
     position: relative;
   }
@@ -273,9 +265,50 @@ html::-webkit-scrollbar {
     position: absolute;
     inset-block: 0;
     left: 0;
-    width: 3px;
+    width: calc(var(--u) / 2);
     background-color: var(--edge, var(--primary));
     pointer-events: none;
+  }
+
+  /*
+   * A well to type in. Its focus mark is a 2 px line along the bottom, drawn
+   * as a background so nothing moves; an invalid field keeps one.
+   */
+  .field {
+    background: linear-gradient(var(--line, var(--chrome)) 0 0) bottom / 100%
+      2px no-repeat var(--chrome);
+  }
+  .field[aria-invalid='true'] {
+    --line: var(--negative);
+  }
+  .field:focus,
+  .field:focus-within {
+    --line: var(--ring);
+    outline: 0;
+  }
+
+  /*
+   * Whole cubes with a 1 px joint (docs/ui.md §4 "Bar"). `.cubes` is cut to
+   * the cubes that fit; a `.cubes-lit` child rounds `--w` to the nearest one.
+   */
+  .cubes {
+    --joints: repeating-linear-gradient(
+      90deg,
+      #000 0 calc(var(--u) - 1px),
+      #0000 0 var(--u)
+    );
+    mask: var(--joints);
+  }
+  .cubes-lit {
+    width: var(--w);
+  }
+  @supports (width: round(down, 1px, 1px)) {
+    .cubes-fit {
+      width: round(down, 100%, var(--u));
+    }
+    .cubes-lit {
+      width: round(nearest, var(--w), var(--u));
+    }
   }
 
   .press {
@@ -360,7 +393,7 @@ html::-webkit-scrollbar {
 }
 @keyframes enter-pop {
   from {
-    translate: 0 -0.25rem;
+    translate: 0 calc(var(--u) / -2);
   }
 }
 @keyframes enter-sheet {
@@ -375,7 +408,7 @@ html::-webkit-scrollbar {
  */
 @utility cv-row {
   content-visibility: auto;
-  contain-intrinsic-size: auto 2.875rem;
+  contain-intrinsic-size: auto var(--h-row);
 }
 
 /* Reduced motion, from the device or the in-app setting. */
@@ -399,7 +432,7 @@ html::-webkit-scrollbar {
   transition-duration: 0.01ms !important;
 }
 
-/* Scroll containers hide the native bar; OverlayScrollbar draws the thumb. */
+/* Scroll containers hide the native bar; OverlayScrollbar draws the cubes. */
 .scroll {
   /* The containing block of anything absolute inside, so the scroller clips
      it; otherwise a hidden table or label stretches the whole page. */
@@ -412,8 +445,93 @@ html::-webkit-scrollbar {
   display: none;
 }
 
-/* Forced colours keep the structure: borders and selection stay visible. */
+/*
+ * The scrollbar: a see-through column of cubes over the right edge (ADR 0041).
+ * Its opacity is the least that stands out 3:1 from a pane. On touch it shows
+ * only while the pane moves and never takes a tap.
+ */
+:root {
+  --scroll-rest: 46%;
+  --scroll-hover: 62%;
+  --scroll-drag: 78%;
+}
+:root[data-theme='dark'] {
+  --scroll-rest: 36%;
+  --scroll-hover: 52%;
+  --scroll-drag: 68%;
+}
+.cube-bar {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 10;
+  width: var(--u);
+}
+/* A pane inside a page that scrolls too keeps its bar beside the page's. */
+.scroll:has(+ .cube-bar) .cube-bar {
+  right: var(--u);
+}
+.cube-bar > div {
+  --joints: repeating-linear-gradient(
+    #000 0 calc(var(--u) - 1px),
+    #0000 0 var(--u)
+  );
+  position: absolute;
+  right: 0;
+  width: calc(var(--u) - 1px);
+  background-color: color-mix(
+    in srgb,
+    var(--text) var(--scroll-rest),
+    transparent
+  );
+  mask: var(--joints);
+  touch-action: none;
+}
+.cube-bar:hover > div {
+  background-color: color-mix(
+    in srgb,
+    var(--text) var(--scroll-hover),
+    transparent
+  );
+}
+.cube-bar > div[data-dragging] {
+  background-color: color-mix(
+    in srgb,
+    var(--text) var(--scroll-drag),
+    transparent
+  );
+}
+@media (pointer: coarse) {
+  .cube-bar {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .cube-bar[data-moving] {
+    visibility: visible;
+  }
+}
 @media (forced-colors: active) {
+  .cube-bar > div {
+    background-color: ButtonText;
+  }
+}
+
+/* Forced colours keep the structure: panes, controls and selection stay visible. */
+@media (forced-colors: active) {
+  .field {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .field:focus,
+  .field:focus-within {
+    outline: 2px solid Highlight;
+  }
+  .cubes {
+    background-color: GrayText;
+  }
+  .cubes-lit {
+    background-color: CanvasText;
+  }
   .press[aria-pressed='true'],
   [aria-selected='true'],
   [data-selected] {
@@ -445,5 +563,5 @@ html::-webkit-scrollbar {
 
 /* Comfortable density (Settings, App): taller rows; phones already use them. */
 :root[data-density='comfortable'] {
-  --h-row: 2.25rem;
+  --h-row: calc(var(--u) * 4);
 }

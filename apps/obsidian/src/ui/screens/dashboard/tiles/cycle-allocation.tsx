@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Allocation } from '@/charts/allocation';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { formatMoney } from '@/lib/format-money';
 import { todayQuery } from '@/lib/ledger';
 import { openBudgetSheet } from '@/screens/budget/sheets/store';
-import { IconStackLine } from '@/generated/icons';
 import { t } from '@/messages/t';
 import { TileFailed } from './tile-failed.tsx';
 import { allocationSegments } from './cycle-allocation.ts';
@@ -32,19 +31,18 @@ export function CycleAllocationTile() {
   return (
     <Tile
       title={title}
-      icon={IconStackLine}
       subtitle={t('dashboardTiles.allocation.subtitle', {
         paycheck: formatMoney(allocation.paycheck, 'symbol', 'en'),
         carried: formatMoney(allocation.carried, 'symbol', 'en'),
       })}
       actions={
-        <BracketButton
+        <Button
           onPress={() => {
             openBudgetSheet('payday');
           }}
         >
           {t('dashboardTiles.allocation.planPayday')}
-        </BracketButton>
+        </Button>
       }
       span={3}
     >

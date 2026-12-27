@@ -8,7 +8,6 @@ import { Chart } from '@/charts/chart';
 import { niceTicks } from '@/charts/math';
 import { formatDay, formatTerminalDate } from '@/features/today/format';
 import { netWorthChart, worthDays } from '@/features/net-worth/model';
-import { IconLineChartLine } from '@/generated/icons';
 import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import { todayQuery } from '@/lib/ledger';
 import { netWorthQuery } from '@/lib/plan';
@@ -39,7 +38,7 @@ export function NetWorthTile() {
 
   if (worth.isError || today.isError) {
     return (
-      <Tile title={title} icon={IconLineChartLine} span={2}>
+      <Tile title={title} span={2}>
         <TileFailed
           retry={() => {
             void today.refetch();
@@ -77,7 +76,6 @@ export function NetWorthTile() {
   return (
     <Tile
       title={title}
-      icon={IconLineChartLine}
       subtitle={
         wholeCycle
           ? t('dashboardTiles.netWorth.subtitle')
@@ -87,7 +85,7 @@ export function NetWorthTile() {
       bodyClassName="flex flex-col"
     >
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="text-big leading-[1.15] font-semibold tracking-[-0.01em]">
+        <span className="text-big font-semibold">
           <Amount amount={data.amount} locale={locale} />
         </span>
         <Amount amount={data.change} kind="change" locale={locale} />

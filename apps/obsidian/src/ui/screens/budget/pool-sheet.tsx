@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import type { PoolView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { ChoiceField, TextField } from '@/components/form-fields';
 import { Sheet } from '@/components/sheet';
 import { ApiError } from '@/lib/api';
@@ -77,7 +77,11 @@ export function PoolSheet({
       }
       closeLabel={t('quickEntry.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         <TextField
           label={t('budgetPools.edit.name')}
           value={name}
@@ -109,25 +113,23 @@ export function PoolSheet({
                 setKind(value === 'savings' ? 'savings' : 'spending');
               }}
             />
-            <p className="font-sans text-small text-text-muted">
+            <p className="font-sans text-text-muted">
               {t('budgetPools.edit.kindHint')}
             </p>
           </>
         ) : null}
         {failed ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('budgetPools.edit.failed')}
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('budgetPools.style.cancel')}
-          </BracketButton>
-          <PrimaryButton type="submit" isDisabled={save.isPending}>
+          <Button onPress={onClose}>{t('budgetPools.style.cancel')}</Button>
+          <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('budgetPools.style.saving')
               : t('budgetPools.style.save')}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

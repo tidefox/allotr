@@ -88,7 +88,7 @@ export function CalendarGrid(props: CalendarGridProps) {
     className,
   } = props;
   const blanks = leadingBlanks(month.from);
-  // Pad the last week so the seam colour never shows as a block.
+  // Pad the last week so no gap shows as a block.
   const trailing = (7 - ((blanks + days.length) % 7)) % 7;
   return (
     <div className={cn('min-w-0', className)}>
@@ -101,7 +101,7 @@ export function CalendarGrid(props: CalendarGridProps) {
           {weekdays.map((name) => (
             <div
               key={name}
-              className="border-r border-b bg-chrome px-1.5 py-0.5 text-tiny text-text-muted"
+              className="border-r border-b bg-chrome px-1.5 py-0.5 text-text-muted"
             >
               {name}
             </div>
@@ -131,7 +131,7 @@ export function CalendarGrid(props: CalendarGridProps) {
                   onPick?.(day.date);
                 }}
                 className={cn(
-                  'flex aspect-[1.25] max-h-[6.25rem] min-w-0 flex-col justify-between border-r border-b px-[5px] py-[3px] text-left text-tiny compact:aspect-[0.9]',
+                  'flex aspect-[1.25] max-h-[6.25rem] min-w-0 flex-col justify-between border-r border-b px-[5px] py-[3px] text-left compact:aspect-[0.9]',
                   isToday && 'outline-2 -outline-offset-2 outline-primary',
                   isPicked && 'shadow-[inset_0_0_0_2px_var(--text)]',
                 )}
@@ -146,7 +146,7 @@ export function CalendarGrid(props: CalendarGridProps) {
                 </span>
                 <span
                   aria-hidden="true"
-                  className="flex gap-[3px] text-[0.625rem] leading-none"
+                  className="flex gap-[3px] leading-none"
                 >
                   {marks.map((mark) => (
                     <span
@@ -169,7 +169,7 @@ export function CalendarGrid(props: CalendarGridProps) {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'num min-h-[1em] max-w-full self-start truncate text-text compact:text-[0.625rem]',
+                    'num min-h-[1em] max-w-full self-start truncate text-text',
                     chip,
                   )}
                 >
@@ -192,14 +192,14 @@ export function CalendarGrid(props: CalendarGridProps) {
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{month.month}</caption>
           <thead>
-            <tr className="bg-chrome text-tiny text-text-muted">
-              <th scope="col" className="px-3 py-1 font-normal">
+            <tr className="bg-chrome text-text-muted">
+              <th scope="col" className="px-pad py-1 font-normal">
                 {headers.date}
               </th>
-              <th scope="col" className="px-3 py-1 text-right font-normal">
+              <th scope="col" className="px-pad py-1 text-right font-normal">
                 {headers.spent}
               </th>
-              <th scope="col" className="px-3 py-1 font-normal">
+              <th scope="col" className="px-pad py-1 font-normal">
                 {headers.due}
               </th>
             </tr>
@@ -207,15 +207,18 @@ export function CalendarGrid(props: CalendarGridProps) {
           <tbody>
             {days.map((day) => (
               <tr key={day.date} className="border-t border-outline-variant">
-                <th scope="row" className="num px-3 py-1 font-normal text-text">
+                <th
+                  scope="row"
+                  className="num px-pad py-1 font-normal text-text"
+                >
                   {props.dateLabel(day.date)}
                 </th>
-                <td className="num px-3 py-1 text-right text-text">
+                <td className="num px-pad py-1 text-right text-text">
                   {day.spent === null
                     ? ''
                     : formatMoney(day.spent, mode, locale)}
                 </td>
-                <td className="px-3 py-1 text-text-muted">
+                <td className="px-pad py-1 text-text-muted">
                   {dayMarks(day)
                     .map((mark) => markNames[mark] ?? mark)
                     .join(', ')}

@@ -1,23 +1,25 @@
 import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
-// The text scale in styles.css replaces Tailwind's sizes. tailwind-merge
-// must know these names are sizes, or it reads `text-small` as a colour and
-// drops it when a colour such as `text-text-muted` follows.
+// The text scale and the named sizes in styles.css extend or replace
+// Tailwind's. tailwind-merge must know them, or it reads `text-big` as a
+// colour and drops it when a colour such as `text-text-muted` follows, and
+// keeps both of `px-pad px-0`.
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: [
-        'base',
-        'small',
-        'tiny',
-        'big',
-        'stat',
-        'stat-sub',
-        'hero',
-        'hero-sub',
-        'pulse',
-        'title',
+      text: ['base', 'big', 'figure'],
+      spacing: [
+        'row',
+        'hit',
+        'field',
+        'bar',
+        'strip',
+        'cmd',
+        'status',
+        'tab',
+        'topbar',
+        'pad',
       ],
     },
   },

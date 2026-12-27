@@ -1,7 +1,7 @@
 import { type AccountView, type LedgerSettingsView } from '@allotr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
-import { PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import {
   ACCOUNT_FIELD_ORDER,
   newAccountDraft,
@@ -221,7 +221,7 @@ export function CreateAccountForm({
               error={errorText('minPayment')}
             />
           </div>
-          <p className="-mt-2 font-sans text-small text-text-muted">
+          <p className="-mt-2 font-sans text-text-muted">
             {t('accounts.create.creditHint')}
           </p>
         </>
@@ -247,7 +247,7 @@ export function CreateAccountForm({
           error={errorText('openingBalance')}
         />
       </div>
-      <p className="-mt-2 font-ui text-small text-text-muted">
+      <p className="-mt-2 font-ui text-text-muted">
         {credit
           ? t('accounts.create.creditBalanceHint', {
               example: `-${amountExample(draft.currency, settings.locale)}`,
@@ -258,11 +258,11 @@ export function CreateAccountForm({
         message={create.isError ? describeProblem(create.error).message : null}
       />
       <div>
-        <PrimaryButton type="submit" isDisabled={create.isPending}>
+        <Button kind="primary" type="submit" isDisabled={create.isPending}>
           {create.isPending
             ? t('accounts.create.saving')
             : t('accounts.create.save')}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );

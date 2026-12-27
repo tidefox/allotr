@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Amount } from '@/components/amount';
 import { Bar, SkeletonTile } from '@/components/bars';
 import { Tile } from '@/components/layout';
-import { IconShieldCheckLine } from '@/generated/icons';
 import { formatMoney } from '@/lib/format-money';
 import { emergencyFundQuery } from '@/lib/plan';
 import { shareText } from '@/lib/share-text';
@@ -19,10 +18,7 @@ export function EmergencyFundTile() {
   const data = fund.data;
 
   return (
-    <Tile
-      title={t('dashboardTiles.emergencyFund.title')}
-      icon={IconShieldCheckLine}
-    >
+    <Tile title={t('dashboardTiles.emergencyFund.title')}>
       {fund.isError ? (
         <TileFailed
           retry={() => {
@@ -34,7 +30,7 @@ export function EmergencyFundTile() {
       ) : (
         <div className="grid gap-2">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-big leading-[1.15] font-semibold tracking-[-0.01em]">
+            <span className="text-big font-semibold">
               <Amount amount={data.saved} locale={locale} />
             </span>
             <span className="num truncate text-text-muted">
@@ -46,7 +42,6 @@ export function EmergencyFundTile() {
           </div>
           <Bar
             value={data.progressBasisPoints / 10000}
-            fillClassName="bg-info"
             label={t('dashboardTiles.emergencyFund.progress')}
           />
           <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">

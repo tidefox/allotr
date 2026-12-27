@@ -6,8 +6,3 @@ export type MenuPresentation = 'popover' | 'sheet';
 export function menuPresentation(frameWidth: number): MenuPresentation {
   return frameWidth >= 600 ? 'popover' : 'sheet';
 }
-
-/** Row height in rem: 30 design px in popovers, 44 in sheets. */
-export function menuRowHeight(presentation: MenuPresentation): number {
-  return (presentation === 'popover' ? 30 : 44) / 16;
-}

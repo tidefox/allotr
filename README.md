@@ -158,6 +158,6 @@ the projects apart.
 
 [MIT](LICENSE)
 
-The plugin bundles the Geist and Geist Mono typefaces, licensed under the SIL
-Open Font License 1.1. Other third-party licences are listed in
+The plugin bundles the Geist Mono typeface, licensed under the SIL Open Font
+License 1.1. Other third-party licences are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,6 +1,6 @@
 # Rule: web UI
 
-Accepted in [ADR 0026](../../docs/adr/0026-visual-language-v3.md),
+Accepted in [ADR 0041](../../docs/adr/0041-cube-grid-and-graphitefox.md),
 [0027](../../docs/adr/0027-navigation-v3.md) and
 [0028](../../docs/adr/0028-ui-foundation-v2.md). The full spec is
 [docs/ui.md](../../docs/ui.md). Read it before you touch `apps/obsidian/src/ui`.
@@ -11,19 +11,26 @@ Accepted in [ADR 0026](../../docs/adr/0026-visual-language-v3.md),
   tokens (docs/ui.md §2.1). Do not add Radix, cmdk, Recharts, Motion or
   lucide-react.
 - Use **only theme roles** for colour. No hex values, no alpha or `opacity`
-  on surfaces, no `box-shadow` for depth, no `border-radius`.
-- **Interface text is monospace** (`--font-num`, default Geist Mono): buttons,
-  tags, titles, headers, tabs, labels, menus, numbers. Only content text
-  (names, detail values, notes) uses `--font-ui` (default Geist).
-- Size everything in `rem` from the design px in docs/ui.md §2.3. The root is
-  `font-size: 100%` (ADR 0031). Never use CSS `zoom`.
+  on surfaces (the scrollbar is the one exception), no `box-shadow` for
+  depth, no `border-radius`.
+- **All text is monospace** (Geist Mono). Mark content text (names, detail
+  values, notes) with `font-ui`, the hook for a text font setting.
+- **Size everything in cubes** (docs/ui.md §2.3): one cube is `--u`, a spacing
+  unit is half of one (`h-6` is a line of text), and there are three text
+  sizes. No px, no `text-[…]`. The root is `font-size: 100%` (ADR 0031).
+  Never use CSS `zoom`.
 - Lay out with **container queries** on the app frame (600 / 1000 for the
   shell, 720 / 1100 / 1500 for tile grids), not viewport media queries.
 - **The phone structure is locked** (docs/ui.md §2.4): five fixed rows, and
   nothing scrolls or is swiped sideways, because Obsidian mobile owns that
   gesture. Do not change it without the maintainer's acceptance.
-- **Tiles run edge to edge.** Seams come from each tile's 1 px outline, and
-  empty cells show `canvas`. Never put margins or gaps between tiles.
+- **Panes are `canvas` with half a cube of `chrome` between them.** Grid,
+  Stack and Split leave the gap; a pane draws no border. Groups inside a pane
+  are split by a 2 px `chrome` line, and rows by nothing.
+- **Bars and gauges are whole cubes**, lit in `text`. Use a state colour only
+  when it means something, and always write the exact value beside the mark or
+  in its accessible name.
+- **An amount is never cut.** Its column is an `amountTrack`; names give way.
 - **One line per row.** Truncate with an ellipsis. At narrow widths hide
   columns through the row's column template.
 - **Every choice is an in-app menu** (popover at ≥ 600, bottom sheet below).
@@ -39,7 +46,7 @@ Accepted in [ADR 0026](../../docs/adr/0026-visual-language-v3.md),
   input aids (summing or splitting amounts the user typed, which the server
   validates). Neither is ever shown as an amount or sent as fact; a
   percentage shown as text comes from the server.
-- Charts come from the in-house SVG kit: monotone curves, exact bars, HTML
+- Charts come from the in-house SVG kit: monotone curves, whole cubes, HTML
   labels, `role="img"` with a text summary.
 - Motion is CSS only: instant tab switches, `snappy` for press feedback and
   floating panels, all respecting reduced motion.

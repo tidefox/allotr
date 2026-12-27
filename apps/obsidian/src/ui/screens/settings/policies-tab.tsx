@@ -7,11 +7,11 @@ import {
   type TagView,
 } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
-import { IconAddLine, IconSettings3Line } from '@/generated/icons';
+import { IconAddLine } from '@/generated/icons';
 import {
   payKind,
   percentText,
@@ -47,7 +47,7 @@ export function PoliciesTab() {
   if (settings.data === undefined) {
     return settings.isError ? (
       <Grid>
-        <Tile title={t('settingsPolicies.title')} icon={IconSettings3Line}>
+        <Tile title={t('settingsPolicies.title')}>
           <Failed
             retry={() => {
               void settings.refetch();
@@ -65,8 +65,8 @@ export function PoliciesTab() {
   }
   return (
     <Stack className="min-h-full">
-      <Tile title={t('settingsPolicies.title')} icon={IconSettings3Line}>
-        <div className="-mx-3 -mb-2.5 flex flex-col">
+      <Tile title={t('settingsPolicies.title')}>
+        <div className="-mx-pad -mb-2.5 flex flex-col">
           <PlanRows settings={settings.data} />
           <EntriesRows settings={settings.data} />
           <ReportsRows settings={settings.data} />
@@ -214,7 +214,7 @@ function NumberSheet({
         }}
         autoFocus
       />
-      <p className="font-ui text-small text-text-muted">{hint}</p>
+      <p className="font-ui text-text-muted">{hint}</p>
     </EditSheet>
   );
 }
@@ -291,7 +291,7 @@ function PaySheet({
           autoFocus
         />
       )}
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsPolicies.payday.payFirstHint')}
       </p>
     </EditSheet>
@@ -385,20 +385,21 @@ function TagsTile({
       subtitle={t('settingsPolicies.tags.subtitle')}
       bodyClassName="px-0 pb-0"
       actions={
-        <PrimaryButton
+        <Button
+          kind="primary"
           icon={IconAddLine}
           onPress={() => {
             open('new');
           }}
         >
           {t('settingsPolicies.tags.add')}
-        </PrimaryButton>
+        </Button>
       }
     >
       {failed ? (
         <Failed retry={retry} />
       ) : tags === undefined ? (
-        <p role="status" className="px-3 py-2 text-small text-text-muted">
+        <p role="status" className="px-pad py-2 text-text-muted">
           {t('settingsMoney.common.loading')}
         </p>
       ) : tags.length === 0 ? (
@@ -416,7 +417,7 @@ function TagsTile({
                   <span key="n" className="font-sans">
                     {tag.name}
                   </span>,
-                  <BracketButton
+                  <Button
                     key="r"
                     aria-label={t('settingsPolicies.tags.renameLabel', {
                       name: tag.name,
@@ -426,7 +427,7 @@ function TagsTile({
                     }}
                   >
                     {t('settingsPolicies.tags.rename')}
-                  </BracketButton>,
+                  </Button>,
                 ]}
               />
             </div>

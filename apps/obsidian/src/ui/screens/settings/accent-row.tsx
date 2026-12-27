@@ -20,6 +20,7 @@ import {
 import { t } from '@/messages/t';
 import { cn } from '@/lib/utils';
 import { pickerValue } from '@/features/themes/draft.ts';
+import { fieldClass } from '@/components/form-fields';
 import { Swatch } from './app-parts.tsx';
 
 // The accent: which colour of the palette carries the interface (buttons,
@@ -28,7 +29,7 @@ import { Swatch } from './app-parts.tsx';
 // the choice is then shown but does not apply (shared/theme/accent.ts).
 
 const choice =
-  'press flex size-hit cursor-pointer items-center justify-center border-2 border-outline-variant selected:border-primary';
+  'press flex size-hit cursor-pointer items-center justify-center border-2 border-card bg-card hover:bg-card-raised selected:border-primary';
 
 const HEX = /^#(?:[0-9a-f]{3}){1,2}$/i;
 
@@ -45,7 +46,7 @@ function Option({
 }) {
   return (
     <RadioField value={value} aria-label={label} className="contents">
-      <RadioButton className={cn(choice, wide && 'w-auto px-2 text-small')}>
+      <RadioButton className={cn(choice, wide && 'w-auto px-2')}>
         {children}
       </RadioButton>
     </RadioField>
@@ -87,7 +88,7 @@ export function AccentRow({
         }}
         className="flex flex-col gap-1"
       >
-        <span className="text-small text-text-muted">
+        <span className="text-text-muted">
           {t('settingsApp.palette.accent.label')}
         </span>
         <div className="flex flex-wrap gap-1">
@@ -148,7 +149,7 @@ export function AccentRow({
             autoCapitalize="off"
             maxLength={7}
             placeholder="#rrggbb"
-            className="h-8 w-[5.5rem] border border-outline bg-canvas px-2 text-small text-text aria-[invalid=true]:border-negative"
+            className={cn(fieldClass, 'w-24')}
           />
           {bad ? (
             <Text slot="errorMessage" className="sr-only">
@@ -157,12 +158,12 @@ export function AccentRow({
           ) : null}
         </AriaTextField>
         {bad ? (
-          <span aria-hidden="true" className="text-tiny text-negative">
+          <span aria-hidden="true" className="text-negative">
             {t('themes.badHex')}
           </span>
         ) : null}
       </div>
-      <p className="font-ui text-tiny text-text-muted">
+      <p className="font-ui text-text-muted">
         {own
           ? t('settingsApp.palette.accent.own')
           : t('settingsApp.palette.accent.hint')}

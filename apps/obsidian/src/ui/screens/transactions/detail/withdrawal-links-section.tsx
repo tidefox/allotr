@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { TransactionView, WithdrawalLinkView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { SectionTitle } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
@@ -61,9 +61,9 @@ export function WithdrawalLinksSection({
     return (
       <section
         aria-label={t('withdrawalLinks.expense.title')}
-        className="-mx-3 flex flex-col"
+        className="-mx-pad flex flex-col"
       >
-        <p role="alert" className="px-3 pt-2 text-small text-text-muted">
+        <p role="alert" className="px-pad pt-2 text-text-muted">
           {t('withdrawalLinks.loadFailed')}
         </p>
       </section>
@@ -74,11 +74,11 @@ export function WithdrawalLinksSection({
   const options = live ? (candidates.data?.candidates ?? []) : [];
   const title = t(`withdrawalLinks.${role}.title`);
   return (
-    <section aria-label={title} className="-mx-3 flex flex-col">
-      <div className="flex items-center justify-between gap-2 px-3">
+    <section aria-label={title} className="-mx-pad flex flex-col">
+      <div className="flex items-center justify-between gap-2 px-pad">
         <SectionTitle>{title}</SectionTitle>
         {options.length === 0 ? null : (
-          <BracketButton
+          <Button
             icon={IconAddLine}
             className="mt-2"
             onPress={() => {
@@ -86,7 +86,7 @@ export function WithdrawalLinksSection({
             }}
           >
             {t(`withdrawalLinks.${role}.action`)}
-          </BracketButton>
+          </Button>
         )}
       </div>
       {links.map((link) => (
@@ -99,7 +99,7 @@ export function WithdrawalLinksSection({
         />
       ))}
       {options.length === 0 && links.length === 0 ? (
-        <p className="px-3 py-1 text-small text-text-muted">
+        <p className="px-pad py-1 text-text-muted">
           {t(`withdrawalLinks.${role}.empty`)}
         </p>
       ) : null}
@@ -187,16 +187,16 @@ function LinkLine({
             </span>
           </span>,
           <span key="actions" className="flex items-center gap-1">
-            <BracketButton
+            <Button
               aria-label={`${t('withdrawalLinks.open')} ${name}`}
               onPress={() => {
                 onOpen(otherId);
               }}
             >
               {t('withdrawalLinks.open')}
-            </BracketButton>
-            <BracketButton
-              tone="destructive"
+            </Button>
+            <Button
+              kind="danger"
               aria-label={t('withdrawalLinks.removeLabel', { name })}
               isDisabled={remove.isPending}
               onPress={() => {
@@ -204,12 +204,12 @@ function LinkLine({
               }}
             >
               {t('withdrawalLinks.remove')}
-            </BracketButton>
+            </Button>
           </span>,
         ]}
       />
       {link.reason === null ? null : (
-        <p className="border-b px-3 pb-1 text-small text-text-muted">
+        <p className="px-pad pb-1 text-text-muted">
           {t(`withdrawalLinks.reasons.${link.reason}`)}
         </p>
       )}
@@ -217,13 +217,13 @@ function LinkLine({
         <div
           role="group"
           aria-label={t('withdrawalLinks.confirm')}
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b px-3 py-1.5"
+          className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-pad py-1.5"
         >
-          <p className="w-full text-small text-text-muted">
+          <p className="w-full text-text-muted">
             {t('withdrawalLinks.confirm')}
           </p>
-          <BracketButton
-            tone="destructive"
+          <Button
+            kind="danger"
             isDisabled={remove.isPending}
             onPress={() => {
               remove.mutate();
@@ -232,18 +232,18 @@ function LinkLine({
             {remove.isPending
               ? t('withdrawalLinks.removing')
               : t('withdrawalLinks.confirmYes')}
-          </BracketButton>
-          <BracketButton
+          </Button>
+          <Button
             onPress={() => {
               setConfirming(false);
             }}
           >
             {t('withdrawalLinks.confirmKeep')}
-          </BracketButton>
+          </Button>
         </div>
       ) : null}
       {remove.isError ? (
-        <p role="alert" className="px-3 py-1 text-small text-negative">
+        <p role="alert" className="px-pad py-1 text-negative">
           {describeProblem(remove.error).message}
         </p>
       ) : null}

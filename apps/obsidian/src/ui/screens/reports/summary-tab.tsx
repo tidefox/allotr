@@ -1,3 +1,4 @@
+import { amountTrack } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -5,21 +6,13 @@ import { localDate, type Money } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { formatMoney } from '@/lib/format-money';
 import { Bar, seriesBg, ShareBar, SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row, TreeRow } from '@/components/row';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import { Stats, type Stat } from '@/components/stats';
 import { ChartLegend } from '@/charts/chart';
 import { Columns } from '@/charts/columns';
-import {
-  IconBarChartBoxLine,
-  IconCalendar2Line,
-  IconFileList3Line,
-  IconMoneyDollarCircleLine,
-  IconPieChart2Line,
-  IconSafe2Line,
-} from '@/generated/icons';
 import { budgetsQuery } from '@/lib/budgets';
 import {
   calendarQuery,
@@ -61,11 +54,11 @@ const FALLBACK_DAY = localDate('2000-01-01');
 // Lead is added by the row; icon, name, bar, spent, budget, share. Phones
 // drop the budget column and narrow the bar, as the locked design does.
 const categoryColumns = [
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0,1fr)' },
   { width: 'minmax(3.125rem,1.8fr)', at: { compact: 'minmax(1.875rem,1fr)' } },
-  { width: '11ch', at: { compact: '10ch' } },
-  { width: '10ch', from: 'medium' },
+  { width: amountTrack(11), at: { compact: amountTrack(10) } },
+  { width: amountTrack(10), from: 'medium' },
   { width: '5ch', at: { compact: '4ch' } },
 ] as const;
 
@@ -78,16 +71,15 @@ const payeeColumns = [
 /** A tile body for a failed read, with a retry. */
 export function ReportFailed({ retry }: { retry: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-2 py-2 text-small">
+    <div role="alert" className="flex items-center gap-2 py-2">
       <span className="text-negative">{t('reportsSummary.loadFailed')}</span>
-      <BracketButton onPress={retry}>{t('reportsSummary.retry')}</BracketButton>
+      <Button onPress={retry}>{t('reportsSummary.retry')}</Button>
     </div>
   );
 }
 
-// The sub-tab's stack: the toolbar, then stats and tiles whose seams are
-// the stack's own.
-export const tabGridClass = 'border-t-0 border-l-0';
+// The sub-tab's stack: the toolbar, then stats and tiles with the stack's
+// gaps between them.
 
 // Summary (docs/ui.md §6): the period's figures, spending by category, top
 // payees and spending per day. Every amount is the server's.
@@ -98,7 +90,7 @@ export function SummaryTab() {
     return (
       <Stack className="min-h-full">
         <PeriodToolbar />
-        <Grid className={tabGridClass}>
+        <Grid>
           <Tile title={t('reportsShell.period.last-cycle')} span="full">
             <EmptyState
               title={t('reportsShell.period.last-cycle')}
@@ -113,7 +105,7 @@ export function SummaryTab() {
     return (
       <Stack className="min-h-full">
         <PeriodToolbar />
-        <Grid className={tabGridClass}>
+        <Grid>
           <SkeletonTile span="full" />
           <SkeletonTile span={2} rows={5} />
           <SkeletonTile rows={4} />
@@ -125,7 +117,7 @@ export function SummaryTab() {
     <Stack className="min-h-full">
       <PeriodToolbar />
       <StatsRow params={params} />
-      <Grid className={tabGridClass}>
+      <Grid>
         <CategoriesTile params={params} />
         <PayeesTile params={params} period={period} />
         <DaysTile params={params} />
@@ -161,9 +153,7 @@ function StatsRow({ params }: { params: ReportParams }) {
       label: t('reportsSummary.stats.spent', {
         period: t(`reportsShell.period.${period}`),
       }),
-      icon: IconBarChartBoxLine,
       figure: money(figures.spent),
-      tone: 'primary',
       ...(running === undefined
         ? {}
         : {
@@ -179,9 +169,8 @@ function StatsRow({ params }: { params: ReportParams }) {
     },
     {
       label: t('reportsSummary.stats.income'),
-      icon: IconMoneyDollarCircleLine,
       figure: money(figures.income),
-      figureTone: 'positive',
+      tone: 'positive',
       ...missing,
     },
     ...(figures.otherInflows.amountMinor === 0
@@ -189,7 +178,6 @@ function StatsRow({ params }: { params: ReportParams }) {
       : [
           {
             label: t('reportsSummary.stats.otherInflows'),
-            icon: IconMoneyDollarCircleLine,
             figure: money(figures.otherInflows),
             sub: t('reportsSummary.stats.otherInflowsSub'),
             ...missing,
@@ -200,7 +188,6 @@ function StatsRow({ params }: { params: ReportParams }) {
       : [
           {
             label: t('reportsSummary.stats.outside'),
-            icon: IconBarChartBoxLine,
             figure: money(figures.outside),
             sub: t('reportsSummary.stats.outsideSub'),
             ...missing,
@@ -208,7 +195,6 @@ function StatsRow({ params }: { params: ReportParams }) {
         ]),
     {
       label: t('reportsSummary.stats.saved'),
-      icon: IconSafe2Line,
       // A cycle carries the server's rate; a month has only the amount.
       figure: rate === null ? money(figures.saved) : formatRate(rate),
       ...(rate === null
@@ -226,7 +212,6 @@ function StatsRow({ params }: { params: ReportParams }) {
     },
     {
       label: t('reportsSummary.stats.average'),
-      icon: IconCalendar2Line,
       figure: money(figures.average),
       ...(running === undefined
         ? {}
@@ -240,13 +225,12 @@ function StatsRow({ params }: { params: ReportParams }) {
                 running.todayAllowance.amountMinor,
               ),
               label: t('reportsSummary.stats.averageBar'),
-              fillClassName: 'bg-primary',
             },
           }),
       ...missing,
     },
   ];
-  return <Stats stats={stats} className={tabGridClass} />;
+  return <Stats stats={stats} />;
 }
 
 function CategoriesTile({ params }: { params: ReportParams }) {
@@ -281,11 +265,7 @@ function CategoriesTile({ params }: { params: ReportParams }) {
   );
   if (summary.isError) {
     return (
-      <Tile
-        title={t('reportsSummary.categories.title')}
-        icon={IconPieChart2Line}
-        span={2}
-      >
+      <Tile title={t('reportsSummary.categories.title')} span={2}>
         <ReportFailed
           retry={() => {
             void summary.refetch();
@@ -315,13 +295,12 @@ function CategoriesTile({ params }: { params: ReportParams }) {
   return (
     <Tile
       title={t('reportsSummary.categories.title')}
-      icon={IconPieChart2Line}
       subtitle={t('reportsSummary.categories.subtitle')}
       span={2}
       bodyClassName="px-0 pb-0"
       actions={
         groups.length === 0 ? undefined : (
-          <BracketButton
+          <Button
             onPress={() => {
               setFolded(allFolded ? new Set() : new Set(groups));
             }}
@@ -329,7 +308,7 @@ function CategoriesTile({ params }: { params: ReportParams }) {
             {allFolded
               ? t('reportsSummary.categories.expandAll')
               : t('reportsSummary.categories.collapseAll')}
-          </BracketButton>
+          </Button>
         )
       }
     >
@@ -341,7 +320,7 @@ function CategoriesTile({ params }: { params: ReportParams }) {
       ) : (
         <>
           {rows.length === 0 ? null : (
-            <div className="px-3 pb-2.5">
+            <div className="px-pad pb-2.5">
               <ShareBar
                 className="h-3.5"
                 segments={shareSegments(rows)}
@@ -363,9 +342,9 @@ function CategoriesTile({ params }: { params: ReportParams }) {
           {outside.length === 0 ? null : (
             <section
               aria-label={t('reportsSummary.categories.outside')}
-              className="border-t text-text-muted"
+              className="border-t-2 text-text-muted"
             >
-              <h3 className="px-3 py-1.5 text-title">
+              <h3 className="px-pad py-1.5">
                 {t('reportsSummary.categories.outside')}
               </h3>
               {outside.map((row) => (
@@ -386,7 +365,7 @@ function CategoriesTile({ params }: { params: ReportParams }) {
           )}
           {pace === null ? null : (
             <ChartLegend
-              className="px-3"
+              className="px-pad"
               items={[
                 {
                   label: t('reportsSummary.categories.pace', {
@@ -431,7 +410,7 @@ function CategoryLine({
       {row.name}
     </span>,
     row.budget === null ? (
-      <span key="bar" className="text-tiny text-text-muted">
+      <span key="bar" className="text-text-muted">
         {t('reportsSummary.categories.noBudget')}
       </span>
     ) : (
@@ -441,7 +420,6 @@ function CategoryLine({
           value={row.budgetFraction}
           over={row.over}
           pace={pace}
-          fillClassName={seriesBg[row.colour]}
           label={t('reportsSummary.categories.barLabel', {
             name: row.name,
             share,
@@ -497,7 +475,7 @@ function PayeesTile({
   const payees = useQuery(reportPayeesQuery(params));
   if (payees.isError) {
     return (
-      <Tile title={t('reportsSummary.payees.title')} icon={IconFileList3Line}>
+      <Tile title={t('reportsSummary.payees.title')}>
         <ReportFailed
           retry={() => {
             void payees.refetch();
@@ -512,11 +490,7 @@ function PayeesTile({
   );
   const several = sections.length > 1;
   return (
-    <Tile
-      title={t('reportsSummary.payees.title')}
-      icon={IconFileList3Line}
-      bodyClassName="px-0 pb-0"
-    >
+    <Tile title={t('reportsSummary.payees.title')} bodyClassName="px-0 pb-0">
       {sections.length === 0 ? (
         <EmptyState
           title={t('reportsSummary.payees.emptyTitle')}
@@ -526,7 +500,7 @@ function PayeesTile({
         sections.map((section) => (
           <div key={section.currency}>
             {several ? (
-              <p className="border-b px-3 py-1 text-small text-text-muted">
+              <p className="px-pad py-1 text-text-muted">
                 {t('reportsSummary.payees.currency', {
                   currency: section.currency,
                 })}
@@ -583,7 +557,7 @@ function PayeesTile({
               />
             )}
             {section.more === 0 ? null : (
-              <p className="border-b px-3 py-1 text-small text-text-muted">
+              <p className="px-pad py-1 text-text-muted">
                 {t('reportsSummary.payees.more', { count: section.more })}
               </p>
             )}
@@ -606,11 +580,7 @@ function DaysTile({ params }: { params: ReportParams }) {
   const source = params.period === 'cycle' ? days : calendar;
   if (source.isError) {
     return (
-      <Tile
-        title={t('reportsSummary.days.title')}
-        icon={IconBarChartBoxLine}
-        span="full"
-      >
+      <Tile title={t('reportsSummary.days.title')} span="full">
         <ReportFailed
           retry={() => {
             void source.refetch();
@@ -632,7 +602,6 @@ function DaysTile({ params }: { params: ReportParams }) {
   return (
     <Tile
       title={t('reportsSummary.days.title')}
-      icon={IconBarChartBoxLine}
       subtitle={
         chart.columns.length === 0
           ? undefined

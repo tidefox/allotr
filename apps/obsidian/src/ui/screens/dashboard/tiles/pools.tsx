@@ -1,21 +1,19 @@
+import { ButtonLink } from '@/components/button-link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PoolKind } from '@allotr/shared';
-import { Link } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
 import { ToggleButton } from 'react-aria-components';
 import { Amount } from '@/components/amount';
 import { ShareBar, SkeletonTile, seriesText } from '@/components/bars';
-import { Brackets, bracketClass } from '@/components/buttons';
 import { Glyph } from '@/components/glyph';
 import { Tile } from '@/components/layout';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { EmptyState } from '@/components/states';
 import {
   IconCheckboxBlankLine,
   IconCheckboxLine,
   IconSafe2Line,
-  IconStackLine,
   IconWallet3Line,
   type IconProps,
 } from '@/generated/icons';
@@ -45,10 +43,10 @@ function useToggleDaily() {
 }
 
 const columns: readonly RowColumn[] = [
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
-  { width: '11ch' },
+  { width: amountTrack(11) },
 ];
 
 const poolIcon: Record<PoolKind, ComponentType<IconProps>> = {
@@ -93,7 +91,7 @@ function PoolLine({
                 : 'dashboardTiles.pools.counts',
               { name: row.name },
             )}
-            className="press inline-flex min-h-hit items-center gap-1.5 text-text-muted disabled:cursor-not-allowed"
+            className="press flex h-hit items-center gap-2 text-text-muted disabled:cursor-not-allowed"
           >
             {({ isSelected }) => (
               <>
@@ -117,7 +115,7 @@ function PoolLine({
         ]}
       />
       {failed ? (
-        <p role="alert" className="px-3 text-small text-negative">
+        <p role="alert" className="px-pad text-negative">
           {t('dashboardTiles.pools.saveFailed', { name: row.name })}
         </p>
       ) : null}
@@ -134,7 +132,6 @@ export function PoolsTile() {
   return (
     <Tile
       title={t('dashboardTiles.pools.title')}
-      icon={IconStackLine}
       subtitle={
         today.data === undefined
           ? undefined
@@ -143,13 +140,9 @@ export function PoolsTile() {
             })
       }
       actions={
-        <Link
-          to="/budget/$sub"
-          params={{ sub: 'pools' }}
-          className={bracketClass}
-        >
-          <Brackets>{t('dashboardTiles.pools.manage')}</Brackets>
-        </Link>
+        <ButtonLink to="/budget/$sub" params={{ sub: 'pools' }}>
+          {t('dashboardTiles.pools.manage')}
+        </ButtonLink>
       }
       bodyClassName="px-0"
     >
@@ -178,7 +171,7 @@ export function PoolsTile() {
               }}
             />
           ))}
-          <div className="px-3">
+          <div className="px-pad">
             <ShareBar
               label={t('dashboardTiles.pools.share')}
               segments={rows.map((r) => ({

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  Button,
+  Button as AriaButton,
   GridList,
   GridListItem,
   useDragAndDrop,
@@ -14,13 +14,12 @@ import type {
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Split, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import {
   IconArrowDownLine,
-  IconArrowUpDownLine,
   IconArrowUpLine,
   IconCoinsLine,
   IconWallet3Line,
@@ -48,7 +47,7 @@ export function CoverOrderTab() {
   if (status.isError) {
     return (
       <Stack className="min-h-full">
-        <Tile title={t('budgetBudgets.order.title')} icon={IconArrowUpDownLine}>
+        <Tile title={t('budgetBudgets.order.title')}>
           <TileFailed
             retry={() => {
               void status.refetch();
@@ -143,7 +142,6 @@ function OrderTile({
   return (
     <Tile
       title={t('budgetBudgets.order.title')}
-      icon={IconArrowUpDownLine}
       primary
       className="h-full"
       bodyClassName="px-0"
@@ -155,7 +153,7 @@ function OrderTile({
         />
       ) : (
         <>
-          <p className="mb-2 px-3 font-sans text-text-muted">
+          <p className="mb-2 px-pad font-sans text-text-muted">
             {t('budgetBudgets.order.intro')}
           </p>
           <GridList
@@ -190,16 +188,16 @@ function OrderTile({
                   textValue={name}
                   className="border-b outline-none focus-visible:bg-card data-[dragging]:bg-card data-[drop-target]:bg-card"
                 >
-                  <div className="flex min-h-row items-center gap-2.5 px-3">
+                  <div className="flex min-h-row items-center gap-2.5 px-pad">
                     {/* Keyboard and screen reader users pick a row up with
                         this; it shows only while it has focus, so there is
                         no drag handle to see. */}
-                    <Button
+                    <AriaButton
                       slot="drag"
                       className="sr-only focus-visible:not-sr-only focus-visible:text-small focus-visible:text-primary"
                     >
                       ⠿
-                    </Button>
+                    </AriaButton>
                     <span className="num w-[3ch] shrink-0 text-text-muted">
                       {t('budgetBudgets.cover.place', { n: index + 1 })}
                     </span>
@@ -218,7 +216,7 @@ function OrderTile({
                       )}
                     </span>
                     <span className="flex shrink-0">
-                      <BracketButton
+                      <Button
                         icon={IconArrowUpLine}
                         aria-label={t('budgetBudgets.order.up', { name })}
                         isDisabled={index === 0}
@@ -227,8 +225,8 @@ function OrderTile({
                         }}
                       >
                         {null}
-                      </BracketButton>
-                      <BracketButton
+                      </Button>
+                      <Button
                         icon={IconArrowDownLine}
                         aria-label={t('budgetBudgets.order.down', { name })}
                         isDisabled={index === ids.length - 1}
@@ -237,7 +235,7 @@ function OrderTile({
                         }}
                       >
                         {null}
-                      </BracketButton>
+                      </Button>
                     </span>
                   </div>
                 </GridListItem>
@@ -245,7 +243,7 @@ function OrderTile({
             })}
           </GridList>
           {save.isError ? (
-            <p role="alert" className="px-3 pt-2 text-small text-negative">
+            <p role="alert" className="px-pad pt-2 text-negative">
               {t('budgetBudgets.order.saveFailed')}
             </p>
           ) : null}
@@ -279,7 +277,6 @@ function NextTile({ data }: { data: BudgetStatusView }) {
   return (
     <Tile
       title={t('budgetBudgets.next.title')}
-      icon={IconArrowUpDownLine}
       className="h-full"
       bodyClassName="px-0 pb-0"
     >
@@ -289,7 +286,7 @@ function NextTile({ data }: { data: BudgetStatusView }) {
           hint={t('budgetBudgets.next.intro')}
         />
       ) : (
-        <div className="flex flex-col gap-3 border-b px-3 pb-3">
+        <div className="flex flex-col gap-3 px-pad pb-3">
           <p className="font-sans text-text-muted">
             {t('budgetBudgets.next.intro')}
           </p>
@@ -331,7 +328,7 @@ function NextTile({ data }: { data: BudgetStatusView }) {
 function PreviewRows({ preview }: { preview: CoverPreviewView }) {
   if (!preview.counted) {
     return (
-      <p className="px-3 py-2 font-sans text-small text-text-muted">
+      <p className="px-pad py-2 font-sans text-text-muted">
         {t('budgetBudgets.next.notCounted')}
       </p>
     );
@@ -358,7 +355,7 @@ function PreviewRows({ preview }: { preview: CoverPreviewView }) {
         />
       ))}
       {preview.covers.length === 0 && !preview.overspend ? (
-        <p className="px-3 py-2 font-sans text-small text-text-muted">
+        <p className="px-pad py-2 font-sans text-text-muted">
           {t('budgetBudgets.next.noOverspend')}
         </p>
       ) : null}
@@ -372,7 +369,7 @@ function PreviewRows({ preview }: { preview: CoverPreviewView }) {
         />
       ) : null}
       {preview.reachesSetAside ? (
-        <p className="px-3 py-2 font-sans text-small text-text">
+        <p className="px-pad py-2 font-sans text-text">
           {t('budgetBudgets.next.reachesSetAside')}
         </p>
       ) : null}

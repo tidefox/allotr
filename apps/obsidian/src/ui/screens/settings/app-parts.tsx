@@ -1,25 +1,10 @@
 import type { PaletteTheme, Role } from '@allotr/shared';
-import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CheckboxButton, CheckboxField } from 'react-aria-components';
 import { IconCheckboxBlankLine, IconCheckboxLine } from '@/generated/icons';
-import { Brackets, bracketClass } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 
 // Small pieces the App tab and the theme editor share.
-
-/** A `[link]` that looks like a BracketButton but navigates. */
-export function BracketLink({
-  children,
-  className,
-  ...props
-}: LinkProps & { className?: string; children: ReactNode }) {
-  return (
-    <Link {...props} className={cn(bracketClass, className)}>
-      <Brackets>{children}</Brackets>
-    </Link>
-  );
-}
 
 /** A label on the left, its control on the right; the text truncates first. */
 export function PreferenceRow({
@@ -32,14 +17,14 @@ export function PreferenceRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-row items-center justify-between gap-x-3 border-b px-3 py-1">
+    <div className="flex min-h-row flex-wrap items-center justify-between gap-x-3 px-pad py-1">
       <div className="min-w-0">
-        <p className="truncate text-small">{label}</p>
+        <p className="truncate">{label}</p>
         {hint === undefined ? null : (
-          <p className="truncate font-ui text-tiny text-text-muted">{hint}</p>
+          <p className="truncate font-ui text-text-muted">{hint}</p>
         )}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="max-w-full shrink-0">{children}</div>
     </div>
   );
 }

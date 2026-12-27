@@ -6,7 +6,7 @@ import {
   type IconProps,
 } from '@/generated/icons';
 import { cn } from '@/lib/utils';
-import { BracketButton } from './buttons.tsx';
+import { Button } from './buttons.tsx';
 import { useAutoDismiss } from './use-auto-dismiss.ts';
 
 const seriesText = {
@@ -55,11 +55,37 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-1 px-3 py-4">
-      {Icon === undefined ? null : <Icon className="size-5 text-text-muted" />}
-      <p className="text-base font-semibold">{title}</p>
-      <p className="font-ui text-small text-text-muted">{hint}</p>
-      {action === undefined ? null : <div className="mt-1">{action}</div>}
+    <div className="flex flex-col items-start px-pad">
+      {Icon === undefined ? null : <Icon className="mb-2 text-text-muted" />}
+      <p>{title}</p>
+      <p className="font-ui text-text-muted">{hint}</p>
+      {action === undefined ? null : <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * One line of the reply strip above the command line: what was just logged,
+ * or an answer to a typed line. It lies over the content on `card`, and goes
+ * by itself.
+ */
+export function ReplyLine({
+  onDismiss,
+  dismissAfterMs = 5000,
+  children,
+}: {
+  onDismiss: () => void;
+  dismissAfterMs?: number;
+  children: ReactNode;
+}) {
+  useAutoDismiss(dismissAfterMs, onDismiss);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="enter-pop flex min-h-bar items-center gap-3 bg-card px-pad compact:min-h-10 compact:gap-2"
+    >
+      {children}
     </div>
   );
 }
@@ -73,7 +99,6 @@ export function ResultLine({
   undoLabel,
   onUndo,
   onDismiss,
-  dismissAfterMs = 5000,
 }: {
   icon: ReactNode;
   amount: ReactNode;
@@ -81,18 +106,10 @@ export function ResultLine({
   left: ReactNode;
   undoLabel: string;
   onUndo: () => void;
-  onDismiss?: () => void;
-  dismissAfterMs?: number;
+  onDismiss: () => void;
 }) {
-  useAutoDismiss(dismissAfterMs, () => {
-    onDismiss?.();
-  });
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="enter-sheet flex min-h-row items-center gap-2 border-t bg-canvas px-3 text-small"
-    >
+    <ReplyLine onDismiss={onDismiss}>
       <IconCheckLine className="size-4 shrink-0 text-positive" />
       {icon}
       <span className="shrink-0">{amount}</span>
@@ -100,7 +117,9 @@ export function ResultLine({
         {account}
       </span>
       <span className="shrink-0">{left}</span>
-      <BracketButton onPress={onUndo}>{undoLabel}</BracketButton>
-    </div>
+      <Button kind="bare" className="hover:bg-canvas" onPress={onUndo}>
+        {undoLabel}
+      </Button>
+    </ReplyLine>
   );
 }
