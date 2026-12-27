@@ -353,3 +353,90 @@ export function clearSpot(
   }
   return end;
 }
+
+/** A label that wants a place on one of a few lines, in cubes. */
+export type LaneLabel = Readonly<{
+  /** Where it would start and how long it is. */
+  left: number;
+  length: number;
+  /** The line it tries first. */
+  lane: number;
+  /** Placed before the rest, so it is never grouped away. */
+  keep?: boolean;
+}>;
+
+export type FittedLabel = Readonly<{
+  index: number;
+  lane: number;
+  left: number;
+  /** How many further labels this one stands for: it is drawn with `+n`. */
+  more: number;
+}>;
+
+/**
+ * Labels on `lanes` lines of `width` cubes, none touching another. They are
+ * taken in order; one with no room is counted by the label placed before it,
+ * which grows by its `+n`.
+ */
+export function fitLabels(
+  labels: readonly LaneLabel[],
+  lanes: number,
+  width: number,
+): FittedLabel[] {
+  type Placed = {
+    index: number;
+    lane: number;
+    left: number;
+    size: number;
+    more: number;
+  };
+  const kept: Placed[] = [];
+  const grouped: Placed[] = [];
+  const free = (lane: number, left: number, size: number, self?: Placed) =>
+    left >= 0 &&
+    left + size <= width &&
+    [...kept, ...grouped].every(
+      (p) =>
+        p === self ||
+        p.lane !== lane ||
+        left > p.left + p.size ||
+        p.left > left + size,
+    );
+  const place = (index: number, into: Placed[]): boolean => {
+    const label = labels[index];
+    if (label === undefined) return true;
+    const size = label.length;
+    const left = Math.max(0, Math.min(width - size, label.left));
+    for (let turn = 0; turn < lanes; turn++) {
+      const lane = (label.lane + turn) % lanes;
+      if (!free(lane, left, size)) continue;
+      into.push({ index, lane, left, size, more: 0 });
+      return true;
+    }
+    return false;
+  };
+  labels.forEach((label, index) => {
+    if (label.keep === true) place(index, kept);
+  });
+  labels.forEach((label, index) => {
+    if (label.keep === true || place(index, grouped)) return;
+    let count = 1;
+    for (let host = grouped.pop(); host !== undefined; host = grouped.pop()) {
+      const more = host.more + count;
+      // The label, a space, `+` and the count.
+      const size = (labels[host.index]?.length ?? 0) + 2 + String(more).length;
+      const left = Math.min(host.left, width - size);
+      if (free(host.lane, left, size)) {
+        grouped.push({ ...host, left, size, more });
+        return;
+      }
+      count = more + 1;
+    }
+  });
+  return [...kept, ...grouped].map(({ index, lane, left, more }) => ({
+    index,
+    lane,
+    left,
+    more,
+  }));
+}

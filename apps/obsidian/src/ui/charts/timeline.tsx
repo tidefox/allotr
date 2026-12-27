@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
 import { CubeField } from './cube-field.tsx';
-import { columnOf } from './cube-plot.ts';
+import { columnOf, fitLabels } from './cube-plot.ts';
 import { timelineLanes } from './math.ts';
 
 // The cycle-day axis (docs/ui.md §4), one row of cubes. Positions are days;
@@ -63,10 +63,15 @@ const COLUMN = {
 } as const;
 
 // Rows of the band, in cubes from the axis: a mark sits against the axis, and
-// its label one of two lines further out, so neighbours do not run into each
-// other. A phone has the marks only.
+// its label on one of four lines further out, nearest first and above and
+// below in turn. Labels with no room are counted in a neighbour's `+n`; the
+// summary and the list under the axis still name every bill. A phone has the
+// marks only.
 const MARK = { up: -1, down: 1 } as const;
-const LABEL = { up: [-3, -5], down: [2, 4] } as const;
+const LINES = [-3, 2, -5, 4] as const;
+
+const textOf = (e: TimelineEvent) =>
+  e.detail === undefined ? e.label : `${e.label} ${e.detail}`;
 
 export function Timeline({
   days,
@@ -96,6 +101,32 @@ export function Timeline({
     `calc(var(--u) * ${String(column(day) + by)})`;
   const row = (rows: number) =>
     `calc(var(--axis) + var(--u) * ${String(rows)})`;
+  const placed = lanes.flatMap((lane) => {
+    const event = byId.get(lane.id);
+    if (event === undefined) return [];
+    return [{ event, side: lane.side, level: lane.level }];
+  });
+  // One cube is one character.
+  const labels = fitLabels(
+    placed.map(({ event, side, level }) => {
+      const length = [...textOf(event)].length;
+      const anchor = anchorOf(event.day, days);
+      const start =
+        anchor === 'start'
+          ? column(event.day)
+          : anchor === 'end'
+            ? column(event.day) + 1 - length
+            : Math.round(column(event.day) + 0.5 - length / 2);
+      return {
+        left: start,
+        length,
+        lane: level * 2 + (side === 'up' ? 0 : 1),
+        keep: event.kind === 'payday',
+      };
+    }),
+    LINES.length,
+    width,
+  );
   const labelLeft = (day: number) => {
     const anchor = anchorOf(day, days);
     return at(day, anchor === 'start' ? 0 : anchor === 'mid' ? 0.5 : 1);
@@ -151,37 +182,38 @@ export function Timeline({
           {dayLabel(day)}
         </div>
       ))}
-      {lanes.map((lane) => {
-        const event = byId.get(lane.id);
+      {placed.map(({ event, side }) => (
+        <span
+          key={event.id}
+          aria-hidden="true"
+          className={cn(
+            'absolute size-2 bg-clip-content pr-px pb-px',
+            event.kind === 'payday'
+              ? 'bg-positive'
+              : event.paid === true
+                ? 'bg-outline'
+                : 'bg-warning',
+          )}
+          style={{ left: at(event.day), top: row(MARK[side]) }}
+        />
+      ))}
+      {labels.map(({ index, lane, left, more }) => {
+        const event = placed[index]?.event;
         if (event === undefined) return null;
-        const muted = event.kind === 'bill' && event.paid === true;
         return (
-          <div key={lane.id} aria-hidden="true">
-            <span
-              className={cn(
-                'absolute size-2 bg-clip-content pr-px pb-px',
-                event.kind === 'payday'
-                  ? 'bg-positive'
-                  : muted
-                    ? 'bg-outline'
-                    : 'bg-warning',
-              )}
-              style={{ left: at(event.day), top: row(MARK[lane.side]) }}
-            />
-            <span
-              className={cn(
-                'absolute flex leading-[calc(var(--u)*2)] whitespace-nowrap text-text-muted compact:hidden',
-                COLUMN[anchorOf(event.day, days)],
-              )}
-              style={{
-                left: labelLeft(event.day),
-                top: row(LABEL[lane.side][lane.level]),
-              }}
-            >
-              {event.label}
-              {event.detail === undefined ? null : ` ${event.detail}`}
-            </span>
-          </div>
+          <span
+            key={event.id}
+            data-slot="timeline-label"
+            aria-hidden="true"
+            className="absolute leading-[calc(var(--u)*2)] whitespace-nowrap text-text-muted compact:hidden"
+            style={{
+              left: `calc(var(--u) * ${String(left)})`,
+              top: row(LINES[lane] ?? LINES[0]),
+            }}
+          >
+            {textOf(event)}
+            {more === 0 ? null : ` +${String(more)}`}
+          </span>
         );
       })}
     </div>

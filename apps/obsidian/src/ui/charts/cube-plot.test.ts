@@ -12,6 +12,7 @@ import {
   dayLabels,
   daySlots,
   fillBlocks,
+  fitLabels,
   LABEL_ROWS,
   labelsThatFit,
   rowOf,
@@ -350,5 +351,68 @@ describe('clearSpot', () => {
   it('gives up at the right end', () => {
     expect(clearSpot([9, 9, 9, 9, 9, 9], 2, 6, 12, 4)).toBe(6);
     expect(clearSpot([], 1, 14, 0, 0)).toBe(0);
+  });
+});
+
+describe('fitLabels', () => {
+  const at = (left: number, length = 8, lane = 0, keep = false) => ({
+    left,
+    length,
+    lane,
+    keep,
+  });
+
+  it('uses another line before it gives up on a label', () => {
+    expect(
+      fitLabels([at(0), at(2)], 2, 40).map((l) => [l.index, l.lane]),
+    ).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+  });
+
+  it('counts the labels with no room in the one before', () => {
+    expect(fitLabels([at(0), at(1), at(2), at(3)], 1, 40)).toEqual([
+      { index: 0, lane: 0, left: 0, more: 3 },
+    ]);
+  });
+
+  it('places a kept label first', () => {
+    const fitted = fitLabels([at(30), at(32, 8, 0, true)], 1, 40);
+    expect(fitted).toEqual([{ index: 1, lane: 0, left: 32, more: 0 }]);
+  });
+
+  it('never lets two labels touch or leave the line', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            left: fc.integer({ min: -10, max: 80 }),
+            length: fc.integer({ min: 1, max: 24 }),
+            lane: fc.integer({ min: 0, max: 3 }),
+          }),
+          { maxLength: 30 },
+        ),
+        fc.integer({ min: 0, max: 90 }),
+        (labels, width) => {
+          const fitted = fitLabels(labels, 4, width);
+          const spans = fitted.map(({ index, lane, left, more }) => ({
+            lane,
+            left,
+            end:
+              left +
+              (labels[index]?.length ?? 0) +
+              (more === 0 ? 0 : 2 + String(more).length),
+          }));
+          spans.forEach((a, i) => {
+            expect(a.left).toBeGreaterThanOrEqual(0);
+            expect(a.end).toBeLessThanOrEqual(width);
+            for (const b of spans.slice(i + 1))
+              if (a.lane === b.lane)
+                expect(a.end < b.left || b.end < a.left).toBe(true);
+          });
+        },
+      ),
+    );
   });
 });
