@@ -160,7 +160,9 @@ async function views(
     .where('user_id', '=', userId)
     .where('system_role', 'is', null)
     .orderBy('created_at')
-    .orderBy('id');
+    // An import creates every account at one instant and gives it a random id,
+    // so the row's place keeps the order they were added in.
+    .orderBy(sql`rowid`);
   if (filter.id !== undefined) query = query.where('id', '=', filter.id);
   if (filter.includeArchived !== true && filter.id === undefined) {
     query = query.where('archived', '=', 0);
