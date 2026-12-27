@@ -1,7 +1,8 @@
 // Pictures of the built plugin with the demo ledger (demo.mjs), to look at a
 // change in every size and scheme. Build first: `pnpm build`.
 //   node harness/shots.mjs [--out DIR] [--only prefix,prefix]
-//     [--size desktop|laptop|tablet|phone] [--scheme dark|light]
+//     [--size desktop|laptop|tablet|phone|small] [--scheme dark|light]
+//     [--cube 7|8|9]
 // `--only budget,new-menu` matches the start of a shot's name, and
 // `--size` and `--scheme` take a comma-separated list too. Prints page
 // errors, console errors and what scrolls sideways; exits 1 on a page error.
@@ -19,6 +20,7 @@ const sizes = {
   laptop: { width: 1280, height: 800 },
   tablet: { width: 820, height: 1000 },
   phone: { width: 390, height: 780, touch: true },
+  small: { width: 360, height: 740, touch: true },
 };
 const schemes = ['dark', 'light'];
 
@@ -96,9 +98,16 @@ const overlays = [
     // Wider screens show the entry beside the list instead.
     name: 'transactions-entry',
     on: 'transactions',
-    sizes: ['tablet', 'phone'],
+    sizes: ['tablet', 'phone', 'small'],
     open: openEntry,
     shows: 'dialog',
+  },
+  {
+    // A screen no `go` path leads to.
+    name: 'settings-editor',
+    on: 'settings/app',
+    open: ({ app, press }) => press(app.getByRole('link', { name: 'editor' })),
+    shows: 'form',
   },
 ];
 
@@ -121,6 +130,7 @@ const { values: options } = parseArgs({
     only: { type: 'string' },
     size: { type: 'string' },
     scheme: { type: 'string' },
+    cube: { type: 'string', default: '8' },
   },
 });
 
@@ -193,6 +203,7 @@ async function capture(browser, { size, scheme, shots }) {
     ...sizes[size],
     scheme,
     reducedMotion: true,
+    cube: Number(options.cube),
   });
   const { page, context, app, go, settle } = demo;
   let seen = 0;

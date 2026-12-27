@@ -1,46 +1,40 @@
 import {
-  findPaletteTheme,
-  toOklch,
+  PALETTE_THEMES,
+  THEME_FAMILIES,
   type PaletteTheme,
-  type ThemeFamily,
   type ThemeScheme,
 } from '@allotr/shared';
 
-// A family's default pair (ADR 0017): its lightest light flavour and its
-// darkest dark one, which is how families name their main flavours. A
-// family without one of the schemes leaves that slot as it is.
+// The picker's list: one group per theme family, its light flavours beside
+// its dark ones, because each of the two slots takes a theme of its scheme.
 
-function canvasL(theme: PaletteTheme): number {
-  return toOklch(theme.palette.neutrals.base).l;
+export type Flavour = Readonly<{
+  theme: PaletteTheme;
+  /** What tells it from the rest of its family: "Mocha", "Light". */
+  name: string;
+}>;
+
+export type ThemeGroup = Readonly<{
+  id: string;
+  name: string;
+}> &
+  Readonly<Record<ThemeScheme, readonly Flavour[]>>;
+
+/** "Tokyo Night Day" in the family "Tokyo Night" is "Day". */
+export function flavourName(name: string, family: string): string {
+  const rest = name.startsWith(`${family} `)
+    ? name.slice(family.length).trim()
+    : name;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-export function familyThemes(family: ThemeFamily): PaletteTheme[] {
-  return family.themes
-    .map((id) => findPaletteTheme(id, []))
-    .filter((theme) => theme !== undefined);
-}
-
-export function familyPair(
-  family: ThemeFamily,
-): Partial<Record<ThemeScheme, PaletteTheme>> {
-  const themes = familyThemes(family);
-  const pick = (
-    scheme: ThemeScheme,
-    better: (a: number, b: number) => boolean,
-  ) =>
-    themes
-      .filter((theme) => theme.scheme === scheme)
-      .reduce<PaletteTheme | undefined>(
-        (best, theme) =>
-          best === undefined || better(canvasL(theme), canvasL(best))
-            ? theme
-            : best,
-        undefined,
-      );
-  const light = pick('light', (a, b) => a > b);
-  const dark = pick('dark', (a, b) => a < b);
-  return {
-    ...(light === undefined ? {} : { light }),
-    ...(dark === undefined ? {} : { dark }),
-  };
-}
+/** The shipped themes by family, in picker order. */
+export const THEME_GROUPS: readonly ThemeGroup[] = THEME_FAMILIES.map(
+  ({ id, name, themes }) => {
+    const of = (scheme: ThemeScheme) =>
+      PALETTE_THEMES.filter(
+        (theme) => theme.scheme === scheme && themes.includes(theme.id),
+      ).map((theme) => ({ theme, name: flavourName(theme.name, name) }));
+    return { id, name, light: of('light'), dark: of('dark') };
+  },
+);

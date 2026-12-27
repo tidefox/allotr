@@ -1,5 +1,4 @@
 import {
-  PALETTE_THEMES,
   slotPaletteTheme,
   THEME_SCHEMES,
   toThemeFileV2,
@@ -7,43 +6,21 @@ import {
   type CustomThemeView,
   type PaletteTheme,
   type Role,
-  type ThemeScheme,
 } from '@allotr/shared';
 
-// The App tab's pure parts (docs/ui.md §6): what each theme slot can pick,
-// which picks need a credit line, and a theme as a downloadable file.
+// The App tab's pure parts (docs/ui.md §6): what a swatch shows, which picks
+// need a credit line, and a theme as a downloadable file.
 
-/** The roles a swatch strip shows, in order. */
+/** The roles a theme's swatch shows on its own canvas, a cube each. */
 export const SWATCH_ROLES = [
-  'canvas',
-  'card',
   'text',
-  'hero-ok',
+  'text-muted',
+  'primary',
   'positive',
   'negative',
-  'primary',
+  'warning',
+  'info',
 ] as const satisfies readonly Role[];
-
-export type SlotOption = Readonly<{
-  id: string;
-  name: string;
-  custom: boolean;
-}>;
-
-/** Shipped themes of a scheme, then the user's own, for a slot's menu. */
-export function slotOptions(
-  scheme: ThemeScheme,
-  custom: readonly PaletteTheme[],
-): SlotOption[] {
-  const customIds = new Set(custom.map((theme) => theme.id));
-  return [...PALETTE_THEMES, ...custom]
-    .filter((theme) => theme.scheme === scheme)
-    .map((theme) => ({
-      id: theme.id,
-      name: theme.name,
-      custom: customIds.has(theme.id),
-    }));
-}
 
 /** The themes in use that carry a credit, once each. */
 export function creditedThemes(
