@@ -1,23 +1,36 @@
-import { useState, type CSSProperties, type PointerEvent } from 'react';
-import { type SeriesColor } from '@/components/bars.tsx';
+import { useRef, type CSSProperties } from 'react';
+import { type SeriesColor } from '@/components/bars';
+import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
+import { ChartData, type ChartTable } from './chart-data.tsx';
 import {
-  bandPath,
   domainOf,
-  lineGeometry,
+  plotLine,
   toPercent,
   type BandPoint,
   type Domain,
 } from './chart-model.ts';
+import { CubeField, type CubeLayer } from './cube-field.tsx';
+import {
+  areaCubes,
+  bandCubes,
+  columnOf,
+  rowOf,
+  spreadLabels,
+} from './cube-plot.ts';
 import type { Point } from './math.ts';
+import { ReadingLabel, ReadingStatus } from './reading-label.tsx';
+import { useReading } from './use-reading.ts';
 
-// Line and area chart (docs/ui.md §4). Only paths and lines live in the
-// stretched SVG; the marker and all text are HTML positioned by percentage
-// so nothing distorts. Fills are opaque colour mixes, and series colours
-// never colour text.
+export type { ChartTable } from './chart-data.tsx';
 
-/** A mark's colour: a series, or `negative` for a debt's line. */
-export type ChartColor = SeriesColor | 'negative';
+// Line and area chart (docs/ui.md §4). The plot is as many whole cubes as
+// there is room for. Areas are cubes, thin lines live in a stretched SVG over
+// them, and all text is HTML. Fills are opaque, and series colours never
+// colour text.
+
+/** A mark's colour: a series, `text`, or `negative` for a debt. */
+export type ChartColor = SeriesColor | 'text' | 'negative';
 
 export const seriesStroke: Record<ChartColor, string> = {
   'series-1': 'stroke-series-1',
@@ -28,6 +41,7 @@ export const seriesStroke: Record<ChartColor, string> = {
   'series-6': 'stroke-series-6',
   'series-7': 'stroke-series-7',
   'series-8': 'stroke-series-8',
+  text: 'stroke-text',
   negative: 'stroke-negative',
 };
 
@@ -40,6 +54,7 @@ const markerBg: Record<ChartColor, string> = {
   'series-6': 'bg-series-6',
   'series-7': 'bg-series-7',
   'series-8': 'bg-series-8',
+  text: 'bg-text',
   negative: 'bg-negative',
 };
 
@@ -54,31 +69,29 @@ export type ChartSeries = Readonly<{
   color: ChartColor;
   /** x and y in the caller's units (y in minor units). */
   points: readonly Point[];
-  /** Fill under the line. */
-  area?: boolean;
+  /**
+   * Draw it in cubes instead of as a thin line: `true` is a line of cubes
+   * over a faint area, for a balance; `solid` fills the area, for a total
+   * that grows from zero.
+   */
+  area?: boolean | 'solid';
   /** Pre-formatted value shown at the end marker. */
   endLabel?: string;
   /** False leaves out the end marker (a plain history line). */
   marker?: boolean;
-  /** A dotted line, for a projection rather than a record. */
+  /** A projection rather than a record: `outline` cubes, or a dotted line. */
   dashed?: boolean;
-  /** A faint range drawn behind the line, such as a forecast's 80 % range. */
+  /** A range drawn in cubes behind the line, such as a forecast's 80 % range. */
   band?: readonly BandPoint[];
   /**
-   * Text for the hover tooltip, one per point in `points` order. Hover snaps
-   * to the nearest real point and reads this label, never a value read off
-   * the smoothed curve between points. No labels, no hover for the series.
+   * What reading a point says, one per point in `points` order. It snaps to
+   * the nearest real point and reads this label, never a value between two
+   * points. No labels, no reading for the series.
    */
   hoverLabels?: readonly string[];
 }>;
 
 export type ChartTick = Readonly<{ value: number; label: string }>;
-
-export type ChartTable = Readonly<{
-  caption: string;
-  headers: readonly string[];
-  rows: readonly (readonly string[])[];
-}>;
 
 export type ChartProps = Readonly<{
   /** The summary read by assistive tech. */
@@ -89,11 +102,11 @@ export type ChartProps = Readonly<{
   xDomain?: Domain;
   yDomain?: Domain;
   /**
-   * A dashed reference line (for example the even pace); with an
-   * `endLabel` it gets an end marker and that label, like a series.
+   * A dashed `primary` line for a pace or a limit; with an `endLabel` it gets
+   * that label at its end.
    */
   reference?: Readonly<{ from: Point; to: Point; endLabel?: string }>;
-  /** A dotted vertical line at an x value, with an optional top label. */
+  /** Today: a brighter column at an x value, with an optional top label. */
   today?: Readonly<{ x: number; label?: string }>;
   /**
    * The plot's design height in px at 600–999 px frames (`--h`); it scales
@@ -107,6 +120,18 @@ export type ChartProps = Readonly<{
   className?: string;
 }>;
 
+/** The fills of a series in cubes: its line and the area under it. */
+function areaFills(s: ChartSeries): { edge: string; body: string } {
+  const color = `var(--${s.color})`;
+  if (s.area === 'solid') return { edge: color, body: color };
+  return { edge: color, body: areaFill(s.color, 26) };
+}
+
+/**
+ * A plot on a field of unlit cubes. A series with an `area` is drawn in
+ * cubes; one without is a thin line, because several lines, or a few points
+ * far apart, cannot be told apart in cubes. Labels are type beside the marks.
+ */
 export function Chart({
   label,
   series,
@@ -121,6 +146,8 @@ export function Chart({
   table,
   className,
 }: ChartProps) {
+  const plot = useRef<HTMLDivElement>(null);
+  const { width: columns, height: rows, size } = useCubes(plot);
   const points = series.flatMap((s) => s.points);
   const x =
     xDomain ??
@@ -140,42 +167,147 @@ export function Chart({
         ...(reference ? [reference.from.y, reference.to.y] : []),
       ],
     );
-  const geometry = series.map((s) => ({
-    s,
-    g: lineGeometry(s.points, x, y),
+
+  // Every point that can be read, from left to right; the first series wins
+  // where two share a place.
+  const readable = series
+    .flatMap((s) =>
+      s.points.flatMap((point, index) => {
+        const text = s.hoverLabels?.[index];
+        return text === undefined ? [] : [{ point, text, color: s.color }];
+      }),
+    )
+    .sort((a, b) => a.point.x - b.point.x)
+    .filter((r, index, all) => all[index - 1]?.point.x !== r.point.x);
+  const todayX = today?.x;
+  const startAt = readable.findIndex((r) => r.point.x === todayX);
+  const reading = useReading<HTMLDivElement>({
+    count: readable.length,
+    start: startAt < 0 ? readable.length - 1 : startAt,
+    locate: (px, width) => {
+      const at = x[0] + (px / width) * (x[1] - x[0]);
+      let best: number | null = null;
+      let gap = Infinity;
+      readable.forEach((r, index) => {
+        if (Math.abs(r.point.x - at) >= gap) return;
+        gap = Math.abs(r.point.x - at);
+        best = index;
+      });
+      return best;
+    },
+  });
+  const read = reading.at === null ? undefined : readable[reading.at];
+
+  const layers: CubeLayer[] = [];
+  const lines: ChartSeries[] = [];
+  const todayColumn =
+    today === undefined ? null : columnOf(today.x, x, columns);
+  if (todayColumn !== null)
+    layers.push({
+      id: 'today',
+      fill: 'var(--card-raised)',
+      blocks: [[todayColumn, 0, 1, rows]],
+    });
+  for (const s of series)
+    if (s.band !== undefined)
+      layers.push({
+        id: `${s.id}-band`,
+        fill: 'var(--card-raised)',
+        blocks: bandCubes(s.band, x, y, columns, rows),
+      });
+  const inCubes = series.some((s) => s.area !== undefined && s.area !== false);
+  for (const s of series) {
+    const cubes = s.area !== undefined && s.area !== false;
+    if (!cubes && !(s.dashed === true && inCubes)) {
+      lines.push(s);
+      continue;
+    }
+    const { edge, body } = areaCubes(s.points, x, y, columns, rows);
+    if (!cubes) {
+      layers.push({ id: s.id, fill: 'var(--outline)', blocks: edge });
+      continue;
+    }
+    const fills = areaFills(s);
+    layers.push(
+      { id: `${s.id}-area`, fill: fills.body, blocks: body },
+      { id: s.id, fill: fills.edge, blocks: edge },
+    );
+    // Today's column is the accent, as on the daily columns.
+    if (s.area === 'solid' && todayColumn !== null)
+      layers.push({
+        id: `${s.id}-today`,
+        fill: 'var(--primary)',
+        blocks: [...body, ...edge].filter(([column]) => column === todayColumn),
+      });
+  }
+  if (read !== undefined)
+    layers.push({
+      id: 'read',
+      fill: 'var(--primary)',
+      blocks: [
+        [
+          columnOf(read.point.x, x, columns),
+          rowOf(read.point.y, y, rows),
+          1,
+          1,
+        ],
+      ],
+    });
+
+  const ends = [
+    ...series.flatMap((s) => {
+      const end = lastPoint(s.points);
+      return end === undefined || s.marker === false
+        ? []
+        : [{ id: s.id, end, text: s.endLabel, mark: markerBg[s.color] }];
+    }),
+    ...(reference?.endLabel === undefined
+      ? []
+      : [
+          {
+            id: 'reference',
+            end: reference.to,
+            text: reference.endLabel,
+            mark: null,
+          },
+        ]),
+  ].map((e) => ({
+    ...e,
+    column: columnOf(e.end.x, x, columns),
+    row: rowOf(e.end.y, y, rows),
   }));
-  // An end whose label would sit on another line carrying on to its right.
-  const continued = (end: { x: number }) =>
-    geometry.some(({ g }) => g.end !== undefined && g.end.x > end.x);
-  const referenceEnd =
-    reference?.endLabel === undefined
-      ? null
-      : {
-          x: toPercent(reference.to.x, x, 'x'),
-          y: toPercent(reference.to.y, y, 'y'),
-          label: reference.endLabel,
-        };
-  const [hover, setHover] = useState<{ series: string; index: number } | null>(
-    null,
-  );
-  const hovered = hoverTarget(series, hover, x, y);
-  const onMove = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (box.width === 0) return;
-    const at = x[0] + ((event.clientX - box.left) / box.width) * (x[1] - x[0]);
-    setHover(nearestPoint(series, at));
-  };
+  const named = ends.flatMap((e) => {
+    if (e.text === undefined) return [];
+    const width = [...e.text].length + 1;
+    // Ends at its mark when there is room for it, else starts there.
+    const left =
+      e.column + 1 >= width
+        ? e.column + 1 - width
+        : Math.min(e.column, columns - width);
+    return [{ ...e, text: e.text, left, width, bottom: e.row + 1 }];
+  });
+  const bottoms = spreadLabels(named, rows);
+
+  const longest = Math.max(0, ...yTicks.map((t) => [...t.label].length));
   const plotHeight =
     height === undefined
       ? 'h-32 wide:h-56 @min-[1400px]/frame:h-64'
       : grow
         ? 'min-h-[calc(var(--h)*0.75)] medium:min-h-(--h) wide:min-h-[calc(var(--h)*1.75)] @min-[1400px]/frame:min-h-[calc(var(--h)*2)]'
         : 'h-[calc(var(--h)*0.75)] medium:h-(--h) wide:h-[calc(var(--h)*1.75)] @min-[1400px]/frame:h-[calc(var(--h)*2)]';
+  const percent = (value: number, domain: Domain, axis: 'x' | 'y') =>
+    `${String(toPercent(value, domain, axis))}%`;
+  // Whole cubes, from the lower left corner of the space there is.
+  const box = {
+    width: `calc(var(--u) * ${String(columns)})`,
+    height: `calc(var(--u) * ${String(rows)})`,
+  };
+  const u = (cubes: number) => `calc(var(--u) * ${String(cubes)})`;
 
   return (
     <div
       className={cn(
-        'grid min-w-0 grid-cols-[auto_1fr] gap-x-1.5 px-pad pt-3 pb-2 font-num text-text-muted',
+        'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 px-pad pt-4 pb-2 text-text-muted',
         grow && 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto]',
         className,
       )}
@@ -185,141 +317,118 @@ export function Chart({
           : ({ '--h': `${String(height / 16)}rem` } as CSSProperties)
       }
     >
-      <div aria-hidden="true" className="relative w-[5ch]">
-        {yTicks.map((t) => (
-          <span
-            key={t.value}
-            className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
-            style={{ top: `${String(toPercent(t.value, y, 'y'))}%` }}
-          >
-            {t.label}
-          </span>
-        ))}
-      </div>
       <div
-        role="img"
-        aria-label={label}
-        className={cn(
-          'relative min-w-0 border-b border-l border-outline',
-          plotHeight,
-        )}
-        onPointerMove={onMove}
-        onPointerDown={onMove}
-        onPointerLeave={() => {
-          setHover(null);
-        }}
+        aria-hidden="true"
+        className="relative"
+        style={{ width: `${String(longest)}ch` }}
       >
-        {yTicks.map((t) => (
-          <div
-            key={t.value}
-            aria-hidden="true"
-            className="absolute inset-x-0 h-px bg-outline-variant"
-            style={{ top: `${String(toPercent(t.value, y, 'y'))}%` }}
-          />
-        ))}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute inset-0 size-full overflow-visible"
+        <div
+          className="absolute inset-x-0 bottom-0"
+          style={{ height: box.height }}
         >
-          {reference ? (
-            <line
-              x1={toPercent(reference.from.x, x, 'x')}
-              y1={toPercent(reference.from.y, y, 'y')}
-              x2={toPercent(reference.to.x, x, 'x')}
-              y2={toPercent(reference.to.y, y, 'y')}
-              className="stroke-text-muted"
-              strokeDasharray="5 4"
-              vectorEffect="non-scaling-stroke"
-              strokeWidth={1.2}
-            />
-          ) : null}
-          {today ? (
-            <line
-              x1={toPercent(today.x, x, 'x')}
-              x2={toPercent(today.x, x, 'x')}
-              y1={0}
-              y2={100}
-              className="stroke-outline"
-              strokeDasharray="2 3"
-              vectorEffect="non-scaling-stroke"
-              strokeWidth={1}
-            />
-          ) : null}
-          {geometry.map(({ s }) =>
-            s.band === undefined ? null : (
+          {yTicks.map((t) => (
+            <span
+              key={t.value}
+              className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
+              style={{ top: percent(t.value, y, 'y') }}
+            >
+              {t.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div ref={plot} className={cn('relative min-w-0', plotHeight)}>
+        <div
+          {...reading.props}
+          role="img"
+          aria-label={label}
+          className="absolute bottom-0 left-0"
+          style={box}
+        >
+          <CubeField
+            columns={columns}
+            rows={rows}
+            size={size}
+            layers={layers}
+          />
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 size-full overflow-visible"
+          >
+            {lines.map((s) => (
               <path
-                key={`${s.id}-band`}
-                d={bandPath(s.band, x, y)}
-                fill={areaFill(s.color, 10)}
-              />
-            ),
-          )}
-          {geometry.map(({ s, g }) => (
-            <g key={s.id}>
-              {s.area === true && g.area !== '' ? (
-                <path d={g.area} fill={areaFill(s.color)} />
-              ) : null}
-              <path
-                d={g.line}
+                key={s.id}
+                d={plotLine(s.points, x, y)}
                 fill="none"
                 className={seriesStroke[s.color]}
                 strokeWidth={2}
                 {...(s.dashed === true ? { strokeDasharray: '2 4' } : {})}
                 vectorEffect="non-scaling-stroke"
               />
-            </g>
-          ))}
-        </svg>
-        {today?.label === undefined ? null : (
-          <span
-            aria-hidden="true"
-            className="absolute top-0 -translate-x-1/2 bg-canvas px-1 font-num text-text"
-            style={{ left: `${String(toPercent(today.x, x, 'x'))}%` }}
-          >
-            {today.label}
-          </span>
-        )}
-        {referenceEnd === null ? null : (
-          <EndMark
-            x={referenceEnd.x}
-            y={referenceEnd.y}
-            markClass="bg-text-muted"
-            label={referenceEnd.label}
-          />
-        )}
-        {hovered === null ? null : (
-          <>
-            <div
+            ))}
+            {reference ? (
+              <line
+                x1={toPercent(reference.from.x, x, 'x')}
+                y1={toPercent(reference.from.y, y, 'y')}
+                x2={toPercent(reference.to.x, x, 'x')}
+                y2={toPercent(reference.to.y, y, 'y')}
+                className="stroke-primary"
+                strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
+                strokeWidth={1.5}
+              />
+            ) : null}
+          </svg>
+          {ends.map(({ id, mark, column, row }) =>
+            mark === null ? null : (
+              <span
+                key={id}
+                aria-hidden="true"
+                className={cn('absolute size-2', mark)}
+                style={{ left: u(column), bottom: u(row) }}
+              />
+            ),
+          )}
+          {named.map(({ id, text, left }, index) => (
+            <span
+              key={id}
               aria-hidden="true"
-              className="absolute inset-y-0 w-px bg-outline"
-              style={{ left: `${String(hovered.x)}%` }}
-            />
-            <EndMark
-              x={hovered.x}
-              y={hovered.y}
-              markClass={markerBg[hovered.color]}
-              label={hovered.label}
-              raised
-            />
-          </>
-        )}
-        {geometry.map(({ s, g }) =>
-          g.end && s.marker !== false ? (
-            <EndMark
-              key={s.id}
-              x={g.end.x}
-              y={g.end.y}
-              markClass={markerBg[s.color]}
-              label={s.endLabel}
-              above={continued(g.end)}
-            />
-          ) : null,
-        )}
+              className={cn(
+                'absolute bg-canvas px-1 leading-[calc(var(--u)*2)] whitespace-nowrap',
+                id === 'reference' ? 'text-primary' : 'text-text',
+              )}
+              style={{ left: u(left), bottom: u(bottoms[index] ?? 0) }}
+            >
+              {text}
+            </span>
+          ))}
+          {today?.label === undefined || todayColumn === null ? null : (
+            <span
+              aria-hidden="true"
+              className="absolute top-0 -translate-x-1/2 bg-canvas px-1 leading-[calc(var(--u)*2)] text-text"
+              style={{ left: u(todayColumn + 0.5) }}
+            >
+              {today.label}
+            </span>
+          )}
+          {read === undefined ? null : (
+            <ReadingLabel
+              share={toPercent(read.point.x, x, 'x') / 100}
+              bottom={readingRow(rowOf(read.point.y, y, rows), rows)}
+            >
+              {read.text}
+            </ReadingLabel>
+          )}
+        </div>
       </div>
-      <span aria-hidden="true" />
-      <div aria-hidden="true" className="relative h-6">
+      <ReadingStatus>{read?.text}</ReadingStatus>
+      <div
+        aria-hidden="true"
+        className="relative col-start-2 h-6"
+        style={{ width: box.width }}
+      >
         {xTicks.map((t) => {
           const left = toPercent(t.value, x, 'x');
           return (
@@ -340,151 +449,36 @@ export function Chart({
           );
         })}
       </div>
-      {/* A table ignores its own size, so the wrapper hides it. */}
-      <div className="sr-only">
-        <table>
-          <caption>{table.caption}</caption>
-          <thead>
-            <tr>
-              {table.headers.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, j) => (
-                  <td key={j}>{cell}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ChartData table={table} />
     </div>
   );
 }
 
-/**
- * The end marker, one cube, and its value: to the right of a point in the left
- * 70 % of the plot, above and to the left of one further right. `above`
- * lifts it off a line that carries on to the right: to the left when there
- * is room, else to the right.
- */
-function EndMark({
-  x,
-  y,
-  markClass,
-  label,
-  raised = false,
-  above = false,
-}: {
-  x: number;
-  y: number;
-  markClass: string;
-  label: string | undefined;
-  /** The hover tooltip: above the end labels, with an outline. */
-  raised?: boolean;
-  above?: boolean;
-}) {
-  const at = { left: `${String(x)}%`, top: `${String(y)}%` };
-  return (
-    <div aria-hidden="true">
-      <span
-        className={cn('absolute -mt-1 -ml-1 size-2', markClass)}
-        style={at}
-      />
-      {label === undefined ? null : (
-        <span
-          className={cn(
-            'absolute bg-canvas px-[3px] font-num whitespace-nowrap text-text',
-            raised
-              ? 'z-10 border border-outline'
-              : x >= 70 || (above && x >= 15)
-                ? '-translate-x-full -translate-y-[160%]'
-                : above
-                  ? 'translate-x-1.5 -translate-y-[160%]'
-                  : 'translate-x-1.5 -translate-y-1/2',
-          )}
-          style={
-            raised
-              ? {
-                  ...at,
-                  // Slides from its left end to its right one across the
-                  // plot, so it never leaves it; below a point near the top.
-                  transform: `translate(${String(-x)}%, ${y < 20 ? '40%' : '-140%'})`,
-                }
-              : at
-          }
-        >
-          {label}
-        </span>
-      )}
-    </div>
+/** The rightmost point. */
+function lastPoint(points: readonly Point[]): Point | undefined {
+  return points.reduce<Point | undefined>(
+    (last, p) => (last === undefined || p.x >= last.x ? p : last),
+    undefined,
   );
 }
 
-type HoverTarget = Readonly<{
-  x: number;
-  y: number;
-  color: ChartColor;
-  label: string;
-}>;
-
-/** The real point nearest `at` on x among series that have hover labels. */
-function nearestPoint(
-  series: readonly ChartSeries[],
-  at: number,
-): { series: string; index: number } | null {
-  let best: { series: string; index: number } | null = null;
-  let gap = Infinity;
-  for (const s of series) {
-    if (s.hoverLabels === undefined) continue;
-    s.points.forEach((p, index) => {
-      // Strictly nearer, so the first series wins a tie.
-      if (Math.abs(p.x - at) < gap) {
-        gap = Math.abs(p.x - at);
-        best = { series: s.id, index };
-      }
-    });
-  }
-  return best;
-}
-
-function hoverTarget(
-  series: readonly ChartSeries[],
-  hover: { series: string; index: number } | null,
-  x: Domain,
-  y: Domain,
-): HoverTarget | null {
-  if (hover === null) return null;
-  const s = series.find((candidate) => candidate.id === hover.series);
-  const point = s?.points[hover.index];
-  const label = s?.hoverLabels?.[hover.index];
-  if (s === undefined || point === undefined || label === undefined) {
-    return null;
-  }
-  return {
-    x: toPercent(point.x, x, 'x'),
-    y: toPercent(point.y, y, 'y'),
-    color: s.color,
-    label,
-  };
+/** Two cubes over the value, or under it near the top. */
+function readingRow(row: number, rows: number): number {
+  return row + 5 <= rows ? row + 2 : Math.max(0, row - 4);
 }
 
 export type LegendItem = Readonly<{
   label: string;
   /**
-   * A solid 2 px line, a dashed one, the 1 px pace tick, a filled range's
-   * swatch, or just text.
+   * A cube (`band` is the same, for a range), a dashed `primary` line, the
+   * 2 px `primary` pace tick, or just text.
    */
   mark: 'line' | 'dash' | 'tick' | 'band' | 'none';
-  /** The mark's background class, for example `bg-series-1`. */
+  /** A cube's background class, for example `bg-series-1`. */
   color?: string;
 }>;
 
-/** The line under a chart naming its marks (`legend2`). */
+/** The line under a chart naming its marks. */
 export function ChartLegend({
   items,
   className,
@@ -493,32 +487,24 @@ export function ChartLegend({
   className?: string;
 }) {
   return (
-    <p
-      className={cn(
-        'mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 text-text-muted',
-        className,
-      )}
-    >
+    <p className={cn('mt-1 flex flex-wrap gap-x-4 text-text-muted', className)}>
       {items.map((item, index) => (
         // Two marks can share a name, so the place is part of the key: with
         // a bare label React keeps a stale twin when the names change.
         <span
           key={`${String(index)}-${item.label}`}
-          className="inline-flex items-center"
+          className="inline-flex items-center gap-2"
         >
           {item.mark === 'none' ? null : (
             <span
               aria-hidden="true"
               className={cn(
-                'mr-[5px] inline-block',
+                'inline-block',
                 item.mark === 'tick'
-                  ? 'h-2.5 w-px'
-                  : item.mark === 'band'
-                    ? 'h-2 w-2.5'
-                    : 'h-0.5 w-2.5',
-                item.mark === 'dash'
-                  ? 'bg-[repeating-linear-gradient(90deg,currentColor_0_3px,var(--canvas)_3px_5px)]'
-                  : item.color,
+                  ? 'h-4 w-0.5 bg-primary'
+                  : item.mark === 'dash'
+                    ? 'w-4 border-t border-dashed border-primary'
+                    : cn('size-2', item.color),
               )}
             />
           )}

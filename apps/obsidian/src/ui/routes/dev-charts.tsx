@@ -4,11 +4,12 @@ import { Allocation } from '@/charts/allocation';
 import { CalendarGrid } from '@/charts/calendar-grid';
 import { Chart } from '@/charts/chart';
 import { Columns } from '@/charts/columns';
+import { DayColumns } from '@/charts/day-columns';
 import { Sparkline } from '@/charts/sparkline';
 import { Timeline } from '@/charts/timeline';
 import { monthRange } from '@/features/calendar/model';
 import { Grid, Tile } from '@/components/layout';
-import { formatMoney } from '@/lib/format-money';
+import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 
 // Chart kit entries for the component gallery. Fixed synthetic data and a
 // fixed "today", so screenshots are deterministic.
@@ -37,6 +38,115 @@ const days: CalendarDayView[] = Array.from({ length: 31 }, (_, i) => {
     ious: [],
   };
 });
+
+/** Days of a cycle with a figure each; `null` is still ahead. */
+function dayColumns(values: readonly (number | null)[], limit: number) {
+  return values.map((value, i) => ({
+    id: String(i),
+    day: ((i + 24) % 30) + 1,
+    value,
+    over: value !== null && value > limit,
+    reading: `day ${String(i + 1)}: ${value === null ? 'ahead' : dollars(value)}`,
+  }));
+}
+const cycle = (values: readonly number[], length = 30) =>
+  Array.from({ length }, (_, i) => values[i] ?? null);
+
+/** Data that is easy to draw wrong. */
+const oddDays: readonly (readonly [
+  title: string,
+  limit: number,
+  values: readonly (number | null)[],
+])[] = [
+  ['usual', 4000, cycle([2100, 0, 3900, 4100, 800, 7600, 1200, 900, 3000])],
+  ['first day, nothing spent', 4000, cycle([0])],
+  ['no pace left', -500, cycle([2100, 3900, 100])],
+  ['one huge day', 4000, cycle([100, 2_500_000_00, 3900, 4100])],
+  ['a refund', 4000, cycle([100, -2500, 3900])],
+  ['all equal', 4000, cycle(Array.from({ length: 30 }, () => 4000))],
+  ['ninety days', 4000, cycle([100, 5000, 3900], 90)],
+];
+const oddLines: readonly (readonly [
+  title: string,
+  values: readonly number[],
+])[] = [
+  ['no points', []],
+  ['one point', [500]],
+  ['all equal', [500, 500, 500]],
+  ['all zero', [0, 0, 0]],
+  ['a debt', [-20_000, -45_000, -30_000]],
+  ['through zero', [-20_000, 45_000, -30_000, 9000]],
+  ['huge', [1e13, 4e14, 9e14]],
+];
+
+/** Every chart with the data in `oddDays` and `oddLines`. */
+function OddData() {
+  return (
+    <>
+      {oddDays.map(([title, limit, values]) => (
+        <Tile key={title} title="DayColumns" subtitle={title}>
+          <DayColumns
+            label={title}
+            className="h-40"
+            days={dayColumns(values, limit)}
+            today={values.findIndex((v) => v === null) - 1}
+            limit={{ value: limit, label: `${dollars(limit)} a day` }}
+            table={{ caption: title, headers: [], rows: [] }}
+          >
+            {(worth) => (
+              <p className="text-text-muted">
+                one cube {formatMoneyShort(money(worth, 'USD'))}
+              </p>
+            )}
+          </DayColumns>
+        </Tile>
+      ))}
+      {oddLines.map(([title, values]) => {
+        const ticks = [Math.min(0, ...values), Math.max(0, ...values)];
+        return (
+          <Tile key={title} title="Chart, Columns" subtitle={title}>
+            <Chart
+              className="px-0"
+              height={90}
+              label={title}
+              series={[
+                {
+                  id: 'a',
+                  label: title,
+                  color: 'series-3',
+                  points: values.map((y, x) => ({ x, y })),
+                  area: true,
+                  endLabel: dollars(values.at(-1) ?? 0),
+                  hoverLabels: values.map(dollars),
+                },
+              ]}
+              yTicks={[...new Set(ticks)].map((value) => ({
+                value,
+                label: formatMoneyShort(money(value, 'USD')),
+              }))}
+              xTicks={values.map((_, value) => ({
+                value,
+                label: String(value + 1),
+              }))}
+              table={{ caption: title, headers: [], rows: [] }}
+            />
+            <Columns
+              label={title}
+              height={60}
+              data={values.map((value, i) => ({
+                id: String(i),
+                fraction: value / Math.max(1, ...values),
+                valueLabel: formatMoneyShort(money(value, 'USD')),
+                xLabel: `p${String(i + 1)}`,
+                color: 'text',
+              }))}
+            />
+          </Tile>
+        );
+      })}
+    </>
+  );
+}
 
 export function ChartsGallery() {
   const [picked, setPicked] = useState(localDate('2026-03-05'));
@@ -88,6 +198,7 @@ export function ChartsGallery() {
             color="series-2"
           />
         </Tile>
+        <OddData />
         <Tile title="Timeline" subtitle="bills this cycle" span="full">
           <Timeline
             days={30}

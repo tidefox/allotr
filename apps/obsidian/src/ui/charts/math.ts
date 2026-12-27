@@ -170,7 +170,7 @@ export function monotoneSegments(points: readonly Point[]): CubicSegment[] {
 }
 
 /** A plot coordinate for SVG path data, to three decimals. */
-export function fmt(value: number): string {
+function fmt(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
 
@@ -186,35 +186,6 @@ export function linePath(points: readonly Point[]): string {
     );
   }
   return parts.join('');
-}
-
-/** The same curve closed down to `baseline`, for an area fill. */
-export function areaPath(points: readonly Point[], baseline: number): string {
-  const segments = monotoneSegments(points);
-  const first = segments[0];
-  const last = segments[segments.length - 1];
-  if (first === undefined || last === undefined) return '';
-  return `${linePath(points)}L${fmt(last.to.x)} ${fmt(baseline)}L${fmt(first.from.x)} ${fmt(baseline)}Z`;
-}
-
-export type Column = Readonly<{
-  /** Left edge and width, in the same unit as the range given. */
-  x: number;
-  width: number;
-}>;
-
-/**
- * `count` equal columns across `[0, total]`, each leaving `gap` on both
- * sides of its slot so neighbours never touch.
- */
-export function columnLayout(count: number, total: number, gap = 0): Column[] {
-  if (count <= 0) return [];
-  const slot = total / count;
-  const width = Math.max(0, slot - gap * 2);
-  return Array.from({ length: count }, (_, i) => ({
-    x: i * slot + (slot - width) / 2,
-    width,
-  }));
 }
 
 export type LaneEvent = Readonly<{ id: string; day: number }>;
