@@ -29,6 +29,12 @@ export const DEVICE_PREFS = {
     schema: z.enum(['comfortable', 'compact']),
     fallback: 'compact',
   },
+  // The size of one cube in px at the usual root size (docs/ui.md §2.3).
+  cube: {
+    key: 'allotr.cube',
+    schema: z.enum(['7', '8', '9']),
+    fallback: '8',
+  },
   accent: {
     key: 'allotr.accent',
     schema: accentSchema,
@@ -102,19 +108,21 @@ export function effectiveMotion(
 }
 
 export type PaintedPrefs = Readonly<{
-  [P in 'motion' | 'density' | 'hints']: DevicePrefValue<P>;
+  [P in 'motion' | 'density' | 'cube' | 'hints']: DevicePrefValue<P>;
 }>;
 
 /** The preferences as attributes on a view's root; absent for the defaults. */
 export function applyPrefs(
   doc: Readonly<{ documentElement: { dataset: DOMStringMap } }>,
-  { motion, density, hints }: PaintedPrefs,
+  { motion, density, cube, hints }: PaintedPrefs,
 ): void {
   const { dataset } = doc.documentElement;
   if (motion === 'system') delete dataset.motion;
   else dataset.motion = motion;
   if (density === 'compact') delete dataset.density;
   else dataset.density = density;
+  if (cube === '8') delete dataset.cube;
+  else dataset.cube = cube;
   if (hints === 'on') delete dataset.hints;
   else dataset.hints = hints;
 }
@@ -137,6 +145,7 @@ export function currentPaintedPrefs(): PaintedPrefs {
   return {
     motion: currentPref('motion'),
     density: currentPref('density'),
+    cube: currentPref('cube'),
     hints: currentPref('hints'),
   };
 }

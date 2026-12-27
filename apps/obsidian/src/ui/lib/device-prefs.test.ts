@@ -93,16 +93,19 @@ describe('applyPrefs', () => {
     applyPrefs(doc, {
       motion: 'off',
       density: 'comfortable',
+      cube: '9',
       hints: 'off',
     });
     expect(doc.documentElement.dataset).toEqual({
       motion: 'off',
       density: 'comfortable',
+      cube: '9',
       hints: 'off',
     });
     applyPrefs(doc, {
       motion: 'system',
       density: 'compact',
+      cube: '8',
       hints: 'on',
     });
     expect(doc.documentElement.dataset).toEqual({});
