@@ -25,6 +25,7 @@ export function SheetForm({
   disabled = false,
   submitLabel,
   pendingLabel = t('budgetForms.saving'),
+  closeText = t('budgetForms.cancel'),
   aside,
   onSubmit,
   onClose,
@@ -38,6 +39,8 @@ export function SheetForm({
   disabled?: boolean;
   submitLabel: string;
   pendingLabel?: string;
+  /** What leaving says, `Cancel` by default. */
+  closeText?: string;
   /** A rare action at the left of the row, such as delete. */
   aside?: ReactNode;
   onSubmit: () => void;
@@ -69,7 +72,7 @@ export function SheetForm({
       <div className="flex items-center gap-2">
         {aside}
         <span className="flex-1" />
-        <Button onPress={onClose}>{t('budgetForms.cancel')}</Button>
+        <Button onPress={onClose}>{closeText}</Button>
         <Button kind="primary" type="submit" isDisabled={pending || disabled}>
           {pending ? pendingLabel : submitLabel}
         </Button>

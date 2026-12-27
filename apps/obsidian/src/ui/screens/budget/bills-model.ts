@@ -7,11 +7,9 @@ import {
   type TodayView,
 } from '@allotr/shared';
 import type { TimelineEvent } from '@/charts/timeline';
-import { barFraction } from '@/shell/summary-math';
 
 // View model for the Budget · bills sub-tab. Amounts are the server's; this
-// joins the cycle's due dates to their bills, counts days for the timeline
-// and sizes the "set aside of" bar.
+// joins the cycle's due dates to their bills and counts days.
 
 export type DueItem = Readonly<{
   id: string;
@@ -25,9 +23,6 @@ export type DueItem = Readonly<{
   dueOn: LocalDate;
   paidOn: LocalDate | null;
   amount: Money;
-  /** What the due date sets aside; a ratio of two server figures for a bar. */
-  reserve: Money | null;
-  fraction: number;
 }>;
 
 export type BillsView = Readonly<{
@@ -35,11 +30,9 @@ export type BillsView = Readonly<{
   upcoming: readonly DueItem[];
   /** Due dates marked paid this cycle, latest first. */
   paid: readonly DueItem[];
-  next: DueItem | null;
   /** Active bills with no due date this cycle. */
   later: readonly BillView[];
-  /** Days in the cycle, payday not included, as the dashboard counts them. */
-  cycleLength: number;
+  paused: readonly BillView[];
   timeline: Readonly<{
     /** Cycle days plus payday, which closes the axis. */
     days: number;
@@ -58,7 +51,6 @@ export function billsView(
   const byId = new Map(bills.map((bill) => [bill.id, bill]));
   const items: DueItem[] = today.cycleBills.map((due) => {
     const bill = byId.get(due.billId);
-    const reserve = due.paidOn === null ? (bill?.reserve ?? null) : null;
     return {
       id: `${due.billId}:${due.dueOn}`,
       billId: due.billId,
@@ -70,11 +62,6 @@ export function billsView(
       dueOn: due.dueOn,
       paidOn: due.paidOn,
       amount: due.amount,
-      reserve,
-      fraction:
-        reserve === null
-          ? 0
-          : barFraction(reserve.amountMinor, due.amount.amountMinor),
     };
   });
   const upcoming = items.filter((item) => item.paidOn === null);
@@ -104,9 +91,8 @@ export function billsView(
   return {
     upcoming,
     paid,
-    next: upcoming[0] ?? null,
     later: bills.filter((bill) => bill.active && !inCycle.has(bill.id)),
-    cycleLength: Math.max(1, days - 1),
+    paused: bills.filter((bill) => !bill.active),
     timeline: {
       days,
       today: Math.min(days - 1, Math.max(0, daysBetween(opened, today.today))),
