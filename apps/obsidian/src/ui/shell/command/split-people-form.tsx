@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import type { AccountView, CategoryView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import {
   emptyPerson,
   fillEven,
@@ -140,9 +140,9 @@ export function SplitPeopleForm({
       onSubmit={submit}
       noValidate
       aria-label={label}
-      className="flex flex-col gap-3 p-3"
+      className="flex flex-col gap-3 px-pad py-3"
     >
-      <p className="font-sans text-small text-text-muted">
+      <p className="font-sans text-text-muted">
         {t('shell.command.splitPeople.intro')}
       </p>
       <EntryFields
@@ -171,22 +171,22 @@ export function SplitPeopleForm({
         }}
       />
       {exceeds ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {t('shell.command.splitPeople.exceeds')}
         </p>
       ) : null}
       {save.isError ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {describeProblem(save.error).message}
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
-        <BracketButton onPress={closeNewForm}>
+        <Button onPress={closeNewForm}>
           {t('transactionDetail.edit.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={save.isPending}>
+        </Button>
+        <Button kind="primary" type="submit" isDisabled={save.isPending}>
           {save.isPending ? t('quickEntry.saving') : t('quickEntry.save')}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );

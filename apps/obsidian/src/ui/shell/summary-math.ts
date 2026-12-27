@@ -58,15 +58,44 @@ export function yesterdayChange(
   };
 }
 
-/** The most pools side by side on a phone. */
-const PHONE_POOLS = 4;
+/** The longest amount that leaves a name room in half a phone's width. */
+const HALF_ROW_AMOUNT = 10;
 
 /**
- * The phone's pool grid: as few rows as hold every pool at up to four in a
- * row, filled evenly, and the blank cells that complete the last row.
+ * Which pools take a whole row of a phone, from the lengths of their amounts:
+ * a long one does, and so does one left without a neighbour. The rest share a
+ * row in twos, in the order they came.
  */
-export function phonePools(count: number): { columns: number; blanks: number } {
-  const rows = Math.max(1, Math.ceil(count / PHONE_POOLS));
-  const columns = Math.max(1, Math.ceil(count / rows));
-  return { columns, blanks: count === 0 ? 0 : rows * columns - count };
+export function phonePoolRows(amounts: readonly string[]): boolean[] {
+  const half = amounts.map((amount) => amount.length <= HALF_ROW_AMOUNT);
+  const whole: boolean[] = [];
+  for (let i = 0; i < half.length;) {
+    const pair = half[i] === true && half[i + 1] === true;
+    whole.push(...(pair ? [false, false] : [true]));
+    i += pair ? 2 : 1;
+  }
+  return whole;
+}
+
+/** The narrowest pool cell that still shows a name beside an amount, in cubes. */
+const POOL_CELL = 22;
+const POOL_ROWS = 3;
+
+/**
+ * The summary bar's pool grid from 600 px, in a pane `width` cubes wide: up
+ * to three rows, filled down each column, and as many columns as fit. When
+ * not every pool fits, `shown` leaves the last cell for a "+2 more" link.
+ */
+export function poolGrid(
+  count: number,
+  width: number,
+): { rows: number; columns: number; shown: number } {
+  const room = Math.max(1, Math.floor(width / POOL_CELL));
+  const columns = Math.max(1, Math.min(room, Math.ceil(count / POOL_ROWS)));
+  const cells = columns * POOL_ROWS;
+  return {
+    rows: Math.max(1, Math.min(POOL_ROWS, Math.ceil(count / columns))),
+    columns,
+    shown: count > cells ? cells - 1 : count,
+  };
 }

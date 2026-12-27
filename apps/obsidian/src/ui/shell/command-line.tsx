@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Input, TextField } from 'react-aria-components';
 import { Amount } from '@/components/amount';
 import { MenuButton, MenuRadioItem } from '@/components/menu';
-import { ResultLine } from '@/components/states';
+import { ReplyLine, ResultLine } from '@/components/states';
 import {
   IconArrowDownLine,
   IconArrowLeftRightLine,
@@ -44,6 +44,9 @@ export function CommandLine() {
   const input = useRef<HTMLInputElement>(null);
   const [line, setLine] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const clearNote = () => {
+    setNote(null);
+  };
 
   useEffect(() => {
     registerCommandInput(input.current);
@@ -71,10 +74,10 @@ export function CommandLine() {
     <section
       aria-label={t('shell.slots.command')}
       data-slot="command"
-      className="relative col-start-1 row-start-4 flex h-cmd items-stretch border-t bg-canvas medium:col-start-2"
+      className="relative col-start-1 row-start-4 flex h-cmd min-w-0 items-stretch gap-1 medium:col-start-2"
     >
-      {logged === null ? null : (
-        <div className="absolute inset-x-0 bottom-full">
+      <div className="absolute inset-x-0 bottom-full z-10 mb-1 flex flex-col gap-1 empty:hidden">
+        {logged === null ? null : (
           <ResultLine
             icon={
               logged.kind === 'income' ? (
@@ -105,10 +108,15 @@ export function CommandLine() {
             }}
             onDismiss={dismissLogged}
           />
-        </div>
-      )}
+        )}
+        {note === null ? null : (
+          <ReplyLine onDismiss={clearNote} dismissAfterMs={8000}>
+            <span className="min-w-0 py-1 wrap-anywhere">{note}</span>
+          </ReplyLine>
+        )}
+      </div>
       <form
-        className="flex min-w-0 flex-1 items-stretch"
+        className="flex min-w-0 flex-1 items-stretch bg-canvas"
         onSubmit={(event) => {
           event.preventDefault();
           const outcome = submitLine(line);
@@ -121,7 +129,7 @@ export function CommandLine() {
       >
         <span
           aria-hidden="true"
-          className="flex items-center pr-2 pl-3 font-bold text-primary"
+          className="flex items-center pr-2 pl-pad font-bold text-primary"
         >
           ›
         </span>
@@ -140,54 +148,43 @@ export function CommandLine() {
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="h-full w-full min-w-0 truncate bg-canvas text-base outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-ring compact:text-[0.8125rem]"
+            className="h-full w-full min-w-0 truncate bg-canvas outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-ring"
           />
         </TextField>
-        {note === null ? (
-          <span
-            data-key-hints
-            className="hidden shrink-0 items-center pr-3 text-tiny whitespace-nowrap text-text-muted medium:flex"
-          >
-            {t('shell.command.hint')}
-          </span>
-        ) : (
-          <span
-            role="status"
-            className="flex min-w-0 shrink items-center truncate pr-3 text-small text-text-muted"
-          >
-            {note}
-          </span>
-        )}
-      </form>
-      <div className="flex shrink-0 items-stretch">
-        <MenuButton
-          variant="strip"
-          placement="top end"
-          icon={IconWallet3Line}
-          label={t('shell.command.into')}
-          value={into?.name ?? t('shell.command.intoDefault')}
-          title={t('shell.command.intoTitle')}
-          selectionMode="single"
-          selectedKeys={new Set([into?.id ?? 'default'])}
-          onSelectionChange={(keys) => {
-            const [first] = keys === 'all' ? [] : [...keys];
-            setIntoAccount(
-              typeof first === 'string' && first !== 'default' ? first : null,
-            );
-          }}
-          className="max-w-48"
+        <span
+          data-key-hints
+          className="hidden shrink-0 items-center pr-pad whitespace-nowrap text-text-muted medium:flex"
         >
-          <MenuRadioItem id="default" label={t('shell.command.intoDefault')} />
-          {open.map((account) => (
-            <MenuRadioItem
-              key={account.id}
-              id={account.id}
-              label={account.name}
-            />
-          ))}
-        </MenuButton>
-        <NewMenu />
-      </div>
+          {t('shell.command.hint')}
+        </span>
+      </form>
+      <MenuButton
+        variant="strip"
+        placement="top end"
+        icon={IconWallet3Line}
+        label={t('shell.command.into')}
+        value={into?.name ?? t('shell.command.intoDefault')}
+        title={t('shell.command.intoTitle')}
+        selectionMode="single"
+        selectedKeys={new Set([into?.id ?? 'default'])}
+        onSelectionChange={(keys) => {
+          const [first] = keys === 'all' ? [] : [...keys];
+          setIntoAccount(
+            typeof first === 'string' && first !== 'default' ? first : null,
+          );
+        }}
+        className="max-w-48"
+      >
+        <MenuRadioItem id="default" label={t('shell.command.intoDefault')} />
+        {open.map((account) => (
+          <MenuRadioItem
+            key={account.id}
+            id={account.id}
+            label={account.name}
+          />
+        ))}
+      </MenuButton>
+      <NewMenu />
     </section>
   );
 }

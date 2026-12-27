@@ -6,7 +6,8 @@ import {
   Popover,
   Button as AriaButton,
 } from 'react-aria-components';
-import { MenuItem } from '@/components/menu';
+import { accentClass, stripButtonClass } from '@/components/buttons';
+import { MenuItem, popoverClass } from '@/components/menu';
 import { menuPresentation } from '@/components/menu-placement';
 import { Sheet } from '@/components/sheet';
 import { useFrameWidth } from '@/components/use-frame-width';
@@ -48,8 +49,7 @@ const kindIcons: Record<NewFormKind, ComponentType<IconProps>> = {
   iou: IconScales3Line,
 };
 
-const triggerClass =
-  'flex h-full min-w-10 items-center justify-center gap-1.5 bg-primary px-3 font-semibold whitespace-nowrap text-on-primary hover:brightness-110 pressed:brightness-90';
+const triggerClass = cn(stripButtonClass, accentClass, 'min-w-12');
 
 /** The filled **+ new** menu (docs/ui.md §3): a popover, or a sheet on phones. */
 export function NewMenu() {
@@ -57,7 +57,7 @@ export function NewMenu() {
   const [open, setOpen] = useState(false);
   const face = (
     <>
-      <IconAddLine className="size-[1.15em] shrink-0" />
+      <IconAddLine className="size-4 shrink-0" />
       <span className="compact:hidden">{t('shell.command.new')}</span>
     </>
   );
@@ -76,10 +76,7 @@ export function NewMenu() {
   const menu = (
     <Menu
       aria-label={t('shell.command.newTitle')}
-      className={cn(
-        'min-w-48 py-1 outline-none',
-        sheet && '[&_[role^=menuitem]]:min-h-[2.75rem]',
-      )}
+      className="min-w-48 py-1 outline-none"
     >
       {items}
     </Menu>
@@ -116,10 +113,7 @@ export function NewMenu() {
           >
             {face}
           </AriaButton>
-          <Popover
-            placement="top end"
-            className="enter-pop min-w-[var(--trigger-width)] border border-outline bg-chrome text-text"
-          >
+          <Popover placement="top end" className={popoverClass}>
             {menu}
           </Popover>
         </MenuTrigger>
