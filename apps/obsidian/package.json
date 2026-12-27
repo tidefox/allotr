@@ -21,6 +21,7 @@
     "harness:phone": "node harness/phone.mjs",
     "harness:popout": "node harness/popout-layout.mjs",
     "harness:sqljs": "node harness/sqljs-compat.mjs",
+    "shots": "node harness/shots.mjs",
     "db:codegen": "node scripts/codegen.ts",
     "db:verify": "node scripts/codegen.ts --verify",
     "openapi:write": "node scripts/openapi.ts",
