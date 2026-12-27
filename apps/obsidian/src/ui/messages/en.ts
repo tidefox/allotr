@@ -12,7 +12,6 @@ import { reportsShell } from './reports-shell.ts';
 import { reportsSummary } from './reports-summary.ts';
 import { reportsPlan } from './reports-plan.ts';
 import { reportsCalendar } from './reports-calendar.ts';
-import { settingsShell } from './settings-shell.ts';
 import { settingsMoney } from './settings-money.ts';
 import { settingsCategories } from './settings-categories.ts';
 import { settingsPolicies } from './settings-policies.ts';
@@ -36,7 +35,6 @@ export const en = {
   reportsSummary,
   reportsPlan,
   reportsCalendar,
-  settingsShell,
   settingsMoney,
   settingsCategories,
   settingsPolicies,

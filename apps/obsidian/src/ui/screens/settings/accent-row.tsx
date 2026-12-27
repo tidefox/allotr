@@ -21,7 +21,6 @@ import { t } from '@/messages/t';
 import { cn } from '@/lib/utils';
 import { pickerValue } from '@/features/themes/draft.ts';
 import { fieldClass } from '@/components/form-fields';
-import { Swatch } from './app-parts.tsx';
 
 // The accent: which colour of the palette carries the interface (buttons,
 // the active tab, the focus ring, the figure on the dashboard), or any hex.
@@ -29,7 +28,7 @@ import { Swatch } from './app-parts.tsx';
 // the choice is then shown but does not apply (shared/theme/accent.ts).
 
 const choice =
-  'press flex size-hit cursor-pointer items-center justify-center border-2 border-card bg-card hover:bg-card-raised selected:border-primary';
+  'flex size-8 cursor-pointer items-center justify-center border-2 border-card bg-card hover:bg-card-raised selected:border-primary compact:size-10 data-disabled:cursor-not-allowed data-disabled:border-canvas data-disabled:bg-canvas data-disabled:text-text-muted';
 
 const HEX = /^#(?:[0-9a-f]{3}){1,2}$/i;
 
@@ -72,8 +71,10 @@ export function AccentRow({
   const custom = accent.startsWith('#');
   const [draft, setDraft] = useState(custom ? accent : '');
   const bad = draft !== '' && !HEX.test(draft);
+  // The colours are still shown when the palette decides, as small cubes.
+  const cube = own ? 'size-2' : 'size-4';
   return (
-    <div className="flex flex-col gap-1 pt-2">
+    <div className="px-pad py-1">
       <RadioGroup
         aria-label={t('settingsApp.palette.accent.label')}
         orientation="horizontal"
@@ -86,12 +87,14 @@ export function AccentRow({
             onChange(next);
           }
         }}
-        className="flex flex-col gap-1"
       >
-        <span className="text-text-muted">
-          {t('settingsApp.palette.accent.label')}
-        </span>
-        <div className="flex flex-wrap gap-1">
+        <p>{t('settingsApp.palette.accent.label')}</p>
+        <p className="font-ui text-text-muted">
+          {own
+            ? t('settingsApp.palette.accent.own')
+            : t('settingsApp.palette.accent.hint')}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
           <Option
             value="auto"
             wide
@@ -109,7 +112,7 @@ export function AccentRow({
             >
               <span
                 aria-hidden="true"
-                className="size-4"
+                className={cube}
                 style={{
                   backgroundColor: slotColor(theme.palette, hue) ?? 'gray',
                 }}
@@ -121,53 +124,48 @@ export function AccentRow({
             wide
             label={t('settingsApp.palette.accent.custom')}
           >
-            {custom ? (
-              <Swatch color={pickerValue(accent)} />
-            ) : (
-              t('settingsApp.palette.accent.custom')
-            )}
+            {HEX.test(draft) ? (
+              <span
+                aria-hidden="true"
+                className={cn('mr-2', cube)}
+                style={{ backgroundColor: pickerValue(draft) }}
+              />
+            ) : null}
+            {t('settingsApp.palette.accent.custom')}
           </Option>
+          <AriaTextField
+            aria-label={t('settingsApp.palette.accent.hex')}
+            value={draft}
+            isDisabled={own}
+            isInvalid={bad}
+            onChange={(next) => {
+              const value = next.trim();
+              setDraft(value);
+              if (HEX.test(value)) onChange(value);
+            }}
+            className="flex"
+          >
+            <Input
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              maxLength={7}
+              placeholder="#rrggbb"
+              className={cn(fieldClass, 'w-24 disabled:cursor-not-allowed')}
+            />
+            {bad ? (
+              <Text slot="errorMessage" className="sr-only">
+                {t('themes.badHex')}
+              </Text>
+            ) : null}
+          </AriaTextField>
+          {bad ? (
+            <span aria-hidden="true" className="px-1 text-negative">
+              {t('themes.badHex')}
+            </span>
+          ) : null}
         </div>
       </RadioGroup>
-      <div className="flex items-center gap-1">
-        <Swatch color={HEX.test(draft) ? pickerValue(draft) : 'transparent'} />
-        <AriaTextField
-          aria-label={t('settingsApp.palette.accent.hex')}
-          value={draft}
-          isDisabled={own}
-          isInvalid={bad}
-          onChange={(next) => {
-            const value = next.trim();
-            setDraft(value);
-            if (HEX.test(value)) onChange(value);
-          }}
-          className="flex"
-        >
-          <Input
-            spellCheck={false}
-            autoComplete="off"
-            autoCapitalize="off"
-            maxLength={7}
-            placeholder="#rrggbb"
-            className={cn(fieldClass, 'w-24')}
-          />
-          {bad ? (
-            <Text slot="errorMessage" className="sr-only">
-              {t('themes.badHex')}
-            </Text>
-          ) : null}
-        </AriaTextField>
-        {bad ? (
-          <span aria-hidden="true" className="text-negative">
-            {t('themes.badHex')}
-          </span>
-        ) : null}
-      </div>
-      <p className="font-ui text-text-muted">
-        {own
-          ? t('settingsApp.palette.accent.own')
-          : t('settingsApp.palette.accent.hint')}
-      </p>
     </div>
   );
 }

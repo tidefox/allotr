@@ -16,8 +16,6 @@ export const settingsMoney = {
     subtitle: 'how figures are shown',
     currency: 'default currency',
     currencyHint: 'Accounts in other currencies need an exchange rate.',
-    display: 'currency display',
-    displayValue: 'symbol',
     locale: 'language and region',
     localeTitle: 'language and region',
     localeSample: 'Amounts look like {sample}. Use a tag such as en-US.',

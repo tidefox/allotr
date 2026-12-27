@@ -46,39 +46,7 @@ export function Swatch({
   );
 }
 
-/** A label and its control, as one `kv` line (`dt` and `dd`). */
-export function KvRow({
-  label,
-  tag,
-  children,
-}: {
-  label: string;
-  tag?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      <dt className="text-text-muted">
-        {label}
-        {tag}
-      </dt>
-      <dd className="m-0 flex min-w-0 items-center justify-end font-ui">
-        {children}
-      </dd>
-    </>
-  );
-}
-
-/** The `kv` list: labels left, values right. */
-export function KvList({ children }: { children: ReactNode }) {
-  return (
-    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5">
-      {children}
-    </dl>
-  );
-}
-
-/** A checkbox in the mockup's `check` style: ☑ and a short word. */
+/** A checkbox as ☑ and a short word. */
 export function CheckControl({
   label,
   text,
@@ -107,7 +75,10 @@ export function CheckControl({
   );
 }
 
-/** A strip of a theme's key roles. */
+/**
+ * A theme's key roles as a row of cubes on the theme's own canvas, so it
+ * shows how the colours stand out there.
+ */
 export function Swatches({
   theme,
   roles,
@@ -115,15 +86,22 @@ export function Swatches({
   theme: PaletteTheme;
   roles: readonly Role[];
 }) {
+  const colours = theme.resolved.roles;
   return (
-    <span aria-hidden="true" className="flex shrink-0">
-      {roles.map((role) => (
-        <Swatch
-          key={role}
-          color={theme.resolved.roles[role]}
-          className="size-3.5 border-0"
-        />
-      ))}
+    <span
+      aria-hidden="true"
+      className="flex shrink-0 p-1"
+      style={{ backgroundColor: colours.canvas }}
+    >
+      <span className="cubes flex">
+        {roles.map((role) => (
+          <span
+            key={role}
+            className="size-2"
+            style={{ backgroundColor: colours[role] }}
+          />
+        ))}
+      </span>
     </span>
   );
 }

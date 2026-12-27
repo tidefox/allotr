@@ -149,22 +149,21 @@ export function ImportTile() {
     <Tile
       title={t('settingsData.import.title')}
       subtitle={t('settingsData.import.subtitle')}
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
     >
       <SettingRow
         label={t('settingsData.import.row')}
         hint={t('settingsData.import.rowHint')}
-        control={
-          <FileTrigger
-            acceptedFileTypes={['application/json', '.json']}
-            onSelect={choose}
-          >
-            <Button isDisabled={reading}>
-              {t('settingsData.import.choose')}
-            </Button>
-          </FileTrigger>
-        }
-      />
+      >
+        <FileTrigger
+          acceptedFileTypes={['application/json', '.json']}
+          onSelect={choose}
+        >
+          <Button isDisabled={reading}>
+            {t('settingsData.import.choose')}
+          </Button>
+        </FileTrigger>
+      </SettingRow>
       {picked === null ? null : (
         <ImportSheet
           picked={picked}

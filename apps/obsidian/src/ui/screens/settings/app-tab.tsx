@@ -1,7 +1,5 @@
-import { ButtonLink } from '@/components/button-link';
 import {
   CUSTOM_THEME_LIMIT,
-  PALETTE_THEMES,
   slotPaletteTheme,
   THEME_MODES,
   type CustomThemeView,
@@ -9,44 +7,32 @@ import {
 } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button as AriaButton, FileTrigger } from 'react-aria-components';
+import { FileTrigger } from 'react-aria-components';
+import { ButtonLink } from '@/components/button-link';
 import { Button, ToggleGroup } from '@/components/buttons';
-import { Grid, Tile } from '@/components/layout';
+import { Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { useTheme } from '@/components/theme-provider';
-import {
-  IconCheckboxBlankCircleLine,
-  IconDownload2Line,
-  IconRadioButtonLine,
-} from '@/generated/icons';
 import { appearanceQuery, deleteTheme, themesQuery } from '@/lib/appearance';
-import { useDevicePref, useEffectiveMotion } from '@/lib/device-prefs';
+import {
+  DEVICE_PREFS,
+  deviceStorage,
+  useDevicePref,
+  useEffectiveMotion,
+} from '@/lib/device-prefs';
 import { describeProblem } from '@/lib/problem';
 import { readShortcutsEnabled, saveShortcutsEnabled } from '@/lib/shortcuts';
 import { sessionQuery } from '@/lib/session';
 import { t } from '@/messages/t';
-import {
-  creditedThemes,
-  SWATCH_ROLES,
-  themeFileName,
-  themeFileText,
-} from './app-model.ts';
-import { CheckControl, KvList, KvRow, Swatches } from './app-parts.tsx';
+import { creditedThemes, themeFileName, themeFileText } from './app-model.ts';
+import { CheckControl } from './app-parts.tsx';
 import { AccentRow } from './accent-row.tsx';
-import { PlannedTag } from './setting-parts.tsx';
+import { Panes, SettingRow } from './setting-parts.tsx';
+import { ThemeList } from './theme-list.tsx';
 import { useThemeImport } from './use-theme-import.ts';
 
-// Settings, App (docs/ui.md §6): the palette list, then how the interface
-// looks and moves on this device. Fonts, tab order, the top bar and layouts
-// are planned (ADR 0029) and only noted.
-
-function deviceStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+// Settings, App (docs/ui.md §6): how the interface looks and moves on this
+// device, then the palettes. What ADR 0029 plans is one muted line.
 
 function downloadTheme(theme: CustomThemeView) {
   const blob = new Blob([themeFileText(theme)], { type: 'application/json' });
@@ -127,78 +113,6 @@ function DeleteSheet({
   );
 }
 
-/**
- * One palette: a radio-style row that picks it for its scheme's slot, with
- * the colours of the palette. Your own palettes add edit, download, delete.
- */
-function PaletteRow({
-  theme,
-  selected,
-  custom,
-  onPick,
-  onDelete,
-}: {
-  theme: PaletteTheme;
-  selected: boolean;
-  custom: CustomThemeView | undefined;
-  onPick: () => void;
-  onDelete: () => void;
-}) {
-  const Radio = selected ? IconRadioButtonLine : IconCheckboxBlankCircleLine;
-  return (
-    <div className="flex min-h-row items-center">
-      <AriaButton
-        aria-pressed={selected}
-        onPress={onPick}
-        className="press grid min-h-row min-w-0 flex-1 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 px-pad text-left"
-      >
-        <Radio aria-hidden="true" className="size-4 text-primary" />
-        <span className="min-w-0 truncate font-ui">
-          <span>{theme.name}</span>{' '}
-          <span className="text-text-muted">
-            {t(`themes.schemes.${theme.scheme}`)}
-          </span>
-          {custom === undefined ? null : (
-            <span className="text-text-muted">
-              {' · '}
-              {t('settingsApp.palette.custom')}
-            </span>
-          )}
-        </span>
-        <Swatches theme={theme} roles={SWATCH_ROLES} />
-      </AriaButton>
-      {custom === undefined ? null : (
-        <span className="flex shrink-0 items-center pr-1.5">
-          <ButtonLink to="/settings/themes/$id" params={{ id: custom.id }}>
-            <span aria-hidden="true">{t('settingsApp.themes.edit')}</span>
-            <span className="sr-only">
-              {t('settingsApp.themes.editLabel', { name: custom.name })}
-            </span>
-          </ButtonLink>
-          <Button
-            icon={IconDownload2Line}
-            aria-label={t('settingsApp.themes.downloadLabel', {
-              name: custom.name,
-            })}
-            onPress={() => {
-              downloadTheme(custom);
-            }}
-          />
-          <Button
-            kind="danger"
-            aria-label={t('settingsApp.themes.deleteLabel', {
-              name: custom.name,
-            })}
-            onPress={onDelete}
-          >
-            <span aria-hidden="true">{t('settingsApp.themes.delete')}</span>
-          </Button>
-        </span>
-      )}
-    </div>
-  );
-}
-
 function PaletteTile({
   userId,
   customThemes,
@@ -230,7 +144,6 @@ function PaletteTile({
         slotPaletteTheme(appearance[scheme], scheme, customPalettes).id,
     ),
   );
-  const themes = [...PALETTE_THEMES, ...customPalettes];
   return (
     <Tile
       title={t('settingsApp.palette.title')}
@@ -259,77 +172,29 @@ function PaletteTile({
       <p aria-live="polite" className="sr-only">
         {announcement || importer.done}
       </p>
-      <div className="px-pad py-2">
-        <KvList>
-          <KvRow label={t('settingsApp.palette.mode')}>
-            <ToggleGroup
-              label={t('settingsApp.palette.mode')}
-              options={THEME_MODES.map((id) => ({
-                id,
-                label: t(`settingsApp.palette.modes.${id}`),
-              }))}
-              value={mode}
-              onChange={setMode}
-            />
-          </KvRow>
-        </KvList>
-        <AccentRow
-          accent={accent}
-          onChange={setAccent}
-          appearance={appearance}
-          customPalettes={customPalettes}
-          scheme={scheme}
+      <SettingRow label={t('settingsApp.palette.mode')}>
+        <ToggleGroup
+          label={t('settingsApp.palette.mode')}
+          options={THEME_MODES.map((id) => ({
+            id,
+            label: t(`settingsApp.palette.modes.${id}`),
+          }))}
+          value={mode}
+          onChange={setMode}
         />
-      </div>
-      <div role="group" aria-label={t('settingsApp.palette.list')}>
-        {themes.map((theme) => (
-          <PaletteRow
-            key={theme.id}
-            theme={theme}
-            selected={inUse.has(theme.id)}
-            custom={custom.find((c) => c.id === theme.id)}
-            onPick={() => {
-              setSlot(theme.scheme, theme.id);
-            }}
-            onDelete={() => {
-              setAnnouncement('');
-              setDeleting(custom.find((c) => c.id === theme.id) ?? null);
-            }}
-          />
-        ))}
-      </div>
-      {credited.length === 0 ? null : (
-        <ul data-testid="theme-credits" className="px-pad py-1">
-          {credited.map((theme) =>
-            theme.credit === undefined ? null : (
-              <li key={theme.id}>
-                <a
-                  href={theme.credit.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-hit items-center font-ui text-text-muted underline underline-offset-2"
-                >
-                  {t('settingsApp.palette.credit', {
-                    name: theme.name,
-                    author: theme.credit.author,
-                    licence: theme.credit.licence,
-                  })}
-                </a>
-              </li>
-            ),
-          )}
-        </ul>
-      )}
+      </SettingRow>
+      <AccentRow
+        accent={accent}
+        onChange={setAccent}
+        appearance={appearance}
+        customPalettes={customPalettes}
+        scheme={scheme}
+      />
       {saveError ? (
         <p role="status" className="px-pad py-1 text-negative">
           {t('settingsApp.palette.notSaved')}
         </p>
       ) : null}
-      {full || customThemes === undefined ? null : (
-        <p className="px-pad py-2 font-ui text-text-muted">
-          {t('settings.appearance.importHint')}
-        </p>
-      )}
       <div role="alert" data-testid="import-problems">
         {importer.refused === null ? null : (
           <div className="border-t-2 px-pad py-2">
@@ -346,6 +211,47 @@ function PaletteTile({
           </div>
         )}
       </div>
+      <ThemeList
+        inUse={inUse}
+        scheme={scheme}
+        custom={custom}
+        customPalettes={customPalettes}
+        onPick={(theme) => {
+          setSlot(theme.scheme, theme.id);
+        }}
+        onDownload={downloadTheme}
+        onDelete={(theme) => {
+          setAnnouncement('');
+          setDeleting(theme);
+        }}
+      />
+      {credited.length === 0 ? null : (
+        <ul data-testid="theme-credits" className="border-t-2 px-pad py-1">
+          {credited.map((theme) =>
+            theme.credit === undefined ? null : (
+              <li key={theme.id}>
+                <a
+                  href={theme.credit.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-6 items-center font-ui text-text-muted underline underline-offset-2"
+                >
+                  {t('settingsApp.palette.credit', {
+                    name: theme.name,
+                    author: theme.credit.author,
+                    licence: theme.credit.licence,
+                  })}
+                </a>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      {full || customThemes === undefined ? null : (
+        <p className="border-t-2 px-pad py-2 font-ui text-text-muted">
+          {t('settings.appearance.importHint')}
+        </p>
+      )}
       <DeleteSheet
         theme={deleting}
         userId={userId}
@@ -375,7 +281,7 @@ function PrefCheck({
 }) {
   const [value, setValue] = useDevicePref(pref);
   return (
-    <KvRow label={label}>
+    <SettingRow label={label}>
       {disabled ? (
         <span className="text-text-muted">
           {t('settingsApp.interface.off')}
@@ -383,18 +289,19 @@ function PrefCheck({
       ) : (
         <CheckControl
           label={label}
-          text={t('settingsApp.interface.show')}
+          text={t(`settingsApp.interface.${pref === 'hints' ? 'show' : 'on'}`)}
           checked={value === 'on'}
           onChange={(on) => {
             setValue(on ? 'on' : 'off');
           }}
         />
       )}
-    </KvRow>
+    </SettingRow>
   );
 }
 
 function InterfaceTile() {
+  const [cube, setCube] = useDevicePref('cube');
   const [motion, setMotion] = useDevicePref('motion');
   const [density, setDensity] = useDevicePref('density');
   const [shortcuts, setShortcuts] = useState(() =>
@@ -402,77 +309,70 @@ function InterfaceTile() {
   );
   const still = useEffectiveMotion() !== 'full';
   return (
-    <Tile title={t('settingsApp.interface.title')}>
-      <KvList>
-        <KvRow label={t('settingsApp.interface.density')}>
-          <ToggleGroup
-            label={t('settingsApp.interface.density')}
-            options={(['compact', 'comfortable'] as const).map((id) => ({
-              id,
-              label: t(`settingsApp.interface.densities.${id}`),
-            }))}
-            value={density}
-            onChange={setDensity}
-          />
-        </KvRow>
-        <KvRow
-          label={t('settingsApp.interface.textFont')}
-          tag={<PlannedTag />}
+    <Tile title={t('settingsApp.interface.title')} primary bodyClassName="px-0">
+      <SettingRow
+        label={t('settingsApp.interface.cube')}
+        hint={
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-2 shrink-0 bg-primary" />
+            {t('settingsApp.interface.cubeHint')}
+          </span>
+        }
+      >
+        <ToggleGroup
+          label={t('settingsApp.interface.cube')}
+          options={DEVICE_PREFS.cube.schema.options.map((id) => ({
+            id,
+            label: id,
+          }))}
+          value={cube}
+          onChange={setCube}
         />
-        <KvRow
-          label={t('settingsApp.interface.numberFont')}
-          tag={<PlannedTag />}
+      </SettingRow>
+      <SettingRow label={t('settingsApp.interface.density')}>
+        <ToggleGroup
+          label={t('settingsApp.interface.density')}
+          options={(['compact', 'comfortable'] as const).map((id) => ({
+            id,
+            label: t(`settingsApp.interface.densities.${id}`),
+          }))}
+          value={density}
+          onChange={setDensity}
         />
-        <KvRow label={t('settingsApp.interface.motion')}>
-          <ToggleGroup
-            label={t('settingsApp.interface.motion')}
-            options={(['system', 'full', 'reduced', 'off'] as const).map(
-              (id) => ({
-                id,
-                label: t(`settingsApp.interface.motions.${id}`),
-              }),
-            )}
-            value={motion}
-            onChange={setMotion}
-          />
-        </KvRow>
-        <PrefCheck pref="hints" label={t('settingsApp.interface.hints')} />
-        <KvRow label={t('settingsApp.interface.shortcuts')}>
-          <CheckControl
-            label={t('settingsApp.interface.shortcuts')}
-            text={t('settingsApp.interface.on')}
-            checked={shortcuts}
-            onChange={(on) => {
-              saveShortcutsEnabled(deviceStorage(), on);
-              setShortcuts(on);
-            }}
-          />
-        </KvRow>
-        {canVibrate() ? (
-          <PrefCheck
-            pref="haptics"
-            label={t('settingsApp.interface.haptics')}
-          />
-        ) : null}
-        <PrefCheck
-          pref="celebrations"
-          label={t('settingsApp.interface.celebrations')}
-          disabled={still}
+      </SettingRow>
+      <SettingRow label={t('settingsApp.interface.motion')}>
+        <ToggleGroup
+          label={t('settingsApp.interface.motion')}
+          options={DEVICE_PREFS.motion.schema.options.map((id) => ({
+            id,
+            label: t(`settingsApp.interface.motions.${id}`),
+          }))}
+          value={motion}
+          onChange={setMotion}
         />
-      </KvList>
-    </Tile>
-  );
-}
-
-/** A tile for something planned (ADR 0029): the title says so, nothing else. */
-function PlannedTile({ item }: { item: 'tabs' | 'topBar' | 'layouts' }) {
-  return (
-    <Tile
-      title={t(`settingsApp.planned.${item}`)}
-      subtitle={t('settingsApp.planned.title')}
-    >
-      <p className="font-ui text-text-muted">
-        {t(`settingsApp.planned.${item}Note`)}
+      </SettingRow>
+      <PrefCheck pref="hints" label={t('settingsApp.interface.hints')} />
+      <SettingRow label={t('settingsApp.interface.shortcuts')}>
+        <CheckControl
+          label={t('settingsApp.interface.shortcuts')}
+          text={t('settingsApp.interface.on')}
+          checked={shortcuts}
+          onChange={(on) => {
+            saveShortcutsEnabled(deviceStorage(), on);
+            setShortcuts(on);
+          }}
+        />
+      </SettingRow>
+      {canVibrate() ? (
+        <PrefCheck pref="haptics" label={t('settingsApp.interface.haptics')} />
+      ) : null}
+      <PrefCheck
+        pref="celebrations"
+        label={t('settingsApp.interface.celebrations')}
+        disabled={still}
+      />
+      <p className="px-pad pt-2 font-ui text-text-muted">
+        {t('settingsApp.planned')}
       </p>
     </Tile>
   );
@@ -482,18 +382,13 @@ export function AppTab() {
   const { customThemes, customPalettes } = useTheme();
   const session = useQuery(sessionQuery).data;
   return (
-    <Grid columns={2} className="min-h-full">
+    <Panes>
+      <InterfaceTile />
       <PaletteTile
         userId={session?.user.id ?? ''}
         customThemes={customThemes}
         customPalettes={customPalettes}
       />
-      <div className="flex min-w-0 flex-col">
-        <PlannedTile item="tabs" />
-        <PlannedTile item="topBar" />
-        <PlannedTile item="layouts" />
-        <InterfaceTile />
-      </div>
-    </Grid>
+    </Panes>
   );
 }
