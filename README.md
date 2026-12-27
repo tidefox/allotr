@@ -121,6 +121,7 @@ folder to `<vault>/.obsidian/plugins/` and enable it in Obsidian.
 
 ```
 packages/core      domain, policies, invariants: pure, no I/O
+packages/parser    the command grammar: a typed line in, fields and problems out
 packages/shared    Zod schemas, money and currency utilities
 packages/store     ledger persistence, imports, exports, reports
 apps/obsidian      the plugin: Obsidian integration, in-process API, React UI

@@ -1,0 +1,390 @@
+[
+  {
+    "input": "-5 food today",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: today"]
+    }
+  },
+  {
+    "input": "-5 food Yesterday",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-14",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: Yesterday"]
+    }
+  },
+  {
+    "input": "-5 food yday",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-14",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: yday"]
+    }
+  },
+  {
+    "input": "-5 food 15/10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: 15/10"]
+    }
+  },
+  {
+    "input": "-5 food 28/08/2025",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2025-08-28",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: 28/08/2025"]
+    }
+  },
+  {
+    "input": "-5 food 29/02/2024",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2024-02-29",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: 29/02/2024"]
+    }
+  },
+  {
+    "input": "-5 food 16/10",
+    "why": "without a year, a day still to come may be last year's",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "ambiguous-date",
+          "text": "16/10",
+          "suggestion": "16/10/2026",
+          "candidates": ["16/10/2026", "16/10/2025"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 28/12",
+    "why": "last month or next winter",
+    "today": "2026-01-03",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "ambiguous-date",
+          "text": "28/12",
+          "suggestion": "28/12/2025",
+          "candidates": ["28/12/2025", "28/12/2026"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 16/10/2026",
+    "why": "a day to come, with its year",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-16",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: 16/10/2026"]
+    }
+  },
+  {
+    "input": "-5 food 31/02",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-date",
+          "text": "31/02",
+          "suggestion": "28/02"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 1/13",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-date",
+          "text": "1/13",
+          "suggestion": "13/01"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 5/3",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-date",
+          "text": "5/3",
+          "suggestion": "05/03"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 28/08/26",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-date",
+          "text": "28/08/26",
+          "suggestion": "28/08/2026"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 2026-08-28",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-date",
+          "text": "2026-08-28",
+          "suggestion": "28/08/2026"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 99/99",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-date",
+          "text": "99/99"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 01/10 02/10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-01",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "date: 01/10"],
+      "problems": [
+        {
+          "code": "repeated",
+          "text": "02/10",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 8:15",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-time",
+          "text": "8:15",
+          "suggestion": "08:15"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 24:00",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "invalid-time",
+          "text": "24:00"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 08:15 09:00",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "time": "08:15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "time: 08:15"],
+      "problems": [
+        {
+          "code": "repeated",
+          "text": "09:00",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food 08:15 28/08",
+    "why": "out of order",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-08-28",
+      "time": "08:15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "time: 08:15", "date: 28/08"],
+      "problems": [
+        {
+          "code": "out-of-order",
+          "text": "28/08"
+        }
+      ]
+    }
+  }
+]

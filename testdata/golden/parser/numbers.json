@@ -1,0 +1,484 @@
+[
+  {
+    "input": "−1,234.50 food",
+    "why": "a real minus sign and a thousands separator",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1234.50 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: −1,234.50", "category: food"]
+    }
+  },
+  {
+    "input": "-1234.5 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1234.50 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -1234.5", "category: food"]
+    }
+  },
+  {
+    "input": "-1.234,50 food",
+    "why": "as written in Germany",
+    "today": "2026-10-15",
+    "locale": "de-DE",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1234.50 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -1.234,50", "category: food"]
+    }
+  },
+  {
+    "input": "-12.50 food",
+    "why": "the grammar's own way works everywhere",
+    "today": "2026-10-15",
+    "locale": "de-DE",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.50 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12.50", "category: food"]
+    }
+  },
+  {
+    "input": "-1.234 food",
+    "why": "a thousand in Germany",
+    "today": "2026-10-15",
+    "locale": "de-DE",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1234.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -1.234", "category: food"]
+    }
+  },
+  {
+    "input": "-1.234 food @dinar-box",
+    "why": "one dinar or a thousand",
+    "today": "2026-10-15",
+    "locale": "de-DE",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Dinar Box",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food", "account: @dinar-box"],
+      "problems": [
+        {
+          "code": "ambiguous-number",
+          "text": "-1.234",
+          "suggestion": "-1,234",
+          "candidates": ["-1,234", "-1234,000"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-1 234,50 food",
+    "why": "pasted from a formatted amount",
+    "today": "2026-10-15",
+    "locale": "fr-FR",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1234.50 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -1 234,50", "category: food"]
+    }
+  },
+  {
+    "input": "-1 234.50 food",
+    "why": "a space ends the number",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -1", "category: food"],
+      "problems": [
+        {
+          "code": "unexpected-number",
+          "text": "234.50"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12,50 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "invalid-number",
+          "text": "-12,50",
+          "suggestion": "-12.50"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-1.000 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "too-many-decimals",
+          "text": "-1.000"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12.345 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "too-many-decimals",
+          "text": "-12.345"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12.5 food @yen-jar",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Yen Jar",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food", "account: @yen-jar"],
+      "problems": [
+        {
+          "code": "too-many-decimals",
+          "text": "-12.5"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-0 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "zero-amount",
+          "text": "-0"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-.50 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "invalid-number",
+          "text": "-.50",
+          "suggestion": "-0.50"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12. food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "invalid-number",
+          "text": "-12.",
+          "suggestion": "-12"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12k food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "invalid-number",
+          "text": "-12k"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-90071992547409.92 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "amount-too-large",
+          "text": "-90071992547409.92"
+        }
+      ]
+    }
+  },
+  {
+    "input": "--12 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "unknown-symbol",
+          "text": "--12",
+          "suggestion": "-12"
+        }
+      ]
+    }
+  },
+  {
+    "input": "–12 food",
+    "why": "an en dash",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: –12", "category: food"],
+      "problems": [
+        {
+          "code": "unknown-sign",
+          "text": "–",
+          "suggestion": "-"
+        }
+      ]
+    }
+  },
+  {
+    "input": "- 45 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: - 45", "category: food"],
+      "problems": [
+        {
+          "code": "space-after-sign",
+          "text": "- 45",
+          "suggestion": "-45"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-€ 45 food @eur-wallet",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -€ 45", "category: food", "account: @eur-wallet"],
+      "problems": [
+        {
+          "code": "space-after-sign",
+          "text": "-€ 45",
+          "suggestion": "-€45"
+        }
+      ]
+    }
+  },
+  {
+    "input": "45 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "amount": "45.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "pieces": ["amount: 45", "category: food"],
+      "problems": [
+        {
+          "code": "missing-sign",
+          "text": "45",
+          "suggestion": "-45",
+          "candidates": ["-45", "+45"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-kr50 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food"],
+      "problems": [
+        {
+          "code": "ambiguous-symbol",
+          "text": "-kr50",
+          "suggestion": "-50 DKK",
+          "candidates": ["-50 DKK", "-50 ISK", "-50 NOK", "-50 SEK"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-food 12",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "missing": ["category"],
+      "problems": [
+        {
+          "code": "invalid-number",
+          "text": "-food"
+        },
+        {
+          "code": "unexpected-number",
+          "text": "12"
+        }
+      ]
+    }
+  }
+]

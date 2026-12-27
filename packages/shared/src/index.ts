@@ -48,6 +48,13 @@ export {
 } from './money/format.ts';
 export { parseMoney } from './money/parse.ts';
 export {
+  currencyForSymbol,
+  isTypedNumber,
+  readTypedAmount,
+  type SymbolReading,
+  type TypedAmount,
+} from './money/typed.ts';
+export {
   convert,
   convertInverse,
   impliedRate,
@@ -70,6 +77,7 @@ export * from './ious.ts';
 export * from './withdrawal-links.ts';
 export * from './withdrawal-link-requests.ts';
 export * from './payees.ts';
+export * from './parsed-line.ts';
 export * from './plan.ts';
 export * from './reminders.ts';
 export * from './bundle.ts';

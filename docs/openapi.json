@@ -34038,6 +34038,1036 @@
         }
       }
     },
+    "/v1/parse": {
+      "get": {
+        "tags": [
+          "Command line"
+        ],
+        "summary": "What a typed line means",
+        "description": "Reads one line of the command grammar (docs/grammar.md) against the user's accounts, categories, tags and people, without recording anything. A half-typed line is a normal request: what was understood comes back as fields with their place in the line, what is still needed in `missing`, and what is wrong in `problems`, each with a stable `code`, the offending `text` and the closest valid `suggestion`. Unknown words are never guessed at: they are a problem and are listed in `unknown`. `status` is `ready` only when the entry can be recorded as it stands. `lastUsed` is a hint, not part of the answer: the category and account of the latest entry whose note matches the unknown words. Entries, splits, split bills (`owe:`) and transfers are parsed; every other form is named with the status `unsupported`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "required": true,
+            "name": "line",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "defaultAccountId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the line means so far.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "empty",
+                        "incomplete",
+                        "invalid",
+                        "unsupported",
+                        "ready"
+                      ]
+                    },
+                    "form": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "entry",
+                        "split",
+                        "owe",
+                        "transfer",
+                        "lend",
+                        "borrow",
+                        "repay",
+                        "balance",
+                        "payday",
+                        "rate",
+                        "undo",
+                        "query",
+                        null
+                      ]
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "expense",
+                        "income",
+                        "transfer",
+                        null
+                      ]
+                    },
+                    "amount": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "foreignAmount": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "account": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "match": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "prefix",
+                            "last-word",
+                            "default"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "currency",
+                        "match"
+                      ]
+                    },
+                    "toAccount": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "match": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "prefix",
+                            "last-word",
+                            "default"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "currency",
+                        "match"
+                      ]
+                    },
+                    "received": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "category": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "match": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "prefix",
+                            "last-word",
+                            "default"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "match"
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "category": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "match": {
+                                "type": "string",
+                                "enum": [
+                                  "name",
+                                  "prefix",
+                                  "last-word",
+                                  "default"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "match"
+                            ]
+                          },
+                          "amount": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "category",
+                          "amount"
+                        ]
+                      }
+                    },
+                    "unassigned": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "known": {
+                            "type": "boolean"
+                          },
+                          "suggestion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "amount": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "known",
+                          "suggestion",
+                          "amount"
+                        ]
+                      }
+                    },
+                    "ownShare": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "date": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                    },
+                    "time": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "match": {
+                            "type": "string",
+                            "enum": [
+                              "name",
+                              "prefix",
+                              "last-word",
+                              "default"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "match"
+                        ]
+                      }
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "funding": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "own",
+                        "outside",
+                        null
+                      ]
+                    },
+                    "pieces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "enum": [
+                              "form",
+                              "amount",
+                              "category",
+                              "line-amount",
+                              "account",
+                              "charged-amount",
+                              "to-account",
+                              "received-amount",
+                              "date",
+                              "time",
+                              "funding",
+                              "tag",
+                              "person",
+                              "person-amount",
+                              "note"
+                            ]
+                          },
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "end": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "start",
+                          "end"
+                        ]
+                      }
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "amount",
+                          "category",
+                          "split-line",
+                          "account",
+                          "charged-amount",
+                          "to-account",
+                          "received-amount",
+                          "date",
+                          "time",
+                          "marker",
+                          "tag",
+                          "person",
+                          "person-amount"
+                        ]
+                      }
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "unknown-form",
+                              "missing-sign",
+                              "unknown-sign",
+                              "space-after-sign",
+                              "several-lines",
+                              "invalid-number",
+                              "ambiguous-number",
+                              "too-many-decimals",
+                              "amount-too-large",
+                              "zero-amount",
+                              "unexpected-number",
+                              "unknown-symbol",
+                              "ambiguous-symbol",
+                              "misplaced-currency",
+                              "currency-mismatch",
+                              "split-mismatch",
+                              "owed-exceeds-total",
+                              "unknown-category",
+                              "ambiguous-category",
+                              "category-kind",
+                              "unknown-account",
+                              "ambiguous-account",
+                              "same-account",
+                              "needs-account",
+                              "unknown-tag",
+                              "ambiguous-tag",
+                              "unknown-marker",
+                              "unexpected-word",
+                              "invalid-date",
+                              "ambiguous-date",
+                              "invalid-time",
+                              "out-of-order",
+                              "repeated",
+                              "space-around-arrow",
+                              "too-many",
+                              "too-long",
+                              "account-not-allowed",
+                              "date-not-allowed",
+                              "time-not-allowed",
+                              "outside-not-allowed",
+                              "tag-not-allowed",
+                              "note-not-allowed",
+                              "owe-not-allowed",
+                              "from-not-allowed",
+                              "sign-not-allowed",
+                              "symbol-not-allowed",
+                              "foreign-not-allowed"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "end": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "suggestion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "candidates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "id"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "text",
+                          "start",
+                          "end",
+                          "suggestion",
+                          "candidates"
+                        ]
+                      }
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "time-dropped",
+                          "time-not-kept"
+                        ]
+                      }
+                    },
+                    "unknown": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "end": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "start",
+                          "end"
+                        ]
+                      }
+                    },
+                    "lastUsed": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "match": {
+                          "type": "string",
+                          "enum": [
+                            "exact",
+                            "prefix"
+                          ]
+                        },
+                        "category": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        "account": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        "on": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "note",
+                        "match",
+                        "category",
+                        "account",
+                        "on"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "form",
+                    "kind",
+                    "amount",
+                    "foreignAmount",
+                    "account",
+                    "toAccount",
+                    "received",
+                    "category",
+                    "lines",
+                    "unassigned",
+                    "people",
+                    "ownShare",
+                    "date",
+                    "time",
+                    "tags",
+                    "note",
+                    "funding",
+                    "pieces",
+                    "missing",
+                    "problems",
+                    "notices",
+                    "unknown",
+                    "lastUsed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed, or two-factor enrolment is required first.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such default account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The default account is archived.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/today": {
       "get": {
         "tags": [

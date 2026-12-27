@@ -281,6 +281,12 @@ export {
   type PayeeTotal,
 } from './projections/payees.ts';
 export {
+  findLastUse,
+  lastUses,
+  type LastUse,
+  type LastUses,
+} from './projections/last-used.ts';
+export {
   averageOf,
   changeBp,
   categorySeries,

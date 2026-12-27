@@ -1,0 +1,296 @@
+[
+  {
+    "input": "-12.50 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.50 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12.50", "category: food"]
+    }
+  },
+  {
+    "input": "+4000 salary",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "income",
+      "amount": "4000.00 USD",
+      "account": "Main (default)",
+      "category": "Salary",
+      "date": "2026-10-15",
+      "pieces": ["amount: +4000", "category: salary"]
+    }
+  },
+  {
+    "input": "-4 coffee @card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "4.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Coffee",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -4", "category: coffee", "account: @card"]
+    }
+  },
+  {
+    "input": "-4 coffee",
+    "why": "a category with its own default account",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "4.00 USD",
+      "account": "Wallet (default)",
+      "category": "Coffee",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -4", "category: coffee"]
+    }
+  },
+  {
+    "input": "-79 food @wallet 28/08",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "79.00 USD",
+      "account": "Wallet",
+      "category": "Food",
+      "date": "2026-08-28",
+      "funding": "own",
+      "pieces": [
+        "amount: -79",
+        "category: food",
+        "account: @wallet",
+        "date: 28/08"
+      ]
+    }
+  },
+  {
+    "input": "-4 coffee 08:15",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "4.00 USD",
+      "account": "Wallet (default)",
+      "category": "Coffee",
+      "date": "2026-10-15",
+      "time": "08:15",
+      "funding": "own",
+      "pieces": ["amount: -4", "category: coffee", "time: 08:15"]
+    }
+  },
+  {
+    "input": "-39.83 shoes !outside",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "39.83 USD",
+      "account": "Main (default)",
+      "category": "Shoes",
+      "date": "2026-10-15",
+      "funding": "outside",
+      "pieces": ["amount: -39.83", "category: shoes", "funding: !outside"]
+    }
+  },
+  {
+    "input": "-12.50 food @card yesterday 19:05 !outside #trip #birthday // tacos // and tea",
+    "why": "every piece, in the order of the grammar",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.50 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-14",
+      "time": "19:05",
+      "tags": ["Trip", "Birthday"],
+      "note": "tacos // and tea",
+      "funding": "outside",
+      "pieces": [
+        "amount: -12.50",
+        "category: food",
+        "account: @card",
+        "date: yesterday",
+        "time: 19:05",
+        "funding: !outside",
+        "tag: #trip",
+        "tag: #birthday",
+        "note: // tacos // and tea"
+      ]
+    }
+  },
+  {
+    "input": "+25 other income // sold a lamp",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "income",
+      "amount": "25.00 USD",
+      "account": "Main (default)",
+      "category": "Other income",
+      "date": "2026-10-15",
+      "note": "sold a lamp",
+      "pieces": [
+        "amount: +25",
+        "category: other income",
+        "note: // sold a lamp"
+      ]
+    }
+  },
+  {
+    "input": "-12 food",
+    "why": "no default account",
+    "today": "2026-10-15",
+    "defaultAccount": null,
+    "expect": {
+      "status": "incomplete",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food"],
+      "missing": ["account"]
+    }
+  },
+  {
+    "input": "-4 coffee",
+    "why": "the category's account comes before none",
+    "today": "2026-10-15",
+    "defaultAccount": null,
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "4.00 USD",
+      "account": "Wallet (default)",
+      "category": "Coffee",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -4", "category: coffee"]
+    }
+  },
+  {
+    "input": "-12 food 12",
+    "why": "one category that takes the whole amount is not a split",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "line-amount: 12"]
+    }
+  },
+  {
+    "input": "  -12   food\t@card  ",
+    "why": "extra space",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "account: @card"]
+    }
+  },
+  {
+    "input": "-12 food\n",
+    "why": "a line break after the line",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food"]
+    }
+  },
+  {
+    "input": "-12 food",
+    "why": "the setting fills in the time of today's entries",
+    "today": "2026-10-15",
+    "entryTimes": "prefill-now",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "time": "14:20",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food"]
+    }
+  },
+  {
+    "input": "-12 food yesterday",
+    "why": "but not of earlier ones",
+    "today": "2026-10-15",
+    "entryTimes": "prefill-now",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-14",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "date: yesterday"]
+    }
+  },
+  {
+    "input": "-12 food 08:15",
+    "why": "times turned off",
+    "today": "2026-10-15",
+    "entryTimes": "off",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "time: 08:15"],
+      "notices": ["time-dropped"]
+    }
+  }
+]

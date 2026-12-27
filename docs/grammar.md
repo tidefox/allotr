@@ -1,11 +1,20 @@
 # Allotr — Command grammar
 
-One grammar is used for the command line. It is not built yet. It is
+One grammar is used for the command line. It is
 deterministic, works offline and never needs AI. When AI is enabled, lines the
 grammar cannot parse are passed to the LLM, which returns a proposal for the
 user to confirm ([domain.md](domain.md#ai-boundaries)).
 
 All examples use made-up accounts and amounts.
+
+**What is built.** `packages/parser` reads `entry`, `split`, `iou` (`owe:`) and
+`transfer`, and `GET /v1/parse` serves it
+([architecture.md](architecture.md#5-api)). `lend:`, `borrow:`, `from:`, `bal`,
+`payday`, `rate`, `undo` and `?` are recognised and named, but not parsed yet.
+Still planned: the command line in the UI, batches of several lines, user
+aliases (until then a name resolves in full, by its unique beginning or by its
+last word) and default accounts for spending and income (until then the caller
+names one).
 
 ## Syntax (v1)
 
@@ -50,8 +59,8 @@ code      := ISO 4217 alphabetic code, case-insensitive
   user's to budget, such as a gift (domain.md "Funding"). It is left out of
   the cycle's spending, pace and calendar heat, and shown apart in reports.
   It is only valid on spending: on income, a transfer, `lend:` or `borrow:`
-  the line fails with the closest valid form. The marker's spelling is
-  provisional until the parser lands; it is one constant there.
+  the line fails with the closest valid form. The marker's spelling is one
+  constant in the parser.
 - Names (accounts, categories) resolve through the user's aliases,
   case-insensitively.
 - The number in `bal` is the bank's balance; for an account holding a debt

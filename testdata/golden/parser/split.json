@@ -1,0 +1,455 @@
+[
+  {
+    "input": "-80 groceries 60 home 20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home",
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home",
+        "line-amount: 20"
+      ]
+    }
+  },
+  {
+    "input": "+4100 salary 4000 other income 100",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "split",
+      "kind": "income",
+      "amount": "4100.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Salary",
+          "amount": "4000.00 USD"
+        },
+        {
+          "category": "Other income",
+          "amount": "100.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: +4100",
+        "category: salary",
+        "line-amount: 4000",
+        "category: other income",
+        "line-amount: 100"
+      ]
+    }
+  },
+  {
+    "input": "-80 eating out 60 home office 20",
+    "why": "names of several words",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Eating out",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home office",
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: eating out",
+        "line-amount: 60",
+        "category: home office",
+        "line-amount: 20"
+      ]
+    }
+  },
+  {
+    "input": "-80 EUR groceries 60 home 20",
+    "why": "shares are in the currency of the price",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "split",
+      "kind": "expense",
+      "foreignAmount": "80.00 EUR",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 EUR"
+        },
+        {
+          "category": "Home",
+          "amount": "20.00 EUR"
+        }
+      ],
+      "unassigned": "0.00 EUR",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80 EUR",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home",
+        "line-amount: 20"
+      ],
+      "missing": ["charged-amount"]
+    }
+  },
+  {
+    "input": "-80 groceries 60 home 20",
+    "why": "shares in an account without decimals",
+    "today": "2026-10-15",
+    "defaultAccount": "yen jar",
+    "expect": {
+      "status": "ready",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80 JPY",
+      "account": "Yen Jar (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60 JPY"
+        },
+        {
+          "category": "Home",
+          "amount": "20 JPY"
+        }
+      ],
+      "unassigned": "0 JPY",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home",
+        "line-amount: 20"
+      ]
+    }
+  },
+  {
+    "input": "-80 groceries 60",
+    "why": "20 is left",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        }
+      ],
+      "unassigned": "20.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -80", "category: groceries", "line-amount: 60"],
+      "missing": ["split-line"]
+    }
+  },
+  {
+    "input": "-80 groceries 60 home",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home"
+        }
+      ],
+      "unassigned": "20.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home"
+      ],
+      "missing": ["split-line"]
+    }
+  },
+  {
+    "input": "-80 groceries 60 fod 20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "line-amount: 20"
+      ],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "fod",
+          "suggestion": "Food",
+          "candidates": ["Food"]
+        }
+      ],
+      "unknown": ["fod"]
+    }
+  },
+  {
+    "input": "-80 groceries 60 home 30",
+    "why": "over by 10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home",
+          "amount": "30.00 USD"
+        }
+      ],
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home",
+        "line-amount: 30"
+      ],
+      "problems": [
+        {
+          "code": "split-mismatch",
+          "text": "30"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-80 groceries 60 groceries 20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Groceries",
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: groceries",
+        "line-amount: 20"
+      ],
+      "problems": [
+        {
+          "code": "repeated",
+          "text": "groceries"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-80 groceries 60 home 20 @card",
+    "why": "the grammar has nothing after the shares",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Daily Card (last-word)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home",
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home",
+        "line-amount: 20",
+        "account: @card"
+      ],
+      "problems": [
+        {
+          "code": "account-not-allowed",
+          "text": "@card",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-80 groceries 60 home 20 28/08 #trip // weekly shop",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home",
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "date": "2026-08-28",
+      "tags": ["Trip"],
+      "note": "weekly shop",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home",
+        "line-amount: 20",
+        "date: 28/08",
+        "tag: #trip",
+        "note: // weekly shop"
+      ],
+      "problems": [
+        {
+          "code": "date-not-allowed",
+          "text": "28/08",
+          "suggestion": ""
+        },
+        {
+          "code": "tag-not-allowed",
+          "text": "#trip",
+          "suggestion": ""
+        },
+        {
+          "code": "note-not-allowed",
+          "text": "// weekly shop",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-80 groceries 60 home 0 ",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "80.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "60.00 USD"
+        },
+        {
+          "category": "Home"
+        }
+      ],
+      "unassigned": "20.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -80",
+        "category: groceries",
+        "line-amount: 60",
+        "category: home"
+      ],
+      "missing": ["split-line"],
+      "problems": [
+        {
+          "code": "zero-amount",
+          "text": "0"
+        }
+      ]
+    }
+  }
+]
