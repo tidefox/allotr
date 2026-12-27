@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
 import { CubeField } from './cube-field.tsx';
-import { columnOf, fitLabels } from './cube-plot.ts';
+import { apart, columnOf, fitLabels } from './cube-plot.ts';
 import { timelineLanes } from './math.ts';
 import { charsOf } from '@/lib/chars';
 
@@ -56,13 +56,6 @@ export function anchorOf(day: number, days: number): 'start' | 'mid' | 'end' {
   return 'mid';
 }
 
-// The column's edge (start, end) or centre (mid) sits on the day.
-const COLUMN = {
-  start: 'items-start',
-  mid: '-translate-x-1/2 items-center',
-  end: '-translate-x-full items-end',
-} as const;
-
 // Rows of the band, in cubes from the axis: a mark sits against the axis, and
 // its label on one of four lines further out, nearest first and above and
 // below in turn. Labels with no room are counted in a neighbour's `+n`; the
@@ -107,19 +100,31 @@ export function Timeline({
     if (event === undefined) return [];
     return [{ event, side: lane.side, level: lane.level }];
   });
-  // One cube is one character.
+  // One cube is one character. A text on the first or last day grows inwards,
+  // any other is centred on its day.
+  const startOf = (day: number, length: number) => {
+    const anchor = anchorOf(day, days);
+    if (anchor === 'start') return column(day);
+    if (anchor === 'end') return column(day) + 1 - length;
+    return Math.round(column(day) + 0.5 - length / 2);
+  };
+  // Dates that would touch are left out; the ends of the cycle stay.
+  const dates = tickDays(days).map((day) => {
+    const text = dayLabel(day);
+    const length = charsOf(text).length;
+    return { day, text, length, left: startOf(day, length) };
+  });
+  const dated = apart(
+    dates.map((d) => d.left),
+    dates.map((d) => d.length),
+    width,
+    [0, dates.length - 1, ...dates.keys()],
+  );
   const labels = fitLabels(
     placed.map(({ event, side, level }) => {
       const length = charsOf(textOf(event)).length;
-      const anchor = anchorOf(event.day, days);
-      const start =
-        anchor === 'start'
-          ? column(event.day)
-          : anchor === 'end'
-            ? column(event.day) + 1 - length
-            : Math.round(column(event.day) + 0.5 - length / 2);
       return {
-        left: start,
+        left: startOf(event.day, length),
         length,
         lane: level * 2 + (side === 'up' ? 0 : 1),
         keep: event.kind === 'payday',
@@ -128,10 +133,6 @@ export function Timeline({
     LINES.length,
     width,
   );
-  const labelLeft = (day: number) => {
-    const anchor = anchorOf(day, days);
-    return at(day, anchor === 'start' ? 0 : anchor === 'mid' ? 0.5 : 1);
-  };
   return (
     <div
       role="img"
@@ -171,18 +172,17 @@ export function Timeline({
           ]}
         />
       </div>
-      {tickDays(days).map((day) => (
-        <div
-          key={day}
-          className={cn(
-            'absolute bottom-0 flex whitespace-nowrap text-text-muted',
-            COLUMN[anchorOf(day, days)],
-          )}
-          style={{ left: labelLeft(day) }}
-        >
-          {dayLabel(day)}
-        </div>
-      ))}
+      {dates.map((date, index) =>
+        dated.has(index) ? (
+          <div
+            key={date.day}
+            className="absolute bottom-0 whitespace-nowrap text-text-muted"
+            style={{ left: `calc(var(--u) * ${String(date.left)})` }}
+          >
+            {date.text}
+          </div>
+        ) : null,
+      )}
       {placed.map(({ event, side }) => (
         <span
           key={event.id}
