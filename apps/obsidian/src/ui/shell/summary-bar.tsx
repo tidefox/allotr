@@ -1,6 +1,6 @@
 import type { PoolKind } from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { Amount } from '@/components/amount';
 import { LeftBar, Skeleton, seriesBg, seriesText } from '@/components/bars';
@@ -22,7 +22,12 @@ import { glyph } from '@/lib/pool-style';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { poolRows } from '@/screens/dashboard/tiles/pools-model';
-import { barFraction, cycleDays, yesterdayChange } from './summary-math.ts';
+import {
+  barFraction,
+  cycleDays,
+  phonePools,
+  yesterdayChange,
+} from './summary-math.ts';
 
 // The summary bar (docs/ui.md §3). Priority order, left to right: left
 // today, the on-budget total, the pools, then the payday where there is
@@ -31,9 +36,11 @@ import { barFraction, cycleDays, yesterdayChange } from './summary-math.ts';
 // counts days from dates. Items sit on 1 px seams (the gaps show the
 // `outline-variant` behind them).
 //
-// Phone: left today and the on-budget total share the first row, the pools
-// scroll sideways on the second. From 600 px one row: the pools form a
-// grid two rows high when there are more than two.
+// Phone: left today and the on-budget total share the first row. The pools
+// follow on the Dashboard only, up to four in a row, and wrap: nothing in the
+// shell scrolls sideways, because that swipe opens Obsidian's sidebars. From
+// 600 px one row on every screen: the pools form a grid two rows high when
+// there are more than two.
 
 const locale = 'en';
 
@@ -129,6 +136,7 @@ const poolIcon: Record<PoolKind, ComponentType<IconProps>> = {
 };
 
 function Pools() {
+  const { pathname } = useLocation();
   const pools = useQuery({ ...poolsQuery });
   const list = pools.data?.pools ?? [];
   const rows = poolRows(list);
@@ -137,19 +145,21 @@ function Pools() {
   const count = rows.length;
   const tall = count > 2 ? 2 : 1;
   const columns = Math.ceil(count / tall);
+  const phone = phonePools(count);
   const style = {
     '--pool-rows': tall,
     '--pool-grow': columns * 0.8,
-    '--pool-shown': Math.min(count, 4),
+    '--pool-columns': phone.columns,
   } as CSSProperties;
   return (
     <ul
       aria-label={t('shell.summary.pools')}
       style={style}
       className={cn(
-        'scroll grid min-w-0 flex-[1_1_100%] grid-flow-col gap-px bg-outline-variant',
-        'auto-cols-[minmax(calc(100%/var(--pool-shown)),1fr)]',
-        'medium:flex-[var(--pool-grow)_1_0%] medium:auto-cols-[minmax(0,1fr)] medium:grid-rows-[repeat(var(--pool-rows),minmax(0,1fr))] medium:overflow-hidden',
+        'grid min-w-0 flex-[1_1_100%] gap-px bg-outline-variant',
+        'compact:grid-cols-[repeat(var(--pool-columns),minmax(0,1fr))]',
+        pathname !== '/' && 'compact:hidden',
+        'medium:flex-[var(--pool-grow)_1_0%] medium:grid-flow-col medium:auto-cols-[minmax(0,1fr)] medium:grid-rows-[repeat(var(--pool-rows),minmax(0,1fr))] medium:overflow-hidden',
       )}
     >
       {rows.map((row) => {
@@ -204,6 +214,13 @@ function Pools() {
       {tall === 2 && count % 2 === 1 ? (
         <li aria-hidden="true" className="hidden bg-chrome medium:block" />
       ) : null}
+      {Array.from({ length: phone.blanks }, (_, index) => (
+        <li
+          key={`blank-${String(index)}`}
+          aria-hidden="true"
+          className="bg-chrome medium:hidden"
+        />
+      ))}
     </ul>
   );
 }

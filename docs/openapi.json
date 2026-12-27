@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Allotr API",
-    "version": "0.0.1-spike.17",
+    "version": "0.0.1-spike.18",
     "description": "Answered in-process by the Obsidian plugin; nothing listens on a network."
   },
   "components": {

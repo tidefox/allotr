@@ -18,7 +18,7 @@ on every screen, and savings never count toward it.
 2. **No dead space.** Tiles run edge to edge and stretch to fill. Empty cells
    are blank tiles, never gaps showing the seam colour.
 3. **First things first.** The summary bar (left today · on-budget total ·
-   pools) is on every screen.
+   pools) is on every screen; a phone shows its pools on the Dashboard only.
 4. **One line per row.** Truncate with "…" and hide columns at narrow widths.
    Never wrap a row.
 5. **Mouse-first, touch-friendly, keyboard-complete.** Every action has a
@@ -137,6 +137,29 @@ target size).
 | 600–999 | 72 px icon rail | status line on; menus are popovers                                 |
 | ≥ 1000  | 212 px sidebar  | list + detail split; top bar shows payday and extras               |
 
+#### Phone structure (locked)
+
+The phone's structure is settled. Change it only when the maintainer accepts a
+new structure, and then together with this section and the harness check that
+holds it (`harness/phone.mjs`).
+
+1. **Rows, top to bottom:** summary bar · title strip · content · command line ·
+   tab bar. Only the content scrolls, and only up and down.
+2. **Nothing scrolls or is swiped sideways,** on any screen or sheet. On
+   Obsidian mobile that gesture opens the left or right sidebar, and the app
+   does not take it over. Content that does not fit wraps, drops a column or
+   ends in "…".
+3. **Summary bar:** left today and the on-budget total on every screen; the
+   pools row on the Dashboard only.
+4. **Title strip:** all of a screen's sub-tabs in view at once, down to 360 px.
+   A screen has at most five on a phone; a sixth folds into the tab that links
+   to it, as `cover order` does into `budgets`.
+5. **Tab bar:** dash · accts · txns · budget · reports. Settings is the gear.
+6. **Dashboard:** needs attention · today's entries · budgets · this cycle, then
+   the rest in the desktop order.
+7. **Sheets** stay on the screen, at most 84 % of the height, with the title
+   and close button fixed and the body scrolling.
+
 Tile grids: 1 column below 720, 2 from 720, 3 from 1100. With the "auto"
 column setting, 4 from 1500.
 
@@ -171,8 +194,8 @@ column setting, 4 from 1500.
     series at its place among the open pools), name, balance, a ● if it counts toward
     the daily number, and a "left of" bar for on-budget pools. Pools that do
     not count show a muted figure. From 600 px they form two rows when
-    there are more than two pools. Below 600 px they form one row, four
-    visible, and the rest scroll sideways.
+    there are more than two pools. Below 600 px they show on the
+    Dashboard only, up to four in a row, and wrap onto more rows.
   - **Payday** (≥ 1000): days left (`14d`), the date and `day 15/28`, and a
     bar of the days left. Days are counted from dates.
   - Each item links to its screen.
@@ -184,10 +207,11 @@ column setting, 4 from 1500.
     `fri oct 09 · week 41 · payday fri oct 23`. The layout button comes
     with the dashboard layout editor (ADR 0029, later).
   - On phones the label is hidden and a gear opens Settings.
-  - Sub-tabs scroll sideways when they do not fit. The open tab is scrolled
-    into view (a tap, `[` / `]`, a link), clear of the edges. While tabs are
-    hidden past an edge an opaque `‹` or `›` cell on `chrome` says so; it is
-    decorative and uses no alpha fade.
+  - **Nothing in the shell scrolls sideways.** On Obsidian mobile that swipe
+    opens the left or right sidebar, so the sub-tabs always fit: on a phone
+    they share the strip's width and the screen icon beside them goes, and a
+    label that still has no room ends in "…". A phone has no `cover order`
+    tab: `[order]` in Budgets opens it, and Budgets stays selected.
 - **Command line.**
   - Sits on `canvas`. `›` prompt and an input for the grammar
     ([grammar.md](grammar.md)).
@@ -339,8 +363,8 @@ change (§8).
 
 Default tiles, in order: this cycle (2 × 2) · needs attention · today's
 entries · budgets · next 7 days · cycle allocation (`w3`) · pools ·
-emergency fund · net worth (2 wide). This cycle stays first at every width;
-on a phone its chart is lower and the formula line is one row that never
+emergency fund · net worth (2 wide). On a phone this cycle comes after the
+budgets, its chart is lower and the formula line is one row that never
 cuts the daily number. While a user is held to two-factor
 enrolment no tile mounts: the screen shows a note and a link to the account
 settings, so no ledger read is made that the server would refuse.

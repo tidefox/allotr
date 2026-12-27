@@ -81,7 +81,8 @@ css = css
   .replace(/(^|[},])html\{/g, '$1.ar{')
   .replace(/(^|[},])body\{/g, '$1.ar{')
   .replace(/:root\b/g, '.ar')
-  .replace(/(\d+(?:\.\d+)?)dvh/g, '$1%');
+  // Values only: `.max-h-\[84dvh\]` is a class name and must keep matching.
+  .replace(/(\d+(?:\.\d+)?)dvh(?!\\\])/g, '$1%');
 const leftovers = css.match(/(?:^|[},\s])(?:html|body)(?=[\s,{:\[])|:root/g);
 if (leftovers)
   throw new Error(
