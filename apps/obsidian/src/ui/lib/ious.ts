@@ -42,6 +42,11 @@ export function createIou(body: CreateIouBody, idempotencyKey?: string) {
   });
 }
 
+/** What lending this, with the user's own share, would take and leave. */
+export function iouCoverPreview(body: CreateIouBody) {
+  return call(endpoints.iouCoverPreview, { body });
+}
+
 export function repayIous(body: RepaymentBody) {
   return call(endpoints.repayIous, { body });
 }

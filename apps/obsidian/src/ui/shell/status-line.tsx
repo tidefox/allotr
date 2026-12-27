@@ -4,6 +4,7 @@ import { formatTerminalDay } from '@/features/today/format';
 import { todayQuery } from '@/lib/ledger';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
+import { isPanelKind, useCommandState } from './command/store.ts';
 import { cycleDays } from './summary-math.ts';
 import { screenOf } from './title-strip.tsx';
 
@@ -23,6 +24,8 @@ export function StatusLine() {
   const todayQueryState = useQuery({ ...todayQuery });
   const today = todayQueryState.data;
   const screen = screenOf(useLocation().pathname);
+  const { newForm, palette } = useCommandState();
+  const mode = isPanelKind(newForm) ? 'log' : palette ? 'command' : 'normal';
   const fetching = useIsFetching() > 0;
   const sync = fetching ? 'syncing' : 'synced';
   const syncedAt = todayQueryState.dataUpdatedAt;
@@ -38,7 +41,11 @@ export function StatusLine() {
           'mr-2 min-w-14 shrink-0 justify-center bg-primary font-semibold text-on-primary',
         )}
       >
-        {t(`shell.status.mode.${screen}`)}
+        {mode === 'log'
+          ? t('shell.status.modeLog')
+          : mode === 'command'
+            ? t('shell.status.modeCommand')
+            : t(`shell.status.mode.${screen}`)}
       </span>
       {today === undefined ? null : (
         <>
@@ -59,7 +66,13 @@ export function StatusLine() {
         </>
       )}
       <span data-key-hints className={cn(seg, 'min-w-0')}>
-        <span className="truncate">{t('shell.status.keys')}</span>
+        <span className="truncate">
+          {mode === 'log'
+            ? t('shell.status.keysLog')
+            : mode === 'command'
+              ? t('shell.status.keysCommand')
+              : t('shell.status.keys')}
+        </span>
       </span>
       <span className="ml-auto flex shrink-0 items-center px-pad">
         <span role="status" className="flex items-center gap-2">

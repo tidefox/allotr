@@ -100,8 +100,11 @@ describe('styles.css', () => {
   });
 
   it('keeps surfaces opaque', () => {
-    // Opacity is only for a dragged item, never in the base stylesheet.
-    expect(css).not.toMatch(/(?<!-)opacity\s*:/);
+    // Opacity is only for a dragged item, never in the base stylesheet. Full
+    // opacity undoes the one React Aria hides a modal with.
+    expect(css.replace('opacity: 1 !important;', '')).not.toMatch(
+      /(?<!-)opacity\s*:/,
+    );
     // The scrollbar is the one see-through thing (ADR 0041).
     const rest = css.replaceAll(/var\(--scroll-\w+\),\s*transparent/g, '');
     expect(rest).not.toMatch(/rgba?\(|hsla?\(|transparent/);

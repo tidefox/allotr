@@ -4,6 +4,7 @@ import { formatMoney, type CurrencyDisplay } from '@/lib/format-money';
 import { cn } from '@/lib/utils';
 import { figureSize } from './cubes.ts';
 import {
+  figureGlyph,
   letterGlyph,
   pixelRuns,
   pixelWidth,
@@ -29,6 +30,18 @@ function Glyph({ glyph, scale }: { glyph: PixelGlyph; scale: number }) {
       <path d={glyph.path} />
     </svg>
   );
+}
+
+/** One digit, sign or separator, for a figure that is edited in place. */
+export function PixelGlyphMark({
+  char,
+  scale,
+}: {
+  char: string;
+  scale: 1 | 2;
+}) {
+  const glyph = figureGlyph(char);
+  return glyph === null ? null : <Glyph glyph={glyph} scale={scale} />;
 }
 
 /**

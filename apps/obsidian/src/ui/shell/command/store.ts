@@ -1,16 +1,19 @@
 import type { Money } from '@allotr/shared';
 import { useSyncExternalStore } from 'react';
+import type { PanelInput } from '@/features/quick-entry/panel';
 
-// The command line's small shared state, outside React so the keyboard map
-// (`/`), the result line and the + new menu reach it without prop drilling:
+// The command line's small shared state, outside React so the keyboard map,
+// the log panel, the palette and other screens reach it without prop drilling:
 //
-//   focusCommandLine()      focuses the input; false when it is not mounted
-//   registerCommandInput()  the input registers itself on mount
-//   useCommandState()       the "into" account, the last logged entry and
-//                           the open + new form
-//   openNewForm(kind, preset?)  opens a + new form, optionally preset
+//   focusCommandLine()          focuses the input; false when not mounted
+//   openNewForm(kind, preset?)  opens the log panel, or the sheet of a kind
+//                               that has its own (payday, bill, IOU)
+//   openLogPanel(input)         opens the panel filled in, from a typed line
+//   openPalette()               opens the command palette
+//   showLogged(entry)           the reply line with undo
+//   say(note)                   another answer on the reply line
 
-/** The + new menu, in order (docs/ui.md §3). */
+/** What can be created. The first four open the log panel. */
 export const NEW_FORM_KINDS = [
   'expense',
   'income',
@@ -22,7 +25,14 @@ export const NEW_FORM_KINDS = [
 ] as const;
 export type NewFormKind = (typeof NEW_FORM_KINDS)[number];
 
-/** What the result line shows after an entry was logged. */
+const PANEL_KINDS = ['expense', 'income', 'transfer', 'split'] as const;
+export type PanelKind = (typeof PANEL_KINDS)[number];
+
+export function isPanelKind(kind: NewFormKind | null): kind is PanelKind {
+  return (PANEL_KINDS as readonly (string | null)[]).includes(kind);
+}
+
+/** What the reply line shows after an entry was logged. */
 export interface LoggedEntry {
   readonly id: string;
   /** Signed as stored. */
@@ -30,20 +40,45 @@ export interface LoggedEntry {
   readonly kind: 'expense' | 'income' | 'transfer';
   readonly accountName: string;
   readonly categoryLabel: string | null;
+  /** The bill made with it, which an undo takes away too. */
+  readonly billId?: string;
 }
 
-/** What a + new form can be opened with. */
+/** What a form can be opened with. */
 export interface NewFormPreset {
   /** A transfer's source account ("transfer from here"). */
   readonly fromAccountId?: string;
+  /** An account for an expense or income, instead of the command line's. */
+  readonly intoAccountId?: string;
+}
+
+/** An answer on the reply line, with a way on when there is one. */
+export interface CommandNote {
+  readonly text: string;
+  readonly action?: { readonly label: string; readonly run: () => void };
+}
+
+/** What the entry being typed would leave today, from the server's preview. */
+export interface EntryPreview {
+  readonly before: Money;
+  readonly after: Money;
 }
 
 export interface CommandState {
-  /** The account the next entry goes into; null for the default one. */
+  /** The account the next entry goes into; null for the usual or last one. */
   readonly intoAccountId: string | null;
   readonly logged: LoggedEntry | null;
+  /** The last entry logged here, for undo from the palette. */
+  readonly lastLogged: LoggedEntry | null;
+  readonly note: CommandNote | null;
   readonly newForm: NewFormKind | null;
   readonly newFormPreset: NewFormPreset;
+  /** What the log panel opens with, from a typed line. */
+  readonly panelInput: PanelInput | null;
+  /** What was typed in a panel that was closed without logging. */
+  readonly unfinished: PanelInput | null;
+  readonly preview: EntryPreview | null;
+  readonly palette: boolean;
 }
 
 interface Focusable {
@@ -53,8 +88,14 @@ interface Focusable {
 const initial: CommandState = {
   intoAccountId: null,
   logged: null,
+  lastLogged: null,
+  note: null,
   newForm: null,
   newFormPreset: {},
+  panelInput: null,
+  unfinished: null,
+  preview: null,
+  palette: false,
 };
 
 let state: CommandState = initial;
@@ -97,23 +138,84 @@ export function setIntoAccount(accountId: string | null): void {
 }
 
 export function showLogged(entry: LoggedEntry): void {
-  update({ logged: entry });
+  update({ logged: entry, lastLogged: entry, note: null });
 }
 
 export function dismissLogged(): void {
   if (state.logged !== null) update({ logged: null });
 }
 
-/** Opens the form for a + new item. */
+/** The entry was undone: nothing is left to undo. */
+export function forgetLogged(): void {
+  update({ logged: null, lastLogged: null });
+}
+
+export function say(note: CommandNote): void {
+  update({ note });
+}
+
+export function dismissNote(): void {
+  if (state.note !== null) update({ note: null });
+}
+
+/** Opens the log panel, or the form of a kind that has its own. */
 export function openNewForm(
   kind: NewFormKind,
   preset: NewFormPreset = {},
 ): void {
-  update({ newForm: kind, newFormPreset: preset });
+  update({
+    newForm: kind,
+    newFormPreset: preset,
+    panelInput: null,
+    palette: false,
+  });
 }
 
-export function closeNewForm(): void {
-  if (state.newForm !== null) update({ newForm: null, newFormPreset: {} });
+/** Opens the log panel with what a typed line already says. */
+export function openLogPanel(panelInput: PanelInput): void {
+  update({
+    newForm: panelInput.kind,
+    newFormPreset: {},
+    panelInput,
+    palette: false,
+  });
+}
+
+/** Closes the form; `unfinished` keeps what was typed for the next time. */
+export function closeNewForm(unfinished: PanelInput | null = null): void {
+  if (state.newForm === null) return;
+  update({
+    newForm: null,
+    newFormPreset: {},
+    panelInput: null,
+    preview: null,
+    // A typed line is still in the command line, and the other forms have
+    // nothing to do with an entry left unfinished here.
+    unfinished:
+      isPanelKind(state.newForm) && state.panelInput === null
+        ? unfinished
+        : state.unfinished,
+  });
+}
+
+/** Starts the panel over instead of going on with an unfinished entry. */
+export function dropUnfinished(): void {
+  if (state.unfinished !== null) update({ unfinished: null });
+}
+
+export function setPreview(preview: EntryPreview | null): void {
+  const same =
+    state.preview?.after.amountMinor === preview?.after.amountMinor &&
+    state.preview?.before.amountMinor === preview?.before.amountMinor;
+  if (!same) update({ preview });
+}
+
+export function openPalette(): void {
+  if (state.newForm === null) update({ palette: true });
+}
+
+export function closePalette(): void {
+  if (state.palette) update({ palette: false });
 }
 
 /** Back to the initial state, for tests. */

@@ -20,6 +20,7 @@ import { glyph } from '@/lib/pool-style';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { poolRows, type PoolRow } from '@/screens/dashboard/tiles/pools-model';
+import { useCommandState } from './command/store.ts';
 import {
   barFraction,
   cycleDays,
@@ -65,8 +66,11 @@ function Extras({ children }: { children: readonly ReactNode[] }) {
 }
 
 function LeftToday({ data }: { data: TodayView }) {
+  // While an entry is typed in the log panel, what it would leave.
+  const { preview } = useCommandState();
+  const left = preview?.after ?? data.leftToday;
   const change = yesterdayChange(data.allowanceChange);
-  const over = data.leftToday.amountMinor < 0;
+  const over = left.amountMinor < 0;
   const tone = over ? 'text-negative' : 'text-positive';
   const title = [
     t('shell.summary.leftTodayTitle', {
@@ -84,20 +88,23 @@ function LeftToday({ data }: { data: TodayView }) {
           ),
         ]),
   ].join(' · ');
-  const extras = [
-    t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
-    t('shell.summary.spent', { amount: money(data.spentToday) }),
-    ...(change === null
-      ? []
+  const extras =
+    preview !== null
+      ? [t('shell.summary.was', { amount: money(preview.before) })]
       : [
-          <span
-            key="change"
-            className={change.up ? 'text-positive' : 'text-negative'}
-          >
-            {change.up ? '↑' : '↓'} {money(change.amount)}
-          </span>,
-        ]),
-  ];
+          t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
+          t('shell.summary.spent', { amount: money(data.spentToday) }),
+          ...(change === null
+            ? []
+            : [
+                <span
+                  key="change"
+                  className={change.up ? 'text-positive' : 'text-negative'}
+                >
+                  {change.up ? '↑' : '↓'} {money(change.amount)}
+                </span>,
+              ]),
+        ];
   return (
     <Link
       to="/"
@@ -115,21 +122,22 @@ function LeftToday({ data }: { data: TodayView }) {
           {t('shell.summary.leftToday')}
         </span>
         <span className="col-span-2 row-start-2 min-w-0">
-          <PixelAmount
-            amount={data.leftToday}
-            locale={locale}
-            className={tone}
-          />
+          <PixelAmount amount={left} locale={locale} className={tone} />
         </span>
         <span className="col-start-2 row-start-1 flex min-w-0">
           <Extras>{extras}</Extras>
         </span>
       </span>
       <Bar
-        value={barFraction(
-          data.leftToday.amountMinor,
-          data.todayAllowance.amountMinor,
-        )}
+        value={barFraction(left.amountMinor, data.todayAllowance.amountMinor)}
+        before={
+          preview === null
+            ? undefined
+            : barFraction(
+                preview.before.amountMinor,
+                data.todayAllowance.amountMinor,
+              )
+        }
         label={t('shell.summary.leftTodayBar')}
         fillClassName="bg-positive"
         className="mt-2"

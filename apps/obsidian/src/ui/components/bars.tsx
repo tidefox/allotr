@@ -18,6 +18,7 @@ export function Bar({
   pace,
   over = false,
   near = false,
+  before,
   label,
   className,
   fillClassName = 'bg-text',
@@ -29,6 +30,8 @@ export function Bar({
   over?: boolean;
   /** Nearly used up (see `isNearLimit`): fills with `warning`, a mark, not text. */
   near?: boolean;
+  /** A larger earlier value: the part gone since is lit in `negative`. */
+  before?: number | undefined;
   label: string;
   className?: string;
   /** The lit cubes: `positive` for money left. */
@@ -45,11 +48,17 @@ export function Bar({
       className={cn('w-full', className)}
     >
       <div className="cubes-fit relative">
-        <div className="cubes h-2 bg-card-raised">
+        <div className="cubes relative h-2 bg-card-raised">
+          {before === undefined || clampFraction(before) === 0 ? null : (
+            <div
+              className="cubes-lit absolute inset-y-0 left-0 min-w-2 bg-negative"
+              style={{ '--w': percent(clampFraction(before)) } as CSSProperties}
+            />
+          )}
           {fraction === 0 ? null : (
             <div
               className={cn(
-                'cubes-lit h-full min-w-2',
+                'cubes-lit relative h-full min-w-2',
                 over ? 'bg-negative' : near ? 'bg-warning' : fillClassName,
               )}
               style={{ '--w': percent(fraction) } as CSSProperties}

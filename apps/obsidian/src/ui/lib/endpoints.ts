@@ -52,6 +52,7 @@ import {
   categorySchema,
   createCategoryBodySchema,
   categorySummarySchema,
+  parsedLineViewSchema,
   payeeReportSchema,
   cycleDayListSchema,
   accountHistorySchema,
@@ -350,6 +351,11 @@ export const endpoints = {
     method: 'GET',
     path: '/v1/budgets/covers',
     response: coverListSchema,
+  }),
+  parseLine: endpoint({
+    method: 'GET',
+    path: '/v1/parse',
+    response: parsedLineViewSchema,
   }),
   coverPreview: endpoint({
     method: 'POST',

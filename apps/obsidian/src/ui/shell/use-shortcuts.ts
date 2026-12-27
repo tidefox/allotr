@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useEmbed } from '@/lib/embed.tsx';
 import { readShortcutsEnabled, shortcutAction } from '@/lib/shortcuts';
 import { navItems, settingsItem, subTabs } from '../nav-items.ts';
-import { focusCommandLine } from './command/store.ts';
+import { focusCommandLine, openNewForm, openPalette } from './command/store.ts';
 import { requestFilterMenu } from './filter-menu.ts';
 import { screenOf, subTabPath } from './title-strip.tsx';
 
@@ -97,6 +97,14 @@ export function useShortcuts() {
           void navigate({ href: to });
           return;
         }
+        case 'log':
+          event.preventDefault();
+          openNewForm('expense');
+          return;
+        case 'palette':
+          event.preventDefault();
+          openPalette();
+          return;
         case 'command-line':
           event.preventDefault();
           focusCommandLine();

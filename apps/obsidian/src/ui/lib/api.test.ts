@@ -46,6 +46,14 @@ describe('call', () => {
     );
   });
 
+  it('sends a space, a plus and a lone surrogate as they were typed', async () => {
+    const fetchMock = respond(200, { items: [] });
+    await call(list, { query: { line: '+20 pay \ud83d' } });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/v1/transactions?line=%2B20%20pay%20%EF%BF%BD',
+    );
+  });
+
   it('adds defined query values only', async () => {
     const fetchMock = respond(200, { items: [] });
     await call(list, { query: { limit: 20, category: undefined, q: 'a&b' } });

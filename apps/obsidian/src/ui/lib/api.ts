@@ -75,10 +75,14 @@ export async function call<Res, Body, Path extends string>(
     headers?: Readonly<Record<string, string>>;
   };
   let url = fillTemplate(target.path, params ?? {}, encodeURIComponent);
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(query ?? {}))
-    if (value !== undefined) search.append(key, String(value));
-  if (search.size > 0) url += `?${search.toString()}`;
+  // Not URLSearchParams, which writes a space as `+`: a typed line starts
+  // with a real one.
+  const search = Object.entries(query ?? {})
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) =>
+      [key, String(value).toWellFormed()].map(encodeURIComponent).join('='),
+    );
+  if (search.length > 0) url += `?${search.join('&')}`;
 
   let response: Response;
   try {
