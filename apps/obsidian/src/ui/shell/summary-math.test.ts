@@ -125,8 +125,8 @@ describe('poolGrid', () => {
     expect(poolGrid(count, width)).toEqual(grid);
   });
 
-  it('leaves a cell for the link to the rest', () => {
-    fc.assert(
+  it('leaves a cell for the link to the rest', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 40 }),
         fc.integer({ min: 0, max: 200 }),

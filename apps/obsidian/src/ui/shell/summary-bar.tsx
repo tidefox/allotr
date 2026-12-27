@@ -9,6 +9,7 @@ import { useCubes } from '@/components/use-cubes';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { formatTerminalDay } from '@/features/today/format';
 import {
+  categoryIconComponents,
   IconSafe2Line,
   IconWallet3Line,
   type IconProps,
@@ -16,7 +17,6 @@ import {
 import { poolsQuery } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
 import { todayQuery } from '@/lib/ledger';
-import { glyph } from '@/lib/pool-style';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { poolRows, type PoolRow } from '@/screens/dashboard/tiles/pools-model';
@@ -164,7 +164,9 @@ function PoolCell({
   stacked?: boolean;
   icon?: boolean;
 }) {
-  const Icon = glyph(row.icon, poolIcon[row.kind]);
+  // Looked up, not built by a call, so that it is plainly a fixed component.
+  const Icon =
+    row.icon === null ? poolIcon[row.kind] : categoryIconComponents[row.icon];
   const amount = money(row.balance);
   return (
     <Link
