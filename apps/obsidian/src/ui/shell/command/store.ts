@@ -74,6 +74,12 @@ export interface Returned {
   readonly confirm?: string;
 }
 
+/** An entry that was not logged, waiting because another form was open. */
+export interface UnloggedEntry {
+  readonly panelInput: PanelInput;
+  readonly returned: Returned;
+}
+
 export interface CommandState {
   /** The account the next entry goes into; null for the usual or last one. */
   readonly intoAccountId: string | null;
@@ -86,6 +92,8 @@ export interface CommandState {
   /** What the log panel opens with, from a typed line. */
   readonly panelInput: PanelInput | null;
   readonly returned: Returned | null;
+  /** Oldest first. Only opening or dismissing one takes it away. */
+  readonly unlogged: readonly UnloggedEntry[];
   /** What was typed in a panel that was closed without logging. */
   readonly unfinished: PanelInput | null;
   readonly preview: EntryPreview | null;
@@ -105,6 +113,7 @@ const initial: CommandState = {
   newFormPreset: {},
   panelInput: null,
   returned: null,
+  unlogged: [],
   unfinished: null,
   preview: null,
   palette: false,
@@ -197,25 +206,39 @@ export function openLogPanel(panelInput: PanelInput): void {
 
 /**
  * Brings back an entry the panel closed on and could not log. When another
- * form is open by now it is not replaced: `note` says so and offers the way
- * back.
+ * form is open by now it is not replaced: the entry waits in `unlogged`, which
+ * later entries do not touch.
  */
-export function returnEntry(
-  panelInput: PanelInput,
-  returned: Returned,
-  note: { readonly text: string; readonly label: string },
-): void {
-  const open = () => {
-    update({
-      newForm: panelInput.kind,
-      newFormPreset: {},
-      panelInput,
-      returned,
-      palette: false,
-    });
-  };
-  if (state.newForm === null) open();
-  else say({ text: note.text, action: { label: note.label, run: open } });
+export function returnEntry(panelInput: PanelInput, returned: Returned): void {
+  if (state.newForm === null) reopen({ panelInput, returned });
+  else update({ unlogged: [...state.unlogged, { panelInput, returned }] });
+}
+
+function reopen({ panelInput, returned }: UnloggedEntry): void {
+  update({
+    newForm: panelInput.kind,
+    newFormPreset: {},
+    panelInput,
+    returned,
+    palette: false,
+  });
+}
+
+/** The entry on hand waits again, and a new one is started in its place. */
+export function setAsideReturned(entry: UnloggedEntry): void {
+  update({ unlogged: [...state.unlogged, entry] });
+  openNewForm('expense');
+}
+
+/** Opens the panel with an entry that was waiting. */
+export function openUnlogged(entry: UnloggedEntry): void {
+  dropUnlogged(entry);
+  reopen(entry);
+}
+
+/** The user lets an entry that was not logged go. */
+export function dropUnlogged(entry: UnloggedEntry): void {
+  update({ unlogged: state.unlogged.filter((other) => other !== entry) });
 }
 
 /** Closes the form; `unfinished` keeps what was typed for the next time. */

@@ -30,9 +30,13 @@ export function LogPanel() {
   // What Escape or a tap outside would lose; handed over on closing.
   const typedRef = useRef<PanelInput | null>(null);
   // Each opening is a new form; the one on screen stays while it slides out.
-  const [opening, setOpening] = useState({ open: false, id: 0 });
-  if (opening.open !== isOpen)
-    setOpening({ open: isOpen, id: opening.id + (isOpen ? 1 : 0) });
+  const [opening, setOpening] = useState({ open: false, id: 0, returned });
+  if (
+    opening.open !== isOpen ||
+    // A new entry in the place of one that came back.
+    (isOpen && opening.returned !== returned)
+  )
+    setOpening({ open: isOpen, id: opening.id + (isOpen ? 1 : 0), returned });
 
   const start = (): Start => {
     if (panelInput !== null)

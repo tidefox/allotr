@@ -46,6 +46,8 @@ import { ReadingLine } from './command/reading-line.tsx';
 import { recentEntriesQuery } from './command/recent-entries.ts';
 import {
   dismissLogged,
+  dropUnlogged,
+  openUnlogged,
   dismissNote,
   openLogPanel,
   openNewForm,
@@ -73,7 +75,8 @@ const instead = {
 } as const;
 
 export function CommandLine() {
-  const { intoAccountId, logged, lastLogged, note } = useCommandState();
+  const { intoAccountId, logged, lastLogged, note, unlogged } =
+    useCommandState();
   const navigate = useNavigate();
   const phone = useFrameWidth() < 600;
   const accounts = useQuery({ ...accountsQuery });
@@ -223,6 +226,7 @@ export function CommandLine() {
   };
 
   const failure = error ?? readError;
+  const [waiting] = unlogged;
   const insteadOf = (form: string | null): string | null => {
     if (form === 'undo' && lastLogged !== null)
       return t('shell.line.instead.undoLast', {
@@ -259,6 +263,47 @@ export function CommandLine() {
         ref={answers}
         className="absolute inset-x-0 bottom-full z-10 mb-1 flex flex-col gap-1 empty:hidden"
       >
+        {waiting === undefined ? null : (
+          <ReplyLine
+            onDismiss={() => {
+              dropUnlogged(waiting);
+            }}
+            dismissAfterMs={null}
+          >
+            <span className="min-w-0 flex-1 py-1 text-negative wrap-anywhere">
+              {t(
+                waiting.returned.error === undefined
+                  ? 'shell.log.notLoggedSetAside'
+                  : 'shell.log.notLogged',
+                {
+                  entry: [waiting.panelInput.amount, waiting.panelInput.note]
+                    .filter((part) => part !== '')
+                    .join(' '),
+                  reason: waiting.returned.error ?? '',
+                },
+              )}
+            </span>
+            <Button
+              kind="bare"
+              className="hover:bg-canvas"
+              onPress={() => {
+                openUnlogged(waiting);
+              }}
+            >
+              {t('shell.log.reopen')}
+            </Button>
+            <Button
+              kind="bare"
+              className="text-text-muted hover:bg-canvas"
+              onPress={() => {
+                keepFocus();
+                dropUnlogged(waiting);
+              }}
+            >
+              {t('shell.command.dismiss')}
+            </Button>
+          </ReplyLine>
+        )}
         {logged === null ? null : (
           <ResultLine
             icon={

@@ -9,16 +9,18 @@ export function scheduleDismiss(ms: number, fn: () => void): () => void {
 }
 
 /** Calls `onDismiss` once after `ms`, unless the component unmounts first. */
-export function useAutoDismiss(ms: number, onDismiss: () => void): void {
+export function useAutoDismiss(ms: number | null, onDismiss: () => void): void {
   const latest = useRef(onDismiss);
   useEffect(() => {
     latest.current = onDismiss;
   });
   useEffect(
     () =>
-      scheduleDismiss(ms, () => {
-        latest.current();
-      }),
+      ms === null
+        ? undefined
+        : scheduleDismiss(ms, () => {
+            latest.current();
+          }),
     [ms],
   );
 }

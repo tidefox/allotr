@@ -75,7 +75,8 @@ export function ReplyLine({
   children,
 }: {
   onDismiss: () => void;
-  dismissAfterMs?: number;
+  /** Null for one that waits until it is dealt with. */
+  dismissAfterMs?: number | null;
   children: ReactNode;
 }) {
   useAutoDismiss(dismissAfterMs, onDismiss);

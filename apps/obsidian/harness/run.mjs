@@ -404,6 +404,47 @@ async function scenario(
       'Corner cafe 325,Corner cafe 225,Corner cafe 125',
     made.join(', '),
   );
+
+  // One refused while the next is typed waits, also after that one is logged.
+  await page.evaluate(async () => {
+    const { app } = await window.plugin.getRuntime();
+    const real = app.fetch;
+    app.fetch = (request) => {
+      if (
+        request.method !== 'POST' ||
+        new URL(request.url).pathname !== '/v1/transactions'
+      )
+        return real.call(app, request);
+      app.fetch = real;
+      return new Response(JSON.stringify({ title: 'No', status: 422 }), {
+        status: 422,
+        headers: { 'content-type': 'application/problem+json' },
+      });
+    };
+  });
+  await page.getByRole('button', { name: 'Log an entry' }).click();
+  await dialog.waitFor();
+  await page.keyboard.type('4.25Corner cafe');
+  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('n');
+  await page.keyboard.type('5.25Corner cafe');
+  // Long enough for the refusal: it finds the second one open, and waits.
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  const [second] = await amounts();
+  await page.getByRole('button', { name: 'open it' }).click();
+  await dialog.waitFor();
+  await page.keyboard.press('Control+Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  const [again] = await amounts();
+  c(
+    'an entry refused while the next is typed is kept and can be logged',
+    second === 'Corner cafe -525' && again === 'Corner cafe -425',
+    `${second}, ${again}`,
+  );
   after = await leftToday(page);
   // Unmodified keys outside inputs do not leak; Ctrl/Cmd chords still do.
   await page.getByRole('button', { name: 'Log an entry' }).focus();

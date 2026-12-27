@@ -148,7 +148,7 @@ export function AccountTiles({
       <div
         className="grid min-w-0 flex-1 gap-px"
         style={{
-          gridTemplateColumns: `repeat(auto-fill, minmax(calc(var(--u) * ${String(tile)}), 1fr))`,
+          gridTemplateColumns: `repeat(auto-fit, minmax(calc(var(--u) * ${String(tile)}), 1fr))`,
         }}
       >
         {shown.map((account) => (

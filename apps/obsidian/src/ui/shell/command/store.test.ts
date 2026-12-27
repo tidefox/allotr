@@ -6,6 +6,7 @@ import {
   closePalette,
   dismissLogged,
   dropUnfinished,
+  dropUnlogged,
   focusCommandLine,
   forgetLogged,
   getCommandState,
@@ -13,8 +14,11 @@ import {
   openLogPanel,
   openNewForm,
   openPalette,
+  openUnlogged,
   registerCommandInput,
   resetCommandState,
+  returnEntry,
+  setAsideReturned,
   setIntoAccount,
   setPreview,
   showLogged,
@@ -173,5 +177,68 @@ describe('the palette', () => {
     expect(getCommandState().lastLogged?.id).toBe('tx_1');
     forgetLogged();
     expect(getCommandState().lastLogged).toBeNull();
+  });
+});
+
+describe('an entry that could not be logged', () => {
+  const refused = { ...blankInput, amount: '3.10', note: 'Corner grocer' };
+  const returned = { error: 'No' };
+  const next = {
+    id: 'tx_2',
+    amount: money(-420, 'USD'),
+    kind: 'expense',
+    accountName: 'Cash',
+    categoryLabel: null,
+  } as const;
+
+  it('comes straight back when nothing else is open', () => {
+    returnEntry(refused, returned);
+    expect(getCommandState()).toMatchObject({
+      newForm: 'expense',
+      panelInput: refused,
+      returned,
+      unlogged: [],
+    });
+  });
+
+  it('waits behind an open form, whatever is logged after it', () => {
+    openNewForm('expense');
+    returnEntry(refused, returned);
+    expect(getCommandState()).toMatchObject({ panelInput: null });
+    closeNewForm();
+    showLogged(next);
+    dismissLogged();
+    forgetLogged();
+    const [waiting] = getCommandState().unlogged;
+    expect(waiting).toEqual({ panelInput: refused, returned });
+    if (waiting !== undefined) openUnlogged(waiting);
+    expect(getCommandState()).toMatchObject({
+      newForm: 'expense',
+      panelInput: refused,
+      returned,
+      unlogged: [],
+    });
+  });
+
+  it('keeps every one of several until it is dealt with', () => {
+    openNewForm('expense');
+    returnEntry(refused, returned);
+    returnEntry({ ...refused, amount: '5' }, { confirm: 'key' });
+    const [first] = getCommandState().unlogged;
+    if (first !== undefined) dropUnlogged(first);
+    expect(
+      getCommandState().unlogged.map(({ panelInput }) => panelInput.amount),
+    ).toEqual(['5']);
+  });
+
+  it('makes way for the next one and waits again', () => {
+    returnEntry(refused, returned);
+    setAsideReturned({ panelInput: refused, returned });
+    expect(getCommandState()).toMatchObject({
+      newForm: 'expense',
+      panelInput: null,
+      returned: null,
+      unlogged: [{ panelInput: refused, returned }],
+    });
   });
 });

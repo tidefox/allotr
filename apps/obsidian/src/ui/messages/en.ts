@@ -463,9 +463,9 @@ export const en = {
       logIt: 'log it',
       logAnyway: 'log anyway',
       reopen: 'open it',
-      notLogged: 'That entry was not logged. {reason}',
-      notLoggedSetAside:
-        'That entry was not logged yet: it uses money set aside.',
+      notLogged: '{entry} was not logged. {reason}',
+      notLoggedSetAside: '{entry} was not logged yet: it uses money set aside.',
+      unloggedWaits: 'An entry before was not logged. Close this to open it.',
     },
     line: {
       needs: 'still needs {parts}',

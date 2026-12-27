@@ -59,6 +59,7 @@ import { useCurrencyOptions } from '@/lib/currency-options';
 import { formatMoney } from '@/lib/format-money';
 import { ledgerSettingsQuery, tagsQuery } from '@/lib/ledger';
 import { cn } from '@/lib/utils';
+import { readShortcutsEnabled, shortcutAction } from '@/lib/shortcuts';
 import { t } from '@/messages/t';
 import { LogAmount } from './log-amount.tsx';
 import { CategoryShares, PeopleShares, TagChoices } from './log-extras.tsx';
@@ -80,7 +81,9 @@ import {
   closeNewForm,
   dropUnfinished,
   returnEntry,
+  setAsideReturned,
   setPreview,
+  useCommandState,
   type Returned,
 } from './store.ts';
 import { inTurn, isSaving } from './save-queue.ts';
@@ -118,6 +121,22 @@ export type Start = Readonly<{
   /** Back from a save that needs the user. */
   returned?: Returned | null;
 }>;
+
+/** `n` on the log button, for the next entry. */
+const isNextEntryKey = (event: KeyboardEvent<HTMLElement>) =>
+  (event.target as HTMLElement).matches('button[type="submit"]') &&
+  shortcutAction(
+    {
+      key: event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      repeat: event.repeat,
+      isComposing: event.nativeEvent.isComposing,
+      target: null,
+    },
+    readShortcutsEnabled(deviceStorage()),
+  )?.type === 'log';
 
 /** An amount as the panel writes it while it is typed. */
 export const grouped = (text: string) => typeAmount('', text, text.length).text;
@@ -160,6 +179,7 @@ export function LogForm({
   const [confirmed, setConfirmed] = useState(first.returned?.confirm ?? null);
   const [refusal, setRefusal] = useState(first.returned?.error ?? null);
   const { log } = useLogEntry();
+  const { unlogged } = useCommandState();
   const phone = useFrameWidth() < 600;
   const navigate = useNavigate();
   const id = useId();
@@ -240,6 +260,16 @@ export function LogForm({
       ) ?? noteInput.current
     )?.focus();
   }, [placed, goesOn, lacksReceived]);
+
+  // Back by itself, perhaps under the next entry's first key: the focus goes
+  // to the button, where typing changes nothing and `n` starts that entry.
+  const cameBack = first.returned != null && context !== null;
+  useEffect(() => {
+    if (cameBack)
+      form.current
+        ?.querySelector<HTMLElement>('button[type="submit"]')
+        ?.focus();
+  }, [cameBack]);
 
   if (context === null || resolved === null || result === null)
     return (
@@ -345,6 +375,7 @@ export function LogForm({
   // Cover that reaches money set aside asks once more (FR-C12). The answer
   // counts for this very entry only.
   const requestKey = JSON.stringify(request);
+  const asked = confirmed === requestKey;
 
   // The panel closes as soon as the entry is submitted, so that whatever is
   // typed next goes into the next one. It comes back only when the user is
@@ -356,7 +387,6 @@ export function LogForm({
       fail(result.problem);
       return;
     }
-    const asked = confirmed === requestKey;
     // While an entry before this one is saved, the answer on hand is old.
     const known = settled && !isSaving();
     if (!asked && known && preview?.needsConfirmation === true) {
@@ -369,18 +399,18 @@ export function LogForm({
     closeNewForm();
 
     const entry = { body: result.request, monthly: input.monthly };
-    const comeBack = (returned: Returned, text: string) => {
-      returnEntry(input, returned, { text, label: t('shell.log.reopen') });
+    const comeBack = (returned: Returned) => {
+      returnEntry(input, returned);
     };
     void inTurn(async () => {
       if (!asked && !known && (await ask())?.needsConfirmation === true) {
-        comeBack({ confirm: requestKey }, t('shell.log.notLoggedSetAside'));
+        comeBack({ confirm: requestKey });
         return;
       }
       await log({
         ...entry,
         onError: (reason) => {
-          comeBack({ error: reason }, t('shell.log.notLogged', { reason }));
+          comeBack({ error: reason });
         },
       });
     });
@@ -506,6 +536,16 @@ export function LogForm({
       }}
       // On the way down: the account tiles keep Enter to themselves.
       onKeyDownCapture={(event) => {
+        if (isNextEntryKey(event) && (refusal !== null || asked)) {
+          event.preventDefault();
+          event.stopPropagation();
+          setAsideReturned({
+            panelInput: input,
+            returned:
+              refusal === null ? { confirm: requestKey } : { error: refusal },
+          });
+          return;
+        }
         if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -1009,7 +1049,7 @@ export function LogForm({
                 input.kind === 'expense' &&
                 input.lines.length === 0
               }
-              asked={confirmed !== null && confirmed === requestKey}
+              asked={asked}
               phone={phone}
             />
           ) : (
@@ -1017,11 +1057,13 @@ export function LogForm({
               {problemText}
             </p>
           )}
+          {/* One submitted before this one: the reply line has it afterwards. */}
+          <p role="status" className="text-warning empty:hidden">
+            {unlogged.length === 0 ? null : t('shell.log.unloggedWaits')}
+          </p>
         </div>
         <Button kind="primary" type="submit" className="h-auto px-6">
-          {confirmed !== null && confirmed === requestKey
-            ? t('shell.log.logAnyway')
-            : t('shell.log.logIt')}
+          {asked ? t('shell.log.logAnyway') : t('shell.log.logIt')}
           <span className="compact:hidden" aria-hidden="true">
             [enter]
           </span>
