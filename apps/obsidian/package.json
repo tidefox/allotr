@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@allotr/core": "workspace:*",
+    "@allotr/parser": "workspace:*",
     "@allotr/shared": "workspace:*",
     "@allotr/store": "workspace:*",
     "@fontsource-variable/geist": "5.3.1",

@@ -269,6 +269,9 @@ importers:
       '@allotr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@allotr/parser':
+        specifier: workspace:*
+        version: link:../../packages/parser
       '@allotr/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -392,6 +395,22 @@ importers:
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/core:
+    dependencies:
+      '@allotr/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      fast-check:
+        specifier: 'catalog:'
+        version: 5.0.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/parser:
     dependencies:
       '@allotr/shared':
         specifier: workspace:*

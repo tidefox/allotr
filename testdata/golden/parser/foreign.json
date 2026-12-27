@@ -1,0 +1,518 @@
+[
+  {
+    "input": "-45 EUR food @card 49.20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "49.20 USD",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -45 EUR",
+        "category: food",
+        "account: @card",
+        "charged-amount: 49.20"
+      ]
+    }
+  },
+  {
+    "input": "-45 eur food @card 49.20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "49.20 USD",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -45 eur",
+        "category: food",
+        "account: @card",
+        "charged-amount: 49.20"
+      ]
+    }
+  },
+  {
+    "input": "-€45 food @card 49.20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "49.20 USD",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -€45",
+        "category: food",
+        "account: @card",
+        "charged-amount: 49.20"
+      ]
+    }
+  },
+  {
+    "input": "-45 EUR food @eur-wallet",
+    "why": "the account has that currency",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45 EUR", "category: food", "account: @eur-wallet"]
+    }
+  },
+  {
+    "input": "-45 EUR food @card",
+    "why": "asks for the charged amount",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "entry",
+      "kind": "expense",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45 EUR", "category: food", "account: @card"],
+      "missing": ["charged-amount"]
+    }
+  },
+  {
+    "input": "-45 EUR food",
+    "why": "also with the default account",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "entry",
+      "kind": "expense",
+      "foreignAmount": "45.00 EUR",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45 EUR", "category: food"],
+      "missing": ["charged-amount"]
+    }
+  },
+  {
+    "input": "-45 EUR food",
+    "why": "no account to compare with",
+    "today": "2026-10-15",
+    "defaultAccount": null,
+    "expect": {
+      "status": "incomplete",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45 EUR", "category: food"],
+      "missing": ["account"]
+    }
+  },
+  {
+    "input": "-1200 JPY food @card 8.10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "8.10 USD",
+      "foreignAmount": "1200 JPY",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -1200 JPY",
+        "category: food",
+        "account: @card",
+        "charged-amount: 8.10"
+      ]
+    }
+  },
+  {
+    "input": "-1.250 food @dinar-box",
+    "why": "three decimals",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1.250 KWD",
+      "account": "Dinar Box",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -1.250", "category: food", "account: @dinar-box"]
+    }
+  },
+  {
+    "input": "-$12 food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -$12", "category: food"]
+    }
+  },
+  {
+    "input": "-$12 food @eur-wallet 11",
+    "why": "$ is the default currency first",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "11.00 EUR",
+      "foreignAmount": "12.00 USD",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -$12",
+        "category: food",
+        "account: @eur-wallet",
+        "charged-amount: 11"
+      ]
+    }
+  },
+  {
+    "input": "-$12 food @eur-wallet 11",
+    "why": "$ is nobody's currency here",
+    "today": "2026-10-15",
+    "defaultCurrency": "EUR",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["category: food", "account: @eur-wallet"],
+      "problems": [
+        {
+          "code": "ambiguous-symbol",
+          "text": "-$12",
+          "suggestion": "-12 USD",
+          "candidates": ["-12 USD", "-12 ARS", "-12 AUD", "-12 BBD", "-12 BMD"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-¥1200 food @yen-jar",
+    "why": "¥ is the currency of the account",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "1200 JPY",
+      "account": "Yen Jar",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -¥1200", "category: food", "account: @yen-jar"]
+    }
+  },
+  {
+    "input": "-£20 food @card 25",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "25.00 USD",
+      "foreignAmount": "20.00 GBP",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -£20",
+        "category: food",
+        "account: @card",
+        "charged-amount: 25"
+      ]
+    }
+  },
+  {
+    "input": "-$45 USD food",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -$45 USD", "category: food"]
+    }
+  },
+  {
+    "input": "-$45 EUR food @card 49",
+    "why": "the symbol and the code disagree",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "49.00 USD",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -$45 EUR",
+        "category: food",
+        "account: @card",
+        "charged-amount: 49"
+      ],
+      "problems": [
+        {
+          "code": "currency-mismatch",
+          "text": "-$45 EUR",
+          "suggestion": "-45 EUR"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-45€ food @eur-wallet",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45€", "category: food", "account: @eur-wallet"],
+      "problems": [
+        {
+          "code": "misplaced-currency",
+          "text": "-45€",
+          "suggestion": "-€45"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-45EUR food @eur-wallet",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45EUR", "category: food", "account: @eur-wallet"],
+      "problems": [
+        {
+          "code": "misplaced-currency",
+          "text": "-45EUR",
+          "suggestion": "-45 EUR"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-EUR45 food @eur-wallet",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "account": "Eur Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -EUR45", "category: food", "account: @eur-wallet"],
+      "problems": [
+        {
+          "code": "misplaced-currency",
+          "text": "-EUR45",
+          "suggestion": "-45 EUR"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 food @card 15",
+    "why": "nothing was charged in another currency",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "account: @card"],
+      "problems": [
+        {
+          "code": "unexpected-number",
+          "text": "15"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 pen",
+    "why": "a category that is also a currency code",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Pen",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: pen"]
+    }
+  },
+  {
+    "input": "-12 pen food @card 3.20",
+    "why": "the code, since a category follows",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "3.20 USD",
+      "foreignAmount": "12.00 PEN",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -12 pen",
+        "category: food",
+        "account: @card",
+        "charged-amount: 3.20"
+      ]
+    }
+  },
+  {
+    "input": "-45 EUR food @card -49.20",
+    "why": "the charged amount has no sign",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "49.20 USD",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -45 EUR",
+        "category: food",
+        "account: @card",
+        "charged-amount: -49.20"
+      ],
+      "problems": [
+        {
+          "code": "sign-not-allowed",
+          "text": "-49.20",
+          "suggestion": "49.20"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-45 EUR food @card €49.20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "49.20 USD",
+      "foreignAmount": "45.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -45 EUR",
+        "category: food",
+        "account: @card",
+        "charged-amount: €49.20"
+      ],
+      "problems": [
+        {
+          "code": "symbol-not-allowed",
+          "text": "€49.20",
+          "suggestion": "49.20"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-45 EUR food @nope 49.20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "45.00 EUR",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -45 EUR", "category: food"],
+      "problems": [
+        {
+          "code": "unknown-account",
+          "text": "@nope"
+        },
+        {
+          "code": "needs-account",
+          "text": "49.20"
+        }
+      ]
+    }
+  }
+]

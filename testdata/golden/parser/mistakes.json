@@ -1,0 +1,356 @@
+[
+  {
+    "input": "lunch",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "problems": [
+        {
+          "code": "unknown-form",
+          "text": "lunch"
+        }
+      ],
+      "unknown": ["lunch"]
+    }
+  },
+  {
+    "input": "lunch with sam 12",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "problems": [
+        {
+          "code": "unknown-form",
+          "text": "lunch with sam 12"
+        }
+      ],
+      "unknown": ["lunch with sam 12"]
+    }
+  },
+  {
+    "input": "food -12",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "problems": [
+        {
+          "code": "unknown-form",
+          "text": "food -12"
+        }
+      ],
+      "unknown": ["food -12"]
+    }
+  },
+  {
+    "input": "payd 25/10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "problems": [
+        {
+          "code": "unknown-form",
+          "text": "payd",
+          "suggestion": "payday"
+        }
+      ],
+      "unknown": ["payd 25/10"]
+    }
+  },
+  {
+    "input": "// only a note",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "note": "only a note",
+      "pieces": ["note: // only a note"],
+      "problems": [
+        {
+          "code": "unknown-form",
+          "text": "// only a note"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 @card food",
+    "why": "out of order",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "account: @card", "category: food"],
+      "problems": [
+        {
+          "code": "out-of-order",
+          "text": "food"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 food @card @main",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "account: @card"],
+      "problems": [
+        {
+          "code": "repeated",
+          "text": "@main",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 food oops @card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "account: @card"],
+      "problems": [
+        {
+          "code": "unexpected-word",
+          "text": "oops"
+        }
+      ],
+      "unknown": ["oops"]
+    }
+  },
+  {
+    "input": "-12 food yestrday",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food"],
+      "problems": [
+        {
+          "code": "unexpected-word",
+          "text": "yestrday",
+          "suggestion": "yesterday"
+        }
+      ],
+      "unknown": ["yestrday"]
+    }
+  },
+  {
+    "input": "-12 food !outsde",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food"],
+      "problems": [
+        {
+          "code": "unknown-marker",
+          "text": "!outsde",
+          "suggestion": "!outside"
+        }
+      ]
+    }
+  },
+  {
+    "input": "+4000 salary !outside",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "income",
+      "amount": "4000.00 USD",
+      "account": "Main (default)",
+      "category": "Salary",
+      "date": "2026-10-15",
+      "pieces": ["amount: +4000", "category: salary", "funding: !outside"],
+      "problems": [
+        {
+          "code": "outside-not-allowed",
+          "text": "!outside",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-30 from:alex",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "30.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -30"],
+      "missing": ["category"],
+      "problems": [
+        {
+          "code": "from-not-allowed",
+          "text": "from:alex",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food @card 28/08 7",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-08-28",
+      "funding": "own",
+      "pieces": [
+        "amount: -5",
+        "category: food",
+        "account: @card",
+        "date: 28/08"
+      ],
+      "problems": [
+        {
+          "code": "unexpected-number",
+          "text": "7"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 food\n-5 coffee",
+    "why": "one line at a time",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food"],
+      "problems": [
+        {
+          "code": "several-lines",
+          "text": "-5 coffee",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 food $5",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Food",
+          "amount": "5.00 USD"
+        }
+      ],
+      "unassigned": "7.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "line-amount: $5"],
+      "missing": ["split-line"],
+      "problems": [
+        {
+          "code": "symbol-not-allowed",
+          "text": "$5",
+          "suggestion": "5"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-12 food @card -5",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12", "category: food", "account: @card"],
+      "problems": [
+        {
+          "code": "unexpected-number",
+          "text": "-5"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 groceries 60 owe:alex 10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Groceries",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "10.00 USD"
+        }
+      ],
+      "ownShare": "50.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: groceries",
+        "line-amount: 60",
+        "person: owe:alex",
+        "person-amount: 10"
+      ]
+    }
+  }
+]
