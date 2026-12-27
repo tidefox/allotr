@@ -7,6 +7,10 @@ import {
 } from './use-shortcuts.ts';
 
 describe('adjacentSubTab', () => {
+  it('steps from the theme editor as from the app tab', () => {
+    expect(adjacentSubTab('/settings/themes/new', 1)).toBe('/settings/data');
+  });
+
   it('steps within a screen', () => {
     expect(adjacentSubTab('/budget/budgets', 1)).toBe('/budget/pools');
     expect(adjacentSubTab('/budget/pools', -1)).toBe('/budget/budgets');

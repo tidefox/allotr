@@ -5,7 +5,7 @@ import { readShortcutsEnabled, shortcutAction } from '@/lib/shortcuts';
 import { navItems, settingsItem, subTabs } from '../nav-items.ts';
 import { focusCommandLine, openNewForm, openPalette } from './command/store.ts';
 import { requestFilterMenu } from './filter-menu.ts';
-import { screenOf, subTabPath } from './title-strip.tsx';
+import { screenOf, subTabPath, tabPathOf } from './title-strip.tsx';
 
 function storage(): Storage | undefined {
   try {
@@ -42,7 +42,9 @@ export function adjacentSubTab(pathname: string, step: -1 | 1): string | null {
   if (!(screen in subTabs)) return null;
   const key = screen as keyof typeof subTabs;
   const tabs: readonly string[] = subTabs[key];
-  const current = tabs.findIndex((sub) => subTabPath(key, sub) === pathname);
+  const current = tabs.findIndex(
+    (sub) => subTabPath(key, sub) === tabPathOf(pathname),
+  );
   const from = current === -1 ? 0 : current;
   const next = Math.min(tabs.length - 1, Math.max(0, from + step));
   const sub = tabs[next];

@@ -70,6 +70,13 @@ const label = {
   settings: 'nav.settings',
 } as const satisfies Record<ScreenKey, Parameters<typeof t>[0]>;
 
+/** A page that belongs to a sub-tab without having one, as that sub-tab's. */
+export function tabPathOf(pathname: string): string {
+  return pathname.startsWith(`${settingsItem.to}/themes/`)
+    ? subTabPath('settings', 'app')
+    : pathname;
+}
+
 // The title strip (docs/ui.md §3): the screen's icon and name, then its
 // sub-tabs as route links (selected = filled `primary`) or, on the
 // dashboard, the day's context line. A screen's own controls (search,
@@ -105,7 +112,7 @@ export function TitleStrip() {
               label: t(`shell.tabs.${sub}`),
               to,
               active:
-                pathname === to ||
+                tabPathOf(pathname) === to ||
                 (compact && foldedInto[pathname] === to) ||
                 (screen === 'accounts' &&
                   sub === 'all' &&

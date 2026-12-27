@@ -238,7 +238,8 @@ navigation and settings.
     opens the left or right sidebar, so the sub-tabs always fit: on a phone
     they share the strip's width and the screen icon beside them goes, and a
     label that still has no room ends in "…". A phone has no `cover order`
-    tab: `order` in Budgets opens it, and Budgets stays selected.
+    tab: `order` in Budgets opens it, and Budgets stays selected. The theme
+    editor has `app` selected.
 - **Command line.**
   - `›` and an input for the grammar ([grammar.md](grammar.md)); on a phone the
     `›` is the button of the command palette.
