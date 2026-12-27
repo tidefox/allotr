@@ -1,11 +1,10 @@
-// Messages for the theme editor screen (WP10, docs/ui.md §6). Spread into
+// Messages for the theme editor screen (docs/ui.md §6). Spread into
 // `en` as `themeEditor`. Role, group and contrast wording is `themes.*`.
 export const themeEditor = {
   loading: 'Loading…',
   notFound: 'This palette no longer exists.',
   back: 'Back to App',
-  theme: { title: 'palette' },
-  preview: { title: 'preview', subtitle: 'live' },
+  preview: { title: 'preview' },
   contrast: { title: 'contrast' },
   neutrals: { title: 'neutrals', subtitle: 'crust to text' },
   accents: { title: 'accents', subtitle: 'up to {limit}' },
@@ -13,11 +12,11 @@ export const themeEditor = {
   fromPalette: 'Take {name} from the palette',
   fromPaletteTitle: 'Colour from the palette',
   colourChoice: '{name} · {color}',
-  addAccent: 'add accent',
-  removeAccent: 'remove',
+  addAccent: 'accent',
   slotFrom: 'from',
   fit: 'fit',
-  reset: 'reset',
+  needs: ', needs {ratio}:1',
+  moreRatios: '{role}: {count} more contrast results',
   save: 'save',
   saveAndUse: 'save and use',
   cancel: 'cancel',

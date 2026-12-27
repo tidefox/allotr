@@ -751,7 +751,7 @@ export const en = {
     newTitle: 'new theme',
     editTitle: 'edit theme',
     intro:
-      'Set a palette and choose which colour each part of the app uses. Allotr adjusts colours that are too faint so every text and control meets WCAG 2.2 AA.',
+      'Set the colours, then which of them each part of the app uses. Colours that are too faint are adjusted to meet WCAG 2.2 AA.',
     name: 'Name',
     scheme: 'Scheme',
     schemes: { light: 'light', dark: 'dark' },
@@ -777,12 +777,12 @@ export const en = {
     badHex: 'Use #rgb or #rrggbb.',
     badAccentName: 'Use a–z, 0–9 and -, starting with a letter, once each.',
     groups: {
-      surfaces: 'Surfaces',
-      text: 'Text',
-      money: 'Money',
-      controls: 'Controls',
-      status: 'Status',
-      charts: 'Charts',
+      surfaces: 'surfaces',
+      text: 'text',
+      money: 'money',
+      controls: 'controls',
+      status: 'status',
+      charts: 'charts',
     },
     roles: {
       canvas: 'Page',
@@ -847,6 +847,7 @@ export const en = {
     previewOver: 'Over by {amount}',
     previewMuted: 'Updated just now',
     previewPrimary: 'Save',
+    previewHover: 'Hovered',
     previewDanger: 'Delete',
     allPass: 'Every role meets WCAG 2.2 AA.',
     adjusted: {

@@ -2,45 +2,31 @@ import type { PaletteTheme, Role } from '@allotr/shared';
 import type { ReactNode } from 'react';
 import { CheckboxButton, CheckboxField } from 'react-aria-components';
 import { IconCheckboxBlankLine, IconCheckboxLine } from '@/generated/icons';
-import { cn } from '@/lib/utils';
 
 // Small pieces the App tab and the theme editor share.
 
 /** A label on the left, its control on the right; the text truncates first. */
 export function PreferenceRow({
   label,
-  hint,
   children,
 }: {
   label: string;
-  hint?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <div className="flex min-h-row flex-wrap items-center justify-between gap-x-3 px-pad py-1">
-      <div className="min-w-0">
-        <p className="truncate">{label}</p>
-        {hint === undefined ? null : (
-          <p className="truncate font-ui text-text-muted">{hint}</p>
-        )}
-      </div>
+      <p className="min-w-0 truncate">{label}</p>
       <div className="max-w-full shrink-0">{children}</div>
     </div>
   );
 }
 
-/** One colour as a flat square. The colour is a theme's own, set inline. */
-export function Swatch({
-  color,
-  className,
-}: {
-  color: string;
-  className?: string;
-}) {
+/** One colour as two by two cubes, outlined. The colour is a theme's own. */
+export function Swatch({ color }: { color: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn('block size-4 shrink-0 border border-outline', className)}
+      className="block size-4 shrink-0 border border-outline"
       style={{ backgroundColor: color }}
     />
   );
