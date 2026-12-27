@@ -28,7 +28,8 @@ import { budgetEntries } from './budget-entries.ts';
 import { subCandidates } from './budgets-model.ts';
 import type { BudgetSheetMode } from './budget-sheet.tsx';
 import { moneyTrack } from './columns.ts';
-import { DetailPane, Fact, Facts, SectionHead } from './detail-parts.tsx';
+import { Fact, Facts, SectionHead } from '@/components/facts';
+import { DetailPane } from './detail-parts.tsx';
 
 const locale = 'en';
 const SHOWN = 8;
@@ -248,7 +249,10 @@ function Entries({
   const ready = entries.data !== undefined && accounts.data !== undefined;
   return (
     <>
-      <SectionHead title={t('budgetBudgets.detail.entries')}>
+      <SectionHead
+        className="-mx-pad"
+        title={t('budgetBudgets.detail.entries')}
+      >
         {target.kind !== 'category' || rows.length === 0 ? null : (
           <ButtonLink
             to="/transactions"

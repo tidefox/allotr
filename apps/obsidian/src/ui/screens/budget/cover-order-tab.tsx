@@ -32,7 +32,7 @@ import { budgetRows } from '../dashboard/tiles/budgets.ts';
 import { TileFailed } from '../dashboard/tiles/tile-failed.tsx';
 import { reorder } from '@/lib/reorder';
 import { moneyTrack } from './columns.ts';
-import { Fact, Facts } from './detail-parts.tsx';
+import { Fact, Facts } from '@/components/facts';
 import { previewRequest } from './cover-order-model.ts';
 
 // Cover order (docs/ui.md §6): who pays first when a budget overspends, as

@@ -47,13 +47,21 @@ export function Fact({
 export function SectionHead({
   title,
   children,
+  className,
 }: {
   title: string;
   /** A `bare` control; its label ends where the amounts below it end. */
   children?: ReactNode;
+  /** `-mx-pad` where the pane's body is already padded. */
+  className?: string;
 }) {
   return (
-    <div className="tight mt-2 flex min-h-6 items-center justify-between gap-2 px-pad [&>h3]:mt-0">
+    <div
+      className={cn(
+        'tight mt-2 flex min-h-6 items-center justify-between gap-2 px-pad [&>h3]:mt-0',
+        className,
+      )}
+    >
       <SectionTitle>{title}</SectionTitle>
       {children === undefined ? null : (
         <div className="-mr-2 flex shrink-0">{children}</div>

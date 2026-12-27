@@ -21,7 +21,8 @@ import { errorMessage } from '@/lib/problem';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { moneyTrack, textTrack } from './columns.ts';
-import { DetailPane, SectionHead } from './detail-parts.tsx';
+import { SectionHead } from '@/components/facts';
+import { DetailPane } from './detail-parts.tsx';
 import type { IouFlow } from './iou-sheets.tsx';
 import type { IouLine, Person } from './ious-model.ts';
 
@@ -98,7 +99,10 @@ export function PersonDetail({
         </div>
       )}
       <div className="mt-4">
-        <SectionHead title={t('budgetGoalsIous.ious.history')} />
+        <SectionHead
+          className="-mx-pad"
+          title={t('budgetGoalsIous.ious.history')}
+        />
       </div>
       <div className="-mx-pad flex flex-col gap-1">
         {person.ious.map((iou) => (

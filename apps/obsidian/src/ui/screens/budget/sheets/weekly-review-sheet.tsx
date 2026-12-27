@@ -13,7 +13,7 @@ import { weeklyReviewQuery } from '@/lib/plan';
 import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
 import { moneyTrack } from '../columns.ts';
-import { Fact, Facts, SectionHead } from '../detail-parts.tsx';
+import { Fact, Facts, SectionHead } from '@/components/facts';
 import { SheetStatus } from '../form-parts.tsx';
 
 const locale = 'en';
@@ -97,7 +97,10 @@ function Review({
         ]}
       />
       <div className="mt-2">
-        <SectionHead title={t('budgetGoalsIous.weekly.topCategories')} />
+        <SectionHead
+          className="-mx-pad"
+          title={t('budgetGoalsIous.weekly.topCategories')}
+        />
       </div>
       {review.topCategories.length === 0 ? (
         <p className="font-ui">{t('budgetGoalsIous.weekly.noCategories')}</p>

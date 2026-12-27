@@ -12,7 +12,8 @@ import { errorMessage } from '@/lib/problem';
 import { billQueryKeys, updateBill } from '@/lib/settings';
 import { t } from '@/messages/t';
 import { dueStatus, type DueItem } from './bills-model.ts';
-import { DetailPane, Fact, Facts, SectionHead } from './detail-parts.tsx';
+import { Fact, Facts, SectionHead } from '@/components/facts';
+import { DetailPane } from './detail-parts.tsx';
 
 const locale = 'en';
 
@@ -175,7 +176,7 @@ export function BillDetail({
           </Fact>
         ) : null}
       </Facts>
-      <SectionHead title={t('billDetail.payments')} />
+      <SectionHead className="-mx-pad" title={t('billDetail.payments')} />
       {bill.payments.length === 0 ? (
         <p className="font-ui text-text-muted">{t('billDetail.none')}</p>
       ) : (

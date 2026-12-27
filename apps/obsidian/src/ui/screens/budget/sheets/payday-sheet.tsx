@@ -17,7 +17,7 @@ import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { paydayPlanQuery, confirmPaydayPlan } from '@/lib/plan';
 import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
-import { SectionHead } from '../detail-parts.tsx';
+import { SectionHead } from '@/components/facts';
 import { More, SheetForm, SheetStatus } from '../form-parts.tsx';
 
 const locale = 'en';
@@ -202,7 +202,10 @@ function PlanForm({
         </p>
       ) : (
         <div className="flex flex-col gap-1">
-          <SectionHead title={t('budgetGoalsIous.payday.budgets')} />
+          <SectionHead
+            className="-mx-pad"
+            title={t('budgetGoalsIous.payday.budgets')}
+          />
           {plan.lines.map((line) => {
             const key = lineKey(line);
             return (

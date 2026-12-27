@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { SectionTitle, Tile } from '@/components/layout';
+import { Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { t } from '@/messages/t';
 import { cn } from '@/lib/utils';
 
 // One budget, bill or person: a pane beside the list from 1000 px, a sheet
-// over it below. Both hold the same figure, facts and lists.
+// over it below. Both hold the same figure, facts and lists
+// (components/facts.tsx).
 
 export function DetailPane({
   sheet,
@@ -60,49 +61,6 @@ export function DetailPane({
         )}
       </div>
     </Sheet>
-  );
-}
-
-/** A well of `Fact`s across the pane, one line each. */
-export function Facts({ children }: { children: ReactNode }) {
-  return (
-    <dl className="-mx-pad my-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 bg-chrome px-pad py-1">
-      {children}
-    </dl>
-  );
-}
-
-/** A muted key and its value on the right; a long value wraps. */
-export function Fact({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <dt className="text-text-muted">{label}</dt>
-      <dd className="min-w-0 text-right font-ui wrap-anywhere">{children}</dd>
-    </>
-  );
-}
-
-/** The muted title of a list in the pane, with a control flush right. */
-export function SectionHead({
-  title,
-  children,
-}: {
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="tight mt-2 flex min-h-6 items-center justify-between gap-2 [&>h3]:mt-0">
-      <SectionTitle>{title}</SectionTitle>
-      {children === undefined ? null : (
-        <div className="-mr-2 flex shrink-0">{children}</div>
-      )}
-    </div>
   );
 }
 
