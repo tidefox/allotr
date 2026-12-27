@@ -254,7 +254,11 @@ export function Outcome({
           <span
             className={cn(
               'font-semibold whitespace-nowrap',
-              after.amountMinor < 0 ? 'text-negative' : 'text-positive',
+              isPending
+                ? 'text-text-muted'
+                : after.amountMinor < 0
+                  ? 'text-negative'
+                  : 'text-positive',
             )}
           >
             {show(after)}

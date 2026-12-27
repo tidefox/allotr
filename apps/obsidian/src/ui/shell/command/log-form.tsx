@@ -181,10 +181,14 @@ export function LogForm({
     [input, resolved, context],
   );
   const request = result === null ? null : previewRequest(input, result);
-  const { preview, settled, ask } = usePreview(request);
+  // The panel stays on screen while it slides out: its figures stay as saved.
+  const [saving, setSaving] = useState(false);
+  const { preview, settled, ask } = usePreview(request, saving);
   useEffect(() => {
-    setPreview(preview?.leftToday ?? null);
-  }, [preview]);
+    setPreview(
+      preview === null ? null : { ...preview.leftToday, stale: !settled },
+    );
+  }, [preview, settled]);
 
   // From a typed line: on to what is missing, once the ledger is there to
   // say what that is.
@@ -349,8 +353,10 @@ export function LogForm({
         return;
       }
     }
+    setSaving(true);
     const saved = await log({ body: result.request, monthly: input.monthly });
     if (!saved) {
+      setSaving(false);
       busyRef.current = false;
       return;
     }

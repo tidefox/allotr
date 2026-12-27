@@ -266,7 +266,13 @@ export function CommandLine() {
             left={
               today.data === undefined ? null : (
                 <>
-                  <Amount amount={today.data.leftToday} />{' '}
+                  <Amount
+                    amount={today.data.leftToday}
+                    // Until it is read again it is from before the entry.
+                    {...(today.isFetching
+                      ? { className: 'text-text-muted' }
+                      : {})}
+                  />{' '}
                   <span className="text-text-muted">
                     {t('shell.command.left')}
                   </span>

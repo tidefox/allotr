@@ -71,7 +71,13 @@ function LeftToday({ data }: { data: TodayView }) {
   const left = preview?.after ?? data.leftToday;
   const change = yesterdayChange(data.allowanceChange);
   const over = left.amountMinor < 0;
-  const tone = over ? 'text-negative' : 'text-positive';
+  // An answer to an earlier version of the entry is not shown as final.
+  const stale = preview?.stale === true;
+  const tone = stale
+    ? 'text-text-muted'
+    : over
+      ? 'text-negative'
+      : 'text-positive';
   const title = [
     t('shell.summary.leftTodayTitle', {
       left: money(data.leftToday),
@@ -139,7 +145,7 @@ function LeftToday({ data }: { data: TodayView }) {
               )
         }
         label={t('shell.summary.leftTodayBar')}
-        fillClassName="bg-positive"
+        fillClassName={stale ? 'bg-text-muted' : 'bg-positive'}
         className="mt-2"
       />
     </Link>

@@ -62,6 +62,8 @@ export interface CommandNote {
 export interface EntryPreview {
   readonly before: Money;
   readonly after: Money;
+  /** The entry has changed since: the answer to what it says now is due. */
+  readonly stale?: boolean;
 }
 
 export interface CommandState {
@@ -208,7 +210,8 @@ export function setPreview(preview: EntryPreview | null): void {
   if (preview !== null && !isPanelKind(state.newForm)) return;
   const same =
     state.preview?.after.amountMinor === preview?.after.amountMinor &&
-    state.preview?.before.amountMinor === preview?.before.amountMinor;
+    state.preview?.before.amountMinor === preview?.before.amountMinor &&
+    state.preview?.stale === preview?.stale;
   if (!same) update({ preview });
 }
 

@@ -1,6 +1,5 @@
 import type { ParsedLineView } from '@allotr/shared';
 import {
-  keepPreviousData,
   queryOptions,
   useQuery,
   useQueryClient,
@@ -49,22 +48,26 @@ export function useReading(
       clearTimeout(timer);
     };
   }, [line]);
+  // A cleared line is a new one: nothing read before it is shown again.
+  const blank = line.trim() === '';
+  if (blank && asked !== line) setAsked(line);
   // Each line has its own key, so an answer that comes late is filed under
   // the line it belongs to and never shown for another.
   const query = useQuery({
     ...parseQuery(asked, defaultAccountId),
     enabled: asked.trim() !== '',
-    placeholderData: keepPreviousData,
   });
-  const blank = line.trim() === '';
+  // While the next answer is on its way the last one stays.
+  const [held, setHeld] = useState<ParsedLineView | null>(null);
+  const parsed = blank ? null : (query.data ?? held);
+  if (parsed !== held) setHeld(parsed);
   const read = useCallback(
     (text: string) => queryClient.query(parseQuery(text, defaultAccountId)),
     [queryClient, defaultAccountId],
   );
   return {
-    parsed: blank || asked.trim() === '' ? null : (query.data ?? null),
-    isCurrent:
-      !blank && asked === line && query.isSuccess && !query.isPlaceholderData,
+    parsed,
+    isCurrent: !blank && asked === line && query.isSuccess,
     read,
   };
 }

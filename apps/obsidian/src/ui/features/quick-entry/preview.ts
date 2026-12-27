@@ -3,11 +3,7 @@ import type {
   CoverPreviewView,
   CreateIouBody,
 } from '@allotr/shared';
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   coverPreviewOptions,
@@ -60,10 +56,18 @@ const optionsFor = (request: PreviewRequest | null) =>
 
 /**
  * The server's preview for `request`, asked once typing pauses. `settled` is
- * false while the answer on hand belongs to an earlier request; `ask` gets the
- * right one without the pause, for an Enter that comes sooner.
+ * false while the answer on hand belongs to an earlier version of the entry;
+ * `ask` gets the right one without the pause, for an Enter that comes sooner.
+ *
+ * An earlier answer is kept only while the same entry is being edited: once
+ * there is nothing to ask (`request` is null: started over, or logged) it is
+ * dropped, so the next entry never shows it. While `frozen`, as the entry is
+ * saved, nothing changes: a new answer would count the entry twice.
  */
-export function usePreview(request: PreviewRequest | null): {
+export function usePreview(
+  request: PreviewRequest | null,
+  frozen = false,
+): {
   readonly preview: CoverPreviewView | null;
   readonly settled: boolean;
   readonly ask: () => Promise<CoverPreviewView | null>;
@@ -81,19 +85,28 @@ export function usePreview(request: PreviewRequest | null): {
     // The key stands for the request's content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const query = useQuery<CoverPreviewView | null>({
-    ...optionsFor(asked),
-    placeholderData: keepPreviousData,
-  });
+  const query = useQuery<CoverPreviewView | null>(optionsFor(asked));
   // It is advice: without an answer, saving goes on.
   const ask = () =>
     queryClient
       .query<CoverPreviewView | null>(optionsFor(request))
       .catch(() => null);
-  if (request === null) return { preview: null, settled: true, ask };
+
+  // A cached answer that is being asked for again is from before some change
+  // to the ledger, so it does not count yet.
+  const answered =
+    JSON.stringify(asked) === key &&
+    !query.isFetching &&
+    (query.isSuccess || query.isError);
+  const [held, setHeld] = useState<CoverPreviewView | null>(null);
+  let preview = held;
+  if (request === null) preview = null;
+  else if (answered && !frozen)
+    preview = query.isSuccess ? query.data : null;
+  if (preview !== held) setHeld(preview);
   return {
+    preview,
+    settled: request === null || frozen || answered,
     ask,
-    preview: query.data ?? null,
-    settled: JSON.stringify(asked) === key && !query.isPlaceholderData,
   };
 }
