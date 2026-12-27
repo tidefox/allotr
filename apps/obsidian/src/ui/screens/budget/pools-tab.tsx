@@ -261,7 +261,7 @@ function PoolCard({
             label={t('budgetPools.leftLabel', { name: pool.name })}
             className="my-1"
           />
-          <p className="truncate text-text-muted">
+          <p className="text-text-muted">
             {t('budgetPools.left', {
               left: money(pool.cycle.left),
               start: money(pool.cycle.start),

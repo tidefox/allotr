@@ -239,7 +239,7 @@ function GoalTile({
               })}
         </span>
       </p>
-      <p className="mb-2 text-text-muted">
+      <p className="mb-6 text-text-muted">
         {[
           where,
           goal.targetOn === null

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import type { IouDirectionView, IouListView } from '@allotr/shared';
+import type { IouDirectionView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
 import { Button } from '@/components/buttons';
@@ -29,26 +29,6 @@ const locale = 'en';
 /** The day a line should be paid, empty when it has none. */
 const statusOf = (line: IouLine) =>
   line.dueOn === null && line.daysOverdue === 0 ? '' : dueText(line);
-
-/** A tile's total; the net too, where money is owed both ways. */
-function totalText(
-  totals: IouListView['totals'],
-  direction: IouDirectionView,
-): string {
-  const amount = formatMoney(
-    direction === 'owed-to-me' ? totals.owedToMe : totals.owedByMe,
-    'symbol',
-    locale,
-  );
-  const bothWays =
-    totals.owedToMe.amountMinor > 0 && totals.owedByMe.amountMinor > 0;
-  return direction === 'owed-to-me' && bothWays
-    ? t('budgetGoalsIous.ious.net', {
-        amount,
-        net: formatSigned(totals.net, 'symbol', locale),
-      })
-    : amount;
-}
 
 // Budget · ious (docs/ui.md §6): who owes me, whom I owe, who is settled,
 // and one person. Totals and every amount are the server's.
@@ -91,6 +71,8 @@ export function IousTab() {
 
   const { totals } = ious.data;
   const { lines, people } = view;
+  const bothWays =
+    totals.owedToMe.amountMinor > 0 && totals.owedByMe.amountMinor > 0;
   const settled = people.filter((person) => person.settled);
   // Beside the list one person is always open; a sheet opens on a tap.
   const first =
@@ -122,7 +104,15 @@ export function IousTab() {
             ? t('budgetGoalsIous.ious.owedToYou')
             : t('budgetGoalsIous.ious.youOwe')
         }
-        subtitle={own.length === 0 ? undefined : totalText(totals, direction)}
+        subtitle={
+          own.length === 0
+            ? undefined
+            : formatMoney(
+                toMe ? totals.owedToMe : totals.owedByMe,
+                'symbol',
+                locale,
+              )
+        }
         bodyClassName="px-0"
         actions={
           <Button
@@ -165,6 +155,14 @@ export function IousTab() {
               />
             ))}
           </ul>
+        )}
+        {toMe || !bothWays ? null : (
+          <p className="mt-1 flex items-center justify-between gap-2 border-t-2 px-pad pt-1 text-text-muted">
+            {t('budgetGoalsIous.ious.net')}
+            <span className="font-semibold text-text">
+              {formatSigned(totals.net, 'symbol', locale)}
+            </span>
+          </p>
         )}
         {!own.some((line) =>
           totals.missingRates.includes(line.currency),

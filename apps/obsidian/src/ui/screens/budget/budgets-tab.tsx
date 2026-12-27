@@ -363,7 +363,8 @@ function Totals({ data, lefts }: { data: BudgetStatusView; lefts: string }) {
           columns={[{ width: 'minmax(0, 1fr)' }, { width: lefts }]}
           className={id === 'total' ? 'text-text' : ''}
           cells={[
-            <span key="l" className="font-ui">
+            // It wraps: the amount in it is never cut.
+            <span key="l" className="block font-ui whitespace-normal">
               {label}
               {id === 'total' ? (
                 <span className="text-text-muted">

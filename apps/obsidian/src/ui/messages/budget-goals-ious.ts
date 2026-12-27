@@ -55,7 +55,7 @@ export const budgetGoalsIous = {
     owedToYou: 'owed to you',
     youOwe: 'you owe',
     settled: 'settled',
-    net: '{amount} · net {net}',
+    net: 'net, both together',
     lent: 'lent',
     lentLabel: 'Record money you lent',
     borrowed: 'borrowed',
