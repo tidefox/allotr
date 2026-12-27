@@ -317,6 +317,8 @@ navigation and settings.
 - **Accounts in the sidebar** (≥ 1000): the accounts that count today and the
   savings, each group under its total, and the net worth at the foot. Every
   figure is the server's. An account opens its detail; long names end in "…".
+- **Content.** A new screen or sub-tab starts at the top; a filter or a
+  selection keeps the place.
 - **Status line** (≥ 600): mode block (filled, the current screen:
   `DASH`, `BUDGET`…; `LOG` and `COMMAND` while the panel or palette is open),
   `cycle 15/28`, the payday where the summary bar has no

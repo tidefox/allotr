@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Frame } from '@/components/layout';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { t } from '@/messages/t';
@@ -8,6 +8,7 @@ import { Navigation } from './navigation.tsx';
 import { StatusLine } from './status-line.tsx';
 import { SummaryBar } from './summary-bar.tsx';
 import { TitleStrip } from './title-strip.tsx';
+import { useScrollPosition } from './use-scroll-position.ts';
 import { useShortcuts } from './use-shortcuts.ts';
 
 // The signed-in frame (docs/ui.md §3). One CSS grid places the navigation
@@ -28,6 +29,8 @@ import { useShortcuts } from './use-shortcuts.ts';
 /** `children` replaces the routed screen, for the gallery and tests. */
 export function AppShell({ children }: { children?: ReactNode }) {
   useShortcuts();
+  const content = useRef<HTMLElement>(null);
+  useScrollPosition(content);
   return (
     <Frame className="h-dvh">
       <a
@@ -48,6 +51,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <SummaryBar />
         <TitleStrip />
         <main
+          ref={content}
           id="content"
           tabIndex={-1}
           className="min-h-0 min-w-0 outline-none medium:col-start-2 medium:row-start-3"

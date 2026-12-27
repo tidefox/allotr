@@ -221,6 +221,30 @@ for (const width of [402, 360]) {
   );
 }
 
+// --- a screen starts at the top, whatever the one before was scrolled to
+await page.setViewportSize({ width: 360, height: 640 });
+const content = page.locator('#content > div > .scroll');
+const scrolled = () => content.evaluate((el) => Math.round(el.scrollTop));
+await open('settings', 'categories');
+await content.evaluate((el) => {
+  el.scrollTop = el.scrollHeight;
+});
+const before = await scrolled();
+await open('settings', 'app');
+await page.waitForTimeout(200);
+const onSubTab = await scrolled();
+await content.evaluate((el) => {
+  el.scrollTop = el.scrollHeight;
+});
+await open('reports');
+await page.waitForTimeout(200);
+check(
+  'a new sub-tab and a new screen start at the top',
+  before > 0 && onSubTab === 0 && (await scrolled()) === 0,
+  `${before} px before, then ${onSubTab} and ${await scrolled()}`,
+);
+await page.setViewportSize({ width: 402, height: 874 });
+
 // --- cover order has no tab on a phone: Budgets links to it and stays selected
 await open('budget', 'budgets');
 await page.locator('main a[href$="/budget/cover-order"]').tap();
