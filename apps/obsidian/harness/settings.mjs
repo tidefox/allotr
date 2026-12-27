@@ -120,11 +120,12 @@ const [file] = await Promise.all([
   page.waitForEvent('download'),
   press(app.getByRole('button', { name: `Download ${longName}` })),
 ]);
-const exported = await file.createReadStream().then(async (stream) => {
+const bytes = async (download) => {
   const parts = [];
-  for await (const part of stream) parts.push(part);
+  for await (const part of await download.createReadStream()) parts.push(part);
   return Buffer.concat(parts);
-});
+};
+const exported = await bytes(file);
 const upload = async (name, buffer) => {
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
@@ -194,6 +195,46 @@ check(
   (await theme('Catppuccin Mocha dark').getAttribute('aria-pressed')) ===
     'true' && (await own.count()) === 1,
 );
+
+// --- the exports are files, and a backup fills an empty ledger mid-setup
+await go('settings/data');
+const files = [];
+for (const name of [/JSON/, /CSV/, /Beancount/]) {
+  const [saved] = await Promise.all([
+    page.waitForEvent('download'),
+    press(app.getByRole('button', { name })),
+  ]);
+  files.push([saved.suggestedFilename(), await bytes(saved)]);
+}
+check(
+  'every export format downloads',
+  files.map(([name]) => name.split('.')[1]).join() === 'json,csv,beancount' &&
+    files.every(([, content]) => content.length > 1000),
+  files.map(([name, content]) => `${name} ${content.length}`).join(' | '),
+);
+const fresh = await openDemo(browser, { seed: false, reducedMotion: true });
+await fresh.press(fresh.app.getByRole('button', { name: 'Continue' }));
+await fresh.settle();
+await fresh.go('settings/data');
+const [backup] = await Promise.all([
+  fresh.page.waitForEvent('filechooser'),
+  fresh.press(fresh.app.getByRole('button', { name: 'choose file' })),
+]);
+await backup.setFiles({
+  name: 'backup.json',
+  mimeType: 'application/json',
+  buffer: files[0][1],
+});
+await fresh.press(fresh.app.getByRole('button', { name: 'Import' }));
+await fresh.press(fresh.app.getByRole('button', { name: 'Done' }));
+await fresh.settle();
+await fresh.go('dashboard');
+check(
+  'an import during setup ends it',
+  (await fresh.app.getByText(/Step \d of 5/).count()) === 0 &&
+    (await fresh.app.getByText('Everyday').count()) > 0,
+);
+await fresh.context.close();
 
 // --- a phone at every size: 16 px inputs, or iOS zooms; 24 px targets
 for (const size of [7, 8, 9]) {

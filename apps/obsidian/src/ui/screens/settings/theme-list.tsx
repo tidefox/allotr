@@ -82,7 +82,7 @@ export function ThemeList({
   custom: readonly CustomThemeView[];
   customPalettes: readonly PaletteTheme[];
   onPick: (theme: PaletteTheme) => void;
-  onDownload: (theme: CustomThemeView) => void;
+  onDownload: (theme: CustomThemeView, from: Element) => void;
   onDelete: (theme: CustomThemeView) => void;
 }) {
   return (
@@ -134,8 +134,8 @@ export function ThemeList({
                   aria-label={t('settingsApp.themes.downloadLabel', {
                     name: own.name,
                   })}
-                  onPress={() => {
-                    onDownload(own);
+                  onPress={({ target }) => {
+                    onDownload(own, target);
                   }}
                 />
                 <Button

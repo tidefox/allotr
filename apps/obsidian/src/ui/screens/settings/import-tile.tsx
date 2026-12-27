@@ -28,7 +28,7 @@ function ImportSheet({
       call(endpoints.importBundle, { body: value }),
     onSuccess: async () => {
       // An imported ledger is set up: setup must not ask again.
-      const setup = await queryClient.fetchQuery(setupQuery);
+      const setup = await queryClient.query(setupQuery);
       if (!setup.finished) await saveSetup({ ...setup, finished: true });
       // Everything the ledger shows may have changed.
       await queryClient.invalidateQueries();

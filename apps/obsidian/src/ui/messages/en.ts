@@ -640,9 +640,6 @@ export const en = {
       deleted: 'Deleted “{name}”.',
     },
     export: {
-      title: 'Export',
-      intro:
-        'Download all your data. Nothing leaves this server until you save the file.',
       json: {
         label: 'Download backup (JSON)',
         hint: 'Everything in the ledger as it stands now. Import it into an empty ledger to restore it.',

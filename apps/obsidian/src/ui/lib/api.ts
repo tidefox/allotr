@@ -95,9 +95,14 @@ export async function call<Res, Body, Path extends string>(
   } catch (cause) {
     throw new NetworkError(cause);
   }
+  if (!response.ok) throw await fetchProblem(response);
+  return target.response.parse(await response.json().catch(() => undefined));
+}
+
+/** The problem an unsuccessful answer carries. */
+export async function fetchProblem(response: Response): Promise<ApiError> {
   const payload: unknown = await response.json().catch(() => undefined);
-  if (!response.ok) throw new ApiError(toProblem(response.status, payload));
-  return target.response.parse(payload);
+  return new ApiError(toProblem(response.status, payload));
 }
 
 function toProblem(status: number, payload: unknown): ProblemDetails {

@@ -21,6 +21,7 @@ import {
   useEffectiveMotion,
 } from '@/lib/device-prefs';
 import { describeProblem } from '@/lib/problem';
+import { saveFile } from '@/lib/save-file';
 import { readShortcutsEnabled, saveShortcutsEnabled } from '@/lib/shortcuts';
 import { sessionQuery } from '@/lib/session';
 import { t } from '@/messages/t';
@@ -34,14 +35,11 @@ import { useThemeImport } from './use-theme-import.ts';
 // Settings, App (docs/ui.md §6): how the interface looks and moves on this
 // device, then the palettes. What ADR 0029 plans is one muted line.
 
-function downloadTheme(theme: CustomThemeView) {
-  const blob = new Blob([themeFileText(theme)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = themeFileName(theme.name);
-  link.click();
-  URL.revokeObjectURL(url);
+function downloadTheme(theme: CustomThemeView, from: Element) {
+  void saveFile(from.ownerDocument.defaultView ?? window, {
+    name: themeFileName(theme.name),
+    blob: new Blob([themeFileText(theme)], { type: 'application/json' }),
+  });
 }
 
 function DeleteSheet({
