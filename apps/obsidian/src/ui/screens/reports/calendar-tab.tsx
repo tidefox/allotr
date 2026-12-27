@@ -12,7 +12,11 @@ import type { RowColumn } from '@/components/row-columns';
 import { CategoryIcon } from '@/components/states';
 import { CalendarGrid } from '@/charts/calendar-grid';
 import { monthRange, shiftMonth } from '@/features/calendar/model';
-import { formatDay, formatLongDay } from '@/features/today/format';
+import {
+  formatDay,
+  formatLongDay,
+  formatTerminalDay,
+} from '@/features/today/format';
 import {
   IconArrowLeftSLine,
   IconArrowRightSLine,
@@ -20,6 +24,7 @@ import {
   IconHandCoinLine,
   IconMoneyDollarCircleLine,
   IconTableLine,
+  IconWallet3Line,
 } from '@/generated/icons';
 import { seriesNumber } from '@/lib/category-style';
 import {
@@ -258,6 +263,12 @@ export function CalendarTab() {
                 due: t('reportsCalendar.headers.due'),
               }}
               dateLabel={(date) => formatLongDay(date, locale)}
+              tableDate={(date) => formatTerminalDay(date, locale)}
+              billNames={billNames}
+              paydayText={{
+                long: t('reportsCalendar.day.payday'),
+                short: t('reportsCalendar.day.paydayShort'),
+              }}
               markNames={{
                 b: t('reportsCalendar.marks.b'),
                 i: t('reportsCalendar.marks.i'),
@@ -409,7 +420,27 @@ function LayerBar({
           {t('reportsCalendar.layers.due')}
         </ToggleButton>
       </span>
-      <span>{t('reportsCalendar.layers.legend')}</span>
+      {showDue ? <Legend /> : null}
+      <span>{t('reportsCalendar.layers.note')}</span>
     </Toolbar>
+  );
+}
+
+/** The icons the cells mark their days with, in words. */
+function Legend() {
+  const marks = [
+    { icon: IconBillLine, name: t('reportsCalendar.marks.b') },
+    { icon: IconHandCoinLine, name: t('reportsCalendar.marks.i') },
+    { icon: IconWallet3Line, name: t('reportsCalendar.marks.o') },
+  ];
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {marks.map(({ icon: Icon, name }) => (
+        <span key={name} className="inline-flex items-center gap-1">
+          <Icon className="size-3.5" />
+          {name}
+        </span>
+      ))}
+    </span>
   );
 }

@@ -4,10 +4,9 @@ export const reportsCalendar = {
   title: 'calendar',
   layers: {
     label: 'Layers',
-    heat: 'spending heat',
+    heat: 'day spending',
     due: 'bills & dues',
-    legend:
-      'b bill · i iou · $ payday · o outside money spent · bill payments not in heat',
+    note: 'bill payments are not in day spending',
   },
   month: {
     previous: 'Previous month',
@@ -16,7 +15,7 @@ export const reportsCalendar = {
   grid: 'grid',
   table: 'table',
   headers: { date: 'Date', spent: 'Spent', due: 'Due' },
-  marks: { b: 'bill', i: 'iou', $: 'payday', o: 'outside money spent' },
+  marks: { b: 'bill', i: 'iou', $: 'payday', o: 'outside money' },
   failed: 'The calendar could not be loaded.',
   retry: 'Try again',
   day: {
@@ -25,6 +24,7 @@ export const reportsCalendar = {
     bill: 'bill',
     billPaid: 'bill, paid',
     payday: 'payday',
+    paydayShort: 'pay',
     paydayName: 'paycheck expected',
     iouOwedToMe: 'iou, owed to you',
     iouOwedByMe: 'iou, you owe',

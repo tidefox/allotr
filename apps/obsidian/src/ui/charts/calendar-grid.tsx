@@ -1,6 +1,13 @@
 import type { CalendarDayView, LocalDate, Money } from '@allotr/shared';
+import { useRef } from 'react';
 import { Bar } from '@/components/bars';
 import { clampFraction } from '@/components/cubes';
+import { useCubes } from '@/components/use-cubes';
+import {
+  IconBillLine,
+  IconHandCoinLine,
+  IconWallet3Line,
+} from '@/generated/icons';
 import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import type { CurrencyDisplay } from '@/lib/format-money';
 import { cn } from '@/lib/utils';
@@ -53,6 +60,12 @@ export type CalendarGridProps = Readonly<{
   headers: Readonly<{ date: string; spent: string; due: string }>;
   /** Label for a day: its date, long form. */
   dateLabel: (date: LocalDate) => string;
+  /** The date in the table, short enough to stay on one line. */
+  tableDate: (date: LocalDate) => string;
+  /** The names of the bills, by id; a cell shows them where there is room. */
+  billNames: ReadonlyMap<string, string>;
+  /** What a payday's cell says, in full and on a phone. */
+  paydayText: Readonly<{ long: string; short: string }>;
   /** Label for the marks, e.g. { b: "bill", i: "IOU", $: "payday" }. */
   markNames: Readonly<Record<string, string>>;
   mode?: CurrencyDisplay;
@@ -72,6 +85,53 @@ function dayLabel(
   return parts.join(', ');
 }
 
+type MarkItem = Readonly<{
+  key: string;
+  icon: typeof IconBillLine;
+  name: string;
+  tone: string;
+  iconTone?: string;
+}>;
+
+/** What a day's cell lists under its bar: bills, IOUs and outside money. */
+function markItems(
+  day: CalendarDayView,
+  today: LocalDate,
+  billNames: ReadonlyMap<string, string>,
+  markNames: Readonly<Record<string, string>>,
+): MarkItem[] {
+  const outside = day.outsideSpent?.amountMinor ?? 0;
+  return [
+    ...day.bills.map((bill) => ({
+      key: `bill-${bill.billId}`,
+      icon: IconBillLine,
+      name: billNames.get(bill.billId) ?? markNames.b ?? '',
+      tone: bill.paid
+        ? 'text-text-muted'
+        : day.date < today
+          ? 'text-negative'
+          : 'text-warning',
+    })),
+    ...day.ious.map((iou) => ({
+      key: `iou-${iou.iouId}`,
+      icon: IconHandCoinLine,
+      name: iou.person,
+      tone: 'text-text',
+      iconTone: 'text-series-2',
+    })),
+    ...(outside > 0
+      ? [
+          {
+            key: 'outside',
+            icon: IconWallet3Line,
+            name: markNames.o ?? '',
+            tone: 'text-text-muted',
+          },
+        ]
+      : []),
+  ];
+}
+
 export function CalendarGrid(props: CalendarGridProps) {
   const {
     month,
@@ -88,10 +148,25 @@ export function CalendarGrid(props: CalendarGridProps) {
     mode = 'symbol',
     locale,
     className,
+    billNames,
+    paydayText,
+    tableDate,
   } = props;
   const blanks = leadingBlanks(month.from);
+  const room = useRef<HTMLDivElement>(null);
+  const { width } = useCubes(room);
+  // A cell holds the day, a cube of air and the longest amount, or no amount
+  // is shown at all: one is never cut.
+  const amounts = days.map((d) =>
+    d.spent === null || d.spent.amountMinor <= 0
+      ? ''
+      : formatMoneyShort(d.spent, locale),
+  );
+  const fits =
+    Math.floor((width - 3) / 7) - 1 >=
+    3 + Math.max(0, ...amounts.map((a) => [...a].length));
   return (
-    <div className={cn('min-w-0', className)}>
+    <div ref={room} className={cn('min-w-0', className)}>
       {view === 'grid' ? (
         <div
           role="group"
@@ -106,8 +181,11 @@ export function CalendarGrid(props: CalendarGridProps) {
           {Array.from({ length: blanks }, (_, i) => (
             <div key={`blank-${String(i)}`} aria-hidden="true" />
           ))}
-          {days.map((day) => {
-            const marks = showDue ? dayMarks(day) : [];
+          {days.map((day, index) => {
+            const items = showDue
+              ? markItems(day, today, billNames, markNames)
+              : [];
+            const payday = showDue && day.payday;
             const isToday = day.date === today;
             const isPicked = day.date === picked;
             const share = showHeat ? dayShare(day.spent, days) : null;
@@ -132,42 +210,40 @@ export function CalendarGrid(props: CalendarGridProps) {
                   <span
                     className={cn(
                       isToday &&
-                        'min-w-4 bg-primary text-center font-semibold text-on-primary',
+                        'font-semibold text-primary',
                     )}
                   >
                     {Number(day.date.slice(8))}
                   </span>
-                  {/* No room for it on a phone, where the day's list has it. */}
-                  <span className="whitespace-nowrap text-text-muted compact:hidden">
-                    {share !== null &&
-                    day.spent !== null &&
-                    day.spent.amountMinor > 0
-                      ? formatMoneyShort(day.spent, locale)
-                      : ''}
-                  </span>
+                  {fits && share !== null ? (
+                    <span className="whitespace-nowrap text-text-muted">
+                      {amounts[index]}
+                    </span>
+                  ) : null}
                 </span>
                 <span aria-hidden="true" className="block h-2 w-full">
                   {share === null ? null : <Bar value={share} label="" />}
                 </span>
                 <span
                   aria-hidden="true"
-                  className="mt-1 flex flex-wrap gap-0.5 leading-[calc(var(--u)*2)]"
+                  className="mt-1 flex w-full min-w-0 flex-col compact:flex-row compact:flex-wrap compact:gap-x-0.5"
                 >
-                  {marks.map((mark) => (
+                  {payday ? (
+                    <span className="text-positive">
+                      <span className="compact:hidden">{paydayText.long}</span>
+                      <span className="hidden compact:inline">
+                        {paydayText.short}
+                      </span>
+                    </span>
+                  ) : null}
+                  {items.map(({ key, icon: Icon, name, tone, iconTone }) => (
                     <span
-                      key={mark}
-                      className={cn(
-                        'w-3 text-center text-canvas',
-                        mark === '$'
-                          ? 'bg-positive'
-                          : mark === 'i'
-                            ? 'bg-series-2'
-                            : mark === 'o'
-                              ? 'bg-text-muted'
-                              : 'bg-warning',
-                      )}
+                      key={key}
+                      title={name}
+                      className={cn('flex min-w-0 items-center gap-1', tone)}
                     >
-                      {mark}
+                      <Icon className={cn('size-3.5 shrink-0', iconTone)} />
+                      <span className="truncate compact:hidden">{name}</span>
                     </span>
                   ))}
                 </span>
@@ -198,7 +274,7 @@ export function CalendarGrid(props: CalendarGridProps) {
                   scope="row"
                   className="num px-pad py-1 font-normal text-text"
                 >
-                  {props.dateLabel(day.date)}
+                  {tableDate(day.date)}
                 </th>
                 <td className="num px-pad py-1 text-right text-text">
                   {day.spent === null
