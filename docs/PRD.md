@@ -131,7 +131,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-C9 | Configurable policies for bills, leftover, overspending, savings withdrawals, extra income, second paychecks and reconciliation (see [domain.md](domain.md#policies)). | M | Partly |
 | FR-C10 | Savings goals as earmarks on the off-budget total, with progress. | S | Built |
 | FR-C11 | The daily number has three modes: free money ÷ days left (default), counted accounts − bills ÷ days left, or daily budgets left ÷ days left. | M | Built |
-| FR-C12 | Cover: when spending passes what its budget has left, the shortfall is covered automatically in the user's cover order (free money, then the Buffer, then budgets from lowest priority up; bills never). The daily number goes negative only when everything is used. The entry sheet previews the cover, with a second tap when it reaches set-aside money; the user can change an entry's cover later; refunds and repayments refill what the cover took, in reverse order. | M | Built |
+| FR-C12 | Cover: when spending passes what its budget has left, the shortfall is covered automatically in the user's cover order (free money, then the Buffer, then budgets from lowest priority up; bills never). The daily number goes negative only when everything is used. The log panel previews the cover, with a second tap when it reaches set-aside money; the user can change an entry's cover later; refunds and repayments refill what the cover took, in reverse order. | M | Built |
 | FR-C13 | Payday sheet: the savings line first (a fixed amount or a percentage of the paycheck), then budgets prefilled from this period or suggested from average spending per category over past cycles, confirmed in one step. | M | Built |
 | FR-C14 | Emergency fund target (3 to 6 months of average expenses) with progress, net worth with a daily series, and weekly review figures. | S | Built |
 | FR-C15 | Income classes: an income category is earned, passive, a gift or a refund. Reports and the savings rate count earnings; gifts and refunds are shown as other inflows. Balances and the daily number are unchanged. | M | Built |
@@ -142,10 +142,10 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 
 | ID | Requirement | Pri | State |
 |---|---|---|---|
-| FR-I1 | One command grammar ([grammar.md](grammar.md)) for the command line. Entries, splits, split bills and transfers are parsed (`GET /v1/parse`); the other forms are only recognised, and no screen uses it yet. | M | Partly |
+| FR-I1 | One command grammar ([grammar.md](grammar.md)) for the command line. Entries, splits, split bills and transfers are parsed (`GET /v1/parse`); the command line reads a line while it is typed and logs it on Enter. The other forms are only recognised, and the command line says what to do instead. | M | Partly |
 | FR-I2 | Multi-line messages log a batch; lines without a date inherit the previous line's date. | M | Planned |
 | FR-I3 | User-editable aliases for accounts and categories. | M | Planned |
-| FR-I4 | Quick entry: a structured form (built), then the grammar parsed live into its editable fields (planned; the parser is built). | M | Partly |
+| FR-I4 | Quick entry: one log panel for spending, income and transfers. It suggests the usual account and category of a payee, holds splits, people, repeating, gift money, a foreign price and tags as switches, and opens filled in from a typed line (Tab). | M | Built |
 | FR-I8 | Import CSV, OFX and QIF with column mapping, duplicate detection and review before commit. | S | Planned |
 
 ### 6.4 AI (optional)
@@ -164,13 +164,13 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 |---|---|---|---|
 | FR-W1 | Dashboard (the home view, `/`): this cycle (spent against even pace, the daily-number formula), needs attention, today's entries, cycle allocation, budgets, next 7 days, pools, emergency fund and net worth. A summary bar on every screen shows left today, the on-budget total and the pools. | M | Built |
 | FR-W2 | Destinations Dashboard, Accounts, Transactions, Budget and Reports, plus Settings. Sub-tabs are routes: Accounts (all, on-budget, off-budget, credit), Budget (budgets, pools, bills, goals, IOUs, cover order), Reports (summary, trends, plan, calendar, cycles), Settings (money, categories, policies, app, data). Reports show per-category summaries as a tree (parents roll up their subcategories) per payday cycle or calendar month. | M | Built |
-| FR-W3 | Runs as an Obsidian view on desktop and mobile, laid out by the view's own width, including pop-out windows. Phones get a square tab bar above Obsidian's own bar; from 600 px an icon rail, from 1000 px a sidebar and list-plus-detail views. A command line with a **+ new** menu is on every screen. Tab switches are instant. | M | Built |
+| FR-W3 | Runs as an Obsidian view on desktop and mobile, laid out by the view's own width, including pop-out windows. Phones get a square tab bar above Obsidian's own bar; from 600 px an icon rail, from 1000 px a sidebar and list-plus-detail views. A command line with a **+ log** button and a command palette are on every screen. Tab switches are instant. | M | Built |
 | FR-W5 | Palette themes with a role map, fitted to WCAG 2.2 AA contrast; shipped palette families; custom themes by editor or import from common palette and terminal colour formats. | S | Built |
 | FR-W7 | Setup reaches a first daily number in about three minutes. | M | Built |
 | FR-W8 | Terminal visual language ([ADR 0041](adr/0041-cube-grid-and-graphitefox.md)): flat, square, opaque panes on a grid of cubes with half a cube between them; monospace throughout; bars and gauges in whole cubes with the exact value in text; one-line rows that truncate; every choice in an in-app menu; value colour (negative red, positive green, transfers blue) always with a sign; currency symbol on every amount; skeleton loading. | M | Built |
-| FR-W9 | Budget tab: budgets with spent and left bars (daily or set aside), the cover order as a list that can be dragged or moved from the keyboard, pools with their daily switch, and bills. The entry sheet shows the cover ("takes $X from Food") in the warning colour and asks for a second tap when it reaches set-aside money or the Buffer; an expense's cover split can be changed afterwards. The Dashboard shows budgets, pools and what cover paid this period. The UI only displays the API's figures. | M | Built |
+| FR-W9 | Budget tab: budgets with spent and left bars (daily or set aside), the cover order as a list that can be dragged or moved from the keyboard, pools with their daily switch, and bills. The log panel shows the cover ("takes $X from Food"), with a warning mark, and asks for a second tap when it reaches set-aside money or the Buffer; an expense's cover split can be changed afterwards. The Dashboard shows budgets, pools and what cover paid this period. The UI only displays the API's figures. | M | Built |
 | FR-W10 | Payday sheet (savings line first, budgets prefilled or suggested, one tap to confirm), a weekly review card shown once a week and dismissible, emergency fund and net worth cards, and a Plan tab in Reports with budget against actual, savings rate per cycle and net worth over time. Settings for the budget period, daily-number mode, pay yourself first and the fund target. | S | Built |
-| FR-W11 | IOUs: an IOUs section in Budget (lend, borrow, repay, edit a due date, write off at any time, with the write-off highlighted once the configured days have passed), splitting an expense with people from the entry sheet (the typed amount is the user's own share), and Dashboard needs-attention items for overdue IOUs and write-offs on offer. | S | Built |
+| FR-W11 | IOUs: an IOUs section in Budget (lend, borrow, repay, edit a due date, write off at any time, with the write-off highlighted once the configured days have passed), splitting an expense with people from the log panel (the typed amount is the whole bill, the rest is the user's own share), and Dashboard needs-attention items for overdue IOUs and write-offs on offer. | S | Built |
 | FR-W12 | A calendar in Reports: one month grid with two layers that can be switched on and off, both on by default. Spending heat shows what each day spent (darker is more; payments linked to a bill are not counted) and bills and dues shows bills, payday and IOU due dates. Every day carries a text label, a table shows the same days, and a tap on a day lists its entries. The Dashboard shows the next 7 days and Budget → bills shows the cycle as a timeline. | S | Built |
 | FR-W13 | Interface customisation after the rebuild ([ADR 0029](adr/0029-ui-customisation.md)): tab order, summary bar items and pools, dashboard tile layout, layouts saved per device or per account, text and interface fonts, currency shown as symbol or code. | C | Planned |
 
@@ -229,8 +229,8 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 1. A release: a plugin manifest and version fit for publishing, and release
    files.
 2. The event log in the vault and merging between devices (FR-V4).
-3. The command line in the UI, on the parser that is built, then the rest of
-   the grammar (FR-I1 to FR-I4).
+3. The rest of the grammar: the forms that are only recognised, batches of
+   lines and aliases (FR-I1 to FR-I3).
 4. Optional AI and bank-file importers.
 
 ## 10. Risks

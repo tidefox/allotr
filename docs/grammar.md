@@ -11,10 +11,11 @@ All examples use made-up accounts and amounts.
 `transfer`, and `GET /v1/parse` serves it
 ([architecture.md](architecture.md#5-api)). `lend:`, `borrow:`, `from:`, `bal`,
 `payday`, `rate`, `undo` and `?` are recognised and named, but not parsed yet.
-Still planned: the command line in the UI, batches of several lines, user
-aliases (until then a name resolves in full, by its unique beginning or by its
-last word) and default accounts for spending and income (until then the caller
-names one).
+The command line in the UI uses it ([ui.md](ui.md#3-shell)). Still planned:
+batches of several lines, user aliases (until then a name resolves in full, by
+its unique beginning or by its last word) and default accounts for spending
+and income (until then the caller names one: the command line sends the one
+chosen beside it, else the one last used).
 
 ## Syntax (v1)
 
