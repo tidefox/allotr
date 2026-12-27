@@ -23,6 +23,14 @@ export type RowColumn = Readonly<{
   at?: Partial<Record<Frame, string>>;
 }>;
 
+/**
+ * The track of an amount: `ch` characters, so amounts line up down a list,
+ * and wider for one that needs it. An amount is never cut.
+ */
+export function amountTrack(ch: number): string {
+  return `minmax(${String(ch)}ch, max-content)`;
+}
+
 export function isShown(column: RowColumn, frame: Frame): boolean {
   const from = column.from ?? 'compact';
   return FRAME_ORDER.indexOf(frame) >= FRAME_ORDER.indexOf(from);

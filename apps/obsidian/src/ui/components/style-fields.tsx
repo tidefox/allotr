@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 // series role, never a hex value; the icon is a key from the fixed set.
 
 const swatch =
-  'press flex size-hit cursor-pointer items-center justify-center border-2 border-outline-variant selected:border-primary';
+  'flex size-field cursor-pointer items-center justify-center border-2 border-card bg-card hover:bg-card-raised selected:border-primary';
 
 /** One choice of a swatch group: a labelled radio drawn as a bordered box. */
 function Choice({
@@ -31,7 +31,7 @@ function Choice({
 }) {
   return (
     <RadioField value={value} aria-label={label} className="contents">
-      <RadioButton className={cn(swatch, wide && 'w-auto px-2 text-small')}>
+      <RadioButton className={cn(swatch, wide && 'w-auto px-2')}>
         {children}
       </RadioButton>
     </RadioField>
@@ -55,7 +55,7 @@ export function ColourField({
       }}
       className="flex flex-col gap-1"
     >
-      <span className="text-small text-text-muted">
+      <span className="text-text-muted">
         {t('settingsCategories.style.colour')}
       </span>
       <div className="flex flex-wrap gap-1">
@@ -105,7 +105,7 @@ export function IconField({
       }}
       className="flex flex-col gap-1"
     >
-      <span className="text-small text-text-muted">
+      <span className="text-text-muted">
         {t('settingsCategories.style.icon')}
       </span>
       <div className="flex flex-wrap gap-1">

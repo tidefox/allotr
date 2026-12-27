@@ -9,14 +9,13 @@ import { EmptyState } from '@/components/states';
 import { Chart, ChartLegend } from '@/charts/chart';
 import { Sparkline } from '@/charts/sparkline';
 import { Columns } from '@/charts/columns';
-import { IconLineChartLine, IconPieChart2Line } from '@/generated/icons';
 import { CategoryIcon } from '@/components/states';
 import { seriesNumber } from '@/lib/category-style';
 import { formatMoney } from '@/lib/format-money';
 import { categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import { PeriodToolbar } from './period-menu.tsx';
-import { ReportFailed, tabGridClass } from './summary-tab.tsx';
+import { ReportFailed } from './summary-tab.tsx';
 import { reportCategoriesQuery } from './summary-queries.ts';
 import { reportParams } from './summary-model.ts';
 import {
@@ -32,7 +31,7 @@ const locale = 'en';
 
 // Icon, name with the last period beside it, sparkline, movement.
 const versusColumns = [
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0,1fr)' },
   { width: '3.75rem' },
   { width: 'auto' },
@@ -42,7 +41,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <Stack className="min-h-full">
       <PeriodToolbar />
-      <Grid className={tabGridClass}>{children}</Grid>
+      <Grid>{children}</Grid>
     </Stack>
   );
 }
@@ -74,11 +73,7 @@ export function TrendsTab() {
   if (summary.isError) {
     return (
       <Shell>
-        <Tile
-          title={t('reportsSummary.trends.linesTitle')}
-          icon={IconLineChartLine}
-          span="full"
-        >
+        <Tile title={t('reportsSummary.trends.linesTitle')} span="full">
           <ReportFailed
             retry={() => {
               void summary.refetch();
@@ -104,11 +99,7 @@ export function TrendsTab() {
   if (!hasSpending(series)) {
     return (
       <Shell>
-        <Tile
-          title={t('reportsSummary.trends.linesTitle')}
-          icon={IconLineChartLine}
-          span="full"
-        >
+        <Tile title={t('reportsSummary.trends.linesTitle')} span="full">
           <EmptyState
             title={t('reportsSummary.trends.emptyTitle')}
             hint={t('reportsSummary.trends.emptyHint')}
@@ -134,7 +125,6 @@ export function TrendsTab() {
     <Shell>
       <Tile
         title={t('reportsSummary.trends.linesTitle')}
-        icon={IconLineChartLine}
         subtitle={unit}
         span={2}
         bodyClassName="flex flex-col"
@@ -176,7 +166,6 @@ export function TrendsTab() {
       </Tile>
       <Tile
         title={t('reportsSummary.trends.vsTitle')}
-        icon={IconPieChart2Line}
         subtitle={t('reportsSummary.trends.vsSubtitle')}
         bodyClassName="flex flex-col px-0 pb-2.5"
       >
@@ -229,10 +218,10 @@ export function TrendsTab() {
             ]}
           />
         ))}
-        <div className="px-3">
+        <div className="px-pad">
           <SectionTitle>{t('reportsSummary.trends.totalsTitle')}</SectionTitle>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col px-3">
+        <div className="flex min-h-0 flex-1 flex-col px-pad">
           <Columns
             height={120}
             data={totals.columns}

@@ -5,10 +5,7 @@ import { Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
-import {
-  IconFileList3Line,
-  IconMoneyDollarCircleLine,
-} from '@/generated/icons';
+import { IconMoneyDollarCircleLine } from '@/generated/icons';
 import { seriesNumber } from '@/lib/category-style';
 import { formatMoney } from '@/lib/format-money';
 import {
@@ -25,7 +22,7 @@ const locale = 'en';
 
 const columns: readonly RowColumn[] = [
   { width: '5ch' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];
@@ -75,7 +72,6 @@ export function TodaysEntriesTile() {
   return (
     <Tile
       title={title}
-      icon={IconFileList3Line}
       subtitle={
         rows.length === 0 || today.data === undefined
           ? undefined
@@ -119,7 +115,7 @@ export function TodaysEntriesTile() {
                   <span key="payee" className="font-sans">
                     {row.payee}
                     {row.category === null ? null : (
-                      <span className="text-small text-text-muted">
+                      <span className="text-text-muted">
                         {' · '}
                         {row.category}
                       </span>

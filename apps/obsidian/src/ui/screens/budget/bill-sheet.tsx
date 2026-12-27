@@ -7,7 +7,7 @@ import type {
   CreateBillBody,
 } from '@allotr/shared';
 import { formatMoneyInput } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { amountExample } from '@/features/quick-entry/draft';
 import { useCurrencyOptions } from '@/lib/currency-options';
@@ -62,7 +62,7 @@ export function BillSheet({
       closeLabel={t('shell.command.close')}
     >
       {accounts === undefined || categories === undefined ? (
-        <p role="status" className="px-3 py-4 text-small text-text-muted">
+        <p role="status" className="px-pad py-4 text-text-muted">
           {t('billForm.loading')}
         </p>
       ) : (
@@ -195,11 +195,9 @@ function BillForm({
       onSubmit={submit}
       noValidate
       aria-label={bill ? t('billForm.editTitle') : t('billForm.title')}
-      className="flex flex-col gap-3 p-3"
+      className="flex flex-col gap-3 px-pad py-3"
     >
-      <p className="font-sans text-small text-text-muted">
-        {t('billForm.intro')}
-      </p>
+      <p className="font-sans text-text-muted">{t('billForm.intro')}</p>
       <TextField
         label={t('settings.bills.name')}
         value={draft.name}
@@ -288,25 +286,26 @@ function BillForm({
         />
       ) : null}
       {save.isError || remove.isError ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {describeProblem(save.error ?? remove.error).message}
         </p>
       ) : null}
       {confirmDelete ? (
         <div className="flex flex-col gap-2 border border-negative p-2">
-          <p className="font-sans text-small">
+          <p className="font-sans">
             {t('billForm.deleteTitle', { name: bill?.name ?? '' })}{' '}
             <span className="text-text-muted">{t('billForm.deleteBody')}</span>
           </p>
           <div className="flex items-center justify-end gap-2">
-            <BracketButton
+            <Button
               onPress={() => {
                 setConfirmDelete(false);
               }}
             >
               {t('transactionDetail.edit.cancel')}
-            </BracketButton>
-            <PrimaryButton
+            </Button>
+            <Button
+              kind="primary"
               isDisabled={remove.isPending}
               onPress={() => {
                 remove.mutate();
@@ -315,30 +314,28 @@ function BillForm({
               {remove.isPending
                 ? t('billForm.deleting')
                 : t('billForm.deleteAction')}
-            </PrimaryButton>
+            </Button>
           </div>
         </div>
       ) : null}
       <div className="flex items-center justify-end gap-2">
         {bill && !confirmDelete ? (
-          <BracketButton
+          <Button
             onPress={() => {
               setConfirmDelete(true);
             }}
           >
             {t('billForm.delete')}
-          </BracketButton>
+          </Button>
         ) : null}
-        <BracketButton onPress={onClose}>
-          {t('transactionDetail.edit.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={save.isPending}>
+        <Button onPress={onClose}>{t('transactionDetail.edit.cancel')}</Button>
+        <Button kind="primary" type="submit" isDisabled={save.isPending}>
           {save.isPending
             ? t('billForm.saving')
             : bill
               ? t('billForm.saveEdit')
               : t('billForm.save')}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );

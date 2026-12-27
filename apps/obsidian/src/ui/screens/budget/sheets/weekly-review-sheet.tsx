@@ -20,11 +20,11 @@ function Figure({
   sub?: string;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b px-3 py-2">
-      <span className="text-small text-text-muted">{label}</span>
-      <span className="num text-stat-sub font-semibold">{value}</span>
+    <div className="flex flex-col gap-0.5 px-pad py-2">
+      <span className="text-text-muted">{label}</span>
+      <span className="num text-big font-semibold">{value}</span>
       {sub === undefined ? null : (
-        <span className="num text-small text-text-muted">{sub}</span>
+        <span className="num text-text-muted">{sub}</span>
       )}
     </div>
   );
@@ -52,7 +52,7 @@ export function WeeklyReviewSheet({
       {review.data === undefined ? (
         <p
           role={review.isError ? 'alert' : 'status'}
-          className="px-3 py-4 text-small text-text-muted"
+          className="px-pad py-4 text-text-muted"
         >
           {review.isError
             ? describeProblem(review.error).message
@@ -83,7 +83,7 @@ function Review({
       : (categories.find((c) => c.id === id)?.name ?? '');
   return (
     <div>
-      <p className="border-b px-3 py-2 text-small text-text-muted">
+      <p className="px-pad py-2 text-text-muted">
         {t('budgetGoalsIous.weekly.period', {
           from: formatDay(review.from, locale),
           to: formatDay(review.to, locale),
@@ -108,11 +108,11 @@ function Review({
         aria-label={t('budgetGoalsIous.weekly.topCategories')}
         className="border-b"
       >
-        <h3 className="px-3 pt-2 text-small text-text-muted">
+        <h3 className="px-pad pt-2 text-text-muted">
           {t('budgetGoalsIous.weekly.topCategories')}
         </h3>
         {review.topCategories.length === 0 ? (
-          <p className="px-3 py-2 font-sans text-small">
+          <p className="px-pad py-2 font-sans">
             {t('budgetGoalsIous.weekly.noCategories')}
           </p>
         ) : (
@@ -120,18 +120,18 @@ function Review({
             {review.topCategories.map((c) => (
               <li
                 key={c.categoryId ?? 'none'}
-                className="flex min-h-row items-center justify-between gap-2 px-3"
+                className="flex min-h-row items-center justify-between gap-2 px-pad"
               >
-                <span className="min-w-0 truncate font-sans text-small">
+                <span className="min-w-0 truncate font-sans">
                   {nameOf(c.categoryId)}
                 </span>
-                <span className="num text-small">{money(c.amount)}</span>
+                <span className="num">{money(c.amount)}</span>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <div className="flex flex-col gap-1 px-3 py-2 text-small">
+      <div className="flex flex-col gap-1 px-pad py-2">
         <p className="font-sans">
           {review.overBudget === 0
             ? t('budgetGoalsIous.weekly.onTrack')

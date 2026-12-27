@@ -10,6 +10,10 @@ import { MenuButton, MenuRadioItem } from '@/components/menu';
 // The two controls the detail sheets share: a text field with its label and
 // error, and a choice that opens an in-app menu (never a native select).
 
+/** The well of a one-line input, also for one with its own layout. */
+export const fieldClass =
+  'field h-field w-full min-w-0 px-2 text-text placeholder:text-text-muted';
+
 export function TextField({
   label,
   value,
@@ -33,16 +37,16 @@ export function TextField({
       onChange={onChange}
       isInvalid={error !== undefined}
       {...(autoFocus === true ? { autoFocus: true } : {})}
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col"
     >
-      <Label className="text-small text-text-muted">{label}</Label>
+      <Label className="text-text-muted">{label}</Label>
       <Input
         {...(placeholder === undefined ? {} : { placeholder })}
         {...(inputMode === undefined ? {} : { inputMode })}
-        className="h-8 w-full min-w-0 border border-outline bg-canvas px-2 text-small text-text aria-[invalid=true]:border-negative"
+        className={fieldClass}
       />
       {error === undefined ? null : (
-        <Text slot="errorMessage" className="text-small text-negative">
+        <Text slot="errorMessage" className="text-negative">
           {error}
         </Text>
       )}
@@ -80,14 +84,14 @@ export function ChoiceField({
           const [first] = keys === 'all' ? [] : [...keys];
           if (first !== undefined) onChange(String(first));
         }}
-        className="w-full"
+        className="h-field w-full"
       >
         {choices.map((choice) => (
           <MenuRadioItem key={choice.id} id={choice.id} label={choice.label} />
         ))}
       </MenuButton>
       {error === undefined ? null : (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {error}
         </p>
       )}

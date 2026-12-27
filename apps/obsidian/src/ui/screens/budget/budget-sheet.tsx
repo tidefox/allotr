@@ -8,7 +8,7 @@ import {
   type CategoryView,
   type CreateBudgetBody,
 } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { budgetQueryKeys, createBudget, updateBudget } from '@/lib/budgets';
 import { t } from '@/messages/t';
@@ -129,7 +129,11 @@ export function BudgetSheet({
       title={titleOf(mode)}
       closeLabel={t('quickEntry.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         {mode.kind === 'edit' ? null : (
           <ChoiceField
             label={t('budgetBudgets.sheet.category')}
@@ -180,21 +184,19 @@ export function BudgetSheet({
           />
         </FormRow>
         {save.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('budgetBudgets.sheet.failed')}
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('budgetBudgets.cancel')}
-          </BracketButton>
-          <PrimaryButton type="submit" isDisabled={save.isPending}>
+          <Button onPress={onClose}>{t('budgetBudgets.cancel')}</Button>
+          <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('budgetBudgets.sheet.saving')
               : editing === null
                 ? t('budgetBudgets.sheet.create')
                 : t('budgetBudgets.sheet.save')}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

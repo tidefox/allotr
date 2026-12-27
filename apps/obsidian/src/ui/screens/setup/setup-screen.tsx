@@ -7,7 +7,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Stack, Tile } from '@/components/layout';
 import { formatLongDay } from '@/features/today/format';
 import { formatMoney } from '@/lib/format-money';
@@ -66,13 +66,11 @@ function FirstNumber({
           aria-label={t('setup.reveal.title')}
           className="flex max-w-md flex-col gap-3 outline-none"
         >
-          <p className="font-ui text-small text-text-muted">
-            {t('setup.reveal.intro')}
-          </p>
-          <p data-testid="first-number" className="num text-hero text-hero-ok">
+          <p className="font-ui text-text-muted">{t('setup.reveal.intro')}</p>
+          <p data-testid="first-number" className="num text-big text-hero-ok">
             {formatMoney(today.leftToday, 'symbol', locale)}
           </p>
-          <p className="text-small">
+          <p>
             {today.overdue
               ? t('cycle.overdue')
               : t('cycle.payday', {
@@ -81,7 +79,9 @@ function FirstNumber({
                 })}
           </p>
           <div>
-            <PrimaryButton onPress={onGo}>{t('setup.reveal.go')}</PrimaryButton>
+            <Button kind="primary" onPress={onGo}>
+              {t('setup.reveal.go')}
+            </Button>
           </div>
         </div>
       </Tile>
@@ -145,24 +145,21 @@ export function SetupScreen() {
       <Stack>
         <Tile title={t('setup.title')} primary>
           {failed === undefined ? (
-            <p
-              role="status"
-              className="py-2 font-ui text-small text-text-muted"
-            >
+            <p role="status" className="py-2 font-ui text-text-muted">
               {t('setup.loading')}
             </p>
           ) : (
             <div role="alert" className="flex items-center gap-2 py-2">
-              <span className="text-small text-negative">
+              <span className="text-negative">
                 {errorMessage(failed.error)}
               </span>
-              <BracketButton
+              <Button
                 onPress={() => {
                   void failed.refetch();
                 }}
               >
                 {t('errors.retry')}
-              </BracketButton>
+              </Button>
             </div>
           )}
         </Tile>
@@ -221,7 +218,7 @@ export function SetupScreen() {
           aria-label={stepTitle}
           className="flex flex-col gap-3 pt-3 outline-none"
         >
-          <p className="max-w-prose font-ui text-small text-text-muted">
+          <p className="max-w-prose font-ui text-text-muted">
             {t(`setup.${step}.intro`)}
           </p>
           <p aria-live="polite" className="sr-only">
@@ -259,7 +256,7 @@ export function SetupScreen() {
           />
           {before === null ? null : (
             <div>
-              <BracketButton
+              <Button
                 isDisabled={save.isPending}
                 onPress={() => {
                   setAnnouncement('');
@@ -268,7 +265,7 @@ export function SetupScreen() {
                 }}
               >
                 {t('setup.back')}
-              </BracketButton>
+              </Button>
             </div>
           )}
         </div>
@@ -276,11 +273,11 @@ export function SetupScreen() {
       <Tile title={t('setup.skipRest')}>
         <div className="flex flex-col items-start gap-1 pt-2">
           {step === 'region' ? (
-            <p className="max-w-prose font-ui text-small text-text-muted">
+            <p className="max-w-prose font-ui text-text-muted">
               {t('setup.importHint')}
             </p>
           ) : null}
-          <BracketButton
+          <Button
             isDisabled={save.isPending}
             aria-describedby="setup-skip-rest-hint"
             onPress={() => {
@@ -288,10 +285,10 @@ export function SetupScreen() {
             }}
           >
             {t('setup.skipRest')}
-          </BracketButton>
+          </Button>
           <p
             id="setup-skip-rest-hint"
-            className="max-w-prose font-ui text-small text-text-muted"
+            className="max-w-prose font-ui text-text-muted"
           >
             {t('setup.skipRestHint')}
           </p>

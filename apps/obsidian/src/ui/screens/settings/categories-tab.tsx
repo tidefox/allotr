@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import {
-  Button,
+  Button as AriaButton,
   DropIndicator,
   GridList,
   GridListItem,
@@ -9,7 +9,7 @@ import {
 } from 'react-aria-components';
 import type { CategoryView, TagView } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Grid, SectionTitle, Stack, Tile } from '@/components/layout';
 import { MenuButton, MenuItem, MenuSeparator } from '@/components/menu';
 import { Row } from '@/components/row';
@@ -24,7 +24,6 @@ import {
   IconArrowDownSLine,
   IconArrowRightSLine,
   IconMore2Line,
-  IconNodeTree,
 } from '@/generated/icons';
 import { budgetsQuery } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
@@ -162,21 +161,20 @@ export function CategoriesTab() {
       <Stack className="min-h-full">
         <Tile
           title={t('settingsCategories.title')}
-          icon={IconNodeTree}
           subtitle={t('settingsCategories.count', { total, parents })}
           bodyClassName="px-0 pb-0"
           actions={
-            <BracketButton
+            <Button
               icon={IconAddLine}
               onPress={() => {
                 setOpen({ sheet: 'create', kind: 'expense', parent: null });
               }}
             >
               {t('settingsCategories.add')}
-            </BracketButton>
+            </Button>
           }
         >
-          <p className="px-3 pt-2 pb-2 font-ui text-text-muted">
+          <p className="px-pad pt-2 pb-2 font-ui text-text-muted">
             {t('settingsCategories.hint')}
           </p>
           {CATEGORY_KINDS.map((kind) => (
@@ -333,16 +331,16 @@ function KindList({
   return (
     <>
       {kind === 'expense' ? null : (
-        <div className="flex items-center justify-between gap-2 border-t px-3">
+        <div className="flex items-center justify-between gap-2 border-t-2 px-pad">
           <SectionTitle>{t(`settingsCategories.kinds.${kind}`)}</SectionTitle>
-          <BracketButton
+          <Button
             icon={IconAddLine}
             onPress={() => {
               onOpen({ sheet: 'create', kind, parent: null });
             }}
           >
             {t('settingsCategories.add')}
-          </BracketButton>
+          </Button>
         </div>
       )}
       {rows.length === 0 ? (
@@ -391,7 +389,7 @@ function KindList({
             ))}
           </GridList>
           {failed ? (
-            <p role="alert" className="px-3 py-2 text-small text-negative">
+            <p role="alert" className="px-pad py-2 text-negative">
               {t('settingsCategories.saveFailed')}
             </p>
           ) : null}
@@ -403,7 +401,7 @@ function KindList({
 
 const rowColumns = [
   { width: '1.5rem' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0,1fr)' },
   { width: '14ch', from: 'medium' },
   { width: 'auto' },
@@ -475,12 +473,12 @@ function CategoryRow({
     <span className="flex min-w-0 items-center gap-2">
       {/* Keyboard and screen reader users pick a row up with this; it shows
           only while it has focus, so there is no drag handle to see. */}
-      <Button
+      <AriaButton
         slot="drag"
         className="sr-only focus-visible:not-sr-only focus-visible:text-small focus-visible:text-primary"
       >
         ⠿
-      </Button>
+      </AriaButton>
       <span className={cn('truncate font-ui', parent && 'font-semibold')}>
         {category.name}
         {parent && subCount > 0 ? (
@@ -496,7 +494,7 @@ function CategoryRow({
     </span>
   );
   const addSub = parent ? (
-    <BracketButton
+    <Button
       icon={IconAddLine}
       aria-label={t('settingsCategories.addSubOf', { name: category.name })}
       onPress={() => {
@@ -504,11 +502,11 @@ function CategoryRow({
       }}
     >
       {t('settingsCategories.addSub')}
-    </BracketButton>
+    </Button>
   ) : null;
   const menu = (
     <MenuButton
-      variant="bracket"
+      variant="icon"
       icon={IconMore2Line}
       label={t('settingsCategories.actionsOf', { name: category.name })}
       title={category.name}
@@ -601,13 +599,13 @@ function TagsTile({
       subtitle={t('settingsCategories.tags.subtitle')}
       bodyClassName="px-0 pb-0"
       actions={
-        <BracketButton
+        <Button
           onPress={() => {
             onOpen({ sheet: 'tag', tag: null });
           }}
         >
           {t('settingsCategories.tags.add')}
-        </BracketButton>
+        </Button>
       }
     >
       {failed ? (
@@ -627,7 +625,7 @@ function TagsTile({
                   <span key="n" className="font-sans">
                     {tag.name}
                   </span>,
-                  <BracketButton
+                  <Button
                     key="r"
                     aria-label={t('settingsCategories.tags.renameOf', {
                       name: tag.name,
@@ -637,7 +635,7 @@ function TagsTile({
                     }}
                   >
                     {t('settingsCategories.tags.rename')}
-                  </BracketButton>,
+                  </Button>,
                 ]}
               />
             </div>

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import type { CategoryColour, CategoryIcon } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { ColourField, IconField } from '@/components/style-fields';
 import { poolQueryKeys, updatePool } from '@/lib/budgets';
@@ -58,26 +58,28 @@ export function PoolStyleSheet({
       title={t('budgetPools.style.title', { name: pool.name })}
       closeLabel={t('quickEntry.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         <ColourField value={colour} onChange={setColour} />
-        <p className="font-sans text-small text-text-muted">
+        <p className="font-sans text-text-muted">
           {t('budgetPools.style.hint')}
         </p>
         <IconField value={icon} colour={colour} onChange={setIcon} />
         {save.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('budgetPools.style.failed')}
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('budgetPools.style.cancel')}
-          </BracketButton>
-          <PrimaryButton type="submit" isDisabled={save.isPending}>
+          <Button onPress={onClose}>{t('budgetPools.style.cancel')}</Button>
+          <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('budgetPools.style.saving')
               : t('budgetPools.style.save')}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

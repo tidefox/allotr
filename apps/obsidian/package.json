@@ -34,7 +34,6 @@
     "@allotr/core": "workspace:*",
     "@allotr/shared": "workspace:*",
     "@allotr/store": "workspace:*",
-    "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@hono/zod-openapi": "1.7.0",
     "@tanstack/react-query": "catalog:",

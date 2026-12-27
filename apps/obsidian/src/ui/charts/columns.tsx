@@ -64,7 +64,7 @@ export function Columns({
       <div
         aria-hidden="true"
         style={track}
-        className="grid min-h-(--h) flex-1 grid-flow-col items-end gap-x-2 border-b border-outline pt-4 font-num text-[0.6563rem]"
+        className="grid min-h-(--h) flex-1 grid-flow-col items-end gap-x-2 border-b border-outline pt-4 font-num"
       >
         {data.map((d) => (
           <div
@@ -83,7 +83,7 @@ export function Columns({
       <div
         aria-hidden="true"
         style={track}
-        className="mt-[3px] grid gap-x-2 text-center font-num text-[0.6563rem] text-text-muted"
+        className="mt-[3px] grid gap-x-2 text-center font-num text-text-muted"
       >
         {data.map((d) => (
           <span key={d.id} className="truncate">

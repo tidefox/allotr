@@ -8,7 +8,7 @@ import {
 } from '@allotr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import {
   browserRegion,
   localeSample,
@@ -65,17 +65,18 @@ function Actions({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <PrimaryButton
+      <Button
+        kind="primary"
         type={primary.onPress === undefined ? 'submit' : 'button'}
         isDisabled={busy}
         {...(primary.onPress === undefined ? {} : { onPress: primary.onPress })}
       >
         {busy ? t('setup.saving') : primary.label}
-      </PrimaryButton>
+      </Button>
       {onSkip === undefined ? null : (
-        <BracketButton isDisabled={busy} onPress={onSkip}>
+        <Button isDisabled={busy} onPress={onSkip}>
           {t('setup.skip')}
-        </BracketButton>
+        </Button>
       )}
     </div>
   );
@@ -144,7 +145,7 @@ export function RegionStep({
         }}
         error={problem?.fields.defaultCurrency}
       />
-      <p className="-mt-2 font-ui text-small text-text-muted">
+      <p className="-mt-2 font-ui text-text-muted">
         {t('settings.ledger.currencyHint')}
       </p>
       <ChoiceField
@@ -167,7 +168,7 @@ export function RegionStep({
         }}
         error={problem?.fields.locale}
       />
-      <p className="-mt-2 font-ui text-small text-text-muted">
+      <p className="-mt-2 font-ui text-text-muted">
         {example === null
           ? t('settings.ledger.localeUnknown')
           : t('settings.ledger.localeSample', { sample: example })}
@@ -224,7 +225,7 @@ export function PaydayStep({
           reset();
         }}
       />
-      <p className="-mt-2 font-ui text-small text-text-muted">
+      <p className="-mt-2 font-ui text-text-muted">
         {t(`settings.payday.ruleHint.${rule}`)}
       </p>
       {rule === 'last-working-day' ? null : (
@@ -244,7 +245,7 @@ export function PaydayStep({
             }}
             error={problem?.fields.paydayDay}
           />
-          <p className="-mt-2 font-ui text-small text-text-muted">
+          <p className="-mt-2 font-ui text-text-muted">
             {t('settings.payday.dayHint')}
           </p>
         </>
@@ -264,12 +265,12 @@ function AddedList({ items }: { items: readonly [string, ReactNode][] }) {
   if (items.length === 0) return null;
   return (
     <section aria-label={t('setup.added')}>
-      <h3 className="mb-1 text-small text-text-muted">{t('setup.added')}</h3>
+      <h3 className="mb-1 text-text-muted">{t('setup.added')}</h3>
       <ul className="border-t">
         {items.map(([key, content]) => (
           <li
             key={key}
-            className="flex min-h-row items-center justify-between gap-3 border-b text-small"
+            className="flex min-h-row items-center justify-between gap-3"
           >
             {content}
           </li>
@@ -475,9 +476,9 @@ function BillForm({
       />
       <FormMessage message={problem?.message ?? null} />
       <div>
-        <PrimaryButton type="submit" isDisabled={save.isPending}>
+        <Button kind="primary" type="submit" isDisabled={save.isPending}>
           {t('settings.bills.addSubmit')}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );
@@ -523,9 +524,7 @@ export function BillsStep({
           }}
         />
       ) : (
-        <p className="font-ui text-small text-text-muted">
-          {t('setup.bills.noAccounts')}
-        </p>
+        <p className="font-ui text-text-muted">{t('setup.bills.noAccounts')}</p>
       )}
       <Next
         busy={busy || saving}

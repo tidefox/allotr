@@ -2,12 +2,11 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 import { Skeleton } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Split, Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
-import { IconFileList3Line } from '@/generated/icons';
 import { useAutoSelectFirst } from '@/lib/auto-select';
 import {
   accountsQuery,
@@ -218,12 +217,9 @@ export function TransactionsScreen() {
   let body;
   if (failed) {
     body = (
-      <div
-        role="alert"
-        className="flex items-center gap-2 px-3 py-2 text-small"
-      >
+      <div role="alert" className="flex items-center gap-2 px-pad py-2">
         <span className="text-negative">{t('transactions.list.failed')}</span>
-        <BracketButton
+        <Button
           onPress={() => {
             void today.refetch();
             void cycles.refetch();
@@ -233,7 +229,7 @@ export function TransactionsScreen() {
           }}
         >
           {t('transactions.list.retry')}
-        </BracketButton>
+        </Button>
       </div>
     );
   } else if (range === null) {
@@ -245,7 +241,7 @@ export function TransactionsScreen() {
     );
   } else if (model === undefined || pages === undefined) {
     body = (
-      <div aria-busy="true" className="grid gap-2 px-3 py-2.5">
+      <div aria-busy="true" className="grid gap-2 px-pad py-2.5">
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton
             key={i}
@@ -325,11 +321,9 @@ export function TransactionsScreen() {
         />
         <Split
           fill
-          className={chips.length === 0 ? '' : 'border-t-0'}
           list={
             <Tile
               title={title}
-              icon={IconFileList3Line}
               subtitle={t(`transactions.list.period.${view.period}`)}
               actions={<ListMenus view={view} onChange={change} />}
               className="min-h-full wide:min-h-0 wide:flex-1"
@@ -337,10 +331,7 @@ export function TransactionsScreen() {
               scroll={t('transactions.list.scroll')}
             >
               {dayMove.problem === null ? null : (
-                <p
-                  role="alert"
-                  className="border-b px-3 py-2 text-small text-negative"
-                >
+                <p role="alert" className="px-pad py-2 text-negative">
                   {dayMove.problem}
                 </p>
               )}
@@ -355,7 +346,6 @@ export function TransactionsScreen() {
               ? (detail(false) ?? (
                   <Tile
                     title={t('transactions.list.detail')}
-                    icon={IconFileList3Line}
                     className="h-full wide:min-h-0 wide:flex-1"
                   >
                     <EmptyState

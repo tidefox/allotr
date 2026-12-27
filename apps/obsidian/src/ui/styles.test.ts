@@ -102,7 +102,9 @@ describe('styles.css', () => {
   it('keeps surfaces opaque', () => {
     // Opacity is only for a dragged item, never in the base stylesheet.
     expect(css).not.toMatch(/(?<!-)opacity\s*:/);
-    expect(css).not.toMatch(/rgba?\(|hsla?\(|transparent/);
+    // The scrollbar is the one see-through thing (ADR 0041).
+    const rest = css.replaceAll(/var\(--scroll-\w+\),\s*transparent/g, '');
+    expect(rest).not.toMatch(/rgba?\(|hsla?\(|transparent/);
   });
 
   it('puts container thresholds in px, not rem', () => {
@@ -112,10 +114,10 @@ describe('styles.css', () => {
       expect(condition).not.toMatch(/rem|em/);
   });
 
-  it('uses the terminal fonts: Geist for text, Geist Mono for the interface', () => {
-    expect(css).toContain("--font-ui: 'Geist Variable'");
+  it('sets everything in Geist Mono, with a hook for a content font', () => {
+    expect(css).toContain('--font-ui: var(--font-num);');
     expect(css).toContain("--font-num: 'Geist Mono Variable'");
-    // The page defaults to the interface face; font-sans is content text.
+    // font-sans is content text: names, notes and hints.
     expect(css).toContain('--default-font-family: var(--font-num);');
     expect(css).toContain('--font-sans: var(--font-ui);');
   });

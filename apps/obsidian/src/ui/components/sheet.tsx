@@ -3,10 +3,12 @@ import { useUNSAFE_PortalContext } from 'react-aria';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { IconCloseLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
+import { OverlayScrollbar } from './overlay-scrollbar.tsx';
+import { useFrameWidth } from './use-frame-width.ts';
 
 /**
- * A bottom sheet on `chrome` with a 2 px `primary` top edge, up to 84 % of
- * the height (docs/ui.md §4). The page behind is dimmed by a
+ * A bottom sheet: a title bar on `chrome` over a `canvas` body that scrolls,
+ * up to 84 % of the height (docs/ui.md §4). The page behind is dimmed by a
  * `backdrop-filter: brightness()` on the overlay (docs/ui.md §2.1): a filter
  * on what is behind, never a translucent surface. The slide and the dim
  * share one ease-in-out token pair (`--ease-sheet`, `--dur-sheet`) on enter
@@ -62,6 +64,7 @@ export function Sheet({
   className?: string;
   children: ReactNode;
 }) {
+  const roomy = useFrameWidth() >= 600;
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const ghost = useRef<HTMLElement | null>(null);
   const { getContainer } = useUNSAFE_PortalContext();
@@ -88,39 +91,40 @@ export function Sheet({
     >
       {/* The limit sits here, not on the dialog: the plugin build turns `dvh`
           into a percentage, which needs a parent with a height of its own. */}
-      <Modal className="sheet-panel flex max-h-[84dvh] w-full max-w-[34rem] flex-col">
+      <Modal className="sheet-panel flex max-h-[84dvh] w-full max-w-[calc(var(--u)*68)] flex-col">
         <Dialog
           aria-label={title ?? 'Sheet'}
           className={cn(
-            'flex min-h-0 flex-col border-t-2 border-t-primary bg-chrome text-text outline-none',
+            // A sheet is its own frame: its content answers to its width, and
+            // its sizes to the app's.
+            'frame flex min-h-0 flex-col bg-canvas text-text outline-none',
             className,
           )}
         >
-          <div className="flex h-bar shrink-0 items-center gap-2 border-b px-3">
-            {title === undefined ? null : (
-              <Heading
-                slot="title"
-                className="min-w-0 flex-1 truncate text-base font-semibold"
+          <div className="scale" data-roomy={roomy || undefined}>
+            <div className="flex h-strip shrink-0 items-center gap-2 bg-chrome pl-pad">
+              {title === undefined ? null : (
+                <Heading
+                  slot="title"
+                  className="min-w-0 flex-1 truncate font-semibold"
+                >
+                  {title}
+                </Heading>
+              )}
+              <button
+                type="button"
+                aria-label={closeLabel}
+                onClick={() => {
+                  onOpenChange(false);
+                }}
+                className="press ml-auto flex size-strip items-center justify-center"
               >
-                {title}
-              </Heading>
-            )}
-            <button
-              type="button"
-              aria-label={closeLabel}
-              onClick={() => {
-                onOpenChange(false);
-              }}
-              className="press ml-auto flex size-hit items-center justify-center"
-            >
-              <IconCloseLine className="size-4" />
-            </button>
-          </div>
-          <div className="scroll min-h-0 flex-1">
-            {/* A sheet is its own frame: its content answers to its width. */}
-            <div className="frame">
-              <div className="scale">{children}</div>
+                <IconCloseLine className="size-4" />
+              </button>
             </div>
+            <OverlayScrollbar label={title ?? 'Sheet'} className="flex-1">
+              {children}
+            </OverlayScrollbar>
           </div>
         </Dialog>
       </Modal>

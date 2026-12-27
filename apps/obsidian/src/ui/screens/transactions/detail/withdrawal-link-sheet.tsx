@@ -8,7 +8,7 @@ import {
   type WithdrawalLinkCandidateView,
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
 import { Sheet } from '@/components/sheet';
@@ -125,7 +125,7 @@ export function WithdrawalLinkSheet({
       closeLabel={t('quickEntry.close')}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-3 py-3">
-        <p className="px-3 font-sans text-small text-text-muted">
+        <p className="px-pad font-sans text-text-muted">
           {t(`withdrawalLinks.${role}.intro`)}
         </p>
         <section
@@ -168,7 +168,7 @@ export function WithdrawalLinkSheet({
             );
           })}
         </section>
-        <div className="px-3">
+        <div className="px-pad">
           <TextField
             label={t(`withdrawalLinks.${role}.amount`)}
             value={amount}
@@ -178,19 +178,17 @@ export function WithdrawalLinkSheet({
           />
         </div>
         {save.isError ? (
-          <p role="alert" className="px-3 text-small text-negative">
+          <p role="alert" className="px-pad text-negative">
             {describeProblem(save.error).message}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2 px-3">
-          <BracketButton onPress={onClose}>
-            {t('withdrawalLinks.cancel')}
-          </BracketButton>
-          <PrimaryButton type="submit" isDisabled={save.isPending}>
+        <div className="flex items-center justify-end gap-2 px-pad">
+          <Button onPress={onClose}>{t('withdrawalLinks.cancel')}</Button>
+          <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('withdrawalLinks.saving')
               : t('withdrawalLinks.save')}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

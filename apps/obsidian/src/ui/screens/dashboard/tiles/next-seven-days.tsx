@@ -1,16 +1,14 @@
+import { ButtonLink } from '@/components/button-link';
 import { addDays, localDate } from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { Brackets, bracketClass } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { formatTerminalWeekday } from '@/features/today/format';
 import {
   IconBillLine,
-  IconCalendar2Line,
   IconHandCoinLine,
   IconMoneyDollarCircleLine,
 } from '@/generated/icons';
@@ -29,7 +27,7 @@ const NONE = localDate('2000-01-01');
 
 const columns = [
   { width: '7ch' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0,1fr)' },
   { width: 'auto' },
 ] as const;
@@ -73,15 +71,10 @@ export function NextSevenDaysTile() {
   return (
     <Tile
       title={title}
-      icon={IconCalendar2Line}
       actions={
-        <Link
-          to="/reports/$sub"
-          params={{ sub: 'calendar' }}
-          className={bracketClass}
-        >
-          <Brackets>{t('dashboardTiles.nextDays.calendar')}</Brackets>
-        </Link>
+        <ButtonLink to="/reports/$sub" params={{ sub: 'calendar' }}>
+          {t('dashboardTiles.nextDays.calendar')}
+        </ButtonLink>
       }
       bodyClassName="px-0 pb-0"
     >

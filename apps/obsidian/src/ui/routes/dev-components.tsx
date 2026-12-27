@@ -2,20 +2,8 @@ import { money } from '@allotr/shared';
 import { useState } from 'react';
 import type { Selection } from 'react-aria-components';
 import { Amount } from '@/components/amount';
-import {
-  Bar,
-  LeftBar,
-  ShareBar,
-  Skeleton,
-  SkeletonTile,
-} from '@/components/bars';
-import {
-  BracketButton,
-  Chip,
-  PrimaryButton,
-  Tag,
-  ToggleGroup,
-} from '@/components/buttons';
+import { Bar, ShareBar, Skeleton, SkeletonTile } from '@/components/bars';
+import { Button, Chip, Tag, ToggleGroup } from '@/components/buttons';
 import { ChartsGallery } from './dev-charts';
 import { Frame, Grid, Split, Stack, Tile } from '@/components/layout';
 import {
@@ -32,12 +20,7 @@ import type { RowColumn } from '@/components/row-columns';
 import { Sheet } from '@/components/sheet';
 import { Stats, KeyFigures, SummaryLine } from '@/components/stats';
 import { CategoryIcon, EmptyState, ResultLine } from '@/components/states';
-import {
-  IconAddLine,
-  IconBankLine,
-  IconFilter3Line,
-  IconPieChart2Line,
-} from '@/generated/icons';
+import { IconAddLine, IconBankLine, IconFilter3Line } from '@/generated/icons';
 import { formatMoney } from '@/lib/format-money';
 
 // A development-only gallery of every primitive, with synthetic data. It is
@@ -79,8 +62,8 @@ export function DevComponentsPage() {
   return (
     <Frame className="min-h-dvh">
       <main>
-        <div className="flex h-strip items-center gap-3 border-b bg-chrome px-3">
-          <h1 className="text-base font-semibold">Components</h1>
+        <div className="flex h-strip items-center gap-3 border-b bg-chrome px-pad">
+          <h1 className="font-semibold">Components</h1>
           <ToggleGroup
             label="Theme"
             value={scheme}
@@ -93,24 +76,21 @@ export function DevComponentsPage() {
               { id: 'dark', label: 'Dark' },
             ]}
           />
-          <PrimaryButton icon={IconAddLine} className="ml-auto">
+          <Button kind="primary" icon={IconAddLine} className="ml-auto">
             new
-          </PrimaryButton>
+          </Button>
         </div>
 
         <Stats
           stats={[
             {
               label: 'Left today',
-              icon: IconPieChart2Line,
               figure: <Amount amount={money(3680, 'USD')} />,
               sub: 'of $55.20 · 15 days to payday',
               bar: { fraction: 0.67, label: 'Left of today’s allowance' },
-              tone: 'positive',
             },
             {
               label: 'On budget',
-              icon: IconBankLine,
               figure: <Amount amount={money(124000, 'USD')} />,
               sub: 'bills set aside $412.00',
             },
@@ -132,7 +112,6 @@ export function DevComponentsPage() {
           <Tile
             title="Transactions"
             subtitle="14 entries"
-            icon={IconBankLine}
             primary
             span={2}
             actions={
@@ -180,7 +159,7 @@ export function DevComponentsPage() {
             }
             bodyClassName="px-0 pb-0"
           >
-            <div className="flex flex-wrap gap-1 border-b px-3 py-2">
+            <div className="flex flex-wrap gap-1 border-b px-pad py-2">
               {chips.map((chip) => (
                 <Chip
                   key={chip}
@@ -192,7 +171,7 @@ export function DevComponentsPage() {
                 />
               ))}
             </div>
-            <div className="border-b px-3 py-1.5">
+            <div className="border-b px-pad py-1.5">
               <SummaryLine
                 parts={[
                   '14 entries',
@@ -234,7 +213,7 @@ export function DevComponentsPage() {
             ))}
           </Tile>
 
-          <Tile title="Budgets" subtitle="cycle" icon={IconPieChart2Line}>
+          <Tile title="Budgets" subtitle="cycle">
             <TreeRow
               role="parent"
               label="Food"
@@ -270,9 +249,9 @@ export function DevComponentsPage() {
             <div className="grid gap-2 pt-3">
               <Bar value={0.62} pace={0.5} label="Food spent" />
               <Bar value={1} over label="Transport spent, over budget" />
-              <LeftBar
-                fraction={0.4}
-                height={4}
+              <Bar
+                value={0.4}
+                fillClassName="bg-positive"
                 label="Left of the cycle start"
               />
               <ShareBar
@@ -286,11 +265,11 @@ export function DevComponentsPage() {
             </div>
           </Tile>
 
-          <Tile title="Controls" icon={IconAddLine}>
+          <Tile title="Controls">
             <div className="flex flex-wrap items-center gap-2 py-2">
-              <BracketButton>pay</BracketButton>
-              <BracketButton icon={IconAddLine}>add</BracketButton>
-              <BracketButton tone="destructive">delete</BracketButton>
+              <Button>pay</Button>
+              <Button icon={IconAddLine}>add</Button>
+              <Button kind="danger">delete</Button>
               <ToggleGroup
                 label="View"
                 value={view}
@@ -319,26 +298,26 @@ export function DevComponentsPage() {
               <Amount amount={money(1250, 'JPY')} />
             </div>
             <div className="pt-3">
-              <BracketButton
+              <Button
                 onPress={() => {
                   setSheet(true);
                 }}
               >
                 Open sheet
-              </BracketButton>
+              </Button>
             </div>
           </Tile>
 
-          <Tile title="Empty" icon={IconBankLine}>
+          <Tile title="Empty">
             <EmptyState
               icon={IconBankLine}
               title="No goals yet"
               hint="Goals you add appear here with their progress."
-              action={<BracketButton icon={IconAddLine}>goal</BracketButton>}
+              action={<Button icon={IconAddLine}>goal</Button>}
             />
           </Tile>
 
-          <Tile title="Scrolling" icon={IconBankLine}>
+          <Tile title="Scrolling">
             <OverlayScrollbar label="Notes" className="h-24">
               {Array.from({ length: 12 }, (_, i) => (
                 <p key={i} className="font-ui py-1">
@@ -354,12 +333,12 @@ export function DevComponentsPage() {
         <Stack>
           <Split
             list={
-              <Tile title="List" icon={IconBankLine}>
+              <Tile title="List">
                 <Skeleton height="0.75rem" />
               </Tile>
             }
             detail={
-              <Tile title="Detail" icon={IconBankLine}>
+              <Tile title="Detail">
                 <p className="font-ui">Shown beside the list from 1000 px.</p>
               </Tile>
             }
@@ -376,12 +355,11 @@ export function DevComponentsPage() {
           undoLabel="undo"
           onUndo={() => undefined}
           onDismiss={() => undefined}
-          dismissAfterMs={0}
         />
       </main>
 
       <Sheet isOpen={sheet} onOpenChange={setSheet} title="Lunch">
-        <p className="font-ui p-3">A detail sheet.</p>
+        <p className="font-ui px-pad py-3">A detail sheet.</p>
         <Row
           tall
           columns={columns}

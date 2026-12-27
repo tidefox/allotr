@@ -175,7 +175,7 @@ export function Chart({
   return (
     <div
       className={cn(
-        'grid min-w-0 grid-cols-[auto_1fr] gap-x-1.5 px-3 py-2 font-num text-[0.6563rem] text-text-muted compact:text-[0.625rem]',
+        'grid min-w-0 grid-cols-[auto_1fr] gap-x-1.5 px-pad pt-3 pb-2 font-num text-text-muted',
         grow && 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto]',
         className,
       )}
@@ -275,7 +275,7 @@ export function Chart({
         {today?.label === undefined ? null : (
           <span
             aria-hidden="true"
-            className="absolute top-0 -translate-x-1/2 bg-canvas px-1 font-num text-tiny text-text"
+            className="absolute top-0 -translate-x-1/2 bg-canvas px-1 font-num text-text"
             style={{ left: `${String(toPercent(today.x, x, 'x'))}%` }}
           >
             {today.label}
@@ -319,14 +319,14 @@ export function Chart({
         )}
       </div>
       <span aria-hidden="true" />
-      <div aria-hidden="true" className="relative h-[1.125rem]">
+      <div aria-hidden="true" className="relative h-6">
         {xTicks.map((t) => {
           const left = toPercent(t.value, x, 'x');
           return (
             <span
               key={t.value}
               className={cn(
-                'absolute top-[3px] whitespace-nowrap',
+                'absolute top-0 whitespace-nowrap',
                 // Labels at the ends stay inside the plot instead of being
                 // cut off by the tile.
                 left >= 99.5
@@ -367,7 +367,7 @@ export function Chart({
 }
 
 /**
- * The 7 px end marker and its value: to the right of a point in the left
+ * The end marker, one cube, and its value: to the right of a point in the left
  * 70 % of the plot, above and to the left of one further right. `above`
  * lifts it off a line that carries on to the right: to the left when there
  * is room, else to the right.
@@ -390,23 +390,33 @@ function EndMark({
 }) {
   const at = { left: `${String(x)}%`, top: `${String(y)}%` };
   return (
-    <div aria-hidden="true" className={cn(raised && 'z-10')}>
+    <div aria-hidden="true">
       <span
-        className={cn('absolute -mt-[3.5px] -ml-[3.5px] size-[7px]', markClass)}
+        className={cn('absolute -mt-1 -ml-1 size-2', markClass)}
         style={at}
       />
       {label === undefined ? null : (
         <span
           className={cn(
-            'absolute bg-canvas px-[3px] font-num text-tiny leading-[1.45] whitespace-nowrap text-text',
-            raised && 'border border-outline',
-            x >= 70 || (above && x >= 15)
-              ? '-translate-x-full -translate-y-[160%]'
-              : above
-                ? 'translate-x-1.5 -translate-y-[160%]'
-                : 'translate-x-1.5 -translate-y-1/2',
+            'absolute bg-canvas px-[3px] font-num whitespace-nowrap text-text',
+            raised
+              ? 'z-10 border border-outline'
+              : x >= 70 || (above && x >= 15)
+                ? '-translate-x-full -translate-y-[160%]'
+                : above
+                  ? 'translate-x-1.5 -translate-y-[160%]'
+                  : 'translate-x-1.5 -translate-y-1/2',
           )}
-          style={at}
+          style={
+            raised
+              ? {
+                  ...at,
+                  // Slides from its left end to its right one across the
+                  // plot, so it never leaves it; below a point near the top.
+                  transform: `translate(${String(-x)}%, ${y < 20 ? '40%' : '-140%'})`,
+                }
+              : at
+          }
         >
           {label}
         </span>
@@ -485,7 +495,7 @@ export function ChartLegend({
   return (
     <p
       className={cn(
-        'mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 text-tiny leading-[1.45] text-text-muted',
+        'mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 text-text-muted',
         className,
       )}
     >

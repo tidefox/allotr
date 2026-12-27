@@ -10,7 +10,7 @@ import {
   type IouView,
   type LocalDate,
 } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
   parseEntryDate,
@@ -120,7 +120,7 @@ function Forms({
   const categories = useQuery(categoriesQuery).data?.categories;
   if (today === undefined || accounts === undefined || categories === undefined)
     return (
-      <p role="status" className="px-3 py-4 text-small text-text-muted">
+      <p role="status" className="px-pad py-4 text-text-muted">
         {t('budgetGoalsIous.payday.loading')}
       </p>
     );
@@ -200,7 +200,7 @@ function FormShell({
 }) {
   return (
     <form
-      className="flex flex-col gap-3 p-3"
+      className="flex flex-col gap-3 px-pad py-3"
       noValidate
       onSubmit={(event: SyntheticEvent) => {
         event.preventDefault();
@@ -209,21 +209,19 @@ function FormShell({
     >
       {children}
       {errorText !== undefined ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {errorText}
         </p>
       ) : error === null || error === undefined ? null : (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {describeProblem(error).message}
         </p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <BracketButton onPress={onClose}>
-          {t('budgetGoalsIous.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={pending || disabled}>
+        <Button onPress={onClose}>{t('budgetGoalsIous.cancel')}</Button>
+        <Button kind="primary" type="submit" isDisabled={pending || disabled}>
           {pending ? t('budgetGoalsIous.saving') : submitLabel}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );
@@ -479,7 +477,7 @@ function RepayForm({
         }
         onChange={setAmount}
       />
-      <p className="num text-small text-text-muted">
+      <p className="num text-text-muted">
         {byPerson
           ? t('budgetGoalsIous.ious.form.stillOwedAcross', {
               count: iou.personOpen.count,
@@ -491,7 +489,7 @@ function RepayForm({
       </p>
       {over ? (
         <>
-          <p className="font-sans text-small text-text-muted">
+          <p className="font-sans text-text-muted">
             {toMe
               ? t('budgetGoalsIous.ious.form.surplusIncome')
               : t('budgetGoalsIous.ious.form.surplusSpending')}
@@ -548,13 +546,13 @@ function WriteOffForm({
       disabled={categoryId === ''}
       onClose={onClose}
     >
-      <p className="font-sans text-small">
+      <p className="font-sans">
         {t('budgetGoalsIous.ious.form.writeOffBody', {
           amount: formatMoney(iou.outstanding, 'symbol', locale),
           person: iou.person,
         })}
       </p>
-      <p className="font-sans text-small text-text-muted">
+      <p className="font-sans text-text-muted">
         {iou.writeOffOffered || iou.writeOffOfferedOn === null
           ? t('budgetGoalsIous.ious.form.writeOffOffered')
           : t('budgetGoalsIous.ious.form.writeOffAnyTime', {
@@ -639,11 +637,9 @@ function DeleteForm({ iou, onClose }: { iou: IouView; onClose: () => void }) {
       submitLabel={t('budgetGoalsIous.ious.form.confirmDelete')}
       onClose={onClose}
     >
-      <p className="font-sans text-small">
-        {t('budgetGoalsIous.ious.form.deleteBody')}
-      </p>
+      <p className="font-sans">{t('budgetGoalsIous.ious.form.deleteBody')}</p>
       {shared.length > 0 ? (
-        <p className="font-sans text-small text-text-muted">
+        <p className="font-sans text-text-muted">
           {t('budgetGoalsIous.ious.form.deleteShared', {
             names: shared.map((other) => other.person).join(', '),
           })}

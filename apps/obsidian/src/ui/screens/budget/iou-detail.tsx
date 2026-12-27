@@ -6,7 +6,7 @@ import {
   type Money,
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { SectionTitle } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
@@ -65,7 +65,7 @@ export function PersonDetail({
         {figure === null ? null : (
           <span
             className={cn(
-              'text-big leading-[1.15] font-semibold tracking-[-0.01em]',
+              'text-big font-semibold',
               !person.settled &&
                 (figure.toMe ? 'text-positive' : 'text-negative'),
             )}
@@ -113,7 +113,7 @@ function IouBlock({
       aria-label={`${name} ${toMe ? t('budgetGoalsIous.ious.owesYouTag') : t('budgetGoalsIous.ious.youOweTag')} ${date}`}
       className="mb-3"
     >
-      <div className="-mx-3">
+      <div className="-mx-pad">
         <Row
           columns={historyColumns}
           cells={[
@@ -170,9 +170,9 @@ function IouBlock({
                 <span key="k" className="font-sans">
                   {kind}
                 </span>,
-                <BracketButton
+                <Button
                   key="x"
-                  tone="destructive"
+                  kind="danger"
                   aria-label={t('budgetGoalsIous.ious.deletePayment', {
                     kind: kind.toLowerCase(),
                     amount: shown,
@@ -184,7 +184,7 @@ function IouBlock({
                   }}
                 >
                   {t('budgetGoalsIous.ious.delete')}
-                </BracketButton>,
+                </Button>,
                 <Amount
                   key="a"
                   amount={signed(s.amount, !toMe)}
@@ -197,19 +197,19 @@ function IouBlock({
         })}
       </div>
       {payments.length === 0 ? (
-        <p className="pt-1 font-sans text-small text-text-muted">
+        <p className="pt-1 font-sans text-text-muted">
           {t('budgetGoalsIous.ious.noPayments')}
         </p>
       ) : null}
       {remove.isError ? (
-        <p role="alert" className="pt-1 text-small text-negative">
+        <p role="alert" className="pt-1 text-negative">
           {describeProblem(remove.error).message}
         </p>
       ) : null}
-      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t pt-2.5">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t-2 pt-2.5">
         {iou.settled ? null : (
           <>
-            <BracketButton
+            <Button
               icon={IconCheckLine}
               aria-label={act(
                 toMe
@@ -223,8 +223,8 @@ function IouBlock({
               {toMe
                 ? t('budgetGoalsIous.ious.repay')
                 : t('budgetGoalsIous.ious.payBack')}
-            </BracketButton>
-            <BracketButton
+            </Button>
+            <Button
               icon={IconCalendar2Line}
               aria-label={act(t('budgetGoalsIous.ious.dueDate'))}
               onPress={() => {
@@ -232,29 +232,29 @@ function IouBlock({
               }}
             >
               {t('budgetGoalsIous.ious.dueDate')}
-            </BracketButton>
+            </Button>
             {toMe ? (
-              <BracketButton
-                tone="destructive"
+              <Button
+                kind="danger"
                 aria-label={act(t('budgetGoalsIous.ious.writeOff'))}
                 onPress={() => {
                   onFlow({ kind: 'writeoff', iou });
                 }}
               >
                 {t('budgetGoalsIous.ious.writeOff')}
-              </BracketButton>
+              </Button>
             ) : null}
           </>
         )}
-        <BracketButton
-          tone="destructive"
+        <Button
+          kind="danger"
           aria-label={act(t('budgetGoalsIous.ious.deleteEntry'))}
           onPress={() => {
             onFlow({ kind: 'delete', iou });
           }}
         >
           {t('budgetGoalsIous.ious.deleteEntry')}
-        </BracketButton>
+        </Button>
       </div>
     </section>
   );

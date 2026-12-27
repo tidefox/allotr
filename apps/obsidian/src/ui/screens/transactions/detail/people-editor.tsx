@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Money } from '@allotr/shared';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import {
   emptyPerson,
   fillEven,
@@ -33,14 +33,14 @@ function Suggestions({
       className="flex flex-wrap gap-1"
     >
       {shown.slice(0, 5).map((name) => (
-        <BracketButton
+        <Button
           key={name}
           onPress={() => {
             onPick(name);
           }}
         >
           {name}
-        </BracketButton>
+        </Button>
       ))}
     </div>
   );
@@ -76,7 +76,7 @@ export function PeopleEditor({
           key={index}
           className="flex flex-col gap-2 border border-outline p-2"
         >
-          <legend className="px-1 text-small text-text-muted">
+          <legend className="px-1 text-text-muted">
             {t('transactionDetail.iou.person', { n: index + 1 })}
           </legend>
           <TextField
@@ -125,36 +125,36 @@ export function PeopleEditor({
           />
           {people.length > 1 ? (
             <div>
-              <BracketButton
-                tone="destructive"
+              <Button
+                kind="danger"
                 onPress={() => {
                   change(people.filter((_, i) => i !== index));
                 }}
               >
                 {t('transactionDetail.iou.remove', { n: index + 1 })}
-              </BracketButton>
+              </Button>
             </div>
           ) : null}
         </fieldset>
       ))}
       <div className="flex flex-wrap items-center gap-1">
         {people.length < MAX_PEOPLE ? (
-          <BracketButton
+          <Button
             onPress={() => {
               change([...people, emptyPerson]);
             }}
           >
             {t('transactionDetail.iou.add')}
-          </BracketButton>
+          </Button>
         ) : null}
         {people.some((p) => p.edited === true) ? (
-          <BracketButton
+          <Button
             onPress={() => {
               change(people.map((p) => ({ ...p, edited: false })));
             }}
           >
             {t('transactionDetail.iou.evenly')}
-          </BracketButton>
+          </Button>
         ) : null}
       </div>
     </>

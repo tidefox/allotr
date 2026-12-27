@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { BudgetView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { budgetQueryKeys, deleteBudget, endBudget } from '@/lib/budgets';
 import { t } from '@/messages/t';
@@ -35,20 +35,19 @@ export function BudgetConfirmSheet({
       title={t(`budgetBudgets.confirm.${key}Title`, { name: budget.name })}
       closeLabel={t('quickEntry.close')}
     >
-      <div className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
+      <div className="flex flex-col gap-3 px-pad py-3">
+        <p className="font-sans text-text-muted">
           {t(`budgetBudgets.confirm.${key}Body`)}
         </p>
         {run.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('budgetBudgets.confirm.failed')}
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('budgetBudgets.cancel')}
-          </BracketButton>
-          <PrimaryButton
+          <Button onPress={onClose}>{t('budgetBudgets.cancel')}</Button>
+          <Button
+            kind="primary"
             isDisabled={run.isPending}
             onPress={() => {
               run.mutate();
@@ -57,7 +56,7 @@ export function BudgetConfirmSheet({
             {run.isPending
               ? t('budgetBudgets.confirm.working')
               : t(`budgetBudgets.confirm.${key}Action`)}
-          </PrimaryButton>
+          </Button>
         </div>
       </div>
     </Sheet>

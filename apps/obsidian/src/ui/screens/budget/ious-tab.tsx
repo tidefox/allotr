@@ -3,10 +3,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Amount } from '@/components/amount';
 import { formatSigned } from '@/lib/format-money';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Split, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { Sheet } from '@/components/sheet';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
@@ -30,10 +30,10 @@ const locale = 'en';
 
 // Icon, name with the direction, status tag, figure (`rows tall`).
 const columns: readonly RowColumn[] = [
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
-  { width: '12ch' },
+  { width: amountTrack(12) },
 ];
 
 function direction(person: Person): string {
@@ -167,7 +167,7 @@ export function IousTab() {
     body = (
       <>
         <SumLine
-          className="px-3 pt-2"
+          className="px-pad pt-2"
           parts={[
             {
               key: 'to-me',
@@ -217,13 +217,12 @@ export function IousTab() {
         list={
           <Tile
             title={t('budgetGoalsIous.ious.title')}
-            icon={IconHandCoinLine}
             className="h-full wide:min-h-0 wide:flex-1"
             bodyClassName="px-0 pt-0 pb-0"
             scroll={t('budgetGoalsIous.ious.scroll')}
             actions={
               <>
-                <BracketButton
+                <Button
                   icon={IconAddLine}
                   aria-label={t('budgetGoalsIous.ious.lendLabel')}
                   onPress={() => {
@@ -231,8 +230,8 @@ export function IousTab() {
                   }}
                 >
                   {t('budgetGoalsIous.ious.lend')}
-                </BracketButton>
-                <BracketButton
+                </Button>
+                <Button
                   icon={IconAddLine}
                   aria-label={t('budgetGoalsIous.ious.borrowLabel')}
                   onPress={() => {
@@ -240,7 +239,7 @@ export function IousTab() {
                   }}
                 >
                   {t('budgetGoalsIous.ious.borrow')}
-                </BracketButton>
+                </Button>
               </>
             }
           >
@@ -251,7 +250,6 @@ export function IousTab() {
           wide ? (
             <Tile
               title={person?.name ?? t('budgetGoalsIous.ious.detailTitle')}
-              icon={IconHandCoinLine}
               primary={person !== undefined}
               className="h-full wide:min-h-0 wide:flex-1"
               scroll={t('budgetGoalsIous.ious.detailScroll')}
@@ -274,7 +272,7 @@ export function IousTab() {
           title={person?.name ?? t('budgetGoalsIous.ious.detailTitle')}
           closeLabel={t('budgetGoalsIous.ious.closeDetail')}
         >
-          <div className="p-3">{detail}</div>
+          <div className="px-pad py-3">{detail}</div>
         </Sheet>
       )}
       <IouSheet

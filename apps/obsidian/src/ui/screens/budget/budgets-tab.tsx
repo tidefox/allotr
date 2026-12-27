@@ -1,5 +1,5 @@
+import { ButtonLink } from '@/components/button-link';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   addDays,
@@ -10,20 +10,18 @@ import {
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Brackets, bracketClass } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Grid, SectionTitle, Stack, Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { ChartLegend } from '@/charts/chart';
 import {
   IconAddLine,
-  IconArrowUpDownLine,
   IconCoinsLine,
   IconMore2Line,
-  IconPieChart2Line,
   IconWallet3Line,
 } from '@/generated/icons';
 import { canDelete } from '@/features/budget/budget-draft';
@@ -50,11 +48,11 @@ const locale = 'en';
 // (left is the figure to act on) and narrow the bar.
 const columns: readonly RowColumn[] = [
   { width: '1.5rem' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'minmax(3.75rem, 2.4fr)', at: { compact: 'minmax(2.25rem, 1fr)' } },
-  { width: '9ch', from: 'medium' },
-  { width: '9ch' },
+  { width: amountTrack(9), from: 'medium' },
+  { width: amountTrack(9) },
   { width: '8ch' },
 ];
 
@@ -62,7 +60,7 @@ const columns: readonly RowColumn[] = [
 // last money column (left, on every frame).
 const totalColumns: readonly RowColumn[] = [
   { width: 'minmax(0, 1fr)' },
-  { width: '9ch' },
+  { width: amountTrack(9) },
   { width: '8ch' },
 ];
 
@@ -84,7 +82,7 @@ export function BudgetsTab() {
   if (status.isError) {
     return (
       <Stack className="min-h-full">
-        <Tile title={t('budgetBudgets.tree.title')} icon={IconPieChart2Line}>
+        <Tile title={t('budgetBudgets.tree.title')}>
           <TileFailed
             retry={() => {
               void status.refetch();
@@ -169,7 +167,6 @@ function TreeTile({
   return (
     <Tile
       title={t('budgetBudgets.tree.title')}
-      icon={IconPieChart2Line}
       subtitle={t('budgetBudgets.tree.subtitle', {
         period: periodText(data.period),
       })}
@@ -177,7 +174,7 @@ function TreeTile({
       bodyClassName="px-0"
       actions={
         <>
-          <BracketButton
+          <Button
             icon={IconAddLine}
             aria-label={t('budgetBudgets.tree.addLabel')}
             onPress={() => {
@@ -190,14 +187,14 @@ function TreeTile({
             }}
           >
             {t('budgetBudgets.tree.add')}
-          </BracketButton>
-          <BracketButton
+          </Button>
+          <Button
             onPress={() => {
               openBudgetSheet('payday');
             }}
           >
             {t('budgetBudgets.tree.plan')}
-          </BracketButton>
+          </Button>
         </>
       }
     >
@@ -234,7 +231,7 @@ function TreeTile({
           <Totals data={data} />
           {pace === null ? null : (
             <ChartLegend
-              className="px-3"
+              className="px-pad"
               items={[
                 {
                   label: t('budgetBudgets.tree.pace', {
@@ -282,7 +279,7 @@ function RowAction({
     if (free.length === 0) return null;
     return (
       <span className="flex justify-end">
-        <BracketButton
+        <Button
           icon={IconAddLine}
           aria-label={t('budgetBudgets.tree.addSubOf', { name: row.name })}
           onPress={() => {
@@ -290,7 +287,7 @@ function RowAction({
           }}
         >
           {t('budgetBudgets.tree.addSub')}
-        </BracketButton>
+        </Button>
       </span>
     );
   }
@@ -329,7 +326,7 @@ function RowMenu({
   const buffer = budget.target.kind === 'buffer';
   return (
     <MenuButton
-      variant="bracket"
+      variant="icon"
       icon={IconMore2Line}
       label={t('budgetBudgets.tree.actionsOf', { name: budget.name })}
       title={budget.name}
@@ -380,10 +377,9 @@ function Totals({ data }: { data: BudgetStatusView }) {
     ['free', t('budgetBudgets.tree.totalFree'), data.free],
   ] as const;
   return (
-    <div className="border-t border-outline text-text-muted">
+    <div className="border-t-2 text-text-muted">
       <Row
         columns={columns}
-        className="border-b-0"
         cells={[
           null,
           null,
@@ -404,7 +400,6 @@ function Totals({ data }: { data: BudgetStatusView }) {
         <Row
           key={id}
           columns={totalColumns}
-          className="border-b-0"
           cells={[
             <span key="l" className="font-sans">
               {label}
@@ -421,14 +416,14 @@ function Totals({ data }: { data: BudgetStatusView }) {
 }
 
 const coverColumns: readonly RowColumn[] = [
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];
 
 const nextColumns: readonly RowColumn[] = [
   { width: '3ch' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];
@@ -492,20 +487,16 @@ function CoverTile({
   return (
     <Tile
       title={t('budgetBudgets.cover.title')}
-      icon={IconArrowUpDownLine}
+      className="cols2:col-span-2 cols3:col-span-1"
       bodyClassName="px-0"
       actions={
-        <Link
-          to="/budget/$sub"
-          params={{ sub: 'cover-order' }}
-          className={bracketClass}
-        >
-          <Brackets>{t('budgetBudgets.cover.order')}</Brackets>
-        </Link>
+        <ButtonLink to="/budget/$sub" params={{ sub: 'cover-order' }}>
+          {t('budgetBudgets.cover.order')}
+        </ButtonLink>
       }
     >
       {covers.isError ? (
-        <div className="px-3">
+        <div className="px-pad">
           <TileFailed
             retry={() => {
               void covers.refetch();
@@ -513,7 +504,7 @@ function CoverTile({
           />
         </div>
       ) : lines.length === 0 ? (
-        <p className="px-3 py-1.5 font-sans text-text-muted">
+        <p className="px-pad py-1.5 font-sans text-text-muted">
           {t('budgetBudgets.cover.none')}
         </p>
       ) : (
@@ -545,7 +536,7 @@ function CoverTile({
         ))
       )}
       {next.length === 0 ? null : (
-        <div className="px-3">
+        <div className="px-pad">
           <SectionTitle>{t('budgetBudgets.cover.nextTitle')}</SectionTitle>
         </div>
       )}
@@ -558,7 +549,6 @@ function CoverTile({
           <Row
             key={item.id}
             columns={nextColumns}
-            className="border-b-0"
             cells={[
               <span key="n" className="text-text-muted">
                 {t('budgetBudgets.cover.place', { n: index + 1 })}

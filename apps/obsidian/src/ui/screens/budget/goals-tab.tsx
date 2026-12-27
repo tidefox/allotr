@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import type { GoalView, LocalDate } from '@allotr/shared';
 import { Chart } from '@/charts/chart';
 import { Amount } from '@/components/amount';
@@ -10,11 +10,11 @@ import {
   seriesBg,
   type SeriesColor,
 } from '@/components/bars';
-import { BracketButton, stripButtonClass } from '@/components/buttons';
+import { Button, stripButtonClass } from '@/components/buttons';
 import { Grid, Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { EmptyState } from '@/components/states';
-import { IconAddLine, IconFlagLine, IconMore2Line } from '@/generated/icons';
+import { IconAddLine, IconMore2Line } from '@/generated/icons';
 import { formatDay } from '@/features/today/format';
 import {
   goalsQuery,
@@ -58,7 +58,7 @@ export function GoalsTab() {
   let body;
   if (goals.isError) {
     body = (
-      <Tile title={t('budgetGoalsIous.goals.title')} icon={IconFlagLine}>
+      <Tile title={t('budgetGoalsIous.goals.title')}>
         <TabFailed
           retry={() => {
             void goals.refetch();
@@ -70,18 +70,14 @@ export function GoalsTab() {
     body = <SkeletonTile rows={4} />;
   } else if (list.length === 0) {
     body = (
-      <Tile
-        title={t('budgetGoalsIous.goals.title')}
-        icon={IconFlagLine}
-        span={3}
-      >
+      <Tile title={t('budgetGoalsIous.goals.title')} span={3}>
         <EmptyState
           title={t('budgetGoalsIous.goals.empty')}
           hint={t('budgetGoalsIous.goals.emptyHint')}
           action={
-            <BracketButton icon={IconAddLine} onPress={add}>
+            <Button icon={IconAddLine} onPress={add}>
               {t('budgetGoalsIous.goals.addShort')}
-            </BracketButton>
+            </Button>
           }
         />
       </Tile>
@@ -98,7 +94,9 @@ export function GoalsTab() {
         }}
         color={`series-${String((index % 8) + 1)}` as SeriesColor}
         // An odd last goal fills the row at two columns (`fill2`).
-        fill={list.length % 2 === 1 && index === list.length - 1}
+        fill={
+          list.length > 2 && list.length % 2 === 1 && index === list.length - 1
+        }
       />
     ));
   }
@@ -106,7 +104,7 @@ export function GoalsTab() {
   return (
     <>
       <StripControls>
-        <Button
+        <AriaButton
           className={stripButtonClass}
           aria-label={t('budgetGoalsIous.goals.addLabel')}
           onPress={add}
@@ -115,9 +113,17 @@ export function GoalsTab() {
           <span className="compact:hidden">
             {t('budgetGoalsIous.goals.addShort')}
           </span>
-        </Button>
+        </AriaButton>
       </StripControls>
-      <Grid className="min-h-full">{body}</Grid>
+      {/* One or two goals share the width, so no column is left empty. */}
+      <Grid
+        columns={
+          list?.length === 1 || list?.length === 2 ? list.length : 'auto'
+        }
+        className="min-h-full"
+      >
+        {body}
+      </Grid>
       <GoalSheet
         open={adding || editing !== null}
         goal={editing ?? undefined}
@@ -161,11 +167,10 @@ function GoalTile({
   return (
     <Tile
       title={goal.name}
-      icon={IconFlagLine}
       className={cn(fill && 'cols2:col-span-full cols3:col-span-1')}
       actions={
         <MenuButton
-          variant="bracket"
+          variant="icon"
           icon={IconMore2Line}
           label={t('budgetGoalsIous.goals.actionsOf', { name: goal.name })}
           title={goal.name}
@@ -187,7 +192,7 @@ function GoalTile({
       bodyClassName="flex flex-col gap-2"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-big leading-[1.15] font-semibold tracking-[-0.01em]">
+        <span className="text-big font-semibold">
           <Amount amount={goal.saved} locale={locale} />
         </span>
         <span className="num truncate text-text-muted">
@@ -199,10 +204,9 @@ function GoalTile({
       </div>
       <Bar
         value={fraction}
-        fillClassName={seriesBg[color]}
         label={t('budgetGoalsIous.goals.progress', { name: goal.name })}
       />
-      <p className="truncate text-[0.75rem] text-text-muted">
+      <p className="truncate text-text-muted">
         {[
           where,
           goal.reached
@@ -220,14 +224,14 @@ function GoalTile({
           .join(' · ')}
       </p>
       {goal.missingRates.length > 0 ? (
-        <p className="font-sans text-small text-text-muted">
+        <p className="font-sans text-text-muted">
           {t('budgetGoalsIous.goals.missingRates', {
             currency: goal.target.currency,
           })}
         </p>
       ) : null}
       {chart === null || goal.targetOn === null ? (
-        <p className="font-sans text-small text-text-muted">
+        <p className="font-sans text-text-muted">
           {t('budgetGoalsIous.goals.chart.noDate')}
         </p>
       ) : (
@@ -271,7 +275,7 @@ function GoalTile({
         />
       )}
       {archive.isError ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {t('budgetGoalsIous.loadFailed')}
         </p>
       ) : null}

@@ -34,17 +34,17 @@ export function ThemePreview({
       aria-hidden="true"
       data-testid={testId}
       style={roleStyle(roles)}
-      className="grid gap-px border border-outline-variant bg-canvas p-3 text-text"
+      className="grid gap-px border border-outline-variant bg-canvas px-pad py-3 text-text"
     >
-      <div className="border border-outline-variant bg-card p-3">
-        <p className="text-small text-text-muted">{t('themes.previewHero')}</p>
+      <div className="border border-outline-variant bg-card px-pad py-3">
+        <p className="text-text-muted">{t('themes.previewHero')}</p>
         <p className="text-[1.75rem] leading-none font-bold text-hero-ok">
           {amount(4250)}
         </p>
-        <p className="text-tiny text-text-muted">{t('themes.previewMuted')}</p>
+        <p className="text-text-muted">{t('themes.previewMuted')}</p>
       </div>
       <ul className="border border-outline-variant bg-card">
-        <li className="flex justify-between gap-3 border-b border-outline-variant px-3 py-1.5">
+        <li className="flex justify-between gap-3 border-b border-outline-variant px-pad py-1.5">
           <span className="min-w-0 truncate font-ui">
             {t('themes.previewCaption')}
           </span>
@@ -52,7 +52,7 @@ export function ThemePreview({
             {amount(-1890)}
           </span>
         </li>
-        <li className="flex justify-between gap-3 px-3 py-1.5">
+        <li className="flex justify-between gap-3 px-pad py-1.5">
           <span className="min-w-0 truncate font-ui">
             {t('themes.previewIncome')}
           </span>
@@ -61,17 +61,17 @@ export function ThemePreview({
           </span>
         </li>
       </ul>
-      <p className="bg-danger-container px-3 py-1.5 text-small text-on-danger-container">
+      <p className="bg-danger-container px-pad py-1.5 text-on-danger-container">
         {t('themes.previewOver', { amount: amount(1200) })}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex h-8 items-center bg-primary px-3 text-small font-semibold text-on-primary outline-2 outline-offset-2 outline-ring">
+        <span className="inline-flex h-8 items-center bg-primary px-pad font-semibold text-on-primary outline-2 outline-offset-2 outline-ring">
           {t('themes.previewPrimary')}
         </span>
-        <span className="inline-flex h-8 items-center border border-outline px-3 text-small text-negative">
+        <span className="inline-flex h-8 items-center border border-outline px-pad text-negative">
           {t('themes.previewDanger')}
         </span>
-        <span className="bg-inverse px-2 py-1 text-tiny text-on-inverse">
+        <span className="bg-inverse px-2 py-1 text-on-inverse">
           {amount(1200)}
         </span>
       </div>

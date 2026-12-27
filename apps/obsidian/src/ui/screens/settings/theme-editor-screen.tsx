@@ -1,3 +1,4 @@
+import { ButtonLink } from '@/components/button-link';
 import {
   ACCENT_LIMIT,
   CANONICAL_HUES,
@@ -22,12 +23,7 @@ import {
   Text,
   type Selection,
 } from 'react-aria-components';
-import {
-  BracketButton,
-  PrimaryButton,
-  Tag,
-  ToggleGroup,
-} from '@/components/buttons';
+import { Button, Tag, ToggleGroup } from '@/components/buttons';
 import { Grid, Tile } from '@/components/layout';
 import { MenuButton, MenuItem, MenuRadioItem } from '@/components/menu';
 import { EmptyState } from '@/components/states';
@@ -62,7 +58,8 @@ import {
   TextField,
   ChoiceField,
 } from '@/screens/transactions/detail/fields.tsx';
-import { BracketLink, Swatch, PreferenceRow } from './app-parts.tsx';
+import { fieldClass } from '@/components/form-fields';
+import { Swatch, PreferenceRow } from './app-parts.tsx';
 import {
   blockedReason,
   colorChoices,
@@ -113,7 +110,7 @@ function HexField({
             autoComplete="off"
             autoCapitalize="off"
             maxLength={7}
-            className="h-8 w-[5.5rem] border border-outline bg-canvas px-2 text-small text-text aria-[invalid=true]:border-negative"
+            className={cn(fieldClass, 'w-24')}
           />
           {bad ? (
             <Text slot="errorMessage" className="sr-only">
@@ -143,7 +140,7 @@ function HexField({
         </MenuButton>
       </div>
       {bad ? (
-        <p aria-hidden="true" className="text-tiny text-negative">
+        <p aria-hidden="true" className="text-negative">
           {t('themes.badHex')}
         </p>
       ) : null}
@@ -167,7 +164,7 @@ function NeutralsTile({
       subtitle={t('themeEditor.neutrals.subtitle')}
       bodyClassName="px-0 pb-0"
     >
-      <p className="px-3 py-1 font-ui text-tiny text-text-muted">
+      <p className="px-pad py-1 font-ui text-text-muted">
         {t('themes.neutralsHint')}
       </p>
       <div
@@ -221,17 +218,17 @@ function AccentsTile({
       bodyClassName="px-0 pb-0"
       actions={
         added === undefined ? undefined : (
-          <BracketButton
+          <Button
             onPress={() => {
               onChange(added);
             }}
           >
             {t('themeEditor.addAccent')}
-          </BracketButton>
+          </Button>
         )
       }
     >
-      <p className="px-3 py-1 font-ui text-tiny text-text-muted">
+      <p className="px-pad py-1 font-ui text-text-muted">
         {t('themes.accentsHint', { limit: ACCENT_LIMIT })}
       </p>
       {draft.accents.map((accent) => {
@@ -239,7 +236,7 @@ function AccentsTile({
         return (
           <div
             key={accent.key}
-            className="flex flex-wrap items-start gap-x-3 gap-y-1 border-b px-3 py-1"
+            className="flex flex-wrap items-start gap-x-3 gap-y-1 px-pad py-1"
           >
             <AriaTextField
               aria-label={t('themes.accentName')}
@@ -257,10 +254,10 @@ function AccentsTile({
                 autoComplete="off"
                 autoCapitalize="off"
                 maxLength={24}
-                className="h-8 w-32 border border-outline bg-canvas px-2 text-small text-text aria-[invalid=true]:border-negative"
+                className={cn(fieldClass, 'w-32')}
               />
               {badName ? (
-                <Text slot="errorMessage" className="text-tiny text-negative">
+                <Text slot="errorMessage" className="text-negative">
                   {t('themes.badAccentName')}
                 </Text>
               ) : null}
@@ -279,8 +276,8 @@ function AccentsTile({
                 });
               }}
             />
-            <BracketButton
-              tone="destructive"
+            <Button
+              kind="danger"
               isDisabled={draft.accents.length <= 1}
               aria-label={t('themes.removeAccent', { name: accent.name })}
               onPress={() => {
@@ -288,7 +285,7 @@ function AccentsTile({
               }}
             >
               <span aria-hidden="true">{t('themeEditor.removeAccent')}</span>
-            </BracketButton>
+            </Button>
           </div>
         );
       })}
@@ -309,7 +306,7 @@ function HuesTile({
       subtitle={t('themeEditor.hues.subtitle')}
       bodyClassName="px-0 pb-0"
     >
-      <p className="px-3 py-1 font-ui text-tiny text-text-muted">
+      <p className="px-pad py-1 font-ui text-text-muted">
         {t('themes.huesHint')}
       </p>
       {CANONICAL_HUES.map((hue) => (
@@ -356,7 +353,7 @@ function FitToggle({
       isSelected={checked}
       onChange={onChange}
       aria-label={t('themes.fit', { role: roleLabel(role) })}
-      className="press inline-flex min-h-hit min-w-hit items-center gap-1 px-1 text-small"
+      className="press inline-flex min-h-hit min-w-hit items-center gap-1 px-1"
     >
       {({ isSelected }) => (
         <>
@@ -396,7 +393,7 @@ function RoleRow({
     <li
       data-role={role}
       aria-label={label}
-      className="flex flex-col gap-0.5 border-b px-3 py-1"
+      className="flex flex-col gap-0.5 px-pad py-1"
     >
       <div className="flex min-h-row flex-wrap items-center gap-x-2 gap-y-1">
         <span
@@ -409,7 +406,7 @@ function RoleRow({
             className={fit === undefined ? '' : '-ml-px'}
           />
         </span>
-        <span className="min-w-24 flex-1 truncate text-small">{label}</span>
+        <span className="min-w-24 flex-1 truncate">{label}</span>
         <MenuButton
           label={t('themeEditor.slotFrom')}
           value={entry.slot}
@@ -440,18 +437,18 @@ function RoleRow({
           />
         ) : null}
         {draft.roles[role] === undefined ? null : (
-          <BracketButton
+          <Button
             aria-label={t('themes.reset', { role: label })}
             onPress={() => {
               onChange(withRole(draft, role, undefined));
             }}
           >
             <span aria-hidden="true">{t('themeEditor.reset')}</span>
-          </BracketButton>
+          </Button>
         )}
       </div>
       {fit === undefined ? null : (
-        <p className="text-tiny text-text-muted">
+        <p className="text-text-muted">
           {t('themes.fitted', {
             from: fit.from,
             to: fit.to,
@@ -506,9 +503,7 @@ function RoleGroupTile({
       bodyClassName="px-0 pb-0"
     >
       {resolved === null ? (
-        <p className="px-3 py-2 text-small text-text-muted">
-          {t('themes.fixPalette')}
-        </p>
+        <p className="px-pad py-2 text-text-muted">{t('themes.fixPalette')}</p>
       ) : (
         <ul>
           {roles.map((role) => (
@@ -546,15 +541,12 @@ function ContrastTile({ check }: { check: DraftCheck }) {
       </p>
       <p
         data-testid="contrast-summary"
-        className={cn(
-          'py-2 font-ui text-small',
-          bad ? 'text-negative' : 'text-text',
-        )}
+        className={cn('py-2 font-ui', bad ? 'text-negative' : 'text-text')}
       >
         {summary}
       </p>
       {check.problems.length > 0 ? (
-        <ul data-testid="contrast-failures" className="pb-2 text-small">
+        <ul data-testid="contrast-failures" className="pb-2">
           {check.problems.map(({ path, failure }) => (
             <li
               key={`${path}-${failure.role}-${failure.reason === 'contrast' ? failure.surface : failure.slot}`}
@@ -660,9 +652,7 @@ function ThemeEditor({
           }
           bodyClassName="flex flex-col gap-3 py-3"
         >
-          <p className="font-ui text-small text-text-muted">
-            {t('themes.intro')}
-          </p>
+          <p className="font-ui text-text-muted">{t('themes.intro')}</p>
           <TextField
             label={t('themes.name')}
             value={draft.name}
@@ -692,9 +682,7 @@ function ThemeEditor({
             />
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-small text-text-muted">
-              {t('themes.scheme')}
-            </span>
+            <span className="text-text-muted">{t('themes.scheme')}</span>
             <ToggleGroup
               label={t('themes.scheme')}
               options={THEME_SCHEMES.map((id) => ({
@@ -714,32 +702,30 @@ function ThemeEditor({
           bodyClassName="flex flex-col gap-3 py-3"
         >
           {check.resolved === null ? (
-            <p className="font-ui text-small text-text-muted">
-              {t('themes.fixPalette')}
-            </p>
+            <p className="font-ui text-text-muted">{t('themes.fixPalette')}</p>
           ) : (
             <ThemePreview roles={check.resolved.roles} testId="theme-preview" />
           )}
           {message === undefined ? null : (
-            <p role="alert" className="text-small text-negative">
+            <p role="alert" className="text-negative">
               {message}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <PrimaryButton type="submit" isDisabled={busy}>
+            <Button kind="primary" type="submit" isDisabled={busy}>
               {busy ? t('themeEditor.saving') : t('themeEditor.save')}
-            </PrimaryButton>
-            <BracketButton
+            </Button>
+            <Button
               isDisabled={busy}
               onPress={() => {
                 submit(true);
               }}
             >
               {t('themeEditor.saveAndUse')}
-            </BracketButton>
-            <BracketLink to="/settings/$sub" params={{ sub: 'app' }}>
+            </Button>
+            <ButtonLink to="/settings/$sub" params={{ sub: 'app' }}>
               {t('themeEditor.cancel')}
-            </BracketLink>
+            </ButtonLink>
           </div>
         </Tile>
         <ContrastTile check={check} />
@@ -765,7 +751,7 @@ function Notice({ children }: { children: string }) {
   return (
     <Grid className="min-h-full content-start">
       <Tile title={t('themes.editTitle')} span="full">
-        <p role="status" className="py-2 text-small text-text-muted">
+        <p role="status" className="py-2 text-text-muted">
           {children}
         </p>
       </Tile>
@@ -809,9 +795,9 @@ function EditTheme({ userId, id }: { userId: string; id: string }) {
             title={t('themeEditor.notFound')}
             hint={t('themes.notFound')}
             action={
-              <BracketLink to="/settings/$sub" params={{ sub: 'app' }}>
+              <ButtonLink to="/settings/$sub" params={{ sub: 'app' }}>
                 {t('themeEditor.back')}
-              </BracketLink>
+              </ButtonLink>
             }
           />
         </Tile>

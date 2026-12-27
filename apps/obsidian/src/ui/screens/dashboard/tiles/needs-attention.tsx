@@ -2,7 +2,7 @@ import { daysBetween, type LocalDate } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag, type TagTone } from '@/components/buttons';
+import { Button, Tag, type TagTone } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
@@ -11,7 +11,6 @@ import { useFrameWidth } from '@/components/use-frame-width';
 import {
   IconArrowDownSLine,
   IconArrowRightSLine,
-  IconErrorWarningLine,
   IconMore2Line,
 } from '@/generated/icons';
 import { useDevicePref } from '@/lib/device-prefs';
@@ -164,7 +163,6 @@ export function NeedsAttentionTile() {
   return (
     <Tile
       title={title}
-      icon={IconErrorWarningLine}
       subtitle={
         folded
           ? t('dashboardTiles.needsAttention.folded', {
@@ -178,14 +176,14 @@ export function NeedsAttentionTile() {
       actions={
         <>
           {!folded && items.some((item) => item.kind === 'reminder') ? (
-            <BracketButton
+            <Button
               isDisabled={readAll.isPending}
               onPress={() => {
                 readAll.mutate();
               }}
             >
               {t('dashboardTiles.needsAttention.markAllRead')}
-            </BracketButton>
+            </Button>
           ) : null}
           {toggle}
         </>
@@ -206,19 +204,19 @@ export function NeedsAttentionTile() {
                 <span key="text" className="font-sans">
                   {view.text}
                 </span>,
-                <BracketButton
+                <Button
                   key="action"
                   onPress={() => {
                     go(view.href);
                   }}
                 >
                   {view.action}
-                </BracketButton>,
+                </Button>,
                 <MenuButton
                   key="more"
                   label={t('dashboardTiles.needsAttention.more')}
                   icon={IconMore2Line}
-                  variant="bracket"
+                  variant="icon"
                 >
                   <MenuItem
                     id="open"

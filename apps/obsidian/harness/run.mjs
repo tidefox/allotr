@@ -83,11 +83,6 @@ async function scenario(
     const wrapper = sr.querySelector('.ar');
     const frame = sr.querySelector('.frame');
     const cs = frame && getComputedStyle(frame);
-    const seam = [...sr.querySelectorAll('*')].find(
-      (e) =>
-        getComputedStyle(e).borderTopWidth !== '0px' &&
-        getComputedStyle(e).borderTopStyle === 'solid',
-    );
     return {
       hasShadow: Boolean(sr),
       wrapperTheme: wrapper?.dataset.theme,
@@ -95,7 +90,7 @@ async function scenario(
       rootStyleAttr: document.documentElement.getAttribute('style'),
       bg: wrapper && getComputedStyle(wrapper).backgroundColor,
       fontSize: wrapper && getComputedStyle(wrapper).fontSize,
-      seamFound: Boolean(seam),
+      cube: cs?.getPropertyValue('--u'),
       containerType: cs && cs.containerType,
       fontOk: document.fonts.check('12px "Allotr Geist Mono Variable"'),
       fontFaces: [...document.fonts]
@@ -117,11 +112,12 @@ async function scenario(
     facts.wrapperTheme === 'light',
     facts.wrapperTheme,
   );
-  c('borders resolve (@property hoisted)', facts.seamFound);
-  // The body text size (--fs-base, 13 px), not the 16 px root size.
+  // A registered property reads in px; an unregistered one as written.
+  c('the cube resolves (@property hoisted)', facts.cube === '8px', facts.cube);
+  // The body text size (--fs-base, a cube ÷ 0.6), not the 16 px root size.
   c(
     'wrapper text size is the body size',
-    facts.fontSize === '13px',
+    parseFloat(facts.fontSize).toFixed(1) === '13.3',
     facts.fontSize,
   );
   c(

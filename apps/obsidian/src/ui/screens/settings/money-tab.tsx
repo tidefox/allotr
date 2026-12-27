@@ -7,11 +7,11 @@ import {
   type TodayView,
 } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
-import { IconAddLine, IconCoinsLine } from '@/generated/icons';
+import { IconAddLine } from '@/generated/icons';
 import { formatDay } from '@/features/today/format';
 import { localeSample, timeZoneOptions } from '@/features/settings/region.ts';
 import { useCurrencyOptions } from '@/lib/currency-options';
@@ -61,7 +61,7 @@ export function MoneyTab() {
   if (settings.data === undefined) {
     return settings.isError ? (
       <Grid>
-        <Tile title={t('settingsMoney.title')} icon={IconCoinsLine}>
+        <Tile title={t('settingsMoney.title')}>
           <Failed
             retry={() => {
               void settings.refetch();
@@ -79,8 +79,8 @@ export function MoneyTab() {
   }
   return (
     <Stack className="min-h-full">
-      <Tile title={t('settingsMoney.title')} icon={IconCoinsLine}>
-        <div className="-mx-3 -mb-2.5 flex flex-col">
+      <Tile title={t('settingsMoney.title')}>
+        <div className="-mx-pad -mb-2.5 flex flex-col">
           <RegionRows settings={settings.data} />
           <PaydayRows settings={settings.data} />
           <PlanRows settings={settings.data} />
@@ -178,7 +178,7 @@ function LocaleSheet({
         }}
         autoFocus
       />
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {sample === null
           ? t('settingsMoney.region.localeUnknown')
           : t('settingsMoney.region.localeSample', { sample })}
@@ -260,15 +260,15 @@ function OverrideSheet({
       error={save.error}
       extra={
         settings.paydayOverride === null ? null : (
-          <BracketButton
-            tone="destructive"
+          <Button
+            kind="danger"
             isDisabled={save.isPending}
             onPress={() => {
               save.mutate({ paydayOverride: null }, { onSuccess: onClose });
             }}
           >
             {t('settingsMoney.payday.overrideClear')}
-          </BracketButton>
+          </Button>
         )
       }
       onSubmit={() => {
@@ -293,7 +293,7 @@ function OverrideSheet({
         error={invalid ? t('settingsMoney.payday.overrideInvalid') : undefined}
         autoFocus
       />
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsMoney.payday.overrideHint')}
       </p>
     </EditSheet>
@@ -400,14 +400,15 @@ function RatesTile({
       span={2}
       bodyClassName="px-0 pb-0"
       actions={
-        <PrimaryButton
+        <Button
+          kind="primary"
           icon={IconAddLine}
           onPress={() => {
             open(true);
           }}
         >
           {t('settingsMoney.rates.add')}
-        </PrimaryButton>
+        </Button>
       }
     >
       {missing.length === 0 ? null : (
@@ -421,7 +422,7 @@ function RatesTile({
       {failed ? (
         <Failed retry={retry} />
       ) : rates === undefined ? (
-        <p role="status" className="px-3 py-2 text-small text-text-muted">
+        <p role="status" className="px-pad py-2 text-text-muted">
           {t('settingsMoney.common.loading')}
         </p>
       ) : rates.length === 0 ? (
@@ -473,9 +474,9 @@ function RateRow({ rate }: { rate: ExchangeRateView }) {
               ? ` · ${t('settingsMoney.rates.implied')}`
               : ''}
           </span>,
-          <BracketButton
+          <Button
             key="x"
-            tone="destructive"
+            kind="danger"
             isDisabled={remove.isPending}
             aria-label={t('settingsMoney.rates.deleteLabel', { label, day })}
             onPress={() => {
@@ -483,11 +484,11 @@ function RateRow({ rate }: { rate: ExchangeRateView }) {
             }}
           >
             {t('settingsMoney.rates.delete')}
-          </BracketButton>,
+          </Button>,
         ]}
       />
       {remove.isError ? (
-        <p role="alert" className="px-3 py-1 text-small text-negative">
+        <p role="alert" className="px-pad py-1 text-negative">
           {errorMessage(remove.error)}
         </p>
       ) : null}
@@ -590,7 +591,7 @@ function RateSheet({
           changed();
         }}
       />
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsMoney.rates.asOfHint')}
       </p>
     </EditSheet>

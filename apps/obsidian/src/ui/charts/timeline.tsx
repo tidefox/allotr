@@ -64,10 +64,10 @@ const COLUMN = {
 } as const;
 
 // The locked design's four lanes (`up`, `dn`, `up2`, `dn2`) around the axis
-// at 42 px in a 96 px band: labels above sit over their mark, labels below
+// at 42 px in a 112 px band: labels above sit over their mark, labels below
 // under it.
 const LANE = {
-  up: ['bottom-14', 'bottom-[4.5rem]'],
+  up: ['bottom-18', 'bottom-22'],
   down: ['top-12', 'top-[3.875rem]'],
 } as const;
 
@@ -94,7 +94,7 @@ export function Timeline({
     <div
       role="img"
       aria-label={summary}
-      className={cn('relative mx-1 mt-1.5 mb-0.5 h-24', className)}
+      className={cn('relative mx-1 mt-1 h-28', className)}
     >
       {/* Axis and elapsed fill */}
       <div className="absolute inset-x-0 top-[2.625rem] h-px bg-outline" />
@@ -111,7 +111,7 @@ export function Timeline({
           />
           <div
             className={cn(
-              'num absolute bottom-0 flex text-[0.625rem] whitespace-nowrap text-text-muted',
+              'num absolute bottom-0 flex whitespace-nowrap text-text-muted',
               COLUMN[anchorOf(day, days)],
             )}
             style={{ left: `${String(pos(day, days))}%` }}
@@ -131,7 +131,7 @@ export function Timeline({
           <div
             key={lane.id}
             className={cn(
-              'absolute flex flex-col text-[0.625rem] leading-[1.2] whitespace-nowrap text-text-muted',
+              'absolute flex flex-col leading-4 whitespace-nowrap text-text-muted',
               COLUMN[anchor],
               LANE[lane.side][lane.level],
             )}
@@ -140,7 +140,7 @@ export function Timeline({
             <span
               aria-hidden="true"
               className={cn(
-                'block size-[7px]',
+                'block size-2',
                 up ? 'order-2 mt-0.5' : 'mb-0.5',
                 event.kind === 'payday'
                   ? 'bg-positive'

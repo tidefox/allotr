@@ -1,11 +1,11 @@
+import { ButtonLink } from '@/components/button-link';
 import {
   useMutation,
   useQuery,
   useQueryClient,
   queryOptions,
 } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type {
   CategoryView,
   TransactionDetailView,
@@ -13,12 +13,7 @@ import type {
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import {
-  BracketButton,
-  Brackets,
-  bracketClass,
-  Tag,
-} from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { SectionTitle, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
@@ -27,14 +22,12 @@ import {
   IconArrowDownLine,
   IconArrowUpLine,
   IconDeleteBinLine,
-  IconFileList3Line,
   IconGroupLine,
   IconMoneyDollarCircleLine,
   IconPencilLine,
   IconRefreshLine,
   IconScissorsCutLine,
   IconSwapLine,
-  type IconProps,
 } from '@/generated/icons';
 import { rateText } from '@/features/ledger/format';
 import { formatTerminalDate, formatTerminalDay } from '@/features/today/format';
@@ -104,8 +97,8 @@ export function EntryDetail({
   if (entry.isError || accounts.isError || categories.isError) {
     const failed = (
       <div role="alert" className="flex flex-col items-start gap-2 py-3">
-        <p className="text-small">{t('transactionDetail.failed')}</p>
-        <BracketButton
+        <p>{t('transactionDetail.failed')}</p>
+        <Button
           onPress={() => {
             void entry.refetch();
             void accounts.refetch();
@@ -113,14 +106,10 @@ export function EntryDetail({
           }}
         >
           {t('transactionDetail.retry')}
-        </BracketButton>
+        </Button>
       </div>
     );
-    return (
-      <DetailFrame bare={bare} icon={undefined}>
-        {failed}
-      </DetailFrame>
-    );
+    return <DetailFrame bare={bare}>{failed}</DetailFrame>;
   }
   if (
     entry.data === undefined ||
@@ -136,7 +125,7 @@ export function EntryDetail({
     categories.data.categories,
   );
   return (
-    <DetailFrame bare={bare} icon={IconFileList3Line}>
+    <DetailFrame bare={bare}>
       <DetailBody
         entry={entry.data}
         model={model}
@@ -151,18 +140,16 @@ export function EntryDetail({
 /** The `entry` tile (primary edge) beside the list, or a plain region in a sheet. */
 function DetailFrame({
   bare,
-  icon,
   children,
 }: {
   bare: boolean;
-  icon: ComponentType<IconProps> | undefined;
   children: ReactNode;
 }) {
   if (bare) {
     return (
       <section
         aria-label={t('transactionDetail.title')}
-        className="px-3 py-2.5"
+        className="px-pad py-2.5"
       >
         {children}
       </section>
@@ -171,7 +158,6 @@ function DetailFrame({
   return (
     <Tile
       title={t('transactionDetail.title')}
-      icon={icon}
       primary
       className="h-full"
       scroll={t('transactionDetail.scroll')}
@@ -342,50 +328,50 @@ function DetailBody({
         />
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t pt-2.5">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t-2 pt-2.5">
         {model.canEdit ? (
-          <BracketButton
+          <Button
             icon={IconPencilLine}
             onPress={() => {
               setSheet('edit');
             }}
           >
             {t('transactionDetail.actions.edit')}
-          </BracketButton>
+          </Button>
         ) : null}
         {model.canSplit ? (
-          <BracketButton
+          <Button
             icon={IconScissorsCutLine}
             onPress={() => {
               setSheet('split');
             }}
           >
             {t('transactionDetail.actions.split')}
-          </BracketButton>
+          </Button>
         ) : null}
         {model.canIou ? (
-          <BracketButton
+          <Button
             icon={IconGroupLine}
             onPress={() => {
               setSheet('iou');
             }}
           >
             {t('transactionDetail.actions.iou')}
-          </BracketButton>
+          </Button>
         ) : null}
         {model.canCover && covered ? (
-          <BracketButton
+          <Button
             icon={IconSwapLine}
             onPress={() => {
               setSheet('cover');
             }}
           >
             {t('transactionDetail.actions.cover')}
-          </BracketButton>
+          </Button>
         ) : null}
         {order === undefined ? null : (
           <>
-            <BracketButton
+            <Button
               icon={IconArrowUpLine}
               isDisabled={order.up === null || order.busy || order.blocked}
               onPress={() => {
@@ -393,8 +379,8 @@ function DetailBody({
               }}
             >
               {t('transactionDetail.order.up')}
-            </BracketButton>
-            <BracketButton
+            </Button>
+            <Button
               icon={IconArrowDownLine}
               isDisabled={order.down === null || order.busy || order.blocked}
               onPress={() => {
@@ -402,12 +388,12 @@ function DetailBody({
               }}
             >
               {t('transactionDetail.order.down')}
-            </BracketButton>
+            </Button>
           </>
         )}
         {model.canDelete ? (
-          <BracketButton
-            tone="destructive"
+          <Button
+            kind="danger"
             icon={IconDeleteBinLine}
             isDisabled={remove.isPending}
             onPress={() => {
@@ -415,10 +401,10 @@ function DetailBody({
             }}
           >
             {t('transactionDetail.actions.delete')}
-          </BracketButton>
+          </Button>
         ) : null}
         {model.canRestore ? (
-          <BracketButton
+          <Button
             icon={IconRefreshLine}
             isDisabled={restore.isPending}
             onPress={() => {
@@ -426,21 +412,21 @@ function DetailBody({
             }}
           >
             {t('transactionDetail.actions.restore')}
-          </BracketButton>
+          </Button>
         ) : null}
         {order?.blocked === true ? (
-          <p data-order-blocked className="w-full text-small text-text-muted">
+          <p data-order-blocked className="w-full text-text-muted">
             {t('transactionDetail.order.blocked')}
           </p>
         ) : null}
       </div>
       {remove.isSuccess && model.deleted ? (
-        <p role="status" className="pt-2 text-small text-text-muted">
+        <p role="status" className="pt-2 text-text-muted">
           {t('transactionDetail.deleted')}
         </p>
       ) : null}
       {remove.isError || restore.isError ? (
-        <p role="alert" className="pt-2 text-small text-negative">
+        <p role="alert" className="pt-2 text-negative">
           {t('transactionDetail.actionFailed')}
         </p>
       ) : null}
@@ -497,18 +483,16 @@ function DroppedLinks({ entryId }: { entryId: string }) {
       className="mb-2.5 flex flex-col gap-1 border border-warning px-2 py-1.5"
     >
       {notices.map((notice, index) => (
-        <p key={index} className="text-small">
-          {notice.message}
-        </p>
+        <p key={index}>{notice.message}</p>
       ))}
-      <BracketButton
+      <Button
         className="self-start"
         onPress={() => {
           dismissEntryNotices(entryId);
         }}
       >
         {t('withdrawalLinks.dropped.dismiss')}
-      </BracketButton>
+      </Button>
     </div>
   );
 }
@@ -628,9 +612,9 @@ function History({
   return (
     <section
       aria-label={t('transactionDetail.history.title')}
-      className="-mx-3 flex flex-col"
+      className="-mx-pad flex flex-col"
     >
-      <div className="px-3">
+      <div className="px-pad">
         <SectionTitle>{t('transactionDetail.history.title')}</SectionTitle>
       </div>
       {entry.replacedById === null ? null : (
@@ -683,9 +667,9 @@ function LinkRow({
   onPress: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 border-b px-3">
+    <div className="flex items-center gap-2 px-pad">
       <span className="min-w-0 flex-1 truncate font-sans">{label}</span>
-      <BracketButton onPress={onPress}>{open}</BracketButton>
+      <Button onPress={onPress}>{open}</Button>
     </div>
   );
 }
@@ -751,7 +735,7 @@ function Version({
             />
           ),
           current ? (
-            <BracketButton
+            <Button
               key="revert"
               isDisabled={revert.isPending}
               onPress={() => {
@@ -759,7 +743,7 @@ function Version({
               }}
             >
               {t('transactionDetail.history.revert')}
-            </BracketButton>
+            </Button>
           ) : null,
         ]}
       />
@@ -823,22 +807,23 @@ function SamePayee({
   return (
     <section
       aria-label={t('transactionDetail.payee.title')}
-      className="-mx-3 flex flex-col [&>:last-child]:border-b-0"
+      className="-mx-pad flex flex-col [&>:last-child]:border-b-0"
     >
-      <div className="flex items-center justify-between gap-2 px-3">
+      <div className="flex items-center justify-between gap-2 px-pad">
         <SectionTitle>{t('transactionDetail.payee.title')}</SectionTitle>
         {rows.length === 0 ? null : (
-          <Link
+          <ButtonLink
             to="/transactions"
             search={{ payee, type: 'expense', period: 'all' }}
-            className={cn(bracketClass, 'mt-2')}
+            kind="bare"
+            className="mt-2"
           >
-            <Brackets>{t('transactionDetail.payee.all')}</Brackets>
-          </Link>
+            {t('transactionDetail.payee.all')}
+          </ButtonLink>
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="flex min-h-row items-center px-3 text-text-muted">
+        <p className="flex min-h-row items-center px-pad text-text-muted">
           {t('transactionDetail.payee.empty')}
         </p>
       ) : (

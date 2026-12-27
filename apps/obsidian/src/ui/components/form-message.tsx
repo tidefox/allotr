@@ -2,7 +2,7 @@
 export function FormMessage({ message }: { message: string | null }) {
   if (message === null) return null;
   return (
-    <p role="alert" className="text-small text-negative">
+    <p role="alert" className="text-negative">
       {message}
     </p>
   );

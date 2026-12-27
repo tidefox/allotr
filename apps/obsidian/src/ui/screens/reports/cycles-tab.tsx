@@ -1,18 +1,13 @@
+import { amountTrack } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
 import { Columns } from '@/charts/columns';
-import {
-  IconBarChartBoxLine,
-  IconHistoryLine,
-  IconSafe2Line,
-} from '@/generated/icons';
 import { cn } from '@/lib/utils';
-import { tabGridClass } from './summary-tab.tsx';
 import { cyclesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import {
@@ -27,17 +22,17 @@ const locale = 'en';
 // Cycle, spent, saved, rate and a note; phones drop the note.
 const columns = [
   { width: 'minmax(0,1fr)' },
-  { width: '11ch', at: { compact: '10ch' } },
-  { width: '10ch', at: { compact: '9ch' } },
+  { width: amountTrack(11), at: { compact: amountTrack(10) } },
+  { width: amountTrack(10), at: { compact: amountTrack(9) } },
   { width: '5ch', at: { compact: '4ch' } },
   { width: '6ch', from: 'medium' },
 ] as const;
 
 function Failed({ retry }: { retry: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-2 py-2 text-small">
+    <div role="alert" className="flex items-center gap-2 py-2">
       <span className="text-negative">{t('reportsPlan.loadFailed')}</span>
-      <BracketButton onPress={retry}>{t('reportsPlan.retry')}</BracketButton>
+      <Button onPress={retry}>{t('reportsPlan.retry')}</Button>
     </div>
   );
 }
@@ -52,10 +47,7 @@ export function CyclesTab() {
   if (cycles.isError) {
     return (
       <Stack className="min-h-full">
-        <Tile
-          title={t('reportsPlan.cycles.table.title')}
-          icon={IconHistoryLine}
-        >
+        <Tile title={t('reportsPlan.cycles.table.title')}>
           <Failed
             retry={() => {
               void cycles.refetch();
@@ -68,7 +60,7 @@ export function CyclesTab() {
   if (list === undefined) {
     return (
       <Stack className="min-h-full">
-        <Grid columns={2} className={tabGridClass}>
+        <Grid columns={2}>
           <SkeletonTile />
           <SkeletonTile />
         </Grid>
@@ -79,10 +71,7 @@ export function CyclesTab() {
   if (list.length === 0) {
     return (
       <Stack className="min-h-full">
-        <Tile
-          title={t('reportsPlan.cycles.table.title')}
-          icon={IconHistoryLine}
-        >
+        <Tile title={t('reportsPlan.cycles.table.title')}>
           <EmptyState
             title={t('reportsPlan.cycles.emptyTitle')}
             hint={t('reportsPlan.cycles.emptyHint')}
@@ -95,10 +84,9 @@ export function CyclesTab() {
   const closed = list.filter((c) => c.closedOn !== null).length;
   return (
     <Stack className="min-h-full">
-      <Grid columns={2} className={cn(tabGridClass, 'flex-none')}>
+      <Grid columns={2} className="flex-none">
         <Tile
           title={t('reportsPlan.cycles.spent.title')}
-          icon={IconBarChartBoxLine}
           bodyClassName="flex flex-col"
         >
           <Columns
@@ -109,7 +97,6 @@ export function CyclesTab() {
         </Tile>
         <Tile
           title={t('reportsPlan.cycles.saved.title')}
-          icon={IconSafe2Line}
           bodyClassName="flex flex-col"
         >
           <Columns
@@ -121,12 +108,11 @@ export function CyclesTab() {
       </Grid>
       <Tile
         title={t('reportsPlan.cycles.table.title')}
-        icon={IconHistoryLine}
         subtitle={t('reportsPlan.cycles.closed', { count: closed })}
         bodyClassName="px-0 pb-0"
       >
         <Row
-          className="text-tiny text-text-muted [&>.row-grid]:min-h-6"
+          className="text-text-muted [&>.row-grid]:min-h-6"
           columns={columns}
           cells={[
             t('reportsPlan.cycles.table.cycle'),

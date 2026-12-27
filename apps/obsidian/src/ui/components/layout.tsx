@@ -1,15 +1,32 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import type { IconProps } from '@/generated/icons';
+import { ButtonKindContext } from './button-kind.ts';
 import { OverlayScrollbar } from './overlay-scrollbar.tsx';
 import { FrameWidthContext, useFrameWidth } from './use-frame-width.ts';
 
-// Tiles run edge to edge (docs/ui.md §4). Seams come from each tile's own
-// right and bottom 1 px border; the top and left edges are the shell's (the
-// title strip's bottom border and the navigation's right one), so a grid adds
-// none of its own and the edge is one line, not two. An empty cell shows
-// `canvas`.
+// Panes on the cube grid (docs/ui.md §4). A pane is `canvas`; Grid, Stack and
+// Split leave half a cube of `chrome` between their children, so a pane draws
+// no border of its own. What is not covered by a pane is `chrome` too.
+
+/** A pane of controls over a screen's panes: a period, layers, filter chips. */
+export function Toolbar({
+  className,
+  children,
+  ...props
+}: ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-1 bg-canvas px-pad py-1 text-text-muted',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 /** The app frame: the container the responsive variants query. */
 export function Frame({
@@ -36,7 +53,7 @@ export function Frame({
   }, []);
   return (
     <FrameWidthContext value={width}>
-      <div ref={ref} className={cn('frame bg-canvas text-text', className)}>
+      <div ref={ref} className={cn('frame bg-chrome text-text', className)}>
         <div className="scale">{children}</div>
       </div>
     </FrameWidthContext>
@@ -60,7 +77,7 @@ export function Grid({
   return (
     <div
       className={cn(
-        'grid grid-flow-dense auto-rows-auto bg-canvas',
+        'grid grid-flow-dense auto-rows-auto gap-1',
         columns === 'auto' &&
           'grid-cols-1 cols2:grid-cols-2 cols3:grid-cols-3 cols4:grid-cols-4',
         columns === 1 && 'grid-cols-1',
@@ -85,10 +102,7 @@ export function Stack({
 }) {
   return (
     <div
-      className={cn(
-        'flex flex-col bg-canvas [&>:last-child]:flex-1',
-        className,
-      )}
+      className={cn('flex flex-col gap-1 [&>:last-child]:flex-1', className)}
     >
       {children}
     </div>
@@ -118,22 +132,20 @@ export function Split({
   fill?: boolean;
   className?: string;
 }) {
-  const pane = fill && 'wide:flex wide:min-h-0 wide:flex-col';
+  const pane = cn('min-w-0', fill && 'wide:flex wide:min-h-0 wide:flex-col');
   return (
     <div
       className={cn(
-        'grid grid-cols-1 bg-canvas',
+        'grid grid-cols-1 gap-1',
         even
           ? 'wide:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]'
-          : 'wide:grid-cols-[minmax(0,1fr)_25rem]',
+          : 'wide:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]',
         fill && 'wide:h-full wide:min-h-0 wide:grid-rows-[minmax(0,1fr)]',
         className,
       )}
     >
-      <div className={cn('min-w-0', pane)}>{list}</div>
-      <div className={cn('min-w-0', !even && 'narrow:hidden', pane)}>
-        {detail}
-      </div>
+      <div className={pane}>{list}</div>
+      <div className={cn(!even && 'narrow:hidden', pane)}>{detail}</div>
     </div>
   );
 }
@@ -153,10 +165,9 @@ export function tileSpanClass(span: TileSpan = 1, rows: 1 | 2 = 1): string {
 export type TileProps = {
   title: string;
   subtitle?: string | undefined;
-  icon?: ComponentType<IconProps> | undefined;
-  /** Controls on the right of the title bar. */
+  /** Controls on the right of the title bar; a `Button` there is `bare`. */
   actions?: ReactNode;
-  /** A focused or primary tile gets a 3 px `primary` edge on its title bar. */
+  /** The screen's active pane: a half-cube `primary` edge down its left. */
   primary?: boolean;
   /**
    * Columns the tile spans in a Grid. `3` is the full width up to three
@@ -166,6 +177,10 @@ export type TileProps = {
   /** Rows the tile spans from two columns (`h2`). */
   rows?: 1 | 2;
   className?: string;
+  /**
+   * The body's own layout. It is padded to line up with the title; a list
+   * whose rows run to the pane's edges takes `px-0`.
+   */
   bodyClassName?: string;
   /** Only the title bar shows; the body is not rendered. */
   folded?: boolean;
@@ -179,11 +194,10 @@ export type TileProps = {
   children?: ReactNode;
 };
 
-/** A tile (`pane`): a title bar on `chrome`, then its content on `canvas`. */
+/** A pane: a title line, then its content, all on `canvas`. */
 export function Tile({
   title,
   subtitle,
-  icon,
   actions,
   primary = false,
   span = 1,
@@ -198,28 +212,20 @@ export function Tile({
   const width = useFrameWidth();
   const scrolls = scroll !== undefined && width >= 1000;
   const body = (
-    <div className={cn('flex-1 px-3 pt-2 pb-2.5', bodyClassName)}>
-      {children}
-    </div>
+    <div className={cn('flex-1 px-pad pb-2', bodyClassName)}>{children}</div>
   );
   return (
     <section
       aria-labelledby={id}
       className={cn(
-        'flex min-w-0 flex-col border-r border-b bg-canvas',
+        'flex min-w-0 flex-col bg-canvas',
+        primary && 'edge',
         scrolls && 'min-h-0',
         tileSpanClass(span, rows),
         className,
       )}
     >
-      <TitleBar
-        id={id}
-        title={title}
-        subtitle={subtitle}
-        icon={icon}
-        actions={actions}
-        primary={primary}
-      />
+      <TitleBar id={id} title={title} subtitle={subtitle} actions={actions} />
       {folded ? null : scrolls ? (
         <OverlayScrollbar label={scroll} className="flex-1">
           {/* min-h-full lets a body that `grow`s fill a short pane. */}
@@ -233,40 +239,21 @@ export function Tile({
 }
 
 /**
- * The tile title bar (`ttl`): icon, title and a muted subtitle on one
- * truncated line, actions on the right. A primary tile gets a 3 px
- * `primary` edge and a `primary` title.
+ * The tile title line, four cubes tall: the title and a muted subtitle on one
+ * truncated line, actions on the right.
  */
 export function TitleBar({
   id,
   title,
   subtitle,
-  icon: Icon,
   actions,
-  primary = false,
-}: Pick<TileProps, 'title' | 'subtitle' | 'icon' | 'actions' | 'primary'> & {
+}: Pick<TileProps, 'title' | 'subtitle' | 'actions'> & {
   id?: string;
 }) {
   return (
-    <header
-      className={cn(
-        'flex h-bar min-w-0 shrink-0 items-center justify-between gap-2 overflow-hidden border-b bg-chrome pr-1.5 pl-3 text-title',
-        primary && 'edge',
-      )}
-    >
-      <div className="min-w-0 truncate whitespace-nowrap">
-        {Icon === undefined ? null : (
-          <Icon
-            className={cn(
-              'mr-[7px] inline size-[1.15em] align-[-0.22em]',
-              primary ? 'text-primary' : 'text-text-muted',
-            )}
-          />
-        )}
-        <h2
-          id={id}
-          className={cn('inline font-semibold', primary && 'text-primary')}
-        >
+    <header className="tight flex h-bar min-w-0 shrink-0 items-center justify-between gap-2 overflow-hidden pr-2 pl-pad">
+      <div className="min-w-0 truncate">
+        <h2 id={id} className="inline font-semibold">
           {title}
         </h2>
         {subtitle === undefined ? null : (
@@ -274,17 +261,15 @@ export function TitleBar({
         )}
       </div>
       {actions === undefined ? null : (
-        <div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+        <div className="flex shrink-0 items-center gap-1">
+          <ButtonKindContext value="bare">{actions}</ButtonKindContext>
+        </div>
       )}
     </header>
   );
 }
 
-/** A section label inside a detail pane (`sect`): small, muted, upper case. */
+/** A muted label over a group inside a pane, one line tall. */
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="mt-3 mb-1 text-tiny tracking-[0.04em] text-text-muted uppercase">
-      {children}
-    </h3>
-  );
+  return <h3 className="mt-2 truncate text-text-muted">{children}</h3>;
 }

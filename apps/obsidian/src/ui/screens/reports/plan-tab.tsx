@@ -1,18 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { EmptyState } from '@/components/states';
 import { Chart, ChartLegend } from '@/charts/chart';
 import { Columns } from '@/charts/columns';
 import { formatDay, formatTerminalDate } from '@/features/today/format';
-import {
-  IconLineChartLine,
-  IconPieChart2Line,
-  IconSafe2Line,
-} from '@/generated/icons';
 import { formatMoney } from '@/lib/format-money';
 import { budgetsQuery } from '@/lib/budgets';
 import { categoriesQuery, cyclesQuery } from '@/lib/ledger';
@@ -24,16 +19,15 @@ import { budgetRows, periodPace } from '../dashboard/tiles/budgets.ts';
 import { recentCycles } from './cycles-model.ts';
 import { PeriodToolbar } from './period-menu.tsx';
 import { rateColumns, worthChart } from './plan-model.ts';
-import { tabGridClass } from './summary-tab.tsx';
 import { useReportRange } from './use-report-range.ts';
 
 const locale = 'en';
 
 function Failed({ retry }: { retry: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-2 py-2 text-small">
+    <div role="alert" className="flex items-center gap-2 py-2">
       <span className="text-negative">{t('reportsPlan.loadFailed')}</span>
-      <BracketButton onPress={retry}>{t('reportsPlan.retry')}</BracketButton>
+      <Button onPress={retry}>{t('reportsPlan.retry')}</Button>
     </div>
   );
 }
@@ -46,7 +40,7 @@ export function PlanTab() {
   return (
     <Stack className="min-h-full">
       <PeriodToolbar />
-      <Grid className={tabGridClass}>
+      <Grid>
         <BudgetTile />
         <RateTile />
         <NetWorthTile />
@@ -60,11 +54,11 @@ export function PlanTab() {
 // locked design, without actions).
 const budgetColumns: readonly RowColumn[] = [
   { width: '1.5rem' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'minmax(3.75rem, 2.4fr)', at: { compact: 'minmax(2.25rem, 1fr)' } },
-  { width: '9ch', from: 'medium' },
-  { width: '9ch' },
+  { width: amountTrack(9), from: 'medium' },
+  { width: amountTrack(9) },
 ];
 
 function BudgetTile() {
@@ -87,12 +81,11 @@ function BudgetTile() {
   return (
     <Tile
       title={t('reportsPlan.budget.title')}
-      icon={IconPieChart2Line}
       span={2}
       bodyClassName="px-0 pb-0"
     >
       {status.isError ? (
-        <div className="px-3">
+        <div className="px-pad">
           <Failed
             retry={() => {
               void status.refetch();
@@ -100,7 +93,7 @@ function BudgetTile() {
           />
         </div>
       ) : status.data === undefined ? (
-        <div className="px-3">
+        <div className="px-pad">
           <SkeletonTile rows={4} />
         </div>
       ) : rows.length === 0 ? (
@@ -127,12 +120,11 @@ function BudgetTile() {
               setAsideLabel={t('budgetBudgets.tree.setAside')}
               barLabel={t('reportsPlan.budget.barLabel', { name: row.name })}
               columns={budgetColumns}
-              className="border-b-0"
             />
           ))}
           {pace === null ? null : (
             <ChartLegend
-              className="px-3"
+              className="px-pad"
               items={[
                 {
                   label: t('budgetBudgets.tree.pace', {
@@ -158,7 +150,6 @@ function RateTile() {
   return (
     <Tile
       title={t('reportsPlan.rate.title')}
-      icon={IconSafe2Line}
       subtitle={t('reportsPlan.rate.subtitle')}
       bodyClassName="flex flex-col"
     >
@@ -218,7 +209,6 @@ function NetWorthTile() {
   return (
     <Tile
       title={t('reportsPlan.netWorth.title')}
-      icon={IconLineChartLine}
       span="full"
       bodyClassName="flex flex-col"
     >

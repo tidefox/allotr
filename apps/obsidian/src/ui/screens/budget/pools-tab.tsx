@@ -5,12 +5,12 @@ import { ToggleButton } from 'react-aria-components';
 import type { AccountView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import {
-  LeftBar,
+  Bar,
   SkeletonTile,
   seriesBg,
   type SeriesColor,
 } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Grid, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
@@ -20,14 +20,12 @@ import {
   IconAddLine,
   IconCheckboxBlankLine,
   IconCheckboxLine,
-  IconFundsLine,
   IconSafe2Line,
   IconWallet3Line,
   type IconProps,
 } from '@/generated/icons';
 import { poolQueryKeys, poolsQuery, updatePool } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
-import { glyph } from '@/lib/pool-style';
 import { accountHistoryQuery, accountsQuery, todayQuery } from '@/lib/ledger';
 import { sparkPoints } from '@/lib/spark-points';
 import { t } from '@/messages/t';
@@ -46,7 +44,7 @@ const money = (amount: Parameters<typeof formatMoney>[0]) =>
 // pool tile rows).
 const columns: readonly RowColumn[] = [
   { width: '1.5rem' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: '4.375rem' },
   { width: 'auto' },
@@ -149,38 +147,37 @@ function PoolCard({
   return (
     <Tile
       title={tile.name}
-      icon={glyph(tile.icon, poolIcon[tile.kind])}
       subtitle={t(
         tile.checked ? 'budgetPools.onBudget' : 'budgetPools.offBudget',
       )}
       primary={tile.checked}
       actions={
         <>
-          <BracketButton
+          <Button
             aria-label={t('budgetPools.renameOf', { name: tile.name })}
             onPress={onRename}
           >
             {t('budgetPools.renameAction')}
-          </BracketButton>
-          <BracketButton
+          </Button>
+          <Button
             aria-label={t('budgetPools.styleOf', { name: tile.name })}
             onPress={onStyle}
           >
             {t('budgetPools.styleAction')}
-          </BracketButton>
-          <BracketButton
+          </Button>
+          <Button
             icon={IconAddLine}
             aria-label={t('budgetPools.addAccountTo', { name: tile.name })}
             onPress={onAdd}
           >
             {t('budgetPools.addAccount')}
-          </BracketButton>
+          </Button>
         </>
       }
     >
       <div className="flex items-baseline justify-between gap-2">
         <DailyToggle tile={tile} onChange={onToggle} />
-        <span className="text-big leading-[1.15] font-semibold tracking-[-0.01em]">
+        <span className="text-big font-semibold">
           <Amount amount={tile.balance} locale={locale} />
         </span>
       </div>
@@ -188,14 +185,12 @@ function PoolCard({
         <div className="h-2" />
       ) : (
         <div className="pt-0.5 pb-2">
-          <LeftBar
-            fraction={tile.cycle.fraction}
-            height={4}
-            fillClassName={seriesBg[tile.color]}
+          <Bar
+            value={tile.cycle.fraction}
             label={t('budgetPools.leftLabel', { name: tile.name })}
             className="mt-1.5"
           />
-          <p className="num truncate text-tiny text-text-muted">
+          <p className="num truncate text-text-muted">
             {t('budgetPools.left', {
               left: money(tile.cycle.left),
               start: money(tile.cycle.start),
@@ -204,7 +199,7 @@ function PoolCard({
         </div>
       )}
       {failed ? (
-        <p role="alert" className="mb-1 text-small text-negative">
+        <p role="alert" className="mb-1 text-negative">
           {t('budgetPools.saveFailed', { name: tile.name })}
         </p>
       ) : null}
@@ -213,7 +208,7 @@ function PoolCard({
           {t('budgetPools.noAccounts')}
         </p>
       ) : (
-        <ul className="-mx-3">
+        <ul className="-mx-pad">
           {tile.accounts.map((account, index) => (
             <li key={account.id}>
               <Row
@@ -265,7 +260,7 @@ function HowItWorks() {
   const today = useQuery(todayQuery);
   const view = today.data;
   return (
-    <Tile title={t('budgetPools.how.title')} icon={IconFundsLine} span="full">
+    <Tile title={t('budgetPools.how.title')} span="full">
       <p className="mb-1.5 font-sans text-text-muted">
         {t('budgetPools.how.body')}
       </p>
@@ -303,14 +298,14 @@ export function PoolsTab() {
           title={t('budgetPools.failed')}
           hint=""
           action={
-            <BracketButton
+            <Button
               onPress={() => {
                 void pools.refetch();
                 void accounts.refetch();
               }}
             >
               {t('budgetPools.retry')}
-            </BracketButton>
+            </Button>
           }
         />
       </Tile>
@@ -358,16 +353,15 @@ export function PoolsTab() {
         )}
         <Tile
           title={t('budgetPools.newPool.title')}
-          icon={IconAddLine}
           actions={
-            <BracketButton
+            <Button
               icon={IconAddLine}
               onPress={() => {
                 setCreating(true);
               }}
             >
               {t('budgetPools.newPool.action')}
-            </BracketButton>
+            </Button>
           }
         >
           <p className="font-sans text-text-muted">

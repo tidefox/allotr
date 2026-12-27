@@ -1,0 +1,149 @@
+import type { Money } from '@allotr/shared';
+import { useRef } from 'react';
+import { formatMoney, type CurrencyDisplay } from '@/lib/format-money';
+import { cn } from '@/lib/utils';
+import { figureSize } from './cubes.ts';
+import {
+  letterGlyph,
+  pixelRuns,
+  pixelWidth,
+  type PixelGlyph,
+} from './pixel-font.ts';
+import { useCubes } from './use-cubes.ts';
+
+// Pixel figures (ADR 0041, docs/ui.md §4): left today, the amount being
+// entered, one entry's amount and the logo. Everything else is type.
+
+function Glyph({ glyph, scale }: { glyph: PixelGlyph; scale: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${String(glyph.width)} 5`}
+      shapeRendering="crispEdges"
+      className="block shrink-0 overflow-visible fill-current"
+      style={{
+        width: `calc(var(--u) * ${String(glyph.width * scale)})`,
+        height: `calc(var(--u) * ${String(5 * scale)})`,
+      }}
+    >
+      <path d={glyph.path} />
+    </svg>
+  );
+}
+
+/**
+ * A string in the pixel face, `scale` cubes a pixel: 5 cubes tall at 1.
+ * What the face lacks, such as the currency sign, is type at the top. It is a
+ * drawing, hidden from assistive technology: put the text beside it.
+ */
+export function PixelText({
+  text,
+  scale = 1,
+  className,
+}: {
+  text: string;
+  scale?: 1 | 2;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('flex w-max gap-2', scale === 2 && 'gap-4', className)}
+    >
+      {pixelRuns(text).map((run, index) =>
+        run.kind === 'glyph' ? (
+          <Glyph key={index} glyph={run.glyph} scale={scale} />
+        ) : (
+          <span
+            key={index}
+            className={cn(
+              'leading-[calc(var(--u)*2)]',
+              scale === 2 && 'text-big',
+            )}
+          >
+            {run.text}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+/**
+ * A figure in type, 5 cubes tall. It takes the width of its container and
+ * steps down a size when it does not fit, so an amount is never cut.
+ */
+export function Figure({
+  text,
+  className,
+}: {
+  text: string;
+  /** The colour and weight; medium `text` by default. */
+  className?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { width } = useCubes(ref);
+  return (
+    <span
+      ref={ref}
+      className={cn(
+        'block w-full min-w-0 truncate font-medium',
+        figureSize([...text].length, width),
+        'leading-10',
+        className,
+      )}
+    >
+      {text}
+    </span>
+  );
+}
+
+/**
+ * One amount as the largest thing in its pane, 5 cubes tall: in pixels, or as
+ * a `Figure` when the pixels do not fit its container. Assistive technology
+ * always gets the text.
+ */
+export function PixelAmount({
+  amount,
+  mode = 'symbol',
+  locale,
+  className,
+}: {
+  /** Signed as it should read: an expense negative. */
+  amount: Money;
+  mode?: CurrencyDisplay;
+  locale?: string;
+  /** The colour, `text` by default. */
+  className?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { width } = useCubes(ref);
+  const text = formatMoney(amount, mode, locale).replace('-', '−');
+  const fits = pixelWidth(pixelRuns(text)) <= width;
+  return (
+    <span ref={ref} className={cn('block h-10 w-full min-w-0', className)}>
+      {fits ? (
+        <>
+          <span className="sr-only">{text}</span>
+          <PixelText text={text} />
+        </>
+      ) : (
+        <Figure text={text} className="font-semibold" />
+      )}
+    </span>
+  );
+}
+
+/** The name in pixels; `short` draws its first letter, for the rail. */
+export function Logo({ short = false }: { short?: boolean }) {
+  return (
+    <span aria-hidden="true" className="flex gap-2">
+      {[...(short ? 'A' : 'ALLOTR')].map((char, index) => {
+        const glyph = letterGlyph(char);
+        return glyph === null ? null : (
+          <Glyph key={index} glyph={glyph} scale={1} />
+        );
+      })}
+    </span>
+  );
+}

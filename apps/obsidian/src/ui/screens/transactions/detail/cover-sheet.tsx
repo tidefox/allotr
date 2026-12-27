@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import { MoneyError, parseMoney, type BudgetStatusView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
   budgetQueryKeys,
@@ -82,8 +82,12 @@ export function CoverSheet({
       title={t('transactionDetail.coverSheet.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
+        <p className="font-sans text-text-muted">
           {t('transactionDetail.coverSheet.intro')}
         </p>
         <ChoiceField
@@ -101,26 +105,26 @@ export function CoverSheet({
           inputMode="decimal"
         />
         {save.isError || clear.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('transactionDetail.actionFailed')}
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-2">
           {line.overridden ? (
-            <BracketButton
+            <Button
               isDisabled={clear.isPending}
               onPress={() => {
                 clear.mutate();
               }}
             >
               {t('transactionDetail.coverSheet.clear')}
-            </BracketButton>
+            </Button>
           ) : null}
-          <PrimaryButton type="submit" isDisabled={save.isPending}>
+          <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('transactionDetail.coverSheet.saving')
               : t('transactionDetail.coverSheet.save')}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

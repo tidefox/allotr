@@ -3,11 +3,11 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import type { AccountView, Money } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { Bar, seriesBg, seriesText } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Glyph } from '@/components/glyph';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { TreeRow } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { Sparkline } from '@/charts/sparkline';
 import type { ChartColor } from '@/charts/chart';
 import { formatTerminalDate } from '@/features/today/format';
@@ -54,7 +54,7 @@ const columns: readonly RowColumn[] = [
     from: 'medium',
   },
   { width: '13ch', from: 'wide' },
-  { width: '12ch' },
+  { width: amountTrack(12) },
   // The mockup's 26 px track lets `[+]` overflow it; auto fits it instead.
   { width: 'auto' },
 ];
@@ -232,7 +232,7 @@ function AccountRow({
         <Balance key="balance" amount={account.balance} />,
         <MenuButton
           key="menu"
-          variant="bracket"
+          variant="icon"
           icon={IconMore2Line}
           label={t('accountsScreen.list.actionsOf', { name: account.name })}
           title={account.name}
@@ -399,23 +399,20 @@ export function AccountList({
                     key="bar"
                     value={group.cycleFraction}
                     label={t('accountsScreen.list.cycleLeft', { name })}
-                    {...(color === null || color === 'negative'
-                      ? {}
-                      : { fillClassName: seriesBg[color] })}
                   />
                 ),
                 null,
                 group.balance === null ? null : (
                   <Balance key="balance" amount={group.balance} />
                 ),
-                <BracketButton
+                <Button
                   key="add"
                   icon={IconAddLine}
                   aria-label={t('accountsScreen.list.addTo')}
                   onPress={onAdd}
                 >
                   {null}
-                </BracketButton>,
+                </Button>,
               ]}
             />
             {open
