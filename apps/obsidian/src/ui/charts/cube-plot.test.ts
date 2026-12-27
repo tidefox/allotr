@@ -1,8 +1,10 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  apart,
   areaCubes,
   bandCubes,
+  clearSpot,
   columnOf,
   columnSlots,
   cubesFor,
@@ -158,6 +160,14 @@ describe('labelsThatFit', () => {
 
   it('keeps the highest rank first', () => {
     expect(labelsThatFit([3, 3], 3, 6, [1, 9])).toEqual([null, 3]);
+  });
+});
+
+describe('apart', () => {
+  it('drops the later one in order when two touch', () => {
+    expect([...apart([0, 6, 12], [6, 6, 6], 20, [0, 2, 1])]).toEqual([0, 2]);
+    expect([...apart([0, 7, 14], [6, 6, 6], 20, [0, 2, 1])]).toEqual([0, 2, 1]);
+    expect([...apart([0, 7], [6, 6], 20, [1, 0])]).toEqual([1, 0]);
   });
 });
 
@@ -325,5 +335,20 @@ describe('spreadLabels', () => {
         10,
       ),
     ).toEqual([10 - LABEL_ROWS, 10]);
+  });
+});
+
+describe('clearSpot', () => {
+  it('stays at the right end when nothing is behind it', () => {
+    expect(clearSpot([9, 9, 1, 1, 1, 1], 2, 6, 12, 4)).toBe(6);
+  });
+
+  it('moves left off a tall day', () => {
+    expect(clearSpot([1, 1, 1, 1, 9, 1], 2, 6, 12, 4)).toBe(2);
+  });
+
+  it('gives up at the right end', () => {
+    expect(clearSpot([9, 9, 9, 9, 9, 9], 2, 6, 12, 4)).toBe(6);
+    expect(clearSpot([], 1, 14, 0, 0)).toBe(0);
   });
 });

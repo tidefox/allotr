@@ -3,6 +3,7 @@ import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
 import { CubeField, type CubeLayer } from './cube-field.tsx';
 import {
+  clearSpot,
   cubesFor,
   cubeWorth,
   dayLabels,
@@ -111,7 +112,12 @@ export function DayColumns({
     else if (index === todayAt) ahead.push([column, 0, wide, rows]);
     if (day.value === null) {
       ahead.push(
-        ...fillBlocks(column, wide, 0, Math.min(most, Math.round(limitCubes))),
+        ...fillBlocks(
+          column,
+          wide,
+          0,
+          Math.min(rows, Math.round(limitCubes / wide)) * wide,
+        ),
       );
       return;
     }
@@ -139,6 +145,15 @@ export function DayColumns({
     todayAt,
   );
   const lineRows = Math.min(rows, limitCubes / wide);
+  const labelRow = Math.max(0, Math.min(rows - 2, Math.ceil(lineRows + 0.1)));
+  const labelWide = [...(limit?.label ?? '')].length + 1;
+  const labelLeft = clearSpot(
+    shown.map((d) => Math.ceil(cubesFor(d.value ?? 0, worth, most) / wide)),
+    slot,
+    labelWide,
+    columns,
+    labelRow,
+  );
   const u = (cubes: number) => `calc(var(--u) * ${String(cubes)})`;
 
   return (
@@ -167,7 +182,10 @@ export function DayColumns({
           style={{ width: u(columns) }}
         >
           <div ref={plot} className="absolute inset-0">
-            <div className="absolute inset-x-0 bottom-6">
+            <div
+              className="absolute inset-x-0 bottom-6"
+              style={{ height: u(rows) }}
+            >
               <CubeField
                 columns={columns}
                 rows={rows}
@@ -179,17 +197,17 @@ export function DayColumns({
                 <>
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 left-0 border-t border-dashed border-primary"
-                    style={{ bottom: u(lineRows) }}
+                    className="absolute inset-x-0 h-px bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
+                    // On a whole pixel, or it blurs.
+                    style={{ bottom: Math.round(lineRows * size) }}
                   />
                   <span
                     aria-hidden="true"
-                    className="absolute right-0 max-w-full truncate bg-canvas pl-1 leading-[calc(var(--u)*2)] text-primary"
+                    className="absolute max-w-full truncate bg-canvas text-right leading-[calc(var(--u)*2)] text-primary"
                     style={{
-                      bottom: u(
-                        // On the cube rows, just over the line.
-                        Math.min(rows - 2, Math.ceil(lineRows + 0.1)),
-                      ),
+                      left: u(labelLeft),
+                      width: u(Math.min(labelWide, columns)),
+                      bottom: u(labelRow),
                     }}
                   >
                     {limit.label}

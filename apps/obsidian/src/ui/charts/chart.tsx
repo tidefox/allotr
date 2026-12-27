@@ -12,6 +12,7 @@ import {
 } from './chart-model.ts';
 import { CubeField, type CubeLayer } from './cube-field.tsx';
 import {
+  apart,
   areaCubes,
   bandCubes,
   columnOf,
@@ -288,6 +289,27 @@ export function Chart({
   });
   const bottoms = spreadLabels(named, rows);
 
+  // Under their mark, inside the plot. The ends and today come first where
+  // there is no room for every one.
+  const tickLengths = xTicks.map((t) => [...t.label].length);
+  const tickStarts = xTicks.map((t, i) => {
+    const long = tickLengths[i] ?? 0;
+    const middle = (toPercent(t.value, x, 'x') / 100) * columns;
+    return Math.max(0, Math.min(columns - long, middle - long / 2));
+  });
+  const important = (i: number) =>
+    xTicks[i]?.value === todayX
+      ? 0
+      : i === 0 || i === xTicks.length - 1
+        ? 1
+        : 2;
+  const ticksKept = apart(
+    tickStarts,
+    tickLengths,
+    columns,
+    xTicks.map((_, i) => i).sort((a, b) => important(a) - important(b)),
+  );
+
   const longest = Math.max(0, ...yTicks.map((t) => [...t.label].length));
   const plotHeight =
     height === undefined
@@ -429,25 +451,17 @@ export function Chart({
         className="relative col-start-2 h-6"
         style={{ width: box.width }}
       >
-        {xTicks.map((t) => {
-          const left = toPercent(t.value, x, 'x');
-          return (
+        {xTicks.map((t, index) =>
+          ticksKept.has(index) ? (
             <span
               key={t.value}
-              className={cn(
-                'absolute top-0 whitespace-nowrap',
-                // Labels at the ends stay inside the plot instead of being
-                // cut off by the tile.
-                left >= 99.5
-                  ? '-translate-x-full'
-                  : left > 0.5 && '-translate-x-1/2',
-              )}
-              style={{ left: `${String(left)}%` }}
+              className="absolute top-0 whitespace-nowrap"
+              style={{ left: u(tickStarts[index] ?? 0) }}
             >
               {t.label}
             </span>
-          );
-        })}
+          ) : null,
+        )}
       </div>
       <ChartData table={table} />
     </div>

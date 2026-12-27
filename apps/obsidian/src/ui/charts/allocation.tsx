@@ -19,7 +19,7 @@ export type AllocationSegment = Readonly<{
   /** The segment's share of the cycle start in basis points, from the server. */
   shareBp: number;
   color: FillColor;
-  /** Free money prints its figure in `positive`. */
+  /** Free money prints its figure in `positive`, or `negative` below zero. */
   positive?: boolean;
 }>;
 
@@ -82,7 +82,13 @@ export function Allocation({
               <Cube color={s.color} dim={dim} />
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
               <span
-                className={cn(!dim && s.positive === true && 'text-positive')}
+                className={cn(
+                  !dim &&
+                    s.positive === true &&
+                    (s.amount.amountMinor < 0
+                      ? 'text-negative'
+                      : 'text-positive'),
+                )}
               >
                 {formatMoney(s.amount, mode, locale)}
               </span>
@@ -95,7 +101,7 @@ export function Allocation({
           );
         })}
       </ul>
-      <p className="truncate text-text-muted">
+      <p className="text-text-muted">
         {leftLabel} {formatMoney(left.amount, mode, locale)} {ofLabel}{' '}
         {formatMoney(left.of, mode, locale)}
       </p>

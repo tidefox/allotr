@@ -15,16 +15,22 @@ export function ReadingLabel({
   children: string;
 }) {
   return (
+    // `safe`: one of several lines goes down over the plot, never up over
+    // what stands above it.
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 w-max max-w-full bg-card px-2 text-text"
-      style={{
-        left: `${String(share * 100)}%`,
-        bottom: `calc(var(--u) * ${String(bottom)})`,
-        transform: `translateX(${String(-share * 100)}%)`,
-      }}
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col [justify-content:safe_flex-end]"
+      style={{ bottom: `calc(var(--u) * ${String(bottom)})` }}
     >
-      {children}
+      <span
+        className="relative w-max max-w-full bg-card px-2 text-text"
+        style={{
+          left: `${String(share * 100)}%`,
+          transform: `translateX(${String(-share * 100)}%)`,
+        }}
+      >
+        {children}
+      </span>
     </span>
   );
 }

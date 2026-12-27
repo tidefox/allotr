@@ -293,6 +293,25 @@ export function columnSlots(
   return { count, slot, wide: Math.min(WIDEST, slot - gap) };
 }
 
+/** The labels that keep a cube between them, taken in `order`. */
+export function apart(
+  starts: readonly number[],
+  lengths: readonly number[],
+  width: number,
+  order: readonly number[],
+): ReadonlySet<number> {
+  const kept = new Set<number>();
+  const crosses = (a: number, b: number) =>
+    (starts[a] ?? 0) < (starts[b] ?? 0) + (lengths[b] ?? 0) + 1 &&
+    (starts[b] ?? 0) < (starts[a] ?? 0) + (lengths[a] ?? 0) + 1;
+  for (const i of order) {
+    const length = lengths[i] ?? 0;
+    if (length === 0 || length > width) continue;
+    if (![...kept].some((other) => crosses(i, other))) kept.add(i);
+  }
+  return kept;
+}
+
 /**
  * Where each label centred on its slot starts, in cubes, or null for one that
  * would touch another or that is empty. `rank` says which ones matter most:
@@ -310,14 +329,27 @@ export function labelsThatFit(
   const order = lengths.map((_, i) => i);
   if (rank !== undefined)
     order.sort((a, b) => (rank[b] ?? 0) - (rank[a] ?? 0) || a - b);
-  const kept: number[] = [];
-  const crosses = (a: number, b: number) =>
-    (starts[a] ?? 0) < (starts[b] ?? 0) + (lengths[b] ?? 0) + 1 &&
-    (starts[b] ?? 0) < (starts[a] ?? 0) + (lengths[a] ?? 0) + 1;
-  for (const i of order) {
-    const length = lengths[i] ?? 0;
-    if (length === 0 || length > width) continue;
-    if (!kept.some((other) => crosses(i, other))) kept.push(i);
+  const kept = apart(starts, lengths, width, order);
+  return starts.map((start, i) => (kept.has(i) ? start : null));
+}
+
+/**
+ * Where a label `wide` cubes long starts so that no column of a day plot runs
+ * behind it: the furthest right there is, and the right end when every place
+ * has one. `tops` is the rows each day lights, `row` the label's lowest.
+ */
+export function clearSpot(
+  tops: readonly number[],
+  slot: number,
+  wide: number,
+  columns: number,
+  row: number,
+): number {
+  const end = Math.max(0, columns - wide);
+  for (let left = end; left >= 0; left -= 1) {
+    const first = Math.floor(left / slot);
+    const last = Math.ceil((left + wide) / slot);
+    if (tops.slice(first, last).every((top) => top <= row)) return left;
   }
-  return starts.map((start, i) => (kept.includes(i) ? start : null));
+  return end;
 }
