@@ -32,13 +32,16 @@ rules are in [domain.md](domain.md); the reasons for each choice are in the
 |---|---|---|
 | `packages/core` | Domain types, ledger, projections, policy strategies, invariants | Pure TypeScript, **no I/O**. Fully unit- and property-tested |
 | `packages/shared` | Zod schemas, money and currency utilities, ISO 4217 table | Single source for the API and bundle shapes |
+| `packages/parser` | The command grammar ([grammar.md](grammar.md)): one typed line in, fields, positions and problems out | Depends on `shared` only. Pure: today, the time, the locale and the user's names are inputs |
 | `packages/store` | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework or `node:*` imports. The loaded ledger is cached between writes (`withLedgerCache` counts every statement that is not plainly a read and drops what was loaded earlier). Nothing cached depends on "now" |
 | `apps/obsidian/src/api` | Hono routes, database setup and migrations, reminders | Reached only through HTTP-shaped requests |
 | `apps/obsidian/src/ui` | React screens, design system, messages | Computes no money figures ([ADR 0030](adr/0030-display-ratios.md)) |
 | `apps/obsidian/src/plugin` | Views, commands, persistence, vault copies, sync between devices, mobile layout | The only code that uses Obsidian's API |
 
 Dependency direction: `apps/obsidian → packages/store → packages/core →
-packages/shared` (checked by `scripts/check-workspace-deps.ts`).
+packages/shared`, with `packages/parser` beside the store: `apps/obsidian →
+packages/parser → packages/shared` (checked by
+`scripts/check-workspace-deps.ts`).
 
 ## 3. Technology stack
 
@@ -363,6 +366,21 @@ is not built yet; devices exchange whole exports as above.
   `unnamed`, and `total` is the currency's whole net spending so the client
   can show "other" without adding anything up; `more` counts payees cut by
   `limit`.
+- `GET /v1/parse?line=&defaultAccountId=` says what one line of the command
+  grammar means ([grammar.md](grammar.md)). It never writes, and it is a `GET`
+  because any other method marks the database as changed; a `+` in the line
+  must be sent as `%2B`. The store reads the open accounts, categories, tags
+  and people of the user (`loadLineBook`) and `packages/parser` does the rest.
+  A half-typed line is a normal `200`: `status` is `empty`, `incomplete`,
+  `invalid`, `unsupported` or `ready`, and only a `ready` line can be recorded
+  as it stands. `pieces` gives the place of everything understood, `missing`
+  what is still needed, and `problems` (at most 20) a stable `code`, the
+  offending `text`, its place, and the closest valid `suggestion`. An unknown
+  word is never guessed at: it is a problem and is listed in `unknown`, to
+  offer as the note. Positions count UTF-16 units. `lastUsed` is a hint apart
+  from the answer: the category and account of the latest entry whose note
+  matches the unknown words (`lastUses` in `packages/core`, kept with the
+  cached ledger).
 - `GET /v1/reports/calendar?from=&to=` gives one row per day (at most 62;
   the current month when both are left out): pace spending (linked bill
   payments left out), a heat level from 0 to 4 against the busiest day, bills
@@ -574,7 +592,7 @@ See [SECURITY.md](../SECURITY.md) for the threat model. Architectural rules:
 
 ```
 allotr/
-├─ packages/  core/  shared/  store/
+├─ packages/  core/  parser/  shared/  store/
 ├─ apps/      obsidian/  (src/plugin, src/api, src/ui, harness, scripts)
 ├─ migrations/                 forward-only SQL
 ├─ testdata/  golden/  eval/  synthetic/   (private/ is git-ignored)

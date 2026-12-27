@@ -46,7 +46,8 @@ If `corepack enable` cannot write to a system directory, use
 `corepack enable --install-directory ~/.local/bin pnpm`.
 
 The workspace is a pnpm monorepo run by Turborepo. Dependencies point one way:
-`apps/obsidian → packages/store → packages/core → packages/shared`, and
+`apps/obsidian → packages/store → packages/core → packages/shared` (and
+`apps/obsidian → packages/parser → packages/shared`), and
 `packages/*` never do I/O; `make lint` checks both.
 
 Before the first `make e2e`, install the browser with

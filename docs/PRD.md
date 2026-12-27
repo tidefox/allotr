@@ -142,10 +142,10 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 
 | ID | Requirement | Pri | State |
 |---|---|---|---|
-| FR-I1 | One command grammar ([grammar.md](grammar.md)) for the command line. | M | Planned |
+| FR-I1 | One command grammar ([grammar.md](grammar.md)) for the command line. Entries, splits, split bills and transfers are parsed (`GET /v1/parse`); the other forms are only recognised, and no screen uses it yet. | M | Partly |
 | FR-I2 | Multi-line messages log a batch; lines without a date inherit the previous line's date. | M | Planned |
 | FR-I3 | User-editable aliases for accounts and categories. | M | Planned |
-| FR-I4 | Quick entry: a structured form (built), then the grammar parsed live into its editable fields. | M | Planned |
+| FR-I4 | Quick entry: a structured form (built), then the grammar parsed live into its editable fields (planned; the parser is built). | M | Partly |
 | FR-I8 | Import CSV, OFX and QIF with column mapping, duplicate detection and review before commit. | S | Planned |
 
 ### 6.4 AI (optional)
@@ -229,7 +229,8 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 1. A release: a plugin manifest and version fit for publishing, and release
    files.
 2. The event log in the vault and merging between devices (FR-V4).
-3. The grammar in the command line (FR-I1 to FR-I4).
+3. The command line in the UI, on the parser that is built, then the rest of
+   the grammar (FR-I1 to FR-I4).
 4. Optional AI and bank-file importers.
 
 ## 10. Risks
