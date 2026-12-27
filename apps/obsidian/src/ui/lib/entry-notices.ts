@@ -1,7 +1,7 @@
 import type { EntryNotice } from '@allotr/shared';
 import { useSyncExternalStore } from 'react';
 
-// What an edit or a revert could not carry over to the entry it made (a
+// What an edit, a revert or a split with people could not carry over to the entry it made (a
 // withdrawal link that no longer fits, ADR 0038). They are said once, on
 // the new entry's detail, until the user dismisses them or leaves the app.
 
@@ -14,7 +14,7 @@ function emit(next: Map<string, readonly EntryNotice[]>) {
   for (const listener of listeners) listener();
 }
 
-/** Remembers the notices an edit or revert returned for the new entry. */
+/** Remembers the notices the server returned for the new entry. */
 export function postEntryNotices(
   entryId: string,
   posted: readonly EntryNotice[],

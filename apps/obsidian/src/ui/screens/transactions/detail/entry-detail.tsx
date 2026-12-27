@@ -406,7 +406,7 @@ function DetailBody({
 }
 
 /**
- * What an edit or a revert could not carry to this entry: a withdrawal link
+ * What the change that made this entry could not carry to it: a withdrawal link
  * that no longer fits (ADR 0038). Said until dismissed.
  */
 function DroppedLinks({ entryId }: { entryId: string }) {

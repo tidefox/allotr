@@ -12,6 +12,7 @@ import {
 import { entryQueryKeys } from '@/lib/ledger';
 import { convertToIou, iouQueryKeys } from '@/lib/ious';
 import { formatMoney } from '@/lib/format-money';
+import { postEntryNotices } from '@/lib/entry-notices';
 import { describeProblem } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
@@ -57,6 +58,7 @@ export function IouSheet({
     onSuccess: (converted) => {
       for (const queryKey of [...entryQueryKeys, ...iouQueryKeys])
         void queryClient.invalidateQueries({ queryKey });
+      postEntryNotices(converted.transaction.id, converted.notices);
       onSaved(converted.transaction.id);
     },
   });
