@@ -185,7 +185,7 @@ const entryFields = {
   ref: refSchema.optional(),
   occurredOn: localDateSchema,
   /**
-   * The time of day, HH:MM, for an expense, income, transfer or write-off.
+   * The time of day, HH:MM.
    * Entries keep the order they have in the bundle within each day.
    */
   time: localTimeSchema.optional(),

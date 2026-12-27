@@ -951,6 +951,7 @@ export async function recordTransaction(
   body: CreateTransactionBody,
   source: TransactionSource,
   now: Date,
+  placeAfter?: TransactionId,
 ): Promise<string> {
   const { transaction, tagIds, funding } = await build(
     db,
@@ -966,7 +967,7 @@ export async function recordTransaction(
     tagIds,
     null,
     source,
-    undefined,
+    placeAfter,
     funding,
   );
   return transaction.id;

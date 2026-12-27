@@ -406,9 +406,9 @@ The native import format, version 1 (`bundleSchema` in `packages/shared`).
 Items refer to each other by name: account names, category paths (`"Fun"`,
 `"Food/Coffee"`) and tag names, all compared without case. A category that
 matches an existing one by name and parent is reused; the rest are created.
-Transactions need `occurredOn`, and an expense, income, transfer or
-write-off may give `time` (HH:MM); within a day, entries keep the order
-they have in the bundle. An account without `openedOn` opens on the
+Transactions need `occurredOn` and may give `time` (HH:MM); within a
+day, entries keep the order they have in the bundle. An account without
+`openedOn` opens on the
 earliest entry day. A transaction `ref` lets a bill payment or a
 reconciliation's adjustment link to it. An expense or income gives
 `category` or, for a split, `lines: [{category, amount}]`. An `expense` may carry

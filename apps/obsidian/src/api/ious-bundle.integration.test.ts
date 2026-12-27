@@ -206,3 +206,77 @@ describe('IOUs in the bundle', () => {
     }
   });
 });
+
+// ADR 0025: an import keeps the times its history has, and the order of the
+// entries within each day, for IOU entries like any other.
+describe('times and order through the bundle', () => {
+  type Line = {
+    kind: string;
+    occurredOn: string;
+    time?: string;
+    note?: string;
+  };
+
+  const lines = (file: unknown) =>
+    bundleSchema.parse(file).transactions.map((t): Line => ({
+      kind: t.kind,
+      occurredOn: t.occurredOn,
+      ...(t.time === undefined ? {} : { time: t.time }),
+      ...(t.note === undefined ? {} : { note: t.note }),
+    }));
+
+  // The exported file with each day's entries rearranged around the IOU
+  // entry: a timed expense, an untimed one, then the IOU entry, later still.
+  function arranged(times: boolean) {
+    const source = bundleSchema.parse(exported);
+    const spend = (occurredOn: string, note: string, time?: string) => ({
+      kind: 'expense' as const,
+      occurredOn,
+      ...(time === undefined || !times ? {} : { time }),
+      note,
+      account: 'Everyday',
+      category: 'Food/Eating out',
+      amount: usd(100),
+    });
+    return {
+      ...source,
+      transactions: source.transactions.flatMap((t) => [
+        spend(t.occurredOn, 'early', '08:00'),
+        spend(t.occurredOn, 'untimed'),
+        { ...t, ...(times ? { time: '12:35' } : {}) },
+      ]),
+    };
+  }
+
+  async function roundTrip(file: unknown): Promise<unknown> {
+    const other = await startWithTwoUsers({ now: () => clock.now });
+    try {
+      const imported = await other.alice.post('/v1/import', file);
+      expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+      return (await other.alice.get('/v1/export?format=json')).body;
+    } finally {
+      await other.close();
+    }
+  }
+
+  it('keeps the time of every IOU entry and the order in its day', async () => {
+    const file = arranged(true);
+    expect(new Set(file.transactions.map((t) => t.kind))).toEqual(
+      new Set(['expense', 'iou', 'iou_payment', 'iou_write_off']),
+    );
+    expect(lines(await roundTrip(file))).toEqual(lines(file));
+  });
+
+  it('imports a file without times in its order', async () => {
+    const file = arranged(false);
+    expect(lines(await roundTrip(file))).toEqual(lines(file));
+  });
+
+  it('keeps the order when a later timed entry follows an untimed one', async () => {
+    const file = arranged(true);
+    const [early, untimed] = file.transactions;
+    const late = { ...early, time: '18:00', note: 'late' };
+    const day = { ...file, transactions: [early, untimed, late] };
+    expect(lines(await roundTrip(day))).toEqual(lines(day));
+  });
+});
