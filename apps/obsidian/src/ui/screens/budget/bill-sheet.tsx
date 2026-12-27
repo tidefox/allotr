@@ -45,9 +45,9 @@ import {
 const locale = 'en';
 
 /**
- * Adds a bill (`+ new › Bill`, the Bills tab's `+ bill`), or edits `bill`:
- * its name, how much and which day; where it is paid from and the rest
- * behind `more`.
+ * Adds a bill (the palette's `new bill`, the Bills tab's `+ bill`), or edits
+ * `bill`: its name, how much and which day; where it is paid from and the
+ * rest behind `more`.
  */
 export function BillSheet({
   bill,

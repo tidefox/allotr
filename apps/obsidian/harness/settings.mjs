@@ -63,7 +63,9 @@ const cube = (selector) =>
 const cubes = {};
 for (const size of ['7', '9']) {
   await choose('cube size', size);
-  await press(app.getByRole('button', { name: /^new$/i }).first());
+  await press(
+    app.getByRole('button', { name: /^Account to log into/ }).first(),
+  );
   await settle();
   cubes[size] = [await cube('[data-slot=nav]'), await cube('[role=menu]')];
   await page.keyboard.press('Escape');

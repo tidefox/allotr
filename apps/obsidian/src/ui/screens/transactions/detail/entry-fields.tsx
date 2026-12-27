@@ -25,9 +25,9 @@ import { accountChoicesFor, categoryChoicesFor } from './choices.ts';
 import { ChoiceField, FormRow, lineClass, TextField } from './fields.tsx';
 
 /**
- * The fields of an entry form: amount, accounts, category or split lines,
- * note, date and time. The edit sheet and the + new forms share it; the
- * caller owns the draft, the errors and the buttons.
+ * The fields of an entry being edited: amount, accounts, category or split
+ * lines, note, date and time. The caller owns the draft, the errors and the
+ * buttons. New entries are logged in the log panel.
  */
 export function EntryFields({
   draft,
