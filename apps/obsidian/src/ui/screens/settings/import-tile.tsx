@@ -6,6 +6,7 @@ import { Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { ApiError, call } from '@/lib/api';
 import { endpoints } from '@/lib/endpoints';
+import { saveSetup, setupQuery } from '@/lib/setup';
 import { t } from '@/messages/t';
 import { importedCounts, kilobytes, parseImportFile } from './import-model.ts';
 import { FailureLine, SettingRow } from './setting-parts.tsx';
@@ -26,6 +27,9 @@ function ImportSheet({
     mutationFn: (value: unknown) =>
       call(endpoints.importBundle, { body: value }),
     onSuccess: async () => {
+      // An imported ledger is set up: setup must not ask again.
+      const setup = await queryClient.query(setupQuery);
+      if (!setup.finished) await saveSetup({ ...setup, finished: true });
       // Everything the ledger shows may have changed.
       await queryClient.invalidateQueries();
     },
@@ -149,22 +153,21 @@ export function ImportTile() {
     <Tile
       title={t('settingsData.import.title')}
       subtitle={t('settingsData.import.subtitle')}
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
     >
       <SettingRow
         label={t('settingsData.import.row')}
         hint={t('settingsData.import.rowHint')}
-        control={
-          <FileTrigger
-            acceptedFileTypes={['application/json', '.json']}
-            onSelect={choose}
-          >
-            <Button isDisabled={reading}>
-              {t('settingsData.import.choose')}
-            </Button>
-          </FileTrigger>
-        }
-      />
+      >
+        <FileTrigger
+          acceptedFileTypes={['application/json', '.json']}
+          onSelect={choose}
+        >
+          <Button isDisabled={reading}>
+            {t('settingsData.import.choose')}
+          </Button>
+        </FileTrigger>
+      </SettingRow>
       {picked === null ? null : (
         <ImportSheet
           picked={picked}

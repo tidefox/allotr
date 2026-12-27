@@ -6,6 +6,9 @@ export const settingsData = {
   cancel: 'Cancel',
   export: {
     download: 'download',
+    downloaded:
+      'Downloaded. If no file appears, run the command “Allotr: Export data to vault”.',
+    shared: 'Shared.',
     formats: {
       json: 'JSON backup',
       csv: 'CSV spreadsheet',

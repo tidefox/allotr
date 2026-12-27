@@ -484,7 +484,8 @@ async function settle(page) {
  * the paths without the first slash); `press(locator)` taps on a touch page
  * and clicks elsewhere; `settle()` waits until data and motion are done.
  * `page.logs` collects the console and page errors. `reducedMotion` turns the
- * motion off, `now` moves the clock, `seed: false` leaves the ledger empty.
+ * motion off, `now` moves the clock, `seed: false` leaves the ledger empty,
+ * and `cube` is the cube size chosen on this device.
  */
 export async function openDemo(
   browser,
@@ -497,6 +498,7 @@ export async function openDemo(
     reducedMotion = false,
     now = DEMO_NOW,
     seed = true,
+    cube = 8,
   } = {},
 ) {
   const { page, context } = await newHarnessPage(browser, {
@@ -512,6 +514,10 @@ export async function openDemo(
     now,
   });
   page.setDefaultTimeout(8000);
+  if (cube !== 8)
+    await page.evaluate((size) => {
+      localStorage.setItem('allotr.cube', String(size));
+    }, cube);
   await page.evaluate((dark) => {
     // Rows made at the same instant are listed by their id, so with the clock
     // standing still, random ids would shuffle them on every run.

@@ -14,6 +14,7 @@ import {
 import {
   blockedReason,
   colorChoices,
+  contrastSummary,
   contrastVerdict,
   isContentRole,
   roleRatios,
@@ -112,5 +113,37 @@ describe('roleRatios', () => {
     if (resolved === null) throw new Error('should resolve');
     for (const role of ROLES)
       expect(() => roleRatios(role, resolved)).not.toThrow();
+  });
+});
+
+describe('contrastSummary', () => {
+  const on = (surface: 'canvas' | 'card' | 'chrome', ratio: number) => ({
+    surface,
+    ratio,
+    pass: ratio >= 4.5,
+  });
+
+  it('shows the lowest ratio when all pass', () => {
+    const [page, card] = [on('canvas', 9), on('card', 5)];
+    expect(contrastSummary([page, card])).toEqual({
+      shown: [card],
+      rest: [page],
+    });
+  });
+
+  it('shows every failure, the worst first', () => {
+    const [page, card, bars] = [
+      on('canvas', 9),
+      on('card', 4),
+      on('chrome', 2),
+    ];
+    expect(contrastSummary([page, card, bars])).toEqual({
+      shown: [bars, card],
+      rest: [page],
+    });
+  });
+
+  it('is empty for a role with no contrast to reach', () => {
+    expect(contrastSummary([])).toEqual({ shown: [], rest: [] });
   });
 });

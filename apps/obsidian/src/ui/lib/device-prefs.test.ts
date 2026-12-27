@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPrefs,
+  currentPref,
   DEVICE_PREFS,
   effectiveMotion,
+  paintPrefs,
   readPref,
+  setPref,
   writePref,
 } from './device-prefs.ts';
 
@@ -82,15 +85,47 @@ describe('effectiveMotion', () => {
   });
 });
 
+const root = () => ({ documentElement: { dataset: {} as DOMStringMap } });
+
 describe('applyPrefs', () => {
   it('sets data attributes only for non-default choices', () => {
-    const doc = { documentElement: { dataset: {} as DOMStringMap } };
-    applyPrefs(doc, { motion: 'off', density: 'comfortable' });
+    const doc = root();
+    applyPrefs(doc, {
+      motion: 'off',
+      density: 'comfortable',
+      cube: '9',
+      hints: 'off',
+    });
     expect(doc.documentElement.dataset).toEqual({
       motion: 'off',
       density: 'comfortable',
+      cube: '9',
+      hints: 'off',
     });
-    applyPrefs(doc, { motion: 'system', density: 'compact' });
+    applyPrefs(doc, {
+      motion: 'system',
+      density: 'compact',
+      cube: '8',
+      hints: 'on',
+    });
     expect(doc.documentElement.dataset).toEqual({});
+  });
+});
+
+describe('setPref', () => {
+  it('repaints every open view, and keeps a choice storage did not take', () => {
+    // There is no localStorage here, as where it is blocked.
+    const [one, two] = [root(), root()];
+    const stop = [paintPrefs(one), paintPrefs(two)];
+    setPref('density', 'comfortable');
+    expect(currentPref('density')).toBe('comfortable');
+    expect(one.documentElement.dataset.density).toBe('comfortable');
+    expect(two.documentElement.dataset.density).toBe('comfortable');
+    stop[1]?.();
+    setPref('density', 'compact');
+    expect(currentPref('density')).toBe('compact');
+    expect(one.documentElement.dataset.density).toBeUndefined();
+    expect(two.documentElement.dataset.density).toBe('comfortable');
+    stop[0]?.();
   });
 });

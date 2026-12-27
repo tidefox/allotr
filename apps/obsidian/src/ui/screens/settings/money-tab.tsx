@@ -8,7 +8,7 @@ import {
 } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
 import { Button } from '@/components/buttons';
-import { Grid, Stack, Tile } from '@/components/layout';
+import { Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
 import { IconAddLine } from '@/generated/icons';
@@ -42,7 +42,8 @@ import {
   Failed,
   FormRow,
   Note,
-  PlannedRow,
+  Panes,
+  RowGroup,
   SaveError,
   useSaveSettings,
   useSheet,
@@ -51,40 +52,42 @@ import {
 const locale = 'en';
 
 // Settings, money (docs/ui.md §6): the default currency and region, the
-// payday rule, the budget period and daily number, and exchange rates. The
-// currency display mode is planned (ADR 0029) and only noted here. Figures
+// payday rule, the budget period and daily number, and exchange rates. Figures
 // come from the server; nothing is computed in the browser.
 export function MoneyTab() {
   const settings = useQuery(ledgerSettingsQuery);
   const today = useQuery(todayQuery);
   const rates = useQuery(ratesQuery);
   if (settings.data === undefined) {
-    return settings.isError ? (
-      <Grid>
-        <Tile title={t('settingsMoney.title')}>
-          <Failed
-            retry={() => {
-              void settings.refetch();
-            }}
-          />
-        </Tile>
-      </Grid>
-    ) : (
-      <Grid>
-        <SkeletonTile rows={4} />
-        <SkeletonTile rows={4} />
+    return (
+      <Panes>
+        {settings.isError ? (
+          <Tile title={t('settingsMoney.title')}>
+            <Failed
+              retry={() => {
+                void settings.refetch();
+              }}
+            />
+          </Tile>
+        ) : (
+          <SkeletonTile rows={10} />
+        )}
         <SkeletonTile rows={3} />
-      </Grid>
+      </Panes>
     );
   }
   return (
-    <Stack className="min-h-full">
-      <Tile title={t('settingsMoney.title')}>
-        <div className="-mx-pad -mb-2.5 flex flex-col">
+    <Panes>
+      <Tile title={t('settingsMoney.title')} primary bodyClassName="px-0 pb-0">
+        <RowGroup>
           <RegionRows settings={settings.data} />
+        </RowGroup>
+        <RowGroup>
           <PaydayRows settings={settings.data} />
+        </RowGroup>
+        <RowGroup>
           <PlanRows settings={settings.data} />
-        </div>
+        </RowGroup>
       </Tile>
       <RatesTile
         settings={settings.data}
@@ -95,7 +98,7 @@ export function MoneyTab() {
           void rates.refetch();
         }}
       />
-    </Stack>
+    </Panes>
   );
 }
 
@@ -115,10 +118,6 @@ function RegionRows({ settings }: { settings: LedgerSettingsView }) {
           if (defaultCurrency !== settings.defaultCurrency)
             save.mutate({ defaultCurrency });
         }}
-      />
-      <PlannedRow
-        label={t('settingsMoney.region.display')}
-        value={t('settingsMoney.region.displayValue')}
       />
       <FormRow
         label={t('settingsMoney.region.locale')}
@@ -372,7 +371,7 @@ function PlanRows({ settings }: { settings: LedgerSettingsView }) {
 
 const rateColumns = [
   { width: 'minmax(0,1fr)' },
-  { width: '9rem', from: 'medium' },
+  { width: 'auto', from: 'medium' },
   { width: 'auto' },
 ] as const;
 
@@ -394,14 +393,9 @@ function RatesTile({
   return (
     <Tile
       title={t('settingsMoney.rates.title')}
-      subtitle={t('settingsMoney.rates.subtitle', {
-        currency: settings.defaultCurrency,
-      })}
-      span={2}
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
       actions={
         <Button
-          kind="primary"
           icon={IconAddLine}
           onPress={() => {
             open(true);
@@ -432,11 +426,18 @@ function RatesTile({
           hint={t('settingsMoney.rates.noneHint')}
         />
       ) : (
-        <div role="list" aria-label={t('settingsMoney.rates.listLabel')}>
-          {rates.map((rate) => (
-            <RateRow key={rate.id} rate={rate} />
-          ))}
-        </div>
+        <>
+          <div role="list" aria-label={t('settingsMoney.rates.listLabel')}>
+            {rates.map((rate) => (
+              <RateRow key={rate.id} rate={rate} />
+            ))}
+          </div>
+          <Note>
+            {t('settingsMoney.rates.subtitle', {
+              currency: settings.defaultCurrency,
+            })}
+          </Note>
+        </>
       )}
       {adding === null ? null : (
         <RateSheet
@@ -476,7 +477,8 @@ function RateRow({ rate }: { rate: ExchangeRateView }) {
           </span>,
           <Button
             key="x"
-            kind="danger"
+            kind="bare"
+            className="pr-0 text-negative"
             isDisabled={remove.isPending}
             aria-label={t('settingsMoney.rates.deleteLabel', { label, day })}
             onPress={() => {

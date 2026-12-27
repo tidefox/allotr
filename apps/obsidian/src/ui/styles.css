@@ -53,8 +53,9 @@ html::-webkit-scrollbar {
   --fs-base: calc(var(--u) / 0.6);
   --lh-base: calc(var(--u) * 3);
   /* Heights in cubes. */
-  --h-row: calc(var(--u) * 3);
-  --h-hit: calc(var(--u) * 3);
+  /* Never under the 24 px of WCAG 2.2 "Target size", whatever the cube. */
+  --h-row: max(calc(var(--u) * 3), 24px);
+  --h-hit: max(calc(var(--u) * 3), 24px);
   --h-field: calc(var(--u) * 4);
   --h-bar: calc(var(--u) * 4);
   --h-strip: calc(var(--u) * 4);
@@ -64,6 +65,14 @@ html::-webkit-scrollbar {
   --h-topbar: calc(var(--u) * 11);
   /* A pane's side padding. */
   --pad: calc(var(--u) * 2);
+}
+
+/* The cube size (Settings, App): 7, 8 or 9 px at the usual root size. */
+:root[data-cube='7'] {
+  --u: 0.4375rem;
+}
+:root[data-cube='9'] {
+  --u: 0.5625rem;
 }
 
 /*

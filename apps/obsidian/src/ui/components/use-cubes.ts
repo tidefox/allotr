@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useDevicePref } from '@/lib/device-prefs';
 
 const PX = /^(\d+(?:\.\d+)?)px$/;
 
@@ -22,6 +23,8 @@ export type Cubes = Readonly<{
  */
 export function useCubes(ref: RefObject<Element | null>): Cubes {
   const [cubes, setCubes] = useState<Cubes>({ width: 0, height: 0, size: 8 });
+  // A new cube size changes the count, though not always the element's box.
+  const [cube] = useDevicePref('cube');
   useLayoutEffect(() => {
     const el = ref.current;
     if (el === null) return;
@@ -43,6 +46,6 @@ export function useCubes(ref: RefObject<Element | null>): Cubes {
     return () => {
       observer.disconnect();
     };
-  }, [ref]);
+  }, [ref, cube]);
   return cubes;
 }
