@@ -700,4 +700,9 @@ property tests:
   line top, and no grid cell shows the seam colour.
 - Unit and property tests for the chart maths (scales, monotone paths never
   overshoot), the money formatter, and the column templates per breakpoint.
+- `pnpm --filter @allotr/obsidian shots` (after a build) takes pictures of
+  every screen and the main overlays of the built plugin, in four sizes, dark
+  and light, with a made-up ledger and a fixed clock; `--only`, `--size` and
+  `--scheme` narrow it. `openDemo` in `apps/obsidian/harness/demo.mjs` opens
+  the same page for a script that plays through a change.
 - Synthetic data only.
