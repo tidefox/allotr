@@ -330,8 +330,15 @@ function OnBudget({ data }: { data: TodayView }) {
       })}
       className={cn(paneClass, 'wide:grow-[1.1]')}
     >
-      <span className="truncate text-text-muted">
-        {t('shell.summary.onBudget')}
+      {/* Where the whole label has no room (15 characters are 9em), a
+          shorter one shows; the link stays named in full. */}
+      <span className="@container truncate text-text-muted">
+        <span className="@max-[9em]:sr-only">
+          {t('shell.summary.onBudget')}
+        </span>
+        <span aria-hidden="true" className="hidden @max-[9em]:inline">
+          {t('shell.summary.onBudgetShort')}
+        </span>
       </span>
       <Figure text={money(data.onBudget)} />
       <Bar

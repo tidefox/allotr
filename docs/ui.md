@@ -209,7 +209,8 @@ navigation and settings.
     (`negative` below zero), and a bar of what is left of the allowance.
     Beside the label: `of $55.20`, `· spent $18.40` and the change from
     yesterday.
-  - **On-budget total:** the bar shows what is left of the cycle's on-budget
+  - **On-budget total:** its label shortens to `on-budget` where the whole
+    label has no room. The bar shows what is left of the cycle's on-budget
     start. The pane's `title` has the start, the bills set aside and the free
     money.
   - **Figures are never cut.** A figure steps down a size when it does not

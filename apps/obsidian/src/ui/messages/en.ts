@@ -618,6 +618,7 @@ export const en = {
       fromYesterdayDown: '{amount} less than yesterday',
       overdue: 'payday overdue',
       onBudget: 'on-budget total',
+      onBudgetShort: 'on-budget',
       leftTodayTitle: 'left today {left} of {allowance}',
       was: 'was {amount}',
       onBudgetSub: 'left of {start} · bills {reserved} · free {free}',
