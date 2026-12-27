@@ -1,6 +1,6 @@
 # 0026. Visual language v3: a terminal interface on the user's palette
 
-- Status: Accepted
+- Status: Superseded by 0041
 - Date: 2026-10-09
 - Supersedes: 0022 (visual language v2)
 
