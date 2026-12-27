@@ -10,7 +10,7 @@ import {
   coverRequest,
 } from '@/features/budget/cover-preview';
 import { iouCoverPreview } from '@/lib/ious';
-import type { PanelInput, PanelResult } from './panel.ts';
+import type { PanelBody, PanelInput, PanelResult } from './panel.ts';
 
 // What the entry would leave, before it is saved. The API answers this for an
 // expense in one category and for a bill shared with people (docs/domain.md
@@ -29,6 +29,18 @@ export function previewRequest(
   if (result.request.type === 'iou') return result.request;
   const body = coverRequest(result.request.body);
   return body === null ? null : { type: 'entry', body };
+}
+
+/** The same for a typed line that is complete. */
+export function linePreviewRequest(
+  body: PanelBody | null,
+): PreviewRequest | null {
+  if (body === null) return null;
+  if (body.type === 'iou') return body;
+  // Gift money is never taken from a budget.
+  if ('funding' in body.body && body.body.funding === 'outside') return null;
+  const cover = coverRequest(body.body);
+  return cover === null ? null : { type: 'entry', body: cover };
 }
 
 const SETTLE_MS = 150;

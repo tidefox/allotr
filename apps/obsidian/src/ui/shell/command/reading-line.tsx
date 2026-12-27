@@ -1,4 +1,4 @@
-import type { CategoryView, ParsedLineView } from '@allotr/shared';
+import type { CategoryView, Money, ParsedLineView } from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/buttons';
@@ -125,6 +125,8 @@ export function ReadingLine({
   line,
   parsed,
   refused,
+  left,
+  leftIsStale,
   insteadLabel,
   onFix,
   onInstead,
@@ -133,6 +135,10 @@ export function ReadingLine({
   parsed: ParsedLineView;
   /** Enter was pressed on a line that cannot be logged. */
   refused: boolean;
+  /** What a complete line would leave today, from the server's preview. */
+  left: Money | null;
+  /** It answers an earlier version of the line. */
+  leftIsStale: boolean;
   /** What to do instead of a form that is not supported; null for nothing. */
   insteadLabel: string | null;
   onFix: (line: string) => void;
@@ -165,6 +171,23 @@ export function ReadingLine({
       ) : (
         <>
           <Understood line={parsed} categories={categories} />
+          {left === null ? null : (
+            <span className="whitespace-nowrap">
+              {t('shell.command.left')}{' '}
+              <span
+                className={cn(
+                  'font-semibold',
+                  leftIsStale
+                    ? 'text-text-muted'
+                    : left.amountMinor < 0
+                      ? 'text-negative'
+                      : 'text-positive',
+                )}
+              >
+                {formatMoney(left, 'symbol', locale).replace('-', '−')}
+              </span>
+            </span>
+          )}
           {does === 'pick' &&
           lastUsed !== null &&
           lastUsed.category !== null ? (

@@ -244,7 +244,8 @@ navigation and settings.
     `›` is the button of the command palette.
   - **Reading:** while a line is typed, what it means shows right above it:
     kind and amount, payee, category, account, day and so on, with shortened
-    names in full. After that come what is wrong, a button per correction,
+    names in full. A line that is complete also says what it would leave
+    today, from the same preview as the panel. After that come what is wrong, a button per correction,
     what is missing, and what Enter does.
   - **Enter** logs a line that is `ready`. A line that only lacks its category
     opens the log panel, with the words nobody knows as the payee. A line
@@ -291,7 +292,9 @@ navigation and settings.
     budget (`takes $18.50 from Buffer`). When that reaches money set aside,
     the button turns into `log anyway` and needs a second press. The API has
     no preview for income, transfers, several categories, gift money and bills;
-    the foot says so and nothing is guessed.
+    the foot says so and nothing is guessed. While the answer to a change is
+    on its way the last figure of the same entry stays, muted; another entry's
+    figure is never shown.
   - Enter goes on (amount, payee, log); Ctrl or Cmd + Enter logs from anywhere.
     Closing keeps what was typed for the next time, with `start over`.
   - It shows at once and stands on the on-screen keyboard.

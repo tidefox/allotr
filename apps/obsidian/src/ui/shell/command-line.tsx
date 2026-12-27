@@ -18,6 +18,10 @@ import {
   canOpenPanel,
   inputFromLine,
 } from '@/features/quick-entry/from-line';
+import {
+  linePreviewRequest,
+  usePreview,
+} from '@/features/quick-entry/preview';
 import { deviceStorage, readLastUsed } from '@/features/quick-entry/last-used';
 import {
   IconAddLine,
@@ -113,6 +117,12 @@ export function CommandLine() {
   const { parsed, isCurrent, read } = useReading(
     line,
     (into ?? lastAccount)?.id,
+  );
+
+  // What a complete line would leave today, as the log panel shows it.
+  const { preview, settled } = usePreview(
+    linePreviewRequest(parsed === null ? null : bodyFromLine(parsed)),
+    isPending,
   );
 
   const change = (next: string) => {
@@ -335,6 +345,8 @@ export function CommandLine() {
             line={line}
             parsed={parsed}
             refused={refused}
+            left={preview?.leftToday.after ?? null}
+            leftIsStale={!(settled && isCurrent)}
             insteadLabel={insteadOf(parsed.form)}
             onFix={(next) => {
               change(next);
