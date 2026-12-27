@@ -177,7 +177,7 @@ for (const width of [402, 360]) {
 // --- cover order has no tab on a phone: Budgets links to it and stays selected
 await open('budget', 'budgets');
 await page.locator('main a[href$="/budget/cover-order"]').tap();
-await page.getByText('what happens next').waitFor();
+await page.getByText('try it', { exact: true }).waitFor();
 check(
   'cover order opens from Budgets, which stays selected',
   (await page
