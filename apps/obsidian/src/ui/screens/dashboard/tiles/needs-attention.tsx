@@ -50,6 +50,8 @@ type Presented = Readonly<{
   tag: string;
   tone: TagTone;
   text: string;
+  /** The whole sentence, where `text` is a shorter form of it. */
+  full?: string;
   amount: Money | null;
   action: string;
   href: string;
@@ -105,7 +107,12 @@ function present(item: AttentionItem, today: LocalDate): Presented {
           item.reminderKind === 'weekly_review'
             ? IconCalendarCheckLine
             : IconHandCoinLine,
-        text: item.body,
+        ...(item.reminderKind === 'weekly_review'
+          ? {
+              text: t('dashboardTiles.needsAttention.weekReview'),
+              full: item.body,
+            }
+          : { text: item.body }),
         amount: null,
         action: t('dashboardTiles.needsAttention.actionOpen'),
         // The weekly review is a sheet, not a page.
@@ -236,7 +243,7 @@ export function NeedsAttentionTile({
                 />,
                 // A long name gives way, the tag never does.
                 <span key="text" className="flex min-w-0 gap-2">
-                  <span className="truncate" title={view.text}>
+                  <span className="truncate" title={view.full ?? view.text}>
                     {view.text}
                   </span>
                   <span
@@ -257,7 +264,7 @@ export function NeedsAttentionTile({
                   key="action"
                   aria-label={t('dashboardTiles.needsAttention.actionOn', {
                     action: view.action,
-                    item: view.text,
+                    item: view.full ?? view.text,
                   })}
                   className={cn(inRowClass, 'w-full')}
                   onPress={() => {

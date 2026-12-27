@@ -35,7 +35,8 @@ export function CycleAllocationTile({ span = 1 }: { span?: TileSpan }) {
     carried: formatMoney(allocation.carried, 'symbol', 'en'),
   });
   // A title bar cuts what does not fit, and an amount is never cut.
-  const below = span === 1 || width < 720;
+  // Below 1000 px long amounts may not fit there, so the line wraps below.
+  const below = span === 1 || width < 1000;
   return (
     <Tile
       title={title}

@@ -334,6 +334,7 @@ export const en = {
       tagRate: 'rate',
       tagIou: 'iou',
       tagReview: 'review',
+      weekReview: 'Your week',
       payday: 'Payday has passed without a paycheck',
       missingRate: 'No exchange rate for {currency}; it is left out',
       actionPayday: 'check',

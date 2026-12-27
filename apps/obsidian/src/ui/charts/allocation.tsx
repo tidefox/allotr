@@ -102,8 +102,15 @@ export function Allocation({
         })}
       </ul>
       <p className="text-text-muted">
-        {leftLabel} {formatMoney(left.amount, mode, locale)} {ofLabel}{' '}
-        {formatMoney(left.of, mode, locale)}
+        {/* The line may wrap; an amount may not. */}
+        {leftLabel}{' '}
+        <span className="whitespace-nowrap">
+          {formatMoney(left.amount, mode, locale)}
+        </span>{' '}
+        {ofLabel}{' '}
+        <span className="whitespace-nowrap">
+          {formatMoney(left.of, mode, locale)}
+        </span>
       </p>
     </div>
   );
