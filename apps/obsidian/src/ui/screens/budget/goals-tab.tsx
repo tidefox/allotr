@@ -98,22 +98,26 @@ export function GoalsTab() {
           )}
         </Stack>
       ) : (
-        <Grid className="min-h-full cols3:grid-cols-6 cols4:grid-cols-6">
-          {list.map((goal, index) => (
-            <GoalTile
-              key={goal.id}
-              goal={goal}
-              first={index === 0}
-              today={today.data?.today}
-              where={where(goal)}
-              color={`series-${String((index % 8) + 1)}` as SeriesColor}
-              span={goalSpan(list.length, index)}
-              onOpen={(sheet) => {
-                setOpen({ sheet, goal });
-              }}
-            />
-          ))}
-        </Grid>
+        // Tiles are as tall as what they hold; the last pane takes the rest.
+        <Stack className="min-h-full">
+          <Grid className="cols3:grid-cols-6 cols4:grid-cols-6">
+            {list.map((goal, index) => (
+              <GoalTile
+                key={goal.id}
+                goal={goal}
+                first={index === 0}
+                today={today.data?.today}
+                where={where(goal)}
+                color={`series-${String((index % 8) + 1)}` as SeriesColor}
+                span={goalSpan(list.length, index)}
+                onOpen={(sheet) => {
+                  setOpen({ sheet, goal });
+                }}
+              />
+            ))}
+          </Grid>
+          <div aria-hidden="true" className="bg-canvas" />
+        </Stack>
       )}
       {open === null ? null : open.sheet === 'add' ? (
         <MoveMoneySheet
@@ -290,8 +294,8 @@ function GoalTile({
           ]}
           yTicks={chart.yTicks}
           xTicks={chart.xTicks}
-          height={96}
-          grow
+          // Never a wall: at most 16 cubes, however much room there is.
+          plotClassName="h-18 medium:h-24 wide:h-32 @min-[1400px]/frame:h-32"
           table={{
             caption: t('budgetGoalsIous.goals.chart.caption', {
               name: goal.name,

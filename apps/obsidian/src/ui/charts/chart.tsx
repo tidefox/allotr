@@ -119,6 +119,8 @@ export type ChartProps = Readonly<{
   height?: number;
   /** Grow to fill a flex column, with `height` as the least. */
   grow?: boolean;
+  /** Height classes for the plot, in place of those `height` gives. */
+  plotClassName?: string;
   /** The data as text, for people who cannot see the plot. */
   table: ChartTable;
   className?: string;
@@ -148,6 +150,7 @@ export function Chart({
   today,
   height,
   grow = false,
+  plotClassName,
   table,
   className,
 }: ChartProps) {
@@ -347,7 +350,10 @@ export function Chart({
           ))}
         </div>
       </div>
-      <div ref={plot} className={cn('relative min-w-0', plotHeight)}>
+      <div
+        ref={plot}
+        className={cn('relative min-w-0', plotHeight, plotClassName)}
+      >
         <div
           {...reading.props}
           tabIndex={readable.length === 0 ? undefined : 0}
