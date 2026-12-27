@@ -24,6 +24,7 @@ export * from './iou-setup.ts';
 export * from './ious.ts';
 export * from './ledger-cache.ts';
 export * from './ledger-settings.ts';
+export * from './line-context.ts';
 export * from './payee-report.ts';
 export * from './plan.ts';
 export * from './pools.ts';
