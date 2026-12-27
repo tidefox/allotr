@@ -42,9 +42,7 @@ export const en = {
   settingsData,
   themeEditor,
   setup: {
-    title: 'Set up your budget',
-    intro:
-      'A few answers get you to your first daily number. You can change any of them later.',
+    title: 'set up your budget',
     loading: 'Loading setup…',
     step: 'Step {n} of {total}: {title}',
     continue: 'Continue',
@@ -55,37 +53,48 @@ export const en = {
     reveal: {
       title: 'Your first daily number',
       intro:
-        'What you can spend today: your on-budget money, less bills set aside, spread over the days to payday.',
-      go: 'Go to Today',
+        'What you can spend today: your spending money, less the bills set aside, spread over the days to payday.',
+      go: 'Go to the dashboard',
     },
     skipRest: 'Skip the rest of setup',
     skipRestHint: 'You can set everything later in Settings and Accounts.',
     importHint:
-      'Moving a ledger over? Skip setup and import it: import needs an empty ledger.',
+      'Moving a ledger over? Skip setup and import it in settings, data. Import needs an empty ledger.',
     added: 'Added',
     announceAdded: '{name} added.',
+    addAccount: 'Another account',
+    addBill: 'Another bill',
     region: {
-      title: 'Currency and region',
-      intro:
-        'Figures are shown in your currency. The time zone decides when your day starts.',
+      title: 'Currency',
+      question: 'Which currency do you use?',
+      intro: 'Your figures are shown in it.',
+      device: 'Taken from this device. Change them if they are wrong.',
     },
     payday: {
       title: 'Payday',
+      question: 'When is payday?',
       intro: 'Your budget runs from one payday to the next.',
+      hints: {
+        fixed: 'The same day every month.',
+        'last-working-day': 'Monday to Friday, public holidays not counted.',
+        manual: 'You enter the next date after each paycheck.',
+      },
     },
     spending: {
       title: 'Spending accounts',
+      question: 'Where is your spending money?',
       intro:
-        'Accounts you spend from day to day, such as a current account, cash or a credit card. Your daily number comes only from these.',
+        'A current account, cash, a credit card. Your daily number comes only from these.',
     },
     savings: {
       title: 'Savings',
-      intro: 'Money you set aside. It is never counted in what you can spend.',
+      question: 'Do you have savings?',
+      intro: 'They are never counted in what you can spend.',
     },
     bills: {
       title: 'Bills',
-      intro:
-        'Regular bills due before payday are set aside from your daily number until you mark them paid. Optional.',
+      question: 'Which bills come every month?',
+      intro: 'They are set aside from your daily number until they are paid.',
       noAccounts:
         'You added no accounts, so there is nothing to pay a bill from yet.',
     },
@@ -585,8 +594,6 @@ export const en = {
       localeUnknown: 'Use a tag such as en-US or de-DE.',
       timeZone: 'Time zone',
       currency: 'Default currency',
-      currencyHint:
-        'Figures are shown in this currency. Accounts in other currencies need an exchange rate.',
     },
     payday: {
       rule: 'How payday is set',
@@ -594,13 +601,6 @@ export const en = {
         fixed: 'A fixed day of the month',
         'last-working-day': 'The last working day of the month',
         manual: 'I set it each cycle',
-      },
-      ruleHint: {
-        fixed: 'Payday falls on the same day every month.',
-        'last-working-day':
-          'The last Monday to Friday of the month. Public holidays are not taken into account.',
-        manual:
-          'Enter the date of your next payday after each paycheck. Until you do, the day below stands in.',
       },
       day: 'Payday each month',
       dayManual: 'Stand-in day of the month',

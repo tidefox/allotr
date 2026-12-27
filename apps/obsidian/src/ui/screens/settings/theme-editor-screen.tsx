@@ -164,7 +164,7 @@ function NeutralsTile({
       <div
         aria-hidden="true"
         data-testid="neutral-strip"
-        className="mx-3 mb-1 flex h-4 wide:mx-4"
+        className="mx-pad mb-1 flex h-4"
       >
         {NEUTRAL_SLOTS.map((slot) => (
           <span
@@ -649,7 +649,7 @@ function EditTheme({ userId, id }: { userId: string; id: string }) {
 /** `/settings/themes/new` (no id) and `/settings/themes/$id`. */
 export function ThemeEditorScreen({ id }: { id?: string }) {
   const session = useQuery(sessionQuery).data;
-  if (session === undefined || session === null)
+  if (session === undefined)
     return <Notice>{t('themeEditor.loading')}</Notice>;
   return id === undefined ? (
     <NewTheme userId={session.user.id} />
