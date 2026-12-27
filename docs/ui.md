@@ -297,6 +297,11 @@ navigation and settings.
     figure is never shown.
   - Enter goes on (amount, payee, log); Ctrl or Cmd + Enter logs from anywhere.
     Closing keeps what was typed for the next time, with `start over`.
+  - The panel closes as soon as an entry is submitted, so `n` and the next
+    entry can be typed at once; entries are saved in the order typed. It comes
+    back with the entry only when the user is needed: cover to confirm that was
+    not on screen yet, or a refusal. When another form is open by then, the
+    reply line says so and offers to open it.
   - It shows at once and stands on the on-screen keyboard.
 - **Command palette.** `:`, `commands` in the title strip (≥ 600), or `›` on a
   phone. Everything that can be created (also a bill, an IOU and the payday

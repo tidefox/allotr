@@ -76,7 +76,14 @@ import {
   trayOrder,
 } from './log-trays.tsx';
 import { usePanelContext } from './use-panel-context.ts';
-import { closeNewForm, dropUnfinished, setPreview } from './store.ts';
+import {
+  closeNewForm,
+  dropUnfinished,
+  returnEntry,
+  setPreview,
+  type Returned,
+} from './store.ts';
+import { inTurn, isSaving } from './save-queue.ts';
 import { useLogEntry } from './use-log.ts';
 
 // The form in the log panel (docs/ui.md §3). `LogPanel` is the frame around it.
@@ -108,6 +115,8 @@ export type Start = Readonly<{
   resumed: boolean;
   /** Filled in from a typed line: the focus goes to what it lacks. */
   fromLine?: boolean;
+  /** Back from a save that needs the user. */
+  returned?: Returned | null;
 }>;
 
 /** An amount as the panel writes it while it is typed. */
@@ -148,8 +157,9 @@ export function LogForm({
   const [pointing, setPointing] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(input.tagIds.length > 0);
   const [problem, setProblem] = useState<PanelProblem | null>(null);
-  const [confirmed, setConfirmed] = useState<string | null>(null);
-  const { log, isPending, error, clearError } = useLogEntry();
+  const [confirmed, setConfirmed] = useState(first.returned?.confirm ?? null);
+  const [refusal, setRefusal] = useState(first.returned?.error ?? null);
+  const { log } = useLogEntry();
   const phone = useFrameWidth() < 600;
   const navigate = useNavigate();
   const id = useId();
@@ -279,7 +289,7 @@ export function LogForm({
   const patch = (next: Partial<PanelInput>) => {
     setInput((before) => ({ ...before, ...next }));
     setProblem(null);
-    clearError();
+    setRefusal(null);
   };
   const goTo = (spot: Spot) => {
     // These two are always there, so the focus is never nowhere.
@@ -301,7 +311,7 @@ export function LogForm({
     setInput((before) => withKind(before, kind));
     setProblem(null);
     setTray(null);
-    clearError();
+    setRefusal(null);
   };
 
   const fail = (found: PanelProblem) => {
@@ -336,32 +346,44 @@ export function LogForm({
   // counts for this very entry only.
   const requestKey = JSON.stringify(request);
 
-  const submit = async () => {
-    // One Enter at a time, and none once it is logged: the panel takes a
-    // moment to slide out.
+  // The panel closes as soon as the entry is submitted, so that whatever is
+  // typed next goes into the next one. It comes back only when the user is
+  // needed: cover to confirm that was not known yet, or a refusal.
+  const submit = () => {
+    // One Enter at a time, and none once it is closing.
     if (busyRef.current) return;
     if (!result.ok) {
       fail(result.problem);
       return;
     }
-    busyRef.current = true;
-    if (confirmed !== requestKey) {
-      const answer = settled ? preview : await ask();
-      if (answer?.needsConfirmation === true) {
-        setConfirmed(requestKey);
-        busyRef.current = false;
-        return;
-      }
-    }
-    setSaving(true);
-    const saved = await log({ body: result.request, monthly: input.monthly });
-    if (!saved) {
-      setSaving(false);
-      busyRef.current = false;
+    const asked = confirmed === requestKey;
+    // While an entry before this one is saved, the answer on hand is old.
+    const known = settled && !isSaving();
+    if (!asked && known && preview?.needsConfirmation === true) {
+      setConfirmed(requestKey);
       return;
     }
+    busyRef.current = true;
+    setSaving(true);
     rememberChoice(deviceStorage(), draft);
     closeNewForm();
+
+    const entry = { body: result.request, monthly: input.monthly };
+    const comeBack = (returned: Returned, text: string) => {
+      returnEntry(input, returned, { text, label: t('shell.log.reopen') });
+    };
+    void inTurn(async () => {
+      if (!asked && !known && (await ask())?.needsConfirmation === true) {
+        comeBack({ confirm: requestKey }, t('shell.log.notLoggedSetAside'));
+        return;
+      }
+      await log({
+        ...entry,
+        onError: (reason) => {
+          comeBack({ error: reason }, t('shell.log.notLogged', { reason }));
+        },
+      });
+    });
   };
 
   const take = (suggestion: Suggestion) => {
@@ -432,7 +454,7 @@ export function LogForm({
   };
 
   const problemText = ((): string | null => {
-    if (error !== null) return error;
+    if (refusal !== null) return refusal;
     if (problem === null) return null;
     if (problem.at === 'note') return t('shell.log.monthly.needsName');
     if (problem.at === 'people') return t(`shell.log.people.${problem.reason}`);
@@ -480,14 +502,14 @@ export function LogForm({
       aria-label={t('shell.log.title')}
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        submit();
       }}
       // On the way down: the account tiles keep Enter to themselves.
       onKeyDownCapture={(event) => {
         if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
         event.preventDefault();
         event.stopPropagation();
-        void submit();
+        submit();
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && tray !== null) {
@@ -996,17 +1018,10 @@ export function LogForm({
             </p>
           )}
         </div>
-        <Button
-          kind="primary"
-          type="submit"
-          isDisabled={isPending}
-          className="h-auto px-6"
-        >
-          {isPending
-            ? t('quickEntry.saving')
-            : confirmed !== null && confirmed === requestKey
-              ? t('shell.log.logAnyway')
-              : t('shell.log.logIt')}
+        <Button kind="primary" type="submit" className="h-auto px-6">
+          {confirmed !== null && confirmed === requestKey
+            ? t('shell.log.logAnyway')
+            : t('shell.log.logIt')}
           <span className="compact:hidden" aria-hidden="true">
             [enter]
           </span>

@@ -462,6 +462,10 @@ export const en = {
       startOver: 'start over',
       logIt: 'log it',
       logAnyway: 'log anyway',
+      reopen: 'open it',
+      notLogged: 'That entry was not logged. {reason}',
+      notLoggedSetAside:
+        'That entry was not logged yet: it uses money set aside.',
     },
     line: {
       needs: 'still needs {parts}',

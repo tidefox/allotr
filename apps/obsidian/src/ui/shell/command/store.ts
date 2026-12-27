@@ -66,6 +66,14 @@ export interface EntryPreview {
   readonly stale?: boolean;
 }
 
+/** Why the panel is back with an entry it had already closed on. */
+export interface Returned {
+  /** What the API said when the entry was refused. */
+  readonly error?: string;
+  /** The request that reaches money set aside and asks once more. */
+  readonly confirm?: string;
+}
+
 export interface CommandState {
   /** The account the next entry goes into; null for the usual or last one. */
   readonly intoAccountId: string | null;
@@ -77,6 +85,7 @@ export interface CommandState {
   readonly newFormPreset: NewFormPreset;
   /** What the log panel opens with, from a typed line. */
   readonly panelInput: PanelInput | null;
+  readonly returned: Returned | null;
   /** What was typed in a panel that was closed without logging. */
   readonly unfinished: PanelInput | null;
   readonly preview: EntryPreview | null;
@@ -95,6 +104,7 @@ const initial: CommandState = {
   newForm: null,
   newFormPreset: {},
   panelInput: null,
+  returned: null,
   unfinished: null,
   preview: null,
   palette: false,
@@ -169,6 +179,7 @@ export function openNewForm(
     newForm: kind,
     newFormPreset: preset,
     panelInput: null,
+    returned: null,
     palette: false,
   });
 }
@@ -179,8 +190,32 @@ export function openLogPanel(panelInput: PanelInput): void {
     newForm: panelInput.kind,
     newFormPreset: {},
     panelInput,
+    returned: null,
     palette: false,
   });
+}
+
+/**
+ * Brings back an entry the panel closed on and could not log. When another
+ * form is open by now it is not replaced: `note` says so and offers the way
+ * back.
+ */
+export function returnEntry(
+  panelInput: PanelInput,
+  returned: Returned,
+  note: { readonly text: string; readonly label: string },
+): void {
+  const open = () => {
+    update({
+      newForm: panelInput.kind,
+      newFormPreset: {},
+      panelInput,
+      returned,
+      palette: false,
+    });
+  };
+  if (state.newForm === null) open();
+  else say({ text: note.text, action: { label: note.label, run: open } });
 }
 
 /** Closes the form; `unfinished` keeps what was typed for the next time. */
@@ -190,11 +225,13 @@ export function closeNewForm(unfinished: PanelInput | null = null): void {
     newForm: null,
     newFormPreset: {},
     panelInput: null,
+    returned: null,
     preview: null,
     // A typed line is still in the command line, and the other forms have
     // nothing to do with an entry left unfinished here.
     unfinished:
-      isPanelKind(state.newForm) && state.panelInput === null
+      isPanelKind(state.newForm) &&
+      (state.panelInput === null || state.returned !== null)
         ? unfinished
         : state.unfinished,
   });

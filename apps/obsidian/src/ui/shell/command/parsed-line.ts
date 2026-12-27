@@ -1,9 +1,5 @@
 import type { ParsedLineView } from '@allotr/shared';
-import {
-  queryOptions,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '@/lib/api';
 import { endpoints } from '@/lib/endpoints';

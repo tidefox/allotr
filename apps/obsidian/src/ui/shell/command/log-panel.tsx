@@ -20,7 +20,8 @@ const kindEdge: Record<EntryKind, string> = {
   transfer: 'before:bg-text',
 };
 export function LogPanel() {
-  const { newForm, newFormPreset, panelInput, unfinished } = useCommandState();
+  const { newForm, newFormPreset, panelInput, returned, unfinished } =
+    useCommandState();
   const isOpen = isPanelKind(newForm);
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const keyboard = useKeyboardInset(overlay);
@@ -38,7 +39,8 @@ export function LogPanel() {
       return {
         input: { ...panelInput, amount: grouped(panelInput.amount) },
         resumed: false,
-        fromLine: true,
+        fromLine: returned === null,
+        returned,
       };
     const asked = isPanelKind(newForm) ? newForm : 'expense';
     const { fromAccountId, intoAccountId } = newFormPreset;

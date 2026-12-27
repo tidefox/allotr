@@ -370,13 +370,41 @@ async function scenario(
   await page.keyboard.press('Enter');
   await dialog.waitFor({ state: 'hidden' });
   await page.waitForTimeout(1200);
-  const after = await leftToday(page);
+  let after = await leftToday(page);
   c(
     'adding an entry changes "left today"',
     after !== null && after !== before,
     `${before} -> ${after}`,
   );
   await shot('04-after-entry');
+  // Entries one after the other, as fast as keys can be sent: the next one is
+  // typed while the panel before it is saved and slides out.
+  const amounts = () =>
+    page.evaluate(async () => {
+      const runtime = await window.plugin.getRuntime();
+      const response = await runtime.fetch('/v1/transactions?limit=3');
+      const { transactions } = await response.json();
+      return transactions.map(
+        (t) => `${t.note} ${t.postings[0].amount.amountMinor}`,
+      );
+    });
+  await page.getByRole('button', { name: 'Log an entry' }).click();
+  await dialog.waitFor();
+  for (const [index, amount] of ['1.25', '2.25', '3.25'].entries()) {
+    if (index > 0) await page.keyboard.press('n');
+    await page.keyboard.type(`${amount}Corner cafe`);
+    await page.keyboard.press('Control+Enter');
+  }
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  const made = await amounts();
+  c(
+    'no key is lost between entries logged one after the other',
+    made.map((entry) => entry.replace('-', '')).join() ===
+      'Corner cafe 325,Corner cafe 225,Corner cafe 125',
+    made.join(', '),
+  );
+  after = await leftToday(page);
   // Unmodified keys outside inputs do not leak; Ctrl/Cmd chords still do.
   await page.getByRole('button', { name: 'Log an entry' }).focus();
   await page.evaluate(() => {

@@ -36,7 +36,15 @@ export interface LogRequest {
   readonly body: PanelBody;
   /** Set to make a monthly bill of the entry as well. */
   readonly monthly?: boolean;
+  /** Told why the entry was not saved, also when the form is gone by then. */
+  readonly onError?: (reason: string) => void;
 }
+
+/**
+ * The idempotency key of each entry not yet known to be saved, by its body:
+ * a retry keeps it, also from a form opened again for it.
+ */
+const unsaved = new Map<string, string>();
 
 function useRefresh() {
   const queryClient = useQueryClient();
@@ -62,7 +70,6 @@ export function useLogEntry() {
   const queryClient = useQueryClient();
   const refresh = useRefresh();
   const running = useRef(false);
-  const key = useRef<{ fingerprint: string; key: string } | null>(null);
   const [isPending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,21 +138,24 @@ export function useLogEntry() {
   );
 
   const log = useCallback(
-    async ({ body, monthly = false }: LogRequest): Promise<boolean> => {
+    async ({
+      body,
+      monthly = false,
+      onError,
+    }: LogRequest): Promise<boolean> => {
       if (running.current) return false;
       running.current = true;
       setPending(true);
       setError(null);
       const fingerprint = JSON.stringify(body);
-      if (key.current?.fingerprint !== fingerprint)
-        key.current = { fingerprint, key: randomId() };
-      const idempotencyKey = key.current.key;
+      const idempotencyKey = unsaved.get(fingerprint) ?? randomId();
+      unsaved.set(fingerprint, idempotencyKey);
       try {
         const created =
           body.type === 'iou'
             ? (await createIou(body.body, idempotencyKey)).transaction
             : await createTransaction(body.body, idempotencyKey);
-        key.current = null;
+        unsaved.delete(fingerprint);
         haptic('save');
         dismissLogged();
         await show(created);
@@ -168,6 +178,7 @@ export function useLogEntry() {
       } catch (failure) {
         haptic('error');
         setError(errorMessage(failure));
+        onError?.(errorMessage(failure));
         return false;
       } finally {
         running.current = false;

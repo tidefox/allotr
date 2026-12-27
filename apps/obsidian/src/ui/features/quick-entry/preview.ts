@@ -110,15 +110,22 @@ export function usePreview(
     JSON.stringify(asked) === key &&
     !query.isFetching &&
     (query.isSuccess || query.isError);
-  const [held, setHeld] = useState<CoverPreviewView | null>(null);
-  let preview = held;
-  if (request === null) preview = null;
-  else if (answered && !frozen)
-    preview = query.isSuccess ? query.data : null;
-  if (preview !== held) setHeld(preview);
+  // The last answer of this entry, and the request it answered.
+  const [held, setHeld] = useState<{
+    key: string;
+    preview: CoverPreviewView | null;
+  } | null>(null);
+  let next = held;
+  if (request === null) next = null;
+  else if (answered && !frozen) {
+    const preview = query.isSuccess ? query.data : null;
+    if (held?.key !== key || held.preview !== preview) next = { key, preview };
+  }
+  if (next !== held) setHeld(next);
   return {
-    preview,
-    settled: request === null || frozen || answered,
+    preview: next?.preview ?? null,
+    // Frozen, it may still be the answer to an earlier version.
+    settled: request === null || (frozen ? next?.key === key : answered),
     ask,
   };
 }

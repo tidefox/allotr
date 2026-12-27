@@ -18,10 +18,7 @@ import {
   canOpenPanel,
   inputFromLine,
 } from '@/features/quick-entry/from-line';
-import {
-  linePreviewRequest,
-  usePreview,
-} from '@/features/quick-entry/preview';
+import { linePreviewRequest, usePreview } from '@/features/quick-entry/preview';
 import { deviceStorage, readLastUsed } from '@/features/quick-entry/last-used';
 import {
   IconAddLine,
@@ -175,7 +172,11 @@ export function CommandLine() {
         if (hasGuess(reading) && !seen) return;
         const body = bodyFromLine(reading);
         if (body === null) return;
-        if (await log({ body })) setLine('');
+        // What was typed while it was saved is the next line: it stays.
+        if (await log({ body }))
+          setLine((now) =>
+            now.startsWith(line) ? now.slice(line.length).trimStart() : now,
+          );
         return;
       }
       case 'check':
