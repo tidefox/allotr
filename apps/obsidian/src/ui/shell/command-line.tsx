@@ -82,6 +82,7 @@ export function CommandLine() {
   useQuery({ ...ledgerSettingsQuery });
   useQuery({ ...recentEntriesQuery('expense') });
 
+  const section = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [line, setLine] = useState('');
   const [refused, setRefused] = useState(false);
@@ -202,6 +203,12 @@ export function CommandLine() {
     }, fail);
   };
 
+  const answers = useRef<HTMLDivElement>(null);
+  const keepFocus = () => {
+    if (answers.current?.matches(':focus-within') === true)
+      section.current?.focus();
+  };
+
   const failure = error ?? readError;
   const insteadOf = (form: string | null): string | null => {
     if (form === 'undo' && lastLogged !== null)
@@ -227,11 +234,18 @@ export function CommandLine() {
 
   return (
     <section
+      ref={section}
+      // Takes the focus from an answer that goes away, so that it stays in the
+      // app and the keys go on working.
+      tabIndex={-1}
       aria-label={t('shell.slots.command')}
       data-slot="command"
-      className="relative col-start-1 row-start-4 flex h-cmd min-w-0 items-stretch gap-1 medium:col-start-2"
+      className="relative col-start-1 row-start-4 flex outline-none h-cmd min-w-0 items-stretch gap-1 medium:col-start-2"
     >
-      <div className="absolute inset-x-0 bottom-full z-10 mb-1 flex flex-col gap-1 empty:hidden">
+      <div
+        ref={answers}
+        className="absolute inset-x-0 bottom-full z-10 mb-1 flex flex-col gap-1 empty:hidden"
+      >
         {logged === null ? null : (
           <ResultLine
             icon={
@@ -258,14 +272,23 @@ export function CommandLine() {
               )
             }
             undoLabel={t('shell.command.undo')}
-            onUndo={() => void undo(logged)}
-            onDismiss={dismissLogged}
+            onUndo={() => {
+              keepFocus();
+              void undo(logged);
+            }}
+            onDismiss={() => {
+              keepFocus();
+              dismissLogged();
+            }}
           />
         )}
         {note === null ? null : (
           <ReplyLine
             key={note.text}
-            onDismiss={dismissNote}
+            onDismiss={() => {
+              keepFocus();
+              dismissNote();
+            }}
             // One that offers a way on waits for the answer.
             dismissAfterMs={note.action === undefined ? 8000 : 60_000}
           >
@@ -278,6 +301,7 @@ export function CommandLine() {
                   kind="bare"
                   className="hover:bg-canvas"
                   onPress={() => {
+                    keepFocus();
                     dismissNote();
                     note.action?.run();
                   }}
@@ -287,7 +311,10 @@ export function CommandLine() {
                 <Button
                   kind="bare"
                   className="text-text-muted hover:bg-canvas"
-                  onPress={dismissNote}
+                  onPress={() => {
+                    keepFocus();
+                    dismissNote();
+                  }}
                 >
                   {t('shell.command.dismiss')}
                 </Button>

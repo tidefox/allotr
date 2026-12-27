@@ -60,7 +60,10 @@ export function useShortcuts() {
     const listenOn = keyTarget ?? window;
     const onKeyDown = (event: Event) => {
       if (!isKeyboardEvent(event)) return;
-      const el = isHtmlElement(event.target) ? event.target : null;
+      const target = isHtmlElement(event.target) ? event.target : null;
+      // A panel that is sliding out still has the focus, but the key is
+      // already meant for the app.
+      const el = target?.closest('[data-exiting]') == null ? target : null;
       const action = shortcutAction(
         {
           key: event.key,

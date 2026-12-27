@@ -3,7 +3,11 @@ import type {
   CoverPreviewView,
   CreateIouBody,
 } from '@allotr/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   coverPreviewOptions,
@@ -47,14 +51,24 @@ const iouOptions = (body: CreateIouBody) => ({
   networkMode: 'always' as const,
 });
 
+const optionsFor = (request: PreviewRequest | null) =>
+  request === null
+    ? idle
+    : request.type === 'iou'
+      ? iouOptions(request.body)
+      : coverPreviewOptions(request.body);
+
 /**
  * The server's preview for `request`, asked once typing pauses. `settled` is
- * false while the answer on hand belongs to an earlier request.
+ * false while the answer on hand belongs to an earlier request; `ask` gets the
+ * right one without the pause, for an Enter that comes sooner.
  */
 export function usePreview(request: PreviewRequest | null): {
   readonly preview: CoverPreviewView | null;
   readonly settled: boolean;
+  readonly ask: () => Promise<CoverPreviewView | null>;
 } {
+  const queryClient = useQueryClient();
   const key = JSON.stringify(request);
   const [asked, setAsked] = useState(request);
   useEffect(() => {
@@ -68,15 +82,17 @@ export function usePreview(request: PreviewRequest | null): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const query = useQuery<CoverPreviewView | null>({
-    ...(asked === null
-      ? idle
-      : asked.type === 'iou'
-        ? iouOptions(asked.body)
-        : coverPreviewOptions(asked.body)),
+    ...optionsFor(asked),
     placeholderData: keepPreviousData,
   });
-  if (request === null) return { preview: null, settled: true };
+  // It is advice: without an answer, saving goes on.
+  const ask = () =>
+    queryClient
+      .query<CoverPreviewView | null>(optionsFor(request))
+      .catch(() => null);
+  if (request === null) return { preview: null, settled: true, ask };
   return {
+    ask,
     preview: query.data ?? null,
     settled: JSON.stringify(asked) === key && !query.isPlaceholderData,
   };

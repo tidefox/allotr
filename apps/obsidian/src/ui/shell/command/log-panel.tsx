@@ -350,6 +350,7 @@ function LogForm({
   const navigate = useNavigate();
   const id = useId();
 
+  const busyRef = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const amountInput = useRef<{ focus: () => void }>(null);
   const noteInput = useRef<HTMLInputElement>(null);
@@ -376,7 +377,7 @@ function LogForm({
     [input, resolved, context],
   );
   const request = result === null ? null : previewRequest(input, result);
-  const { preview, settled } = usePreview(request);
+  const { preview, settled, ask } = usePreview(request);
   useEffect(() => {
     setPreview(preview?.leftToday ?? null);
   }, [preview]);
@@ -500,24 +501,29 @@ function LogForm({
   // Cover that reaches money set aside asks once more (FR-C12). The answer
   // counts for this very entry only.
   const requestKey = JSON.stringify(request);
-  const mustConfirm =
-    preview !== null &&
-    settled &&
-    preview.needsConfirmation &&
-    confirmed !== requestKey;
 
   const submit = async () => {
-    if (isPending) return;
+    // One Enter at a time, and none once it is logged: the panel takes a
+    // moment to slide out.
+    if (busyRef.current) return;
     if (!result.ok) {
       fail(result.problem);
       return;
     }
-    if (mustConfirm) {
-      setConfirmed(requestKey);
-      return;
+    busyRef.current = true;
+    if (confirmed !== requestKey) {
+      const answer = settled ? preview : await ask();
+      if (answer?.needsConfirmation === true) {
+        setConfirmed(requestKey);
+        busyRef.current = false;
+        return;
+      }
     }
     const saved = await log({ body: result.request, monthly: input.monthly });
-    if (!saved) return;
+    if (!saved) {
+      busyRef.current = false;
+      return;
+    }
     rememberChoice(deviceStorage(), draft);
     closeNewForm();
   };
@@ -604,7 +610,11 @@ function LogForm({
             (field.startsWith('lines.') && input.foreign !== '')
           ? input.foreignCurrency
           : currency;
-    return draftErrorText(key, amountExample(of, locale));
+    const text = draftErrorText(key, amountExample(of, locale));
+    // The amount on top is there already, so say which other one is meant.
+    return field === 'received' || field === 'foreign'
+      ? `${t(field === 'received' ? 'quickEntry.receivedIn' : 'quickEntry.priceIn', { currency: of })}: ${text}`
+      : text;
   })();
 
   const listId = `${id}-list`;
@@ -621,7 +631,9 @@ function LogForm({
   const setSwitch = (name: ReturnType<typeof switchesFor>[number]) => {
     patch(toggle(input, name, draft.categoryId));
     if (name === 'people' && input.people === null)
-      goTo('field:[data-log-part="people"] button');
+      goTo('field:[data-log-part="people"] button, [data-log-field="person"]');
+    if (name === 'categories' && input.lines.length === 0)
+      goTo('field:[data-log-line="0"] button');
   };
 
   return (
@@ -634,11 +646,15 @@ function LogForm({
         event.preventDefault();
         void submit();
       }}
+      // On the way down: the account tiles keep Enter to themselves.
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void submit();
+      }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-          event.preventDefault();
-          void submit();
-        } else if (event.key === 'Escape' && tray !== null) {
+        if (event.key === 'Escape' && tray !== null) {
           // Escape goes back one step: the open tray first.
           event.stopPropagation();
           setTray(null);
@@ -899,7 +915,9 @@ function LogForm({
                 {shownSuggestions.length > 0 ? null : (
                   <p className="col-span-full truncate text-text-muted">
                     {usual === undefined
-                      ? searching && draft.categoryId === ''
+                      ? searching &&
+                        draft.categoryId === '' &&
+                        input.lines.length === 0
                         ? t('shell.log.newPayee')
                         : ''
                       : t('shell.log.lastTime', {

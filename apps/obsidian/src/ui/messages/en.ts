@@ -914,8 +914,7 @@ export const en = {
       amountRequired: 'Enter an amount.',
       amountInvalid: 'Enter an amount, for example {example}.',
       amountDecimals: 'This currency has fewer decimal places.',
-      amountPositive:
-        'Enter the amount without a sign; the type sets the direction.',
+      amountPositive: 'Enter an amount above zero, without a sign.',
       accountRequired: 'Choose an account.',
       toAccountRequired: 'Choose the account the money goes to.',
       sameAccount: 'Choose two different accounts.',

@@ -204,6 +204,8 @@ export function dropUnfinished(): void {
 }
 
 export function setPreview(preview: EntryPreview | null): void {
+  // An answer that comes while the panel slides out is of no use any more.
+  if (preview !== null && !isPanelKind(state.newForm)) return;
   const same =
     state.preview?.after.amountMinor === preview?.after.amountMinor &&
     state.preview?.before.amountMinor === preview?.before.amountMinor;
