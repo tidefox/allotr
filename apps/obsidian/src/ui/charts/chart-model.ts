@@ -39,3 +39,49 @@ export function plotLine(
 
 /** A range around a line at one x, in the caller's units. */
 export type BandPoint = Readonly<{ x: number; low: number; high: number }>;
+
+/** One place along x that can be read. */
+export type Reading = Readonly<{
+  x: number;
+  /** What reading it says: the place, then every series that has a value. */
+  text: string;
+  /** The values there, one per series that has one. */
+  marks: readonly Point[];
+}>;
+
+/**
+ * Every place a chart can be read, from left to right. Series that share an x
+ * are read together, in the order given; `title` names the place, so their
+ * labels need not repeat it.
+ */
+export function readingsOf(
+  series: readonly Readonly<{
+    points: readonly Point[];
+    hoverLabels?: readonly string[];
+  }>[],
+  title?: (x: number) => string | undefined,
+): Reading[] {
+  const places = new Map<number, { texts: string[]; marks: Point[] }>();
+  for (const s of series) {
+    const seen = new Set<number>();
+    s.points.forEach((point, index) => {
+      const text = s.hoverLabels?.[index];
+      if (text === undefined || seen.has(point.x)) return;
+      seen.add(point.x);
+      const place = places.get(point.x) ?? { texts: [], marks: [] };
+      places.set(point.x, place);
+      place.texts.push(text);
+      place.marks.push(point);
+    });
+  }
+  return [...places]
+    .sort(([a], [b]) => a - b)
+    .map(([x, { texts, marks }]) => {
+      const name = title?.(x);
+      return {
+        x,
+        marks,
+        text: (name === undefined ? texts : [name, ...texts]).join(' · '),
+      };
+    });
+}

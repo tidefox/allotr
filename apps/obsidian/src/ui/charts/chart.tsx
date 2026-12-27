@@ -6,6 +6,7 @@ import { ChartData, type ChartTable } from './chart-data.tsx';
 import {
   domainOf,
   plotLine,
+  readingsOf,
   toPercent,
   type BandPoint,
   type Domain,
@@ -86,8 +87,8 @@ export type ChartSeries = Readonly<{
   band?: readonly BandPoint[];
   /**
    * What reading a point says, one per point in `points` order. It snaps to
-   * the nearest real point and reads this label, never a value between two
-   * points. No labels, no reading for the series.
+   * the nearest real x and reads the labels of every series there, never a
+   * value between two points. No labels, no reading for the series.
    */
   hoverLabels?: readonly string[];
 }>;
@@ -100,6 +101,8 @@ export type ChartProps = Readonly<{
   series: readonly ChartSeries[];
   yTicks: readonly ChartTick[];
   xTicks: readonly ChartTick[];
+  /** Names the x being read, ahead of the series' labels. */
+  readingTitle?: (x: number) => string | undefined;
   xDomain?: Domain;
   yDomain?: Domain;
   /**
@@ -138,6 +141,7 @@ export function Chart({
   series,
   yTicks,
   xTicks,
+  readingTitle,
   xDomain,
   yDomain,
   reference,
@@ -169,19 +173,9 @@ export function Chart({
       ],
     );
 
-  // Every point that can be read, from left to right; the first series wins
-  // where two share a place.
-  const readable = series
-    .flatMap((s) =>
-      s.points.flatMap((point, index) => {
-        const text = s.hoverLabels?.[index];
-        return text === undefined ? [] : [{ point, text, color: s.color }];
-      }),
-    )
-    .sort((a, b) => a.point.x - b.point.x)
-    .filter((r, index, all) => all[index - 1]?.point.x !== r.point.x);
+  const readable = readingsOf(series, readingTitle);
   const todayX = today?.x;
-  const startAt = readable.findIndex((r) => r.point.x === todayX);
+  const startAt = readable.findIndex((r) => r.x === todayX);
   const reading = useReading<HTMLDivElement>({
     count: readable.length,
     start: startAt < 0 ? readable.length - 1 : startAt,
@@ -190,8 +184,8 @@ export function Chart({
       let best: number | null = null;
       let gap = Infinity;
       readable.forEach((r, index) => {
-        if (Math.abs(r.point.x - at) >= gap) return;
-        gap = Math.abs(r.point.x - at);
+        if (Math.abs(r.x - at) >= gap) return;
+        gap = Math.abs(r.x - at);
         best = index;
       });
       return best;
@@ -245,16 +239,10 @@ export function Chart({
     layers.push({
       id: 'read',
       fill: 'var(--primary)',
-      blocks: [
-        [
-          columnOf(read.point.x, x, columns),
-          rowOf(read.point.y, y, rows),
-          1,
-          1,
-        ],
-      ],
+      blocks: read.marks.map(
+        (p) => [columnOf(p.x, x, columns), rowOf(p.y, y, rows), 1, 1] as const,
+      ),
     });
-
   const ends = [
     ...series.flatMap((s) => {
       const end = lastPoint(s.points);
@@ -362,6 +350,7 @@ export function Chart({
       <div ref={plot} className={cn('relative min-w-0', plotHeight)}>
         <div
           {...reading.props}
+          tabIndex={readable.length === 0 ? undefined : 0}
           role="img"
           aria-label={label}
           className="absolute bottom-0 left-0"
@@ -437,8 +426,11 @@ export function Chart({
           )}
           {read === undefined ? null : (
             <ReadingLabel
-              share={toPercent(read.point.x, x, 'x') / 100}
-              bottom={readingRow(rowOf(read.point.y, y, rows), rows)}
+              share={toPercent(read.x, x, 'x') / 100}
+              bottom={readingRow(
+                Math.max(...read.marks.map((p) => rowOf(p.y, y, rows))),
+                rows,
+              )}
             >
               {read.text}
             </ReadingLabel>

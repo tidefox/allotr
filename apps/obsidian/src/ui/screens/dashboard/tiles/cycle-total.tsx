@@ -65,7 +65,6 @@ export function CycleTotal({
                 ? []
                 : [
                     t('dashboardTiles.thisCycle.hoverSpent', {
-                      date: formatTerminalDate(day.date, locale),
                       day: money(day.spent),
                       total: money(day.cumulativeSpent),
                     }),
@@ -89,7 +88,6 @@ export function CycleTotal({
                       ? []
                       : [
                           t('dashboardTiles.thisCycle.hoverForecast', {
-                            date: formatTerminalDate(day.date, locale),
                             total: money(day.forecast),
                             low: money(day.forecastLow),
                             high: money(day.forecastHigh),
@@ -125,6 +123,10 @@ export function CycleTotal({
               },
             })}
         {...(view.todayIndex < 0 ? {} : { today: { x: view.todayIndex } })}
+        readingTitle={(x) => {
+          const day = days[x];
+          return day && formatTerminalDate(day.date, locale);
+        }}
         table={{
           caption: t('dashboardTiles.thisCycle.chartCaption'),
           headers: [

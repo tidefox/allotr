@@ -60,6 +60,8 @@ export function tickIndexes(count: number, max = 6): number[] {
 
 export interface TrendLines {
   series: ChartSeries[];
+  /** The name of each place along x. */
+  periods: string[];
   /**
    * The largest category when it dwarfs the rest (more than twice the
    * next one's highest): it would flatten every other line, so it stays out
@@ -104,6 +106,10 @@ export function trendLines(
           ? undefined
           : styles.get(group.categoryId)?.colour) ?? NO_CATEGORY_COLOUR,
       points: group.points.map((p, x) => ({ x, y: p.amountMinor })),
+      hoverLabels: group.points.map(
+        (p) =>
+          `${nameOf(group.categoryId, names)} ${formatMoney(p, 'symbol', locale)}`,
+      ),
       ...(end === undefined
         ? {}
         : { endLabel: formatMoney(end, 'symbol', locale) }),
@@ -117,6 +123,7 @@ export function trendLines(
     leftOutGroup === undefined ? undefined : lastPoint(leftOutGroup);
   return {
     series: lines,
+    periods: labels,
     leftOut:
       leftOutGroup === undefined || leftOutLast === undefined
         ? null

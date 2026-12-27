@@ -282,6 +282,10 @@ function GoalTile({
               points: chart.points,
               area: true,
               endLabel: target,
+              hoverLabels: [
+                `${t('budgetGoalsIous.goals.chart.today')} · ${money(goal.saved)}`,
+                `${formatDay(goal.targetOn, locale)} · ${target}`,
+              ],
             },
           ]}
           yTicks={chart.yTicks}

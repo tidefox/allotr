@@ -260,6 +260,10 @@ function NetWorthTile() {
               points: chart.points,
               area: true,
               endLabel: formatMoney(last.amount, 'symbol', locale),
+              hoverLabels: data.series.map(
+                (p) =>
+                  `${formatDay(p.date, locale)} · ${formatMoney(p.amount, 'symbol', locale)}`,
+              ),
             },
           ]}
           yTicks={chart.yTicks}

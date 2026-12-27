@@ -134,6 +134,7 @@ export function TrendsTab() {
           series={lines.series}
           yTicks={lines.yTicks}
           xTicks={lines.xTicks}
+          readingTitle={(x) => lines.periods[x]}
           table={lines.table}
           height={170}
           grow

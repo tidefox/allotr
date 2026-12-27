@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { domainOf, plotLine, toPercent, toPlot } from './chart-model.ts';
+import {
+  domainOf,
+  plotLine,
+  readingsOf,
+  toPercent,
+  toPlot,
+} from './chart-model.ts';
 
 describe('chart model', () => {
   it('widens the domain to include extra values', () => {
@@ -28,5 +34,33 @@ describe('chart model', () => {
     );
     expect(line).toMatch(/^M0 100C.* 100 0$/);
     expect(plotLine([{ x: 1, y: 1 }], [0, 2], [0, 2])).toBe('');
+  });
+
+  it('reads every series at an x together, from left to right', () => {
+    const readings = readingsOf(
+      [
+        {
+          points: [
+            { x: 1, y: 5 },
+            { x: 0, y: 2 },
+          ],
+          hoverLabels: ['Food $5', 'Food $2'],
+        },
+        { points: [{ x: 1, y: 3 }], hoverLabels: ['Fun $3'] },
+        { points: [{ x: 2, y: 9 }] },
+      ],
+      (x) => ['aug', 'sep'][x],
+    );
+    expect(readings.map((r) => [r.x, r.text, r.marks.length])).toEqual([
+      [0, 'aug · Food $2', 1],
+      [1, 'sep · Food $5 · Fun $3', 2],
+    ]);
+  });
+
+  it('reads nothing without labels, and needs no title', () => {
+    expect(readingsOf([{ points: [{ x: 0, y: 1 }] }])).toEqual([]);
+    expect(
+      readingsOf([{ points: [{ x: 0, y: 1 }], hoverLabels: ['$1'] }])[0]?.text,
+    ).toBe('$1');
   });
 });
