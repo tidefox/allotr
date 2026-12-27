@@ -5,6 +5,7 @@ import {
   cycleDays,
   isoWeek,
   yesterdayChange,
+  phonePools,
 } from './summary-math.ts';
 
 describe('barFraction', () => {
@@ -71,5 +72,18 @@ describe('yesterdayChange', () => {
   it('says nothing without a comparison or a change', () => {
     expect(yesterdayChange(null)).toBeNull();
     expect(yesterdayChange(money(0, 'USD'))).toBeNull();
+  });
+});
+
+describe('phonePools', () => {
+  it('keeps up to four pools on one row', () => {
+    expect(phonePools(1)).toEqual({ columns: 1, blanks: 0 });
+    expect(phonePools(4)).toEqual({ columns: 4, blanks: 0 });
+  });
+
+  it('wraps more, and completes the last row', () => {
+    expect(phonePools(5)).toEqual({ columns: 3, blanks: 1 });
+    expect(phonePools(8)).toEqual({ columns: 4, blanks: 0 });
+    expect(phonePools(9)).toEqual({ columns: 3, blanks: 0 });
   });
 });

@@ -57,3 +57,16 @@ export function yesterdayChange(
     amount: money(Math.abs(change.amountMinor), change.currency),
   };
 }
+
+/** The most pools side by side on a phone. */
+const PHONE_POOLS = 4;
+
+/**
+ * The phone's pool grid: as few rows as hold every pool at up to four in a
+ * row, filled evenly, and the blank cells that complete the last row.
+ */
+export function phonePools(count: number): { columns: number; blanks: number } {
+  const rows = Math.max(1, Math.ceil(count / PHONE_POOLS));
+  const columns = Math.max(1, Math.ceil(count / rows));
+  return { columns, blanks: count === 0 ? 0 : rows * columns - count };
+}

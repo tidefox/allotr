@@ -19,6 +19,9 @@ Accepted in [ADR 0026](../../docs/adr/0026-visual-language-v3.md),
   `font-size: 100%` (ADR 0031). Never use CSS `zoom`.
 - Lay out with **container queries** on the app frame (600 / 1000 for the
   shell, 720 / 1100 / 1500 for tile grids), not viewport media queries.
+- **The phone structure is locked** (docs/ui.md §2.4): five fixed rows, and
+  nothing scrolls or is swiped sideways, because Obsidian mobile owns that
+  gesture. Do not change it without the maintainer's acceptance.
 - **Tiles run edge to edge.** Seams come from each tile's 1 px outline, and
   empty cells show `canvas`. Never put margins or gaps between tiles.
 - **One line per row.** Truncate with an ellipsis. At narrow widths hide

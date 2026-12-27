@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
+import { useFrameWidth } from '@/components/use-frame-width';
 import { formatTerminalDay } from '@/features/today/format';
 import { todayQuery } from '@/lib/ledger';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,7 @@ import {
   settingsItem,
   subTabs,
   type ScreenKey,
+  type SubTab,
   type SubTabScreen,
 } from '../nav-items.ts';
 import { IconSettings3Line } from '@/generated/icons';
@@ -38,6 +40,25 @@ export function subTabPath(screen: SubTabScreen, sub: string): string {
   return `/${screen}/${sub}`;
 }
 
+/**
+ * Sub-tabs a phone leaves out of the strip, by path, and the tab that links
+ * to each and stays selected while it is open.
+ */
+const foldedInto: Readonly<Record<string, string>> = {
+  '/budget/cover-order': '/budget/budgets',
+};
+
+/** The sub-tabs the strip shows, in order. */
+export function shownSubTabs(
+  screen: SubTabScreen,
+  compact: boolean,
+): readonly SubTab<SubTabScreen>[] {
+  const all: readonly SubTab<SubTabScreen>[] = subTabs[screen];
+  return compact
+    ? all.filter((sub) => !(subTabPath(screen, sub) in foldedInto))
+    : all;
+}
+
 const label = {
   dashboard: 'nav.dashboard',
   accounts: 'nav.accounts',
@@ -51,17 +72,24 @@ const label = {
 // sub-tabs as route links (selected = filled `primary`) or, on the
 // dashboard, the day's context line. A screen's own controls (search,
 // period, filter) mount into `#strip-controls` through `StripControls`. On
-// phones the name is hidden and a gear opens Settings.
+// phones the name is hidden and a gear opens Settings; beside sub-tabs the icon
+// goes too, so that every tab fits (the tab bar already says which screen it is).
 export function TitleStrip() {
   const { pathname } = useLocation();
   const screen = screenOf(pathname);
   const Icon = screenIcons[screen];
+  const compact = useFrameWidth() < 600;
   return (
     <div
       data-slot="strip"
       className="col-start-1 row-start-2 flex h-strip min-w-0 items-stretch border-b bg-chrome medium:col-start-2"
     >
-      <div className="flex min-w-0 shrink items-center gap-[7px] border-r px-3 font-semibold">
+      <div
+        className={cn(
+          'flex min-w-0 shrink items-center gap-[7px] border-r px-3 font-semibold',
+          hasSubTabs(screen) && 'compact:sr-only',
+        )}
+      >
         <Icon
           aria-hidden="true"
           className="size-[1.15em] shrink-0 text-primary"
@@ -70,7 +98,7 @@ export function TitleStrip() {
       </div>
       {hasSubTabs(screen) ? (
         <SubTabs
-          items={subTabs[screen].map((sub) => {
+          items={shownSubTabs(screen, compact).map((sub) => {
             const to = subTabPath(screen, sub);
             return {
               key: sub,
@@ -78,6 +106,7 @@ export function TitleStrip() {
               to,
               active:
                 pathname === to ||
+                (compact && foldedInto[pathname] === to) ||
                 (screen === 'accounts' &&
                   sub === 'all' &&
                   pathname === '/accounts'),

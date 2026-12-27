@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useUNSAFE_PortalContext } from 'react-aria';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { IconCloseLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
@@ -22,9 +23,11 @@ const GHOST_FALLBACK_MS = 800;
 /**
  * An inert, id-less copy of an overlay that is being removed while open. It
  * carries `data-exiting`, so the same CSS plays the exit; it goes away when
- * that animation ends (or after a fallback, if none runs).
+ * that animation ends (or after a fallback, if none runs). It goes into the
+ * container the sheets themselves open in: in a shadow root the page's own
+ * `<body>` has none of the app's styles.
  */
-function leaveGhost(overlay: HTMLElement): HTMLElement {
+function leaveGhost(overlay: HTMLElement, container: Element): HTMLElement {
   const ghost = overlay.cloneNode(true) as HTMLElement;
   for (const node of [ghost, ...ghost.querySelectorAll('.sheet-panel')]) {
     node.removeAttribute('data-entering');
@@ -40,7 +43,7 @@ function leaveGhost(overlay: HTMLElement): HTMLElement {
     if (event.target === ghost) remove();
   });
   window.setTimeout(remove, GHOST_FALLBACK_MS);
-  document.body.append(ghost);
+  container.append(ghost);
   return ghost;
 }
 
@@ -61,6 +64,7 @@ export function Sheet({
 }) {
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const ghost = useRef<HTMLElement | null>(null);
+  const { getContainer } = useUNSAFE_PortalContext();
   useLayoutEffect(() => {
     // Effects run twice at once in development: drop the copy of the first
     // simulated removal.
@@ -71,9 +75,9 @@ export function Sheet({
       // own exit (a sheet whose `isOpen` turned false).
       if (overlay === null || !overlay.isConnected) return;
       if (overlay.hasAttribute('data-exiting')) return;
-      ghost.current = leaveGhost(overlay);
+      ghost.current = leaveGhost(overlay, getContainer?.() ?? document.body);
     };
-  }, [overlay]);
+  }, [overlay, getContainer]);
   return (
     <ModalOverlay
       ref={setOverlay}
@@ -82,11 +86,13 @@ export function Sheet({
       isDismissable
       className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center"
     >
-      <Modal className="sheet-panel w-full max-w-[34rem]">
+      {/* The limit sits here, not on the dialog: the plugin build turns `dvh`
+          into a percentage, which needs a parent with a height of its own. */}
+      <Modal className="sheet-panel flex max-h-[84dvh] w-full max-w-[34rem] flex-col">
         <Dialog
           aria-label={title ?? 'Sheet'}
           className={cn(
-            'flex max-h-[84dvh] flex-col border-t-2 border-t-primary bg-chrome text-text outline-none',
+            'flex min-h-0 flex-col border-t-2 border-t-primary bg-chrome text-text outline-none',
             className,
           )}
         >
