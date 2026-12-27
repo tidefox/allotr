@@ -130,6 +130,8 @@ async function scenario(
 
   // --- first run: setup through the UI, then an account
   await page.getByRole('button', { name: 'Continue' }).click();
+  // The step before stays in the page, hidden, so wait for the next question.
+  await page.getByRole('button', { name: /Payday each month/ }).waitFor();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Everyday');
   await page.getByRole('textbox', { name: /Opening balance/ }).fill('2500');
