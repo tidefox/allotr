@@ -108,7 +108,11 @@ export function inputFromLine(
     ...blankInput,
     kind: line.kind ?? 'expense',
     amount: text(line.amount),
-    note: line.note ?? words,
+    // A payee logged before is written the way it was then.
+    note:
+      line.lastUsed?.match === 'exact'
+        ? line.lastUsed.note
+        : (line.note ?? words),
     accountId: chosen(line.account),
     toAccountId: chosen(line.toAccount),
     categoryId: line.category?.id ?? null,

@@ -4,12 +4,12 @@ import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
 import { ScrollCubes } from '@/components/overlay-scrollbar';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { useKeyboardInset } from '@/components/use-keyboard-inset';
+import { deviceStorage } from '@/features/quick-entry/last-used';
 import { IconCloseLine } from '@/generated/icons';
 import { useDevicePref, useEffectiveMotion } from '@/lib/device-prefs';
 import { readShortcutsEnabled, saveShortcutsEnabled } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
-import { deviceStorage } from './log-panel.tsx';
 import {
   filterItems,
   paletteItems,

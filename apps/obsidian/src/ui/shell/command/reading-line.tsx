@@ -115,7 +115,7 @@ function Understood({
       </span>,
     );
   return parts.map((part, index) => (
-    <span key={index} className="min-w-0 wrap-anywhere">
+    <span key={index} className="flex min-w-0 items-center gap-1 wrap-anywhere">
       {part}
     </span>
   ));
@@ -140,11 +140,12 @@ export function ReadingLine({
 }) {
   const categories = useQuery(categoriesQuery).data?.categories ?? [];
   const does = enterDoes(parsed);
+  const picks = does === 'pick' || does === 'check';
   // With only the category to pick, an unknown word is a payee, not a slip.
   const [problem] = parsed.problems;
   const fixes = problem === undefined ? [] : fixesFor(problem);
   const { lastUsed } = parsed;
-  const missing = does === 'pick' ? null : missingText(parsed);
+  const missing = picks ? null : missingText(parsed);
   return (
     <div
       role={refused ? 'alert' : 'status'}
@@ -174,7 +175,7 @@ export function ReadingLine({
               })}
             </span>
           ) : null}
-          {problem === undefined || does === 'pick' ? null : (
+          {problem === undefined || picks ? null : (
             <span className="min-w-0 text-negative wrap-anywhere">
               {problemText(problem)}
             </span>

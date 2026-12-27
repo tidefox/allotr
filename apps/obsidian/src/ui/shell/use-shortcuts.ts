@@ -122,13 +122,10 @@ export function useShortcuts() {
           requestFilterMenu();
           return;
         case 'escape':
-          // Overlays close themselves; this only leaves the command line.
-          if (
-            el !== null &&
-            isHtmlInput(el) &&
-            el.closest('[data-slot="command"]') !== null
-          )
-            el.blur();
+          // Overlays close themselves; this only leaves the command line. The
+          // focus stays on its section, inside the app, so the keys go on.
+          if (el !== null && isHtmlInput(el))
+            el.closest<HTMLElement>('[data-slot="command"]')?.focus();
           return;
       }
     };

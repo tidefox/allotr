@@ -456,12 +456,7 @@ async function settle(page) {
         root.getAnimations().some((a) => {
           const { iterations } = a.effect.getComputedTiming();
           return a.playState === 'running' && iterations !== Infinity;
-        }) ||
-        // On iOS, React Aria keeps a sheet that focuses an input see-through
-        // while it waits for the on-screen keyboard (about 0.6 s).
-        [...root.querySelectorAll('[role=dialog], [role=menu]')].some(
-          (el) => !el.checkVisibility({ opacityProperty: true }),
-        )
+        })
       );
     };
     const giveUp = performance.now() + 8000;

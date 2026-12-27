@@ -230,12 +230,15 @@ export function DayTray({
  */
 export function Outcome({
   preview,
+  isPending,
   input,
   needsCategory,
   asked,
   phone,
 }: {
   preview: CoverPreviewView | null;
+  /** The preview is on its way. */
+  isPending: boolean;
   input: PanelInput;
   needsCategory: boolean;
   /** Enter was pressed once and money set aside would be used. */
@@ -285,6 +288,7 @@ export function Outcome({
       </>
     );
   }
+  if (isPending) return null;
   let text: string;
   if (input.amount === '')
     text = t(phone ? 'shell.log.typeAmountShort' : 'shell.log.typeAmount');
@@ -294,6 +298,6 @@ export function Outcome({
         ? 'shell.log.previewNeedsCategoryShort'
         : 'shell.log.previewNeedsCategory',
     );
-  else text = t('shell.log.noPreview');
+  else text = t(phone ? 'shell.log.noPreviewShort' : 'shell.log.noPreview');
   return <p className="text-text-muted">{text}</p>;
 }

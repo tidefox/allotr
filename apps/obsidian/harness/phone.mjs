@@ -259,6 +259,66 @@ check(
 await page.getByRole('button', { name: 'Close' }).first().tap();
 await page.getByRole('dialog').waitFor({ state: 'detached' });
 
+// --- the log panel is there at once and stays above the on-screen keyboard
+// React Aria hides a modal for up to 0.6 s on a touch device while it waits
+// for the keyboard that an input's focus brings up. Ours has to show at once.
+await page.getByRole('button', { name: 'Log an entry' }).tap();
+const logPanel = page.getByRole('dialog', { name: 'Log an entry' });
+await logPanel.waitFor({ state: 'attached' });
+const hiddenFor = await logPanel.evaluate(async (dialog) => {
+  const started = performance.now();
+  const seen = () => {
+    for (let el = dialog; el !== null; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (
+        style.opacity === '0' ||
+        style.visibility === 'hidden' ||
+        style.clipPath !== 'none' ||
+        (style.maskImage !== 'none' && style.maskImage !== '')
+      )
+        return false;
+    }
+    return true;
+  };
+  while (!seen() && performance.now() - started < 2000)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  return Math.round(performance.now() - started);
+});
+check('the log panel shows at once', hiddenFor < 100, `${hiddenFor} ms`);
+const KEYBOARD = 320;
+const keyboard = (px) =>
+  page.evaluate((covered) => {
+    const viewport = window.visualViewport;
+    Object.defineProperty(viewport, 'height', {
+      configurable: true,
+      get: () => window.innerHeight - covered,
+    });
+    viewport.dispatchEvent(new Event('resize'));
+  }, px);
+await keyboard(KEYBOARD);
+await page.waitForTimeout(400);
+const above = await logPanel.evaluate((dialog, covered) => {
+  const box = dialog.getBoundingClientRect();
+  const amount = dialog.querySelector('input').getBoundingClientRect();
+  const button = dialog
+    .querySelector('button[type=submit]')
+    .getBoundingClientRect();
+  const line = window.innerHeight - covered;
+  return {
+    fits: box.bottom <= line + 1 && box.top > 0,
+    amount: amount.top >= box.top && amount.bottom <= line,
+    button: button.height > 0 && button.bottom <= line + 1,
+  };
+}, KEYBOARD);
+check(
+  'the log panel stays above the keyboard, with its amount and button',
+  above.fits && above.amount && above.button,
+  JSON.stringify(above),
+);
+await keyboard(0);
+await logPanel.getByRole('button', { name: 'Close' }).tap();
+await logPanel.waitFor({ state: 'detached' });
+
 // --- a sheet dropped while open plays its exit inside the app, not on the page
 await page.evaluate(() => {
   window.strays = 0;
@@ -268,8 +328,8 @@ await page.evaluate(() => {
         if (node.classList?.contains('sheet-overlay')) window.strays++;
   }).observe(document.body, { childList: true });
 });
-await page.getByRole('button', { name: /^new$/i }).tap();
-await page.getByRole('menuitem', { name: 'Payday', exact: true }).tap();
+await page.getByRole('button', { name: 'Commands' }).tap();
+await page.getByRole('option', { name: 'plan the paycheck' }).tap();
 await page.getByRole('dialog', { name: /payday/i }).waitFor();
 await page.waitForTimeout(500);
 const payday = await sheet(/payday/i);

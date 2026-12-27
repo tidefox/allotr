@@ -107,26 +107,30 @@ export function PeopleShares({
             <span className="truncate">{person}</span>
           </ToggleButton>
         ))}
-        <AriaTextField
-          aria-label={t('shell.log.people.add')}
-          value={name}
-          onChange={setName}
-          onBlur={add}
+        {/* Around the field, which would keep Escape to itself. */}
+        <div
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || name.trim() === '') return;
             // Enter adds the person here instead of logging the entry.
             event.preventDefault();
             add();
           }}
-          className="w-40"
         >
-          <Input
-            data-log-field="person"
-            placeholder={t('shell.log.people.placeholder')}
-            autoComplete="off"
-            className={cn(fieldClass, 'h-hit')}
-          />
-        </AriaTextField>
+          <AriaTextField
+            aria-label={t('shell.log.people.add')}
+            value={name}
+            onChange={setName}
+            onBlur={add}
+            className="w-40"
+          >
+            <Input
+              data-log-field="person"
+              placeholder={t('shell.log.people.placeholder')}
+              autoComplete="off"
+              className={cn(fieldClass, 'h-hit')}
+            />
+          </AriaTextField>
+        </div>
         {people.some((p) => p.edited === true) ? (
           <Button
             kind="bare"

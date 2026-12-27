@@ -18,7 +18,7 @@ import {
   canOpenPanel,
   inputFromLine,
 } from '@/features/quick-entry/from-line';
-import { readLastUsed } from '@/features/quick-entry/last-used';
+import { deviceStorage, readLastUsed } from '@/features/quick-entry/last-used';
 import {
   IconAddLine,
   IconArrowDownLine,
@@ -37,7 +37,7 @@ import { errorMessage } from '@/lib/problem';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { enterDoes, hasGuess } from './command/line-text.ts';
-import { deviceStorage, LogPanel } from './command/log-panel.tsx';
+import { LogPanel } from './command/log-panel.tsx';
 import { NewFormHost } from './command/new-forms.tsx';
 import { Palette } from './command/palette.tsx';
 import { useReading } from './command/parsed-line.ts';
@@ -168,6 +168,7 @@ export function CommandLine() {
         if (await log({ body })) setLine('');
         return;
       }
+      case 'check':
       case 'pick':
       case 'open':
         handedOver.current = true;
@@ -189,7 +190,8 @@ export function CommandLine() {
       event.ctrlKey ||
       event.altKey ||
       event.metaKey ||
-      line.trim() === ''
+      line.trim() === '' ||
+      event.target !== input.current
     )
       return;
     // Tab on a typed line goes on in the panel; on an empty one it is Tab.
@@ -348,6 +350,8 @@ export function CommandLine() {
       </div>
       <form
         className="flex min-w-0 flex-1 items-stretch bg-canvas"
+        // Here and not on the field, which would keep Escape to itself.
+        onKeyDown={onKeyDown}
         onSubmit={(event) => {
           event.preventDefault();
           void enter();
@@ -374,7 +378,6 @@ export function CommandLine() {
           aria-label={t('shell.command.label')}
           value={line}
           onChange={change}
-          onKeyDown={onKeyDown}
           onFocusChange={setFocused}
           className="flex min-w-0 flex-1"
         >

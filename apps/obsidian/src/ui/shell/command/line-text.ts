@@ -5,7 +5,8 @@ import { t } from '@/messages/t';
 // The reading of a typed line in words (docs/grammar.md "Errors").
 
 /** What Enter does with a line as it is read now. */
-export type EnterDoes = 'log' | 'pick' | 'open' | 'go' | 'fix' | 'nothing';
+export type EnterDoes =
+  'log' | 'check' | 'pick' | 'open' | 'go' | 'fix' | 'nothing';
 
 export function enterDoes(line: ParsedLineView): EnterDoes {
   switch (line.status) {
@@ -17,12 +18,17 @@ export function enterDoes(line: ParsedLineView): EnterDoes {
       return 'log';
     case 'incomplete':
     case 'invalid':
-      if (needsOnlyCategory(line)) return 'pick';
-      return line.problems.length === 0 && line.amount !== null
-        ? 'open'
-        : line.problems.length === 0
-          ? 'nothing'
-          : 'fix';
+      // A payee logged before brings its category along; the panel shows it
+      // before anything is saved.
+      if (needsOnlyCategory(line))
+        return line.lastUsed?.match === 'exact' &&
+          line.lastUsed.category !== null
+          ? 'check'
+          : 'pick';
+      if (line.problems.length > 0) return 'fix';
+      return line.amount === null && line.foreignAmount === null
+        ? 'nothing'
+        : 'open';
   }
 }
 

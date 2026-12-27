@@ -156,15 +156,10 @@ async function scenario(
         const nav = document.querySelector('.mobile-navbar');
         const navRect = nav.getBoundingClientRect();
         const targets = {
-          '+ new':
-            sr.querySelector(
-              'button[aria-label="new" i], button[aria-label="New" i]',
-            ) ??
-            [...sr.querySelectorAll('button')].find((b) =>
-              /^\+?\s*new$/i.test(
-                (b.getAttribute('aria-label') ?? b.textContent).trim(),
-              ),
-            ),
+          '+ log': sr.querySelector('button[aria-label="Log an entry"]'),
+          'commands button': sr.querySelector(
+            '[data-slot="command"] button[aria-label="Commands"]',
+          ),
           'command line': sr.querySelector('input[aria-label="Command line"]'),
           ...Object.fromEntries(
             [...sr.querySelectorAll('nav[data-slot="nav"] a')].map((a) => [
@@ -215,8 +210,8 @@ async function scenario(
         !g.targets[n].outerIsHost,
     );
     c(
-      'phone: + new, command line and all five tabs sit above the navbar and hit-test to themselves',
-      names.length >= 7 && bad.length === 0,
+      'phone: + log, commands, command line and all five tabs sit above the navbar and hit-test to themselves',
+      names.length >= 8 && bad.length === 0,
       `navTop=${g.navTop} inset=${g.inset} bad=${bad.join(',')} ${JSON.stringify(g.targets)}`,
     );
     c(
@@ -287,7 +282,7 @@ async function scenario(
   }
 
   // --- a menu opens inside the shadow root
-  await page.getByRole('button', { name: /^new$/i }).click();
+  await page.getByRole('button', { name: 'Account to log into' }).click();
   await page.getByRole('menu').waitFor();
   const menuWhere = await page.evaluate(() => ({
     inShadow: Boolean(
@@ -343,19 +338,34 @@ async function scenario(
     `leaked=${leaked} value=${typed}`,
   );
   await input.fill('');
-  // An expense through the + new form (the command line is not wired up yet).
-  await page.getByRole('button', { name: /^new$/i }).click();
-  await page.getByRole('menuitem', { name: 'Expense' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Expense' });
+  // The line is read as it is typed, and Enter never logs one it cannot read.
+  await input.pressSequentially('8.40 lunch', { delay: 10 });
+  await page.getByText('8.40 needs a sign').waitFor();
+  await input.press('Enter');
+  await page.waitForTimeout(300);
+  c(
+    'Enter leaves a line that cannot be logged where it is',
+    (await input.inputValue()) === '8.40 lunch' &&
+      (await leftToday(page)) === before,
+  );
+  await input.fill('');
+  // An expense through the log panel: the amount takes typing at once and
+  // letters go on to the payee.
+  await page.getByRole('button', { name: 'Log an entry' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Log an entry' });
   await dialog.waitFor();
-  await dialog.getByRole('textbox', { name: /Amount/ }).fill('12.50');
-  await dialog
-    .getByRole('button', { name: /Category/ })
-    .first()
-    .click();
-  await page.getByRole('menuitemradio').first().click();
-  await page.getByRole('menu').waitFor({ state: 'detached' });
-  await dialog.getByRole('button', { name: /^Save$/ }).click();
+  await page.keyboard.type('12.50Corner cafe');
+  c(
+    'the log panel takes the amount, then the payee',
+    (await dialog.getByRole('textbox', { name: /Amount/ }).inputValue()) ===
+      '12.50' &&
+      (await dialog.getByRole('combobox').inputValue()) === 'Corner cafe',
+  );
+  await page.keyboard.press('Enter');
+  await dialog.getByRole('alert').getByText('Choose a category.').waitFor();
+  await dialog.locator('[data-tray=category] button').first().press('Enter');
+  await dialog.getByRole('button', { name: /^Category: / }).waitFor();
+  await page.keyboard.press('Enter');
   await dialog.waitFor({ state: 'hidden' });
   await page.waitForTimeout(1200);
   const after = await leftToday(page);
@@ -366,7 +376,7 @@ async function scenario(
   );
   await shot('04-after-entry');
   // Unmodified keys outside inputs do not leak; Ctrl/Cmd chords still do.
-  await page.getByRole('button', { name: /^new$/i }).focus();
+  await page.getByRole('button', { name: 'Log an entry' }).focus();
   await page.evaluate(() => {
     window.harness.state.hotkeyHits.length = 0;
   });

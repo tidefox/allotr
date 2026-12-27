@@ -111,7 +111,9 @@ export function AccountTiles({
   disabledId?: string | undefined;
   onChange: (id: string) => void;
 }) {
-  const limit = useFrameWidth() < 600 ? TILES.phone : TILES.wide;
+  const tiles = useFrameWidth() < 600 ? TILES.phone : TILES.wide;
+  // "1 more" would take the place of that one.
+  const limit = accounts.length === tiles + 1 ? tiles + 1 : tiles;
   const [all, setAll] = useState(false);
   // The chosen one is always in view, in its own place in the order.
   const first = accounts.slice(0, limit);
