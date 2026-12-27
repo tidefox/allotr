@@ -59,8 +59,8 @@ describe('cubeShares', () => {
     expect(cubeShares([-1, 0.2], 4)).toEqual([0, 4]);
   });
 
-  it('fills every cube, whatever the parts', () => {
-    fc.assert(
+  it('fills every cube, whatever the parts', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.double(), { minLength: 1, maxLength: 12 }),
         fc.integer({ min: 0, max: 400 }),

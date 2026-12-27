@@ -16,6 +16,7 @@ import { formatMoney, formatSigned } from '@/lib/format-money';
 import { t } from '@/messages/t';
 import { linkRoleOf } from './detail/withdrawal-link-model.ts';
 import { isDateSort, type Group, type Sort } from './search-params.ts';
+import { charsOf } from '@/lib/chars';
 
 type EntryTotals = TransactionListView['totals'];
 type ListEntry = TransactionListView['transactions'][number];
@@ -257,7 +258,7 @@ export function amountWidth(rows: readonly TxRow[]): number {
   return rows.reduce((widest, { amount, moves }) => {
     if (amount === null) return widest;
     const text = moves ? `↔ ${formatMoney(amount)}` : formatSigned(amount);
-    return Math.max(widest, [...text].length);
+    return Math.max(widest, charsOf(text).length);
   }, 0);
 }
 

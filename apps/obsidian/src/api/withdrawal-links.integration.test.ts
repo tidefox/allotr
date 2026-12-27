@@ -666,7 +666,7 @@ describe('splitting a linked expense with people', () => {
 
     // The bundle carries the link on the split entry.
     const file = await get<unknown>(h.alice, '/v1/export?format=json');
-    const sent = bundleSchema.parse(file).withdrawalLinks ?? [];
+    const sent = bundleSchema.parse(file).withdrawalLinks;
     const other = await startWithTwoUsers({ now: () => clock });
     try {
       const imported = await other.alice.post('/v1/import', file);

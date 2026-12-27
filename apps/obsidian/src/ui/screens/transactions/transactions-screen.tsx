@@ -8,6 +8,7 @@ import { Sheet } from '@/components/sheet';
 import { EmptyState } from '@/components/states';
 import { useCubes } from '@/components/use-cubes';
 import { useFrameWidth } from '@/components/use-frame-width';
+import { charsOf } from '@/lib/chars';
 import { useAutoSelectFirst, WIDE_FROM } from '@/lib/auto-select';
 import {
   accountsQuery,
@@ -244,8 +245,9 @@ export function TransactionsScreen() {
   const titled =
     room >=
     LIST_CHROME +
-      [...title, ...subtitle, ...t(`transactions.list.group.${view.group}`)]
-        .length;
+      charsOf(
+        `${title}${subtitle}${t(`transactions.list.group.${view.group}`)}`,
+      ).length;
   const failed =
     today.isError ||
     cycles.isError ||

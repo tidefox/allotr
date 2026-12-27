@@ -11,6 +11,7 @@ import {
 } from './cube-plot.ts';
 import { ReadingLabel, ReadingStatus } from './reading-label.tsx';
 import { useReading } from './use-reading.ts';
+import { charsOf } from '@/lib/chars';
 
 export type ColumnColor =
   SeriesColor | 'text' | 'negative' | 'positive' | 'primary';
@@ -74,7 +75,7 @@ export function Columns({
     d.reading ?? `${d.xLabel} ${d.valueLabel}`.trim();
   const read = reading.at === null ? undefined : shown[reading.at];
   const lengths = (pick: (d: ColumnDatum) => string) =>
-    shown.map((d) => [...pick(d)].length);
+    shown.map((d) => charsOf(pick(d)).length);
   const values = labelsThatFit(
     lengths((d) => d.valueLabel),
     slot,

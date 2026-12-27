@@ -20,8 +20,8 @@ describe('firstScreen', () => {
     );
   });
 
-  it('scrolls by the third row or more, or not at all', () => {
-    fc.assert(
+  it('scrolls by the third row or more, or not at all', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 200, max: 2000 }),
         fc.integer({ min: 100, max: 1200 }),

@@ -1,3 +1,4 @@
+import { charsOf } from '@/lib/chars';
 // How the summary's figures share the width (docs/ui.md §6): as many to a row
 // as fit without cutting any, in rows that differ by one at most, so no pane
 // is left over on a row of its own by accident.
@@ -33,9 +34,9 @@ export function statWidth(
   return (
     (phone ? PHONE_PADDING : PADDING) +
     Math.max(
-      [...label].length,
-      Math.ceil([...figure].length * 1.5),
-      [...(sub ?? '')].length,
+      charsOf(label).length,
+      Math.ceil(charsOf(figure).length * 1.5),
+      charsOf(sub ?? '').length,
     )
   );
 }

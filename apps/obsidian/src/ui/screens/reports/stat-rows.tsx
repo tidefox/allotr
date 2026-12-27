@@ -18,11 +18,11 @@ export function StatRows({ stats }: { stats: readonly MeasuredStat[] }) {
   );
   const fit = width === 0 ? stats.length : Math.floor(width / need);
   const rows = statRows(stats.length, phone ? Math.min(2, fit) : fit);
-  let at = 0;
   return (
     <div ref={ref} className="flex flex-col gap-1">
-      {rows.map((size) => {
-        const row = stats.slice(at, (at += size));
+      {rows.map((size, i) => {
+        const before = rows.slice(0, i).reduce((sum, n) => sum + n, 0);
+        const row = stats.slice(before, before + size);
         return <Stats key={row[0]?.label} stats={row} />;
       })}
     </div>

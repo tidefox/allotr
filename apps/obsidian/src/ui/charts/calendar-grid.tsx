@@ -12,6 +12,7 @@ import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import type { CurrencyDisplay } from '@/lib/format-money';
 import { cn } from '@/lib/utils';
 import { leadingBlanks, type MonthRange } from '@/features/calendar/model';
+import { charsOf } from '@/lib/chars';
 
 // A month grid (docs/ui.md §4): a well per day with what it cost as a bar of
 // cubes. The amounts and marks are the server's; the grid only places them.
@@ -164,7 +165,7 @@ export function CalendarGrid(props: CalendarGridProps) {
   );
   const fits =
     Math.floor((width - 3) / 7) - 1 >=
-    3 + Math.max(0, ...amounts.map((a) => [...a].length));
+    3 + Math.max(0, ...amounts.map((a) => charsOf(a).length));
   return (
     <div ref={room} className={cn('min-w-0', className)}>
       {view === 'grid' ? (

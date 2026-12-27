@@ -1,5 +1,6 @@
 import type { Money } from '@allotr/shared';
 import { formatMoney } from '@/lib/format-money';
+import { charsOf } from '@/lib/chars';
 
 /**
  * The characters in the longest of `amounts`, at least `least`. Each row is a
@@ -14,7 +15,7 @@ export function amountChars(
     (most, amount) =>
       amount === null
         ? most
-        : Math.max(most, [...formatMoney(amount, 'symbol', 'en')].length),
+        : Math.max(most, charsOf(formatMoney(amount, 'symbol', 'en')).length),
     least,
   );
 }

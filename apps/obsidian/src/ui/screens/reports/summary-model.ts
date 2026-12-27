@@ -12,7 +12,7 @@ import type {
 import type { SeriesColor, ShareSegment } from '@/components/bars';
 import type { DayColumn } from '@/charts/day-columns';
 import { formatLongDay, formatTerminalDate } from '@/features/today/format';
-import { formatMoney, formatMoneyShort } from '@/lib/format-money';
+import { formatMoney } from '@/lib/format-money';
 import { categoryStyles } from '@/lib/category-style';
 import { t } from '@/messages/t';
 import type { DateRange } from '../transactions/period.ts';

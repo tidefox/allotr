@@ -1,3 +1,4 @@
+import { charsOf } from '@/lib/chars';
 // The pixel face (ADR 0041): 3 x 5 glyphs, one cube a pixel. Each digit of a
 // glyph is a row of three bits, the left pixel the highest. Figures and the
 // logo's letters only; everything else on screen is type.
@@ -38,7 +39,7 @@ export type PixelGlyph = Readonly<{
 
 function draw(rows: string, width: number): PixelGlyph {
   let path = '';
-  [...rows].forEach((row, y) => {
+  charsOf(rows).forEach((row, y) => {
     for (let x = 0; x < width; x++)
       if ((Number(row) >> (width - 1 - x)) & 1)
         path += `M${String(x)} ${String(y)}h1v1h-1z`;
@@ -93,7 +94,7 @@ export function pixelWidth(runs: readonly PixelRun[]): number {
     (sum, run, index) =>
       sum +
       (index === 0 ? 0 : 1) +
-      (run.kind === 'glyph' ? run.glyph.width : [...run.text].length),
+      (run.kind === 'glyph' ? run.glyph.width : charsOf(run.text).length),
     0,
   );
 }

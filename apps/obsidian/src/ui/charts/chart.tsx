@@ -23,6 +23,7 @@ import {
 import type { Point } from './math.ts';
 import { ReadingLabel, ReadingStatus } from './reading-label.tsx';
 import { useReading } from './use-reading.ts';
+import { charsOf } from '@/lib/chars';
 
 export type { ChartTable } from './chart-data.tsx';
 
@@ -270,7 +271,7 @@ export function Chart({
   }));
   const named = ends.flatMap((e) => {
     if (e.text === undefined) return [];
-    const width = [...e.text].length + 1;
+    const width = charsOf(e.text).length + 1;
     // Ends at its mark when there is room for it, else starts there.
     const left =
       e.column + 1 >= width
@@ -282,7 +283,7 @@ export function Chart({
 
   // Under their mark, inside the plot. The ends and today come first where
   // there is no room for every one.
-  const tickLengths = xTicks.map((t) => [...t.label].length);
+  const tickLengths = xTicks.map((t) => charsOf(t.label).length);
   const tickStarts = xTicks.map((t, i) => {
     const long = tickLengths[i] ?? 0;
     const middle = (toPercent(t.value, x, 'x') / 100) * columns;
@@ -301,7 +302,7 @@ export function Chart({
     xTicks.map((_, i) => i).sort((a, b) => important(a) - important(b)),
   );
 
-  const longest = Math.max(0, ...yTicks.map((t) => [...t.label].length));
+  const longest = Math.max(0, ...yTicks.map((t) => charsOf(t.label).length));
   const plotHeight =
     height === undefined
       ? 'h-32 wide:h-56 @min-[1400px]/frame:h-64'

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { CubeField } from './cube-field.tsx';
 import { columnOf, fitLabels } from './cube-plot.ts';
 import { timelineLanes } from './math.ts';
+import { charsOf } from '@/lib/chars';
 
 // The cycle-day axis (docs/ui.md §4), one row of cubes. Positions are days;
 // nothing here derives money. Marks carry the colour; labels use `text` or
@@ -109,7 +110,7 @@ export function Timeline({
   // One cube is one character.
   const labels = fitLabels(
     placed.map(({ event, side, level }) => {
-      const length = [...textOf(event)].length;
+      const length = charsOf(textOf(event)).length;
       const anchor = anchorOf(event.day, days);
       const start =
         anchor === 'start'

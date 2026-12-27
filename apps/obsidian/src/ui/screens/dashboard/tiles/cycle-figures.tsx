@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { charsOf } from '@/lib/chars';
 
 /** A figure of the cycle: its label over the amount, neither ever cut. */
 export type CycleFigure = Readonly<{
@@ -21,8 +22,8 @@ const toneClass = {
 
 /** How wide a figure is, in cubes: a big character takes one and a half. */
 export function figureWidth({ label, figure, of = '', cube }: CycleFigure) {
-  const big = [...figure, ...of].length * 1.5 + (cube === true ? 2 : 0);
-  return Math.ceil(Math.max([...label].length, big));
+  const big = charsOf(`${figure}${of}`).length * 1.5 + (cube === true ? 2 : 0);
+  return Math.ceil(Math.max(charsOf(label).length, big));
 }
 
 /** Key figures in a row that wraps, or one under another beside the plot. */

@@ -14,6 +14,7 @@ import {
 import { ReadingLabel, ReadingStatus } from './reading-label.tsx';
 import { ChartData, type ChartTable } from './chart-data.tsx';
 import { useReading } from './use-reading.ts';
+import { charsOf } from '@/lib/chars';
 
 /** Rows under the plot for the day numbers. */
 const AXIS = 3;
@@ -146,7 +147,7 @@ export function DayColumns({
   );
   const lineRows = Math.min(rows, limitCubes / wide);
   const labelRow = Math.max(0, Math.min(rows - 2, Math.ceil(lineRows + 0.1)));
-  const labelWide = [...(limit?.label ?? '')].length + 1;
+  const labelWide = charsOf(limit?.label ?? '').length + 1;
   const labelLeft = clearSpot(
     shown.map((d) => Math.ceil(cubesFor(d.value ?? 0, worth, most) / wide)),
     slot,

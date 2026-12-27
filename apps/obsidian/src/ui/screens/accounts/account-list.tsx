@@ -36,6 +36,7 @@ import {
   NO_POOL_GROUP,
   type AccountGroup,
 } from './accounts-model.ts';
+import { charsOf } from '@/lib/chars';
 
 const locale = 'en';
 
@@ -72,7 +73,7 @@ function balanceWidth(groups: readonly AccountGroup[]): number {
     ...group.accounts.map((account) => account.balance),
   ]);
   return shown.reduce(
-    (n, m) => Math.max(n, [...formatMoney(m, 'symbol', locale)].length),
+    (n, m) => Math.max(n, charsOf(formatMoney(m, 'symbol', locale)).length),
     0,
   );
 }

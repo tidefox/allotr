@@ -19,8 +19,8 @@ describe('overlay scrollbar maths', () => {
     expect(thumbCubes(400, 800, 9999, 8).offset).toBe(25);
   });
 
-  it('moves in whole cubes, inside the track, for any pane', () => {
-    fc.assert(
+  it('moves in whole cubes, inside the track, for any pane', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 3000 }),
         fc.integer({ min: 0, max: 100_000 }),

@@ -40,8 +40,8 @@ describe('cubeWorth', () => {
     expect(cubeWorth(Infinity, 10)).toBe(0);
   });
 
-  it('fits any amount without wasting more than 60 % of the plot', () => {
-    fc.assert(
+  it('fits any amount without wasting more than 60 % of the plot', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
         fc.integer({ min: 1, max: 400 }),
@@ -77,8 +77,8 @@ describe('fillBlocks', () => {
     expect(fillBlocks(0, 2, 3, 3)).toEqual([]);
   });
 
-  it('covers every cube once', () => {
-    fc.assert(
+  it('covers every cube once', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 12 }),
         fc.integer({ min: 0, max: 200 }),
@@ -100,8 +100,8 @@ describe('daySlots', () => {
     expect(daySlots(30, 45)).toEqual({ start: 0, count: 30, slot: 1, wide: 1 });
   });
 
-  it('draws a run with today when the days do not fit', () => {
-    fc.assert(
+  it('draws a run with today when the days do not fit', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 400 }),
         fc.integer({ min: 0, max: 160 }),
@@ -136,8 +136,8 @@ describe('dayLabels', () => {
 });
 
 describe('columnSlots', () => {
-  it('stays inside the plot and keeps columns apart when it can', () => {
-    fc.assert(
+  it('stays inside the plot and keeps columns apart when it can', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 60 }),
         fc.integer({ min: 0, max: 200 }),
@@ -260,8 +260,8 @@ describe('areaCubes', () => {
     expect(areaCubes([], [0, 1], [0, 1], 3, 4).edge).toEqual([]);
   });
 
-  it('stays inside the plot for any data', () => {
-    fc.assert(
+  it('stays inside the plot for any data', async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.record({
@@ -382,8 +382,8 @@ describe('fitLabels', () => {
     expect(fitted).toEqual([{ index: 1, lane: 0, left: 32, more: 0 }]);
   });
 
-  it('never lets two labels touch or leave the line', () => {
-    fc.assert(
+  it('never lets two labels touch or leave the line', async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.record({

@@ -15,6 +15,7 @@ import {
   type PixelGlyph,
 } from './pixel-font.ts';
 import { useCubes } from './use-cubes.ts';
+import { charsOf } from '@/lib/chars';
 
 // Pixel figures (ADR 0041, docs/ui.md §4): left today, the amount being
 // entered, one entry's amount and the logo. Everything else is type.
@@ -105,7 +106,7 @@ export function Figure({
       ref={ref}
       className={cn(
         'block w-full min-w-0 truncate font-medium',
-        figureSize([...text].length, width),
+        figureSize(charsOf(text).length, width),
         'leading-10',
         className,
       )}
@@ -160,7 +161,7 @@ export function PixelAmount({
 export function Logo({ short = false }: { short?: boolean }) {
   return (
     <span aria-hidden="true" className="flex gap-2">
-      {[...(short ? 'A' : 'ALLOTR')].map((char, index) => {
+      {charsOf(short ? 'A' : 'ALLOTR').map((char, index) => {
         const glyph = letterGlyph(char);
         return glyph === null ? null : (
           <Glyph key={index} glyph={glyph} scale={1} />

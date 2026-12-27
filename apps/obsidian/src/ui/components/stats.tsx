@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Bar } from './bars.tsx';
 import { figureSize } from './cubes.ts';
 import { useCubes } from './use-cubes.ts';
+import { charsOf } from '@/lib/chars';
 
 const toneClass = {
   muted: 'text-text-muted',
@@ -43,7 +44,7 @@ function StatFigure({
   const { width } = useCubes(ref);
   const [chars, setChars] = useState(0);
   useLayoutEffect(() => {
-    setChars([...(ref.current?.textContent ?? '')].length);
+    setChars(charsOf(ref.current?.textContent ?? '').length);
   }, [children]);
   return (
     <div

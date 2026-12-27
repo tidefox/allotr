@@ -15,7 +15,7 @@ export default defineConfig({
     ],
   },
   // There is no page to build: the stylesheet is the only entry.
-  build: { rollupOptions: { input: 'src/ui/styles.css' } },
+  build: { rolldownOptions: { input: 'src/ui/styles.css' } },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
   },

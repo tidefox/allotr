@@ -264,7 +264,9 @@ describe('entryParts', () => {
   });
 
   it('gives the price when it was in another currency', () => {
-    const abroad = entry({ postings: [own(-400, 'EUR'), lines(1)[1]!] });
+    const abroad = entry({
+      postings: [own(-400, 'EUR'), ...lines(1).slice(1)],
+    });
     expect(entryParts(abroad, categories)).toEqual([
       { name: 'Food › Cafe', amount: usd(250) },
     ]);

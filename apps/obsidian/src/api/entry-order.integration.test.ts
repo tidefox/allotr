@@ -297,10 +297,11 @@ describe('replacing a timed entry while entry times are off', () => {
   type Edited = { replacement: Entry; reversal: Entry };
 
   // Times are only recorded while the setting is on.
-  async function timed(
+  /** One entry per time, so the answer has one for each. */
+  async function timed<const T extends readonly (string | null)[]>(
     day: string,
-    entries: readonly (string | null)[],
-  ): Promise<Entry[]> {
+    entries: T,
+  ): Promise<{ [K in keyof T]: Entry }> {
     await setEntryTimes('optional');
     const made = [];
     for (const [i, time] of entries.entries()) {
@@ -309,7 +310,7 @@ describe('replacing a timed entry while entry times are off', () => {
       );
     }
     await setEntryTimes('off');
-    return made;
+    return made as { [K in keyof T]: Entry };
   }
 
   function body(day: string, extra: Record<string, unknown> = {}) {
@@ -343,7 +344,7 @@ describe('replacing a timed entry while entry times are off', () => {
     const day = '2026-08-01';
     const [a, b, c] = await timed(day, ['08:00', '12:35', null]);
     const { replacement, reversal } = await edit(
-      b!.id,
+      b.id,
       body(day, { note: 'x' }),
     );
     expect(replacement).toMatchObject({
@@ -353,19 +354,19 @@ describe('replacing a timed entry while entry times are off', () => {
     });
     expect(reversal.occurredTime).toBe('12:35');
     expect(await standing(day)).toEqual([
-      [a!.id, '08:00'],
+      [a.id, '08:00'],
       [replacement.id, '12:35'],
-      [c!.id, null],
+      [c.id, null],
     ]);
   });
 
   it('ignores a time the request sends', async () => {
     const day = '2026-08-02';
     const [a, b] = await timed(day, ['12:35', null]);
-    const changed = await edit(a!.id, body(day, { occurredTime: '23:00' }));
+    const changed = await edit(a.id, body(day, { occurredTime: '23:00' }));
     expect(changed.replacement.occurredTime).toBe('12:35');
     // An entry without a time does not gain one.
-    const untimed = await edit(b!.id, body(day, { occurredTime: '23:00' }));
+    const untimed = await edit(b.id, body(day, { occurredTime: '23:00' }));
     expect(untimed.replacement.occurredTime).toBeNull();
   });
 
@@ -374,7 +375,7 @@ describe('replacing a timed entry while entry times are off', () => {
     const [a] = await timed(day, ['12:35']);
     const dining = await categoryId(h.alice, 'Eating out');
     const { replacement } = await edit(
-      a!.id,
+      a.id,
       body(day, {
         categoryId: undefined,
         lines: [
@@ -395,18 +396,18 @@ describe('replacing a timed entry while entry times are off', () => {
   it('keeps the time on another day, in time order there', async () => {
     const [early, late] = await timed('2026-08-05', ['09:00', '18:00']);
     const [moving] = await timed('2026-08-04', ['12:35']);
-    const { replacement } = await edit(moving!.id, body('2026-08-05'));
+    const { replacement } = await edit(moving.id, body('2026-08-05'));
     expect(await standing('2026-08-05')).toEqual([
-      [early!.id, '09:00'],
+      [early.id, '09:00'],
       [replacement.id, '12:35'],
-      [late!.id, '18:00'],
+      [late.id, '18:00'],
     ]);
   });
 
   it('keeps the time and the place when shared with people', async () => {
     const day = '2026-08-06';
     const [a, b, c] = await timed(day, [null, '12:35', null]);
-    const response = await h.alice.post(`/v1/ious/from/${b!.id}`, {
+    const response = await h.alice.post(`/v1/ious/from/${b.id}`, {
       people: [{ person: 'Sam', amount: { amountMinor: 50, currency: 'USD' } }],
     });
     expect(response.status).toBe(201);
@@ -417,30 +418,30 @@ describe('replacing a timed entry while entry times are off', () => {
     expect(transaction.occurredTime).toBe('12:35');
     expect(reversal.occurredTime).toBe('12:35');
     expect(await standing(day)).toEqual([
-      [a!.id, null],
+      [a.id, null],
       [transaction.id, '12:35'],
-      [c!.id, null],
+      [c.id, null],
     ]);
   });
 
   it('keeps the place of an untimed entry shared with people', async () => {
     const day = '2026-08-07';
     const [a, b] = await timed(day, [null, null]);
-    const response = await h.alice.post(`/v1/ious/from/${a!.id}`, {
+    const response = await h.alice.post(`/v1/ious/from/${a.id}`, {
       people: [{ person: 'Sam', amount: { amountMinor: 50, currency: 'USD' } }],
     });
     const { transaction } = response.body as { transaction: Entry };
     expect(await standing(day)).toEqual([
       [transaction.id, null],
-      [b!.id, null],
+      [b.id, null],
     ]);
   });
 
   it('keeps the time through delete, restore and going back a version', async () => {
     const day = '2026-08-08';
     const [a] = await timed(day, ['12:35']);
-    const { replacement } = await edit(a!.id, body(day, { note: 'new' }));
-    const back = await h.alice.post(`/v1/transactions/${a!.id}/revert`);
+    const { replacement } = await edit(a.id, body(day, { note: 'new' }));
+    const back = await h.alice.post(`/v1/transactions/${a.id}/revert`);
     expect(back.status).toBe(201);
     const reverted = (back.body as Edited).replacement;
     expect(reverted.id).not.toBe(replacement.id);
@@ -460,7 +461,7 @@ describe('replacing a timed entry while entry times are off', () => {
     const day = '2026-08-09';
     const [a] = await timed(day, ['12:35']);
     await setEntryTimes('optional');
-    const changed = await edit(a!.id, body(day, { occurredTime: '13:00' }));
+    const changed = await edit(a.id, body(day, { occurredTime: '13:00' }));
     expect(changed.replacement.occurredTime).toBe('13:00');
     const removed = await edit(changed.replacement.id, body(day));
     expect(removed.replacement.occurredTime).toBeNull();

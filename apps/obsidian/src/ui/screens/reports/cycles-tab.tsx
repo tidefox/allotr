@@ -18,6 +18,7 @@ import {
   savedColumns,
   spentColumns,
 } from './cycles-model.ts';
+import { charsOf } from '@/lib/chars';
 
 const locale = 'en';
 
@@ -99,7 +100,7 @@ export function CyclesTab() {
   );
   const columns = tableColumns(spent, saved);
   // Where the dates would be cut, a cycle goes by the day it opened on.
-  const longest = Math.max(...rows.map((r) => [...r.label].length));
+  const longest = Math.max(...rows.map((r) => charsOf(r.label).length));
   const short = width < 600 && longest + spent + saved + PHONE_REST > width / 8;
   const recent = recentCycles(list);
   const closed = list.filter((c) => c.closedOn !== null).length;

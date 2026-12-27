@@ -34,7 +34,12 @@ const MOVING_MS = 900;
  * `OverlayScrollbar`, which brings both; a menu, which has to scroll itself,
  * takes this one.
  */
-export function ScrollCubes({ of }: { of: RefObject<HTMLElement | null> }) {
+export function ScrollCubes({
+  // Named as a ref, so the hook rules know that `current` may change.
+  of: scrollerRef,
+}: {
+  of: RefObject<HTMLElement | null>;
+}) {
   const drag = useRef<{ y: number; top: number; thumb: Thumb } | null>(null);
   const [{ viewport, content, top, cube }, setMetrics] = useState<Metrics>({
     viewport: 0,
@@ -46,7 +51,7 @@ export function ScrollCubes({ of }: { of: RefObject<HTMLElement | null> }) {
   const [moving, setMoving] = useState(false);
 
   const measure = useCallback(() => {
-    const el = of.current;
+    const el = scrollerRef.current;
     if (el === null) return;
     setMetrics({
       viewport: el.clientHeight,
@@ -54,10 +59,10 @@ export function ScrollCubes({ of }: { of: RefObject<HTMLElement | null> }) {
       top: el.scrollTop,
       cube: cubeSize(el),
     });
-  }, [of]);
+  }, [scrollerRef]);
 
   useEffect(() => {
-    const el = of.current;
+    const el = scrollerRef.current;
     if (el === null) return;
     let timer = 0;
     const onScroll = () => {
@@ -86,7 +91,7 @@ export function ScrollCubes({ of }: { of: RefObject<HTMLElement | null> }) {
       children.disconnect();
       el.removeEventListener('scroll', onScroll);
     };
-  }, [of, measure]);
+  }, [scrollerRef, measure]);
 
   if (!overflows(viewport, content)) return null;
   const thumb = thumbCubes(viewport, content, top, cube);
@@ -98,7 +103,7 @@ export function ScrollCubes({ of }: { of: RefObject<HTMLElement | null> }) {
     setDragging(true);
   };
   const onThumbMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const el = of.current;
+    const el = scrollerRef.current;
     if (drag.current === null || el === null) return;
     const { y, top: from, thumb: held } = drag.current;
     const moved = event.clientY - y;
@@ -110,7 +115,7 @@ export function ScrollCubes({ of }: { of: RefObject<HTMLElement | null> }) {
   };
   // Clicking the track scrolls a page towards the click.
   const onTrackDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const el = of.current;
+    const el = scrollerRef.current;
     if (el === null || event.target !== event.currentTarget) return;
     event.preventDefault();
     const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
