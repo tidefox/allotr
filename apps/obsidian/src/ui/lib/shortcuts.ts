@@ -45,7 +45,9 @@ export interface ShortcutEvent {
 export type ShortcutAction =
   | { readonly type: 'destination'; readonly index: 0 | 1 | 2 | 3 | 4 }
   | { readonly type: 'sub-tab'; readonly step: -1 | 1 }
+  | { readonly type: 'log' }
   | { readonly type: 'command-line' }
+  | { readonly type: 'palette' }
   | { readonly type: 'settings' }
   | { readonly type: 'filter' }
   | { readonly type: 'escape' };
@@ -62,7 +64,8 @@ const DESTINATION_KEYS: Readonly<Record<string, 0 | 1 | 2 | 3 | 4>> = {
 
 /**
  * The action a key press triggers: `1`–`5` destinations, `[` `]` sub-tabs,
- * `/` command line, `,` Settings, `f` filter, `Esc` leaves the command line.
+ * `n` log panel, `/` command line, `:` command palette, `,` Settings, `f`
+ * filter, `Esc` leaves the command line.
  * Nothing fires with a modifier, mid-composition, inside an open overlay, or
  * when the user turned shortcuts off. Only `Esc` fires while typing.
  */
@@ -87,6 +90,11 @@ export function shortcutAction(
       return { type: 'sub-tab', step: -1 };
     case ']':
       return { type: 'sub-tab', step: 1 };
+    case 'n':
+    case 'N':
+      return { type: 'log' };
+    case ':':
+      return { type: 'palette' };
     case '/':
       return { type: 'command-line' };
     case ',':

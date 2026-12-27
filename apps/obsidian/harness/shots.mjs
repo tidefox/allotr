@@ -3,7 +3,7 @@
 //   node harness/shots.mjs [--out DIR] [--only prefix,prefix]
 //     [--size desktop|laptop|tablet|phone|small] [--scheme dark|light]
 //     [--cube 7|8|9]
-// `--only budget,new-menu` matches the start of a shot's name, and
+// `--only budget,log` matches the start of a shot's name, and
 // `--size` and `--scheme` take a comma-separated list too. Prints page
 // errors, console errors and what scrolls sideways; exits 1 on a page error.
 import './watchdog.mjs';
@@ -51,9 +51,13 @@ const screens = [
 ];
 
 const button = (app, name) => app.getByRole('button', { name }).first();
-const fromNewMenu = async ({ app, press }, item) => {
-  await press(button(app, /^new$/i));
-  await press(app.getByRole('menuitem', { name: item, exact: true }));
+const openLog = async ({ app, press, page }, typed = '') => {
+  await press(button(app, 'Log an entry'));
+  await app.getByRole('dialog', { name: 'Log an entry' }).waitFor();
+  // The panel goes on with what an earlier shot left in it.
+  const startOver = app.getByRole('button', { name: 'start over' });
+  if (await startOver.isVisible()) await press(startOver);
+  await page.keyboard.type(typed);
 };
 const openEntry = ({ app, press }) =>
   press(app.getByText('Green Basket, big shop').first());
@@ -64,22 +68,51 @@ const openEntry = ({ app, press }) =>
  * to the run, so change it here when the UI changes. `sizes` limits a shot.
  */
 const overlays = [
+  { name: 'log', on: 'dashboard', open: openLog, shows: 'dialog' },
   {
-    name: 'new-menu',
+    name: 'log-payee',
     on: 'dashboard',
-    open: ({ app, press }) => press(button(app, /^new$/i)),
-    shows: 'menu',
-  },
-  {
-    name: 'new-expense',
-    on: 'dashboard',
-    open: (demo) => fromNewMenu(demo, 'Expense'),
+    open: async (demo) => {
+      await openLog(demo, '42.80Lucky');
+      await demo.press(demo.app.getByRole('option', { name: /Lucky Noodle/ }));
+      await demo.app.getByText('takes').waitFor();
+    },
     shows: 'dialog',
   },
   {
-    name: 'new-split-people',
+    name: 'log-people',
     on: 'dashboard',
-    open: (demo) => fromNewMenu(demo, 'Split with people'),
+    open: async (demo) => {
+      await openLog(demo, '64.20Olive Yard');
+      await demo.press(button(demo.app, 'split with people'));
+      await demo.press(button(demo.app, 'Theo'));
+      await demo.press(button(demo.app, 'Maya'));
+      await demo.app.getByText('takes').waitFor();
+    },
+    shows: 'dialog',
+  },
+  {
+    name: 'log-moved',
+    on: 'dashboard',
+    open: async (demo) => {
+      await openLog(demo, '=150');
+    },
+    shows: 'dialog',
+  },
+  {
+    name: 'command-line',
+    on: 'dashboard',
+    open: async ({ app, press, page }) => {
+      await press(app.getByRole('textbox', { name: 'Command line' }));
+      await page.keyboard.type('-8.40 groc');
+    },
+    shows: 'status',
+  },
+  {
+    name: 'commands',
+    on: 'dashboard',
+    open: ({ app, press }) =>
+      press(app.getByRole('button', { name: 'Commands' }).first()),
     shows: 'dialog',
   },
   ...[
@@ -99,7 +132,12 @@ const overlays = [
   {
     name: 'budget-payday-sheet',
     on: 'budget/budgets',
-    open: (demo) => fromNewMenu(demo, 'Payday'),
+    open: async ({ app, press, page }) => {
+      await press(app.getByRole('button', { name: 'Commands' }).first());
+      await app.getByRole('dialog').first().waitFor();
+      await page.keyboard.type('payday');
+      await page.keyboard.press('Enter');
+    },
     shows: 'dialog',
   },
   // Wider screens show these beside the list instead.

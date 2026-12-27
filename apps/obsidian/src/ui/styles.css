@@ -353,7 +353,7 @@ html::-webkit-scrollbar {
 /*
  * Sheets (docs/ui.md §2.1, §4): the overlay dims the page with a backdrop
  * filter (no alpha, no opacity) while the panel slides. Both use the one
- * ease-in-out pair and run on enter and on exit, so React Aria keeps the
+ * ease-in-out pair and run on enter and on exit; React Aria keeps the
  * overlay mounted until `data-exiting` finishes. Reduced motion zeroes
  * `--dur-sheet`; the dim itself stays.
  */
@@ -365,20 +365,32 @@ html::-webkit-scrollbar {
 }
 @utility sheet-overlay {
   backdrop-filter: brightness(var(--sheet-dim));
-  &[data-entering] {
-    animation: sheet-dim-in var(--dur-sheet) var(--ease-sheet);
-  }
+  @apply shown-at-once;
+  animation: sheet-dim-in var(--dur-sheet) var(--ease-sheet);
   &[data-exiting] {
     animation: sheet-dim-out var(--dur-sheet) var(--ease-sheet) forwards;
   }
 }
 @utility sheet-panel {
-  &[data-entering] {
-    animation: sheet-in var(--dur-sheet) var(--ease-sheet);
-  }
+  @apply shown-at-once;
+  animation: sheet-in var(--dur-sheet) var(--ease-sheet);
   &[data-exiting] {
     animation: sheet-out var(--dur-sheet) var(--ease-sheet) forwards;
   }
+}
+/*
+ * React Aria hides a modal, with inline styles, until the on-screen keyboard
+ * has opened: on a touch device it waits up to 0.6 s after an input takes the
+ * focus, so that the modal does not move. Ours sit above the keyboard by
+ * themselves (`useKeyboardInset`), so they show at once, and their entrance
+ * runs when they are added instead of on `data-entering`, which comes after
+ * the wait.
+ */
+@utility shown-at-once {
+  opacity: 1 !important;
+  clip: auto !important;
+  clip-path: none !important;
+  mask-image: none !important;
 }
 @keyframes sheet-dim-in {
   from {

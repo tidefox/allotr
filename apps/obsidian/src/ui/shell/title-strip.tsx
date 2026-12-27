@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
+import { Button as AriaButton } from 'react-aria-components';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { formatTerminalDay } from '@/features/today/format';
 import { todayQuery } from '@/lib/ledger';
@@ -14,6 +15,7 @@ import {
   type SubTabScreen,
 } from '../nav-items.ts';
 import { IconSettings3Line } from '@/generated/icons';
+import { openPalette } from './command/store.ts';
 import { screenIcons } from './icons.ts';
 import { SubTabs } from './sub-tabs.tsx';
 import { isoWeek } from './summary-math.ts';
@@ -74,6 +76,7 @@ const label = {
 // period, filter) mount into `#strip-controls` through `StripControls`. On
 // phones the name is hidden and a gear opens Settings; beside sub-tabs the icon
 // goes too, so that every tab fits (the tab bar already says which screen it is).
+// From 600 px it ends with the button of the command palette; a phone has `›`.
 export function TitleStrip() {
   const { pathname } = useLocation();
   const screen = screenOf(pathname);
@@ -122,6 +125,15 @@ export function TitleStrip() {
           !hasSubTabs(screen) && screen !== 'dashboard' && 'flex-1 justify-end',
         )}
       />
+      <AriaButton
+        aria-label={t('shell.palette.open')}
+        aria-haspopup="dialog"
+        onPress={openPalette}
+        className="press flex shrink-0 items-center gap-2 bg-canvas px-pad text-text-muted hover:text-text compact:hidden"
+      >
+        <span className="narrow:hidden">{t('shell.palette.button')}</span>
+        <span aria-hidden="true">[:]</span>
+      </AriaButton>
       <Link
         to={settingsItem.to}
         aria-label={t('nav.settings')}

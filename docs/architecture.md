@@ -368,7 +368,8 @@ is not built yet; devices exchange whole exports as above.
   `limit`.
 - `GET /v1/parse?line=&defaultAccountId=` says what one line of the command
   grammar means ([grammar.md](grammar.md)). It never writes, and it is a `GET`
-  because any other method marks the database as changed; a `+` in the line
+  because other methods mark the database as changed (except the two
+  `cover-preview` ones, which only read); a `+` in the line
   must be sent as `%2B`. The store reads the open accounts, categories, tags
   and people of the user (`loadLineBook`) and `packages/parser` does the rest.
   A half-typed line is a normal `200`: `status` is `empty`, `incomplete`,

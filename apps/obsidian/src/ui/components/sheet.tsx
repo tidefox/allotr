@@ -5,6 +5,7 @@ import { IconCloseLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
 import { OverlayScrollbar } from './overlay-scrollbar.tsx';
 import { useFrameWidth } from './use-frame-width.ts';
+import { useKeyboardInset } from './use-keyboard-inset.ts';
 
 /**
  * A bottom sheet: a title bar on `chrome` over a `canvas` body that scrolls,
@@ -66,6 +67,7 @@ export function Sheet({
 }) {
   const roomy = useFrameWidth() >= 600;
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
+  const keyboard = useKeyboardInset(overlay);
   const ghost = useRef<HTMLElement | null>(null);
   const { getContainer } = useUNSAFE_PortalContext();
   useLayoutEffect(() => {
@@ -88,6 +90,8 @@ export function Sheet({
       onOpenChange={onOpenChange}
       isDismissable
       className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center"
+      // The sheet stands on the on-screen keyboard, not behind it.
+      style={{ paddingBottom: keyboard }}
     >
       {/* The limit sits here, not on the dialog: the plugin build turns `dvh`
           into a percentage, which needs a parent with a height of its own. */}

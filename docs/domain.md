@@ -504,7 +504,7 @@ the cover order each time it is read; it is never stored, and no money moves.
   budget's own part only shrinks once that is gone. Spent plus refunds is the
   net expense. An undone entry is simply gone: neither it nor its cover
   counts.
-- **Preview.** Before saving, the entry sheet asks what an entry would take
+- **Preview.** Before saving, the log panel asks what an entry would take
   (`POST /v1/budgets/cover-preview`). Cover that reaches a set-aside budget or
   the Buffer, or is uncovered, is shown in a warning colour and needs a second
   tap to save.

@@ -137,7 +137,7 @@ differ by frame have names:
 | Command line (`h-cmd`)                       | 5             | 5                        |
 | Status line (`h-status`)                     | 3             | —                        |
 | Tab bar (`h-tab`)                            | —             | 6                        |
-| Summary bar (`h-topbar`)                     | 11            | 11, then 4 per pool row  |
+| Summary bar (`h-topbar`)                     | 11            | 11, then 7 for the pools (4 per line when they do not stack) |
 | Side padding of a pane (`px-pad`)            | 2             | 1.5                      |
 | Gap between panes (`gap-1`)                  | 0.5           | 0.5                      |
 | Bar, gauge                                   | 1             | 1                        |
@@ -171,7 +171,7 @@ holds it (`harness/phone.mjs`).
    does not take it over. Content that does not fit wraps, drops a column or
    ends in "…".
 3. **Summary bar:** left today and the on-budget total on every screen; the
-   pools row on the Dashboard only.
+   pools row on the Dashboard only, up to four pools in one row.
 4. **Title strip:** all of a screen's sub-tabs in view at once, down to 360 px.
    A screen has at most five on a phone; a sixth folds into the tab that links
    to it, as `cover order` does into `budgets`.
@@ -193,7 +193,7 @@ column setting, 4 from 1500.
 │ nav row │ (nav rows = title strip height)                               │
 │ nav row │ content: tiles                                                │
 │ …       │                                                               │
-├─────────┼ command line: › input … hints │ [account ▾] │ [+ new] (filled) │
+├─────────┼ command line: › input … hints │ [account ▾] │ [+ log] (filled) │
 │ settings│ (settings row = command line height, same top edge)           │
 └ status line: MODE │ cycle │ payday │ currency │ key hints │ ● synced ───┘
 ```
@@ -219,8 +219,10 @@ navigation and settings.
     `positive` cube if it counts toward the daily number, and balance, muted
     when it does not count. The name gives way, never the amount. From 600 px
     they share one pane, up to three rows high, with `+2 more` when not all
-    fit. Below 600 px they show on the Dashboard only, two to a row (one when
-    its amount is long).
+    fit. Below 600 px they show on the Dashboard only, up to four in one row:
+    one or two as a line each, three or four with the name over the amount.
+    More than four, or amounts too wide for that, wrap into lines of two (one
+    when its amount is long).
   - **Payday** (≥ 1000): days left (`14d`), the date and a bar of the days
     left; `payday overdue` when it has passed. Days are counted from dates.
 - **Title strip.**
@@ -230,6 +232,7 @@ navigation and settings.
     `fri oct 09 · week 41 · payday fri oct 23` (no week on a phone). Each is a
     pane of its own. The layout button comes with the dashboard layout editor
     (ADR 0029, later).
+  - From 600 px it ends with `commands [:]`, which opens the command palette.
   - On phones the label is hidden and a gear opens Settings.
   - **Nothing in the shell scrolls sideways.** On Obsidian mobile that swipe
     opens the left or right sidebar, so the sub-tabs always fit: on a phone
@@ -237,24 +240,67 @@ navigation and settings.
     label that still has no room ends in "…". A phone has no `cover order`
     tab: `order` in Budgets opens it, and Budgets stays selected.
 - **Command line.**
-  - `›` prompt and an input for the grammar ([grammar.md](grammar.md)).
-  - Key hints (≥ 600): `/ focus · ⏎ log`.
+  - `›` and an input for the grammar ([grammar.md](grammar.md)); on a phone the
+    `›` is the button of the command palette.
+  - **Reading:** while a line is typed, what it means shows right above it:
+    kind and amount, payee, category, account, day and so on, with shortened
+    names in full. After that come what is wrong, a button per correction,
+    what is missing, and what Enter does.
+  - **Enter** logs a line that is `ready`. A line that only lacks its category
+    opens the log panel, with the words nobody knows as the payee. A line
+    with a mistake stays and says so. A shortened name is logged only once its
+    full name was on screen. A category that is only a suggestion (`lastUsed`)
+    is never saved from here; the panel shows it first.
+  - **Tab** opens the log panel with everything that was understood. The line
+    stays until its entry is logged, so closing the panel loses nothing.
+  - A form that is recognised but not supported says what to do instead, with
+    a button that goes there.
   - An account menu: a pane with a wallet icon, the account's name (hidden on
-    phones) and ▴, named "Account to log into".
-  - A filled **+ new** menu: expense, income, transfer, split with people,
-    payday, bill, IOU. Expense, income and transfer open a form in a bottom
-    sheet over the quick entry draft; the "into" account and "transfer from
-    here" preset its account. An expense can still be spread over categories
-    with its `split across categories` lines. **Split with people** records
-    a new expense shared with people: the amount is the whole bill, each
-    person owes an even share until typed, and the server keeps the rest as
-    the user's own share (one IOU request). Payday and IOU open the Budget
-    screen's sheets. **Bill** opens a create-bill sheet (name, paying account,
-    amount, due day of the month from a menu, optional category); the Bills
-    tab has the same `+ bill`.
+    phones) and ▴, named "Account to log into". Its default is `last used`.
+  - A filled **+ log** button (`n`) opens the log panel.
   - **Reply line:** right above the command line, over the content. After
     logging it shows the amount, category, account, "left today" and **undo**
-    for 5 s; a typed line that cannot be read gets its answer there for 8 s.
+    for 5 s.
+- **Log panel.** One panel for `spent`, `got` and `moved`. It rises out of the
+  command line at every width. The frame stays lit, everything else is dimmed.
+  - **Amount** first: the largest thing on screen, in pixel figures without a
+    box, with the sign and tone of its kind. It takes typing at once. Letters
+    go on to the payee; `+`, `-` and `=` pick the kind while it is empty. It
+    steps down in size and never cuts a digit. It takes no sums.
+  - **Payee or note**, with the recent payees under it. Typing narrows them to
+    payees and categories that start with the text; arrows and Enter take one.
+  - A payee brings the account and category of its latest entry, marked
+    `usual here`. Else the account is the one `last used`. A new payee gets no
+    category; the last one used comes first in the list. A choice of the
+    user's is never replaced.
+  - **Category** and **day** are buttons beside the payee; each opens a tray in
+    place of the recent payees (the last twelve days, or a typed date and,
+    when the setting has them, a time). Escape closes the tray first.
+  - **Accounts** are tiles with the server's balances; a transfer has two rows
+    and `swap`, and asks what arrives when the currencies differ.
+  - **Switches:** split with people (the amount is the whole bill, shares are
+    even until typed, the rest is the user's), several categories (one blank
+    share takes the rest), every month, gift money, other currency, tags. A
+    switch puts out those the API cannot save together with it.
+  - **Every month** saves the entry, then a bill due on its day, then marks
+    the bill paid by it: three requests, as the API has no single one. When a
+    later one fails the entry stays, and the reply line says so with
+    `try again`. Undo takes the bill away too.
+  - **Before it is saved** the summary bar and the panel's foot show what is
+    left today, from the server's cover preview, and what it takes from which
+    budget (`takes $18.50 from Buffer`). When that reaches money set aside,
+    the button turns into `log anyway` and needs a second press. The API has
+    no preview for income, transfers, several categories, gift money and bills;
+    the foot says so and nothing is guessed.
+  - Enter goes on (amount, payee, log); Ctrl or Cmd + Enter logs from anywhere.
+    Closing keeps what was typed for the next time, with `start over`.
+  - It shows at once and stands on the on-screen keyboard.
+- **Command palette.** `:`, `commands` in the title strip (≥ 600), or `›` on a
+  phone. Everything that can be created (also a bill, an IOU and the payday
+  plan), undo of the last entry, every destination and sub-tab, and the
+  switches for key hints, motion and single-key shortcuts. Typing filters, the
+  last item finds entries with the text. It hangs from the top, 84 cubes wide;
+  on a phone it is a bottom sheet.
 - **Navigation.** Phone: a bar fixed to the bottom, five equal buttons, icon
   and short label (dash, accts, txns, budget, reports). Rail: icons only.
   Each link is named in full for assistive technology. Sidebar: the logo in
@@ -264,7 +310,8 @@ navigation and settings.
   savings, each group under its total, and the net worth at the foot. Every
   figure is the server's. An account opens its detail; long names end in "…".
 - **Status line** (≥ 600): mode block (filled, the current screen:
-  `DASH`, `BUDGET`…), `cycle 15/28`, the payday where the summary bar has no
+  `DASH`, `BUDGET`…; `LOG` and `COMMAND` while the panel or palette is open),
+  `cycle 15/28`, the payday where the summary bar has no
   room for it, currency code, key hints, and on the right the sync state with
   the time of the last refresh (`synced 12:31`).
 - **Scrollbar.** The native bar is hidden. A see-through column of `text`
@@ -299,7 +346,7 @@ navigation and settings.
 | **Tag** | A word in the colour of what it means: `9d late` in `negative`, `✓ paid` in `positive`, `3d` muted. `warning` is fitted for marks, not text, so it colours a cube before a `text` label. |
 | **Chip** | A filter chip on `card`: a muted kind, the value and a remove (×) button. Lives in the toolbar above a list. |
 | **Menu** | React Aria `Menu` inside a `Popover` (≥ 600; `canvas` with an `outline` edge, since it lies over other panes) or a bottom sheet (< 600) with a title and a close button. Sections with muted headers, radio and checkbox items with a ✓, nested groups with fold handles, key hints on the right. Items are one row tall. Arrow keys move, → / ← fold, Esc closes. A long menu scrolls under the scrollbar. A menu re-anchors to the same control after a re-render. |
-| **Sheet**                | A bottom sheet up to 84 % of the height and 68 cubes wide: a title bar on `chrome` that stays, and a `canvas` body that scrolls. Used for menus and for details below 1000 px. The page behind is dimmed (§2.1). The panel slides and the dim fades on the same ease-in-out curve and duration (`--ease-sheet` `cubic-bezier(0.65, 0, 0.35, 1)`, `--dur-sheet` 300 ms), on the way in and on the way out. Clicking the dimmed area closes it. A sheet that its screen drops while it is open (most are mounted only while open) leaves an inert copy of itself that plays the same exit, so every sheet slides out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **Sheet**                | A bottom sheet up to 84 % of the height and 68 cubes wide: a title bar on `chrome` that stays, and a `canvas` body that scrolls. Used for menus and for details below 1000 px. The page behind is dimmed (§2.1). The panel slides and the dim fades on the same ease-in-out curve and duration (`--ease-sheet` `cubic-bezier(0.65, 0, 0.35, 1)`, `--dur-sheet` 300 ms), on the way in and on the way out. Clicking the dimmed area closes it. A sheet that its screen drops while it is open (most are mounted only while open) leaves an inert copy of itself that plays the same exit, so every sheet slides out. It shows as soon as it opens, also when an input in it takes the focus on a phone, and it moves up with the on-screen keyboard.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | **Bar** | One row of whole cubes: lit cubes in `text`, the rest `card-raised`; any value above zero lights at least one. A 2 px `primary` tick at even pace (days elapsed ÷ period length) reaches half a cube past the bar. A state colour only when it means something: `positive` for money left, `warning` at 90 % used or more, `negative` over budget. |
 | **Share bar** | Parts of a whole, every cube filled, up to three rows tall and filled down each column. Every part that is not zero has at least one cube. Used for pools, categories and IOUs. |
 | **Allocation**           | Stacked bar of the cycle's on-budget money: bills paid · to savings · spent · other · bills set aside · free to spend. "Other" is what the other parts do not explain (money lent, conversions) and may be negative; like any negative part it has an empty share. A share bar three rows tall, then a line per part: a cube in its colour, label, amount (free money in `positive`) and share; the last line reads "on-budget left $X of $Y". Fills: bills paid `outline`, savings and spent series colours, set aside `reserved`, free `success`. Hovering a bar segment or a line keeps that part at full colour and steps the other cubes back toward `canvas` (an opaque mix).                                                                                                                                                                                                                                                  |
@@ -321,7 +368,7 @@ navigation and settings.
 ## 5. Patterns
 
 - **Primary action** sits in the tile title bar (`+ budget`) or the command
-  line (**+ new**). Rare actions go in a `⋮` menu. Actions on one item go in
+  line (**+ log**). Rare actions go in a `⋮` menu. Actions on one item go in
   the detail pane or sheet, in words without icons.
 - **Truncation.** Names, labels and subtitles end in "…". Amounts never
   truncate. Columns drop instead, in this order: account, then category,
@@ -380,11 +427,12 @@ navigation and settings.
   menu entry on `snappy`. Sheets slide and dim on `--ease-sheet` /
   `--dur-sheet`, in and out. Reduced motion turns these into short
   crossfades or nothing (`--dur-sheet` becomes 0).
-- **Keyboard map.** `1`–`5` destinations (in tab order), `[` `]` sub-tabs,
-  `/` command line, `,` Settings, `f` filter (Transactions), `Esc` closes.
-  In Transactions `↑` `↓` `Home` `End` run through every day; from 1000 px
-  they open the entry they reach, and `e` edits and `x` deletes the open one.
-  Menus use arrow keys, Enter, → / ←.
+- **Keyboard map.** `n` log panel, `/` command line, `:` command palette,
+  `1`–`5` destinations (in tab order), `[` `]` sub-tabs, `,` Settings, `f`
+  filter (Transactions), `Esc` closes. In Transactions `↑` `↓` `Home` `End`
+  run through every day; from 1000 px they open the entry they reach, and `e`
+  edits and `x` deletes the open one. Menus use arrow keys, Enter, → / ←. The
+  single-key shortcuts can be turned off (Settings, App).
 
 ### 5.1 Money and currency display
 

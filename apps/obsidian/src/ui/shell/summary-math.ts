@@ -58,6 +58,26 @@ export function yesterdayChange(
   };
 }
 
+/** Half a cube between cells, and the padding at both sides of a cell. */
+const PHONE_GAP = 0.5;
+const PHONE_CELL_PAD = 1.5;
+
+/**
+ * Whether a phone `width` cubes wide shows its pools as three or four cells
+ * in one row, name over amount. A character is a cube wide, so every amount
+ * fits or none of them stack. One or two pools need no second line, and more
+ * than four wrap (`phonePoolRows`).
+ */
+export function phonePoolsStack(
+  amounts: readonly string[],
+  width: number,
+): boolean {
+  const count = amounts.length;
+  if (count < 3 || count > 4) return false;
+  const cell = (width - PHONE_GAP * (count - 1)) / count - PHONE_CELL_PAD;
+  return amounts.every((amount) => amount.length <= cell);
+}
+
 /** The longest amount that leaves a name room in half a phone's width. */
 const HALF_ROW_AMOUNT = 10;
 
