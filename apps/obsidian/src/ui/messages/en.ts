@@ -289,7 +289,7 @@ export const en = {
       underPace: 'under pace',
       onPace: 'on pace',
       overPace: 'over pace',
-      daysOver: 'days over',
+      daysOver: 'days over pace',
       daysOverOf: '/{day}',
       legendSpent: 'spent this cycle',
       legendPace: 'even pace',

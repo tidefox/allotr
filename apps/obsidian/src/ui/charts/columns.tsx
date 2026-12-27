@@ -23,7 +23,7 @@ export type ColumnDatum = Readonly<{
   valueLabel: string;
   /** Pre-formatted label below the column. */
   xLabel: string;
-  /** `negative` marks a column that passed its limit. Default `primary`. */
+  /** `primary` marks the running period. Default `text`. */
   color?: ColumnColor;
   /** What reading the column says; its two labels by default. */
   reading?: string;
@@ -135,7 +135,7 @@ export function Columns({
                   ]),
               ...shown.map((d, i) => ({
                 id: d.id,
-                fill: `var(--${d.color ?? 'primary'})`,
+                fill: `var(--${d.color ?? 'text'})`,
                 blocks: fillBlocks(i * slot + left, wide, 0, cubes[i] ?? 0),
               })),
             ]}

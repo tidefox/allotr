@@ -226,6 +226,9 @@ export function ChartsGallery() {
             weekdays={['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']}
             headers={{ date: 'Date', spent: 'Spent', due: 'Due' }}
             dateLabel={(date) => date}
+            tableDate={(date) => date}
+            billNames={new Map()}
+            paydayText={{ long: 'payday', short: 'pay' }}
             markNames={{ b: 'bill', i: 'IOU', $: 'payday' }}
           />
         </Tile>

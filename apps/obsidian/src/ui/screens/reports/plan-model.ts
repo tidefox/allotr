@@ -9,7 +9,7 @@ import { niceTicks, type Point } from '@/charts/math';
 import { formatTerminalDate } from '@/features/today/format';
 import { formatMoneyShort } from '@/lib/format-money';
 import { t } from '@/messages/t';
-import { formatRate, fractionsOf } from './cycles-model.ts';
+import { columnColor, formatRate, fractionsOf } from './cycles-model.ts';
 
 // What the plan tab shows besides the budget tree: the savings rate per
 // cycle and the net worth line. All amounts are the server's; fractions and
@@ -23,7 +23,7 @@ function rateText(cycle: CycleSummaryView): string {
 
 /**
  * One column per cycle: the server's savings rate. A loss has no bar. The
- * open cycle is `primary`, closed ones `positive`.
+ * open cycle is `primary`.
  */
 export function rateColumns(
   cycles: readonly CycleSummaryView[],
@@ -35,7 +35,7 @@ export function rateColumns(
     fraction: fractions[i] ?? 0,
     valueLabel: rateText(cycle),
     xLabel: formatTerminalDate(cycle.openedOn, locale),
-    color: cycle.closedOn === null ? 'primary' : 'positive',
+    color: columnColor(cycle),
   }));
 }
 

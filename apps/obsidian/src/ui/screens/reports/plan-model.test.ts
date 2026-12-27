@@ -48,9 +48,9 @@ describe('rateColumns', () => {
     expect(cols.map((c) => c.valueLabel)).toEqual(['20%', '5%', '–', '-3%']);
     expect(cols.map((c) => c.fraction)).toEqual([1, 0.25, 0, 0]);
     expect(cols.map((c) => c.color)).toEqual([
-      'positive',
-      'positive',
-      'positive',
+      'text',
+      'text',
+      'text',
       'primary',
     ]);
   });

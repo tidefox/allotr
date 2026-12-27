@@ -119,8 +119,8 @@ export function TrendsTab() {
   const versus = versusRows(series, cats).filter((row) =>
     shownIds.has(row.key),
   );
-  const totals = totalsColumns(series, locale);
   const running = period === 'cycle' || period === 'month';
+  const totals = totalsColumns(series, locale, running);
   return (
     <Shell>
       <Tile
@@ -167,6 +167,8 @@ export function TrendsTab() {
       <Tile
         title={t('reportsSummary.trends.vsTitle')}
         subtitle={t('reportsSummary.trends.vsSubtitle')}
+        // The whole row where the lines leave it alone on one.
+        className="cols2:col-span-2 cols3:col-span-1 cols4:col-span-2"
         bodyClassName="flex flex-col px-0 pb-2.5"
       >
         {versus.map((row) => (
@@ -235,7 +237,8 @@ export function TrendsTab() {
                     period:
                       totals.columns[totals.columns.length - 1]?.xLabel ?? '',
                   }),
-                  mark: 'none',
+                  mark: 'line',
+                  color: 'bg-primary',
                 },
               ]}
             />

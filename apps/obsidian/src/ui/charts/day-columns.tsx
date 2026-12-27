@@ -197,9 +197,12 @@ export function DayColumns({
                 <>
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 h-px bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
-                    // On a whole pixel, or it blurs.
-                    style={{ bottom: Math.round(lineRows * size) }}
+                    className="absolute inset-x-0 h-0.5 bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
+                    // On a whole pixel, or it blurs. Two of them: one reads
+                    // as grey.
+                    style={{
+                      bottom: Math.max(0, Math.round(lineRows * size) - 1),
+                    }}
                   />
                   <span
                     aria-hidden="true"
