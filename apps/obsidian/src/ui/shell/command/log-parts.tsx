@@ -127,8 +127,13 @@ export function AccountTiles({
   const why = sourceText(source);
   const balance = (account: AccountView) =>
     formatMoney(account.balance, 'symbol', locale).replace('-', '−');
-  // A tile is as wide as the longest balance, so none is cut.
-  const tile = Math.max(15, ...shown.map((a) => balance(a).length + 2));
+  // A tile is as wide as the longest balance, so none is cut, and as a name
+  // of up to thirteen characters. Fourteen cubes let five share a laptop's row.
+  const tile = Math.max(
+    14,
+    ...shown.map((a) => balance(a).length + 2),
+    ...shown.map((a) => Math.min(a.name.length, 13) + 2),
+  );
   return (
     <RadioGroup
       value={value === '' ? null : value}
