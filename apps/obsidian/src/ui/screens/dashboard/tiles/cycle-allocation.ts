@@ -35,7 +35,7 @@ export function allocationSegments(
   ])[] = [
     ['paidBills', a.paidBills, 'outline'],
     ['savings', a.savings, 'series-2'],
-    ['spent', a.spent, 'series-4'],
+    ['spent', a.spent, 'text'],
     ['other', a.other, 'series-3'],
     ['reserved', a.reserved, 'reserved'],
     ['free', a.free, 'success'],

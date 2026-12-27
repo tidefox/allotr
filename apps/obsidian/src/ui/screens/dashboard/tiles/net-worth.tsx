@@ -2,7 +2,7 @@ import { daysBetween, money } from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { Tile } from '@/components/layout';
+import { Tile, type TileSpan } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { Chart } from '@/charts/chart';
 import { niceTicks } from '@/charts/math';
@@ -19,7 +19,7 @@ const FALLBACK_DAYS = 30;
 
 // Net worth (docs/ui.md §6) over the open cycle, so the server's `change`
 // is this cycle's; the API's shortest window is a week.
-export function NetWorthTile() {
+export function NetWorthTile({ span = 1 }: { span?: TileSpan }) {
   const today = useQuery(todayQuery);
   const days =
     today.data === undefined
@@ -38,7 +38,7 @@ export function NetWorthTile() {
 
   if (worth.isError || today.isError) {
     return (
-      <Tile title={title} span={2}>
+      <Tile title={title} span={span}>
         <TileFailed
           retry={() => {
             void today.refetch();
@@ -48,7 +48,7 @@ export function NetWorthTile() {
       </Tile>
     );
   }
-  if (data === undefined) return <SkeletonTile span={2} />;
+  if (data === undefined) return <SkeletonTile span={span} />;
 
   const chart = netWorthChart(data.series, locale);
   const last = data.series.at(-1);
@@ -81,10 +81,10 @@ export function NetWorthTile() {
           ? t('dashboardTiles.netWorth.subtitle')
           : t('dashboardTiles.netWorth.subtitleDays', { days })
       }
-      span={2}
+      span={span}
       bodyClassName="flex flex-col"
     >
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-big font-semibold">
           <Amount amount={data.amount} locale={locale} />
         </span>
@@ -94,8 +94,8 @@ export function NetWorthTile() {
         <EmptyState title={title} hint={t('dashboardTiles.netWorth.empty')} />
       ) : (
         <Chart
-          className="p-0"
-          height={110}
+          className="px-0 pt-1 pb-0"
+          height={span === 1 ? 40 : 90}
           grow
           label={t('dashboardTiles.netWorth.summary', {
             days,

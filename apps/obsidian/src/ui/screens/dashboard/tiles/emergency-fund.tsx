@@ -28,12 +28,12 @@ export function EmergencyFundTile() {
       ) : data === undefined ? (
         <SkeletonTile />
       ) : (
-        <div className="grid gap-2">
-          <div className="flex items-baseline justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="text-big font-semibold">
               <Amount amount={data.saved} locale={locale} />
             </span>
-            <span className="num truncate text-text-muted">
+            <span className="text-text-muted">
               {t('dashboardTiles.emergencyFund.of', {
                 target: formatMoney(data.target, 'symbol', locale),
                 share: shareText(data.progressBasisPoints),
@@ -43,12 +43,13 @@ export function EmergencyFundTile() {
           <Bar
             value={data.progressBasisPoints / 10000}
             label={t('dashboardTiles.emergencyFund.progress')}
+            className="my-2"
           />
-          <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
+          <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4">
             <dt className="text-text-muted">
               {t('dashboardTiles.emergencyFund.covers')}
             </dt>
-            <dd className="truncate text-right font-sans">
+            <dd className="text-right">
               {data.monthsCovered === null
                 ? t('dashboardTiles.emergencyFund.noHistory')
                 : t('dashboardTiles.emergencyFund.coversValue', {
@@ -58,7 +59,7 @@ export function EmergencyFundTile() {
             <dt className="text-text-muted">
               {t('dashboardTiles.emergencyFund.thisCycle')}
             </dt>
-            <dd className="truncate text-right">
+            <dd className="text-right">
               <Amount
                 amount={data.addedThisCycle}
                 kind="change"
@@ -68,7 +69,7 @@ export function EmergencyFundTile() {
             <dt className="text-text-muted">
               {t('dashboardTiles.emergencyFund.atThisRate')}
             </dt>
-            <dd className="truncate text-right font-sans">
+            <dd className="text-right">
               {data.cyclesToTarget === null
                 ? '–'
                 : data.cyclesToTarget === 0

@@ -76,7 +76,7 @@ export function NextSevenDaysTile() {
           {t('dashboardTiles.nextDays.calendar')}
         </ButtonLink>
       }
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
     >
       {days.flatMap(({ date, items: due }) => {
         const label = (
@@ -109,9 +109,7 @@ export function NextSevenDaysTile() {
               <span key="i" aria-hidden="true" className="flex">
                 {kindIcon[item.kind]}
               </span>,
-              <span key="n" className="font-sans">
-                {item.label}
-              </span>,
+              <span key="n">{item.label}</span>,
               item.amount === null ? null : (
                 <Amount
                   key="a"

@@ -71,9 +71,23 @@ export function BudgetsTile() {
           : 'dashboardTiles.budgets.subtitle',
       )}
       actions={
-        <ButtonLink to="/budget/$sub" params={{ sub: 'budgets' }}>
-          {t('dashboardTiles.budgets.all')}
-        </ButtonLink>
+        <>
+          {pace === null ? null : (
+            <ChartLegend
+              className="mt-0 pt-0"
+              items={[
+                {
+                  label: t('dashboardTiles.budgets.pace'),
+                  mark: 'tick',
+                  color: 'bg-primary',
+                },
+              ]}
+            />
+          )}
+          <ButtonLink to="/budget/$sub" params={{ sub: 'budgets' }}>
+            {t('dashboardTiles.budgets.all')}
+          </ButtonLink>
+        </>
       }
       bodyClassName="px-0"
     >
@@ -101,27 +115,15 @@ export function BudgetsTile() {
                   : 'dashboardTiles.budgets.collapse',
                 { name: row.name },
               )}
-              setAsideLabel={t('dashboardTiles.budgets.setAside')}
-              barLabel={t('dashboardTiles.budgets.barLabel', {
-                name: row.name,
-              })}
+              setAsideLabel={roomy ? t('dashboardTiles.budgets.setAside') : ''}
+              barLabel={t(
+                row.setAside
+                  ? 'dashboardTiles.budgets.barLabelSetAside'
+                  : 'dashboardTiles.budgets.barLabel',
+                { name: row.name },
+              )}
             />
           ))}
-          {pace === null ? null : (
-            <ChartLegend
-              className="px-pad pb-2 pt-1"
-              items={[
-                {
-                  label: t('dashboardTiles.budgets.pace', {
-                    day: pace.day,
-                    length: pace.length,
-                  }),
-                  mark: 'tick',
-                  color: 'bg-text',
-                },
-              ]}
-            />
-          )}
         </div>
       )}
     </Tile>

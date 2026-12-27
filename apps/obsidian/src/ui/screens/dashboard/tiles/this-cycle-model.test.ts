@@ -4,7 +4,10 @@ import {
   coverUsedItems,
   cycleTicks,
   cycleView,
-  daysOver,
+  dailyPace,
+  figureRows,
+  figuresAside,
+  isOver,
   paceFigure,
 } from './this-cycle-model.ts';
 
@@ -37,13 +40,55 @@ const days = [
   day(4, null, null, 4000, null),
 ];
 
-describe('daysOver', () => {
-  it('counts days that passed their allowance', () => {
-    expect(daysOver(days)).toBe(1);
+describe('isOver', () => {
+  it('holds a day against the even pace of one day', () => {
+    expect(dailyPace(days)).toEqual(usd(1000));
+    expect(days.map((d) => isOver(d, dailyPace(days)))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(cycleView(days).daysOver).toBe(1);
   });
 
-  it('ignores days after today', () => {
-    expect(daysOver([day(4, null, null, 4000, null)])).toBe(0);
+  it('takes the line as zero when there is less than nothing to spend', () => {
+    expect(isOver({ spent: usd(1) }, usd(-500))).toBe(true);
+    expect(isOver({ spent: usd(0) }, usd(-500))).toBe(false);
+    expect(isOver({ spent: usd(-20) }, usd(-500))).toBe(false);
+  });
+
+  it('knows nothing over without days or spending', () => {
+    expect(dailyPace([])).toBeNull();
+    expect(isOver({ spent: usd(5) }, null)).toBe(false);
+    expect(isOver({ spent: null }, usd(5))).toBe(false);
+  });
+});
+
+describe('figureRows', () => {
+  it('wraps what does not fit', () => {
+    expect(figureRows([10, 10, 10], 40)).toBe(1);
+    expect(figureRows([10, 10, 10], 37)).toBe(2);
+    expect(figureRows([50, 50], 20)).toBe(2);
+    expect(figureRows([], 20)).toBe(0);
+  });
+});
+
+describe('figuresAside', () => {
+  const rows = { beside: 26, above: 20 };
+
+  it('puts them beside the days of a phone, where days cannot widen', () => {
+    expect(figuresAside([11, 11, 9, 10], 30, 42, rows)).toBe(12);
+    expect(figuresAside([11, 11, 9, 10], 30, 45, rows)).toBe(12);
+  });
+
+  it('puts them above when that makes the days wider', () => {
+    expect(figuresAside([11, 11, 9, 10], 30, 97, rows)).toBe(0);
+  });
+
+  it('puts them above when they are too wide or too many', () => {
+    expect(figuresAside([20, 11, 9, 10], 30, 45, rows)).toBe(0);
+    expect(figuresAside([9, 9, 9, 9, 9], 30, 45, rows)).toBe(0);
   });
 });
 

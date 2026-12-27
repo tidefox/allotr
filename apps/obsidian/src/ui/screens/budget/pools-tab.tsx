@@ -31,7 +31,7 @@ import { sparkPoints } from '@/lib/spark-points';
 import { t } from '@/messages/t';
 import { AccountIcon } from '../accounts/account-list.tsx';
 import { NewAccountSheet } from '../accounts/new-account-sheet.tsx';
-import { Formula } from '../dashboard/tiles/this-cycle.tsx';
+import { Formula } from '../dashboard/tiles/formula.tsx';
 import { PoolSheet } from './pool-sheet.tsx';
 import { PoolStyleSheet } from './pool-style-sheet.tsx';
 import { poolTiles, type PoolTile } from './pools-model.ts';
@@ -265,11 +265,7 @@ function HowItWorks() {
         {t('budgetPools.how.body')}
       </p>
       {view === undefined ? null : (
-        <Formula
-          figures={view}
-          daysLeft={view.daysLeft}
-          className="mt-0 border-t-0 pt-0"
-        />
+        <Formula figures={view} daysLeft={view.daysLeft} />
       )}
     </Tile>
   );

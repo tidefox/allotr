@@ -48,6 +48,12 @@ export const DEVICE_PREFS = {
     schema: z.enum(['auto', 'open', 'folded']),
     fallback: 'auto',
   },
+  // The dashboard's "this cycle": a column a day, or the running total.
+  cycleView: {
+    key: 'allotr.cycle-view',
+    schema: z.enum(['day', 'total']),
+    fallback: 'day',
+  },
 } as const;
 
 export type DevicePref = keyof typeof DEVICE_PREFS;

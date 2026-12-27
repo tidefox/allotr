@@ -1,6 +1,7 @@
 import type {
   AccountView,
   CategoryView,
+  LocalDate,
   TransactionView,
 } from '@allotr/shared';
 import { entryRows, type EntryRow } from '@/features/today/entries';
@@ -11,6 +12,8 @@ import type { AmountKind } from '@/components/amount';
 // them, each with the time of day it was given.
 
 export interface DashboardEntry extends EntryRow {
+  /** The day it is dated. */
+  day: LocalDate;
   /** `HH:MM`, or null when the entry has no time of day. */
   time: string | null;
   /** The note, else the category, else what kind of entry it is. */
@@ -24,16 +27,32 @@ export function dashboardEntries(
   accounts: readonly AccountView[],
   categories: readonly CategoryView[],
 ): DashboardEntry[] {
-  const times = new Map(transactions.map((e) => [e.id, e.occurredTime]));
-  return entryRows(transactions, accounts, categories).map((row) => {
+  const sent = new Map(transactions.map((e) => [e.id, e]));
+  return entryRows(transactions, accounts, categories).flatMap((row) => {
+    const entry = sent.get(row.id);
+    if (entry === undefined) return [];
     const payee = row.note ?? row.title ?? t(`ledger.kinds.${row.kind}`);
     return {
       ...row,
-      time: times.get(row.id)?.slice(0, 5) ?? null,
+      day: entry.occurredOn,
+      time: entry.occurredTime?.slice(0, 5) ?? null,
       payee,
       category: row.title === payee ? null : row.title,
     };
   });
+}
+
+/** Entries under the day they are dated, in the order they came. */
+export function byDay(
+  entries: readonly DashboardEntry[],
+): Readonly<{ day: LocalDate; entries: readonly DashboardEntry[] }>[] {
+  const days = new Map<LocalDate, DashboardEntry[]>();
+  for (const entry of entries) {
+    const same = days.get(entry.day);
+    if (same === undefined) days.set(entry.day, [entry]);
+    else same.push(entry);
+  }
+  return [...days].map(([day, list]) => ({ day, entries: list }));
 }
 
 /**

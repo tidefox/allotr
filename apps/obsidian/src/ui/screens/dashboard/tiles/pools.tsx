@@ -74,10 +74,7 @@ function PoolLine({
             fallback={poolIcon[row.kind]}
             className={cn('size-4', seriesText[row.color])}
           />,
-          <span
-            key="n"
-            className={cn('font-sans', row.checked && 'font-semibold')}
-          >
+          <span key="n" className={cn(row.checked && 'font-semibold')}>
             {row.name}
           </span>,
           <ToggleButton
@@ -144,7 +141,7 @@ export function PoolsTile() {
           {t('dashboardTiles.pools.manage')}
         </ButtonLink>
       }
-      bodyClassName="px-0"
+      bodyClassName="px-0 pb-3"
     >
       {pools.isError ? (
         <TileFailed
@@ -181,7 +178,7 @@ export function PoolsTile() {
                 shareBp: r.shareBp,
                 color: r.color,
               }))}
-              className="mt-2.5 h-3.5"
+              className="mt-1"
             />
           </div>
         </>
