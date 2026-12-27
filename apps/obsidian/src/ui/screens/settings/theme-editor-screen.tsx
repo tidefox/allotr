@@ -463,7 +463,7 @@ function ThemeEditor({
       }}
     >
       {/* The preview and the contrast stay in view beside the long list. */}
-      <div className="grid gap-1 wide:grid-cols-[minmax(0,1fr)_calc(var(--u)*48)] wide:grid-rows-[auto_1fr]">
+      <div className="grid grid-cols-1 gap-1 wide:grid-cols-[minmax(0,1fr)_calc(var(--u)*48)] wide:grid-rows-[auto_1fr]">
         <Tile
           title={
             editing === undefined ? t('themes.newTitle') : t('themes.editTitle')
@@ -484,7 +484,7 @@ function ThemeEditor({
               change({ ...draft, name });
             }}
           />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&>*]:min-w-0">
             {editing === undefined && starts.length > 0 ? (
               <ChoiceField
                 label={t('themes.startFrom')}
@@ -535,7 +535,7 @@ function ThemeEditor({
           </div>
         </div>
         <div className="@container/editor min-w-0">
-          <div className="grid gap-1 @min-[44rem]/editor:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1 @min-[44rem]/editor:grid-cols-2">
             <NeutralsTile draft={draft} check={check} onChange={change} />
             <AccentsTile draft={draft} check={check} onChange={change} />
             <HuesTile draft={draft} onChange={change} />
@@ -649,8 +649,7 @@ function EditTheme({ userId, id }: { userId: string; id: string }) {
 /** `/settings/themes/new` (no id) and `/settings/themes/$id`. */
 export function ThemeEditorScreen({ id }: { id?: string }) {
   const session = useQuery(sessionQuery).data;
-  if (session === undefined)
-    return <Notice>{t('themeEditor.loading')}</Notice>;
+  if (session === undefined) return <Notice>{t('themeEditor.loading')}</Notice>;
   return id === undefined ? (
     <NewTheme userId={session.user.id} />
   ) : (

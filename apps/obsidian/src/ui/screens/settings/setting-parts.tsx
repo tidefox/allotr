@@ -23,7 +23,7 @@ import { t } from '@/messages/t';
 /** The two panes of a settings tab. The second fills the height left. */
 export function Panes({ children }: { children: [ReactNode, ReactNode] }) {
   return (
-    <div className="grid min-h-full gap-1 wide:grid-cols-2 narrow:grid-rows-[auto_1fr]">
+    <div className="grid min-h-full grid-cols-1 gap-1 wide:grid-cols-2 narrow:grid-rows-[auto_1fr]">
       {children}
     </div>
   );
