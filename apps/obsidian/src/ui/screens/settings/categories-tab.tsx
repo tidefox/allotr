@@ -392,7 +392,7 @@ function KindTile({
 }
 
 const rowColumns = [
-  { width: 'calc(var(--u) * 3)' },
+  { width: 'max(calc(var(--u) * 3), 1.5rem)' },
   { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0,1fr)' },
   { width: amountTrack(14), from: 'medium' },

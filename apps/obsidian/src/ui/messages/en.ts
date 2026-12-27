@@ -838,7 +838,7 @@ export const en = {
     ratioFail: 'fails',
     roleFailure: '{role} on {surface}: {ratio}:1, needs {required}:1',
     unknownSlot: '{role}: the palette has no colour named {slot}',
-    nameRequired: 'Enter a name for the theme.',
+    nameRequired: 'Give the theme a name of at most 40 characters.',
     fixFirst: 'Fix the problems listed under Contrast before saving.',
     fixPalette: 'Fix the palette’s colours and names first.',
     previewHero: 'Left today',
