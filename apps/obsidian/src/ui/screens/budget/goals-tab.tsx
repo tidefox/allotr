@@ -10,7 +10,7 @@ import { MenuButton, MenuItem } from '@/components/menu';
 import { Figure } from '@/components/pixels';
 import { EmptyState } from '@/components/states';
 import { IconAddLine, IconMore2Line } from '@/generated/icons';
-import { formatDay } from '@/features/today/format';
+import { formatDay, formatTerminalDate } from '@/features/today/format';
 import {
   goalsQuery,
   poolQueryKeys,
@@ -288,7 +288,7 @@ function GoalTile({
               endLabel: target,
               hoverLabels: [
                 `${t('budgetGoalsIous.goals.chart.today')} · ${money(goal.saved)}`,
-                `${formatDay(goal.targetOn, locale)} · ${target}`,
+                `${formatTerminalDate(goal.targetOn, locale)} · ${target}`,
               ],
             },
           ]}

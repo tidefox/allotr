@@ -262,7 +262,7 @@ function NetWorthTile() {
               endLabel: formatMoney(last.amount, 'symbol', locale),
               hoverLabels: data.series.map(
                 (p) =>
-                  `${formatDay(p.date, locale)} · ${formatMoney(p.amount, 'symbol', locale)}`,
+                  `${formatTerminalDate(p.date, locale)} · ${formatMoney(p.amount, 'symbol', locale)}`,
               ),
             },
           ]}

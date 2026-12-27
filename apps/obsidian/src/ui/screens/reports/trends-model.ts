@@ -108,7 +108,8 @@ export function trendLines(
       points: group.points.map((p, x) => ({ x, y: p.amountMinor })),
       hoverLabels: group.points.map(
         (p) =>
-          `${nameOf(group.categoryId, names)} ${formatMoney(p, 'symbol', locale)}`,
+          // A wrapped reading keeps a name with its amount.
+          `${nameOf(group.categoryId, names)}\u00a0${formatMoney(p, 'symbol', locale)}`,
       ),
       ...(end === undefined
         ? {}
