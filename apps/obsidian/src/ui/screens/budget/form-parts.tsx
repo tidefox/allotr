@@ -230,9 +230,8 @@ export function DateChoice({
       />
       {chosen === ON_A_DATE ? (
         <TextField
-          label={t('budgetForms.typedDate', { label })}
+          label={t('budgetForms.typedDate')}
           value={value}
-          placeholder={t('budgetForms.datePlaceholder')}
           error={error}
           autoFocus={typing}
           onChange={(next) => {

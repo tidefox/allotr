@@ -11,9 +11,3 @@ export function typedMoney(text: string, currency: string): Money | null {
     return null;
   }
 }
-
-/** The same, when it has to be above zero. */
-export function typedPositive(text: string, currency: string): Money | null {
-  const amount = typedMoney(text, currency);
-  return amount === null || amount.amountMinor <= 0 ? null : amount;
-}
