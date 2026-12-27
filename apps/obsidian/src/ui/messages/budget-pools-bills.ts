@@ -4,7 +4,7 @@ export const budgetPools = {
   title: 'pools',
   failed: 'Pools could not be loaded.',
   retry: 'Try again',
-  empty: 'no pools yet',
+  empty: 'No pools yet',
   emptyHint: 'A pool groups accounts, such as your savings.',
   dailyLabel: '{name} counts toward daily',
   dailyFixedLabel: '{name} always counts toward daily',

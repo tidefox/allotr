@@ -11,7 +11,7 @@ export const budgetGoalsIous = {
     addMoney: 'add',
     addMoneyTo: 'Add money to {name}',
     actionsOf: 'Actions for {name}',
-    empty: 'no savings goals yet',
+    empty: 'No savings goals yet',
     emptyHint:
       'A goal earmarks part of your savings. It never changes what you can spend today.',
     savedOf: '{percent} of {target}',
