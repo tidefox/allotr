@@ -292,6 +292,7 @@ navigation and settings.
 | **Menu button** | On `card`: muted label, value, ▾; with no value the label shows alone (`sort ▾`). Short of room, the label gives way before the value. Opens a menu. The strip variant is a full-height pane (icon, value or label, an arrow to where the menu opens unless left out, an optional filled count); the icon variant is `⋮` alone, named by its label; the row variant is a whole settings row. |
 | **Field** | A `chrome` well with a 2 px line at its foot: `ring` when focused, `negative` when wrong. The label is above it, the error in words below. |
 | **Toggle group** | Segments on `card`, side by side. The pressed one is filled `primary`. Wraps on a phone. |
+| **Facts** | What a detail pane says about its item: a `chrome` well from edge to edge with one line per fact, a muted key and its value on the right, which wraps when it is long. A fact that is empty or goes without saying is left out. A section below it has a muted title with its link flush right, over the ends of the amounts. |
 | **Tag** | A word in the colour of what it means: `9d late` in `negative`, `✓ paid` in `positive`, `3d` muted. `warning` is fitted for marks, not text, so it colours a cube before a `text` label. |
 | **Chip** | A filter chip on `card`: a muted kind, the value and a remove (×) button. Lives in the toolbar above a list. |
 | **Menu** | React Aria `Menu` inside a `Popover` (≥ 600; `canvas` with an `outline` edge, since it lies over other panes) or a bottom sheet (< 600) with a title and a close button. Sections with muted headers, radio and checkbox items with a ✓, nested groups with fold handles, key hints on the right. Items are one row tall. Arrow keys move, → / ← fold, Esc closes. A long menu scrolls under the scrollbar. A menu re-anchors to the same control after a re-render. |
@@ -316,11 +317,12 @@ navigation and settings.
 
 - **Primary action** sits in the tile title bar (`+ budget`) or the command
   line (**+ new**). Rare actions go in a `⋮` menu. Actions on one item go in
-  the detail pane or sheet, with icons.
+  the detail pane or sheet, in words without icons.
 - **Truncation.** Names, labels and subtitles end in "…". Amounts never
   truncate. Columns drop instead, in this order: account, then category,
   then time. A status tag (`25d late`) outranks the account and the category,
-  and on a phone the category follows the payee as a muted suffix.
+  and on a phone the category follows the payee as a muted suffix. The detail
+  shows a name in full.
 - **List + detail.** Selecting a row updates the detail pane (≥ 1000) or opens
   a sheet (< 1000). The selection is in the URL (`?entry=`, `?account=`).
   - From 1000 px the first row is selected when nothing is: the first
@@ -375,6 +377,8 @@ navigation and settings.
   crossfades or nothing (`--dur-sheet` becomes 0).
 - **Keyboard map.** `1`–`5` destinations (in tab order), `[` `]` sub-tabs,
   `/` command line, `,` Settings, `f` filter (Transactions), `Esc` closes.
+  In Transactions `↑` `↓` `Home` `End` run through every day; from 1000 px
+  they open the entry they reach, and `e` edits and `x` deletes the open one.
   Menus use arrow keys, Enter, → / ←.
 
 ### 5.1 Money and currency display
@@ -414,69 +418,54 @@ settings, so no ledger read is made that the server would refuse.
 
 ### Accounts `/accounts[/on-budget|/off-budget|/credit]`
 
-- Stats (on a phone only net worth and credit owed share the first row;
-  savings is hidden, and reconcile shows on a row of its own only when an
-  account needs a look), each with an icon and a lower-case label: net worth (primary; the
+- Stats (a phone shows only net worth and credit owed): net worth (the
   server's `change` over the open cycle below it, as on the dashboard) ·
-  savings & invest (the off-budget total; the number of savings accounts) ·
-  credit owed (`totals.creditOwed` on `/v1/accounts`, signed and in
-  `negative` while money is owed; the number of credit accounts) · reconcile
-  (how many accounts the server flags `reconcileDue`, never reconciled or not
-  for 30 days, with a small muted `need a look`; the first one's name and
-  since when). Nothing is summed in the browser. When a credit account has a limit,
-  the credit stat's sub-line adds `limit $X` (the server's
-  `totals.creditLimit`) and a "left of" bar of `totals.creditAvailable` ÷
-  `totals.creditLimit` (the cards with a limit only). A minimum payment is
-  stored per account (`minPayment`, shown in the account detail), but the
-  design's `min $X due oct 22` in this stat needs a server total over the
-  cards and their earliest due date, which the API does not send yet, so the
-  stat omits it.
-- A list tile (`accounts`, subtitle `N accounts in M pools` over the whole
-  ledger) with 46 px tree rows: pools → accounts, each pool folding. Credit
-  accounts are their own group below the pools and appear only under All
-  and Credit; On budget and Off budget show the pools of that kind.
-- A pool header row is semibold: fold handle, the pool's icon (its stored
-  one, else its kind's) in its colour (stored, else by its place among the
-  open pools, as in the top bar), the
-  name with a muted `● daily`, `off-budget` or `owed`, a bar of the cycle
-  money left on pools that count (from 600 px; the server's `cycle.left` ÷
-  `cycle.start`), the pool's balance (the credit total for credit) and
-  `[+]`, which opens the new-account sheet. The credit group's note reads
-  `owed · limit $X` when a card has a limit, and its bar is the free share
-  of that limit.
-- The list tile's title bar has `[+ account]`, which opens a sheet with the
-  name, currency, whether it counts toward today (on budget) or is savings
-  (off budget) and an optional opening balance. The new account opens.
+  savings (the off-budget total; the number of savings accounts) · credit
+  owed (`totals.creditOwed` on `/v1/accounts`, signed and in `negative` while
+  money is owed) · reconcile (how many accounts the server flags
+  `reconcileDue`, never reconciled or not for 30 days; the first one's name
+  and how many more). Nothing is summed in the browser. When a credit account
+  has a limit, the credit stat has `limit $X` (`totals.creditLimit`) and a
+  "left of" bar of `totals.creditAvailable` ÷ `totals.creditLimit` (the cards
+  with a limit only).
+- The `accounts` tile, the screen's active pane. Its subtitle counts the
+  accounts and pools of the whole ledger; a phone reads `5 · 3 to reconcile`.
+  `[+ account]` opens the new-account sheet, and the new account opens.
+- Pools, then credit, are split by a `chrome` line. A group's header is one
+  line: the name with a muted note (a `positive` cube and `counts today`,
+  `off-budget`, or the credit group's `limit $X`), from 600 px a bar of the
+  cycle money left on pools that count (the server's `cycle.left` ÷
+  `cycle.start`; for credit the free share of the limit), the pool's balance
+  (the credit total for credit) and a fold arrow. The whole line folds the
+  group. Credit accounts appear only under All and Credit; On budget and Off
+  budget show the pools of that kind.
 - Accounts in a pool run by balance, the largest first; credit accounts by
-  what is owed, the most first.
-- Each account row: kind icon (or the account's own icon; muted, or in the
-  account's own colour when it has one), name, sparkline in the account's or
-  pool's colour (`negative` below zero; the last 30 days, fetched when the row scrolls
-  into view; from 600 px), `✓ oct 05` reconciled date, or a muted `unreconciled` tag when never (from 1000 px),
-  balance (`negative` below zero), `[⋮]` (reconcile, transfer from here,
-  rename, move to another pool, archive). The open account is
-  `?account=ID`; it shows beside the list from 1000 px and in a sheet named
-  after it below.
-- Detail: the `account` tile (primary edge, the account's icon, the type as
-  subtitle), or the same content bare in the sheet. The name with its icon
-  in the account's or pool's colour and the balance (26 px), for a credit
-  account with a limit a "left of" bar and `$X free of $Y` (the server's
-  `creditAvailable` ÷ `creditLimit`), a 30-day balance chart
-  growing to fill the pane (area in the pool's colour, axis from zero), a
-  key-value list (pool and whether it counts toward daily, type and
-  currency, the credit limit and the next due date for a credit account that
-  has them, reconciled date and whether it needs a look), `recent` (newest
-  5: date, category icon, payee, amount; `[all entries]` opens
-  `/transactions?accounts=ID&period=all`), then `[✓ reconcile]`
-  `[⇆ transfer]` `[✎ edit]` and `[⋮]` (move to another pool,
-  archive). `[✎ edit]` (and `edit` in the row menu) opens one sheet: the name,
-  the colour and icon pickers (Auto first) and, for a credit account, the
-  limit, the payment due day and the minimum payment, and any account's
-  subtype. They are shown only; a due day or minimum payment creates no
-  bill, and the sheet says so. The new-account sheet offers a type, account or credit; a credit account also takes the limit and
-  due day and minimum payment there, and any account takes a free-text
-  subtype (it replaces the kind in the detail's type line). Receivable and
-  payable accounts come only from IOUs.
+  what is owed, the most first; equal ones in the order they were made.
+- An account's row is five cubes tall and shares its header's columns: icon
+  (its own, else its kind's) in the account's or pool's colour, name, a
+  `warning` cube when it needs a look, balance line (`negative` below zero;
+  the last 30 days, fetched when the row scrolls into view), the date it was
+  last reconciled or `unreconciled` (from 1000 px), balance (`negative` below
+  zero) and `[⋮]` (reconcile, transfer from here, edit, move to another pool,
+  archive). The open account is `?account=ID`; it shows beside the list from
+  1000 px and in a sheet below.
+- Detail: the name in full with its icon, the balance in pixel figures, for a
+  credit account with a limit a "left of" bar and `$X free of $Y` (the
+  server's `creditAvailable` ÷ `creditLimit`), a 30-day balance chart (area
+  in the pool's colour, axis from zero), then `[reconcile]` `[move money]`
+  `[edit]` and `[⋮]` (move to another pool, archive). Below them the facts:
+  pool and whether it counts toward today, type and currency, for a credit
+  account that has them the limit, minimum payment and next due date, and
+  when it was reconciled. Last `recent`, the newest 5 entries, with a link to
+  `/transactions?accounts=ID&period=all` (`all entries`).
+- `[edit]` opens one sheet: the name, the subtype, the colour and icon pickers
+  (Auto first) and, for a credit account, the limit, the payment due day and
+  the minimum payment. They are shown only; a due day or minimum payment
+  creates no bill, and the sheet says so. The new-account sheet asks for the
+  name, account or credit, the currency, an optional opening balance, whether
+  it counts toward today, the same credit fields, and an optional subtype (it
+  replaces the kind in the detail's type). Receivable and payable accounts
+  come only from IOUs.
 - Data: `/v1/accounts`, `/v1/pools`, `/v1/accounts/{id}/history`,
   `/v1/transactions?account=`, `/v1/insights/net-worth`.
 
@@ -485,55 +474,68 @@ settings, so no ledger read is made that the server would refuse.
 - The title strip holds search (borderless, full height; it matches the
   note, so the placeholder says "search notes"), a period strip button and a
   filter strip button (the word `filter` and a filled count when filters are
-  on). Below 600 px they show only their icons.
-- Chip bar for active filters, full width above the list and detail, on
-  `chrome`: a filter icon, one chip per filter (a muted kind, `type`,
-  `category` or `account`, then the value) and `[clear all]`.
-- The `entries` tile: the period as its subtitle, `group day ▾` and `sort ▾`
-  bordered menus in its title bar. A summary line (`totals`: count, spent,
-  income in `positive`, net; values bold, one block per currency, no
-  separators, wrapping on phones), then day headers (lower-case
-  `fri oct 09` semibold in `text`, `· today` in `primary` on the user's
-  today, the day total from `dayTotals` over exactly the filtered accounts
-  in its tone (`negative` or `positive` by sign); sticky, a `line2` rule
-  under each), or groups by category (`groups`, with each row's `groupKeys`
-  saying which groups it is counted in, so a split shows under each of its
-  categories), or none.
-- Rows: time (from 600 px),
-  category icon, payee (with a `bill` tag from `billId` / `billName`),
-  muted `parent ›` category (from 600 px, 16ch below 1000 px and 18ch from
-  there; on a phone it follows the payee as a muted `·` suffix), muted
-  account (from 1000 px), amount, right-aligned. The selected
-  row has the `card-raised` fill, a 3 px `primary` edge and a semibold payee.
+  on). Below 600 px they show only their icons. From 1000 px the types `all`,
+  `spent`, `got` and `moved` stand between them; narrower frames have them in
+  the filter menu only.
+- Chip bar for active filters, full width above the list and detail: a filter
+  icon, one chip per filter (a muted kind, then the value) and `[clear all]`.
+  A type that the strip already shows has no chip.
+- The `entries` tile, the screen's active pane, with `group day ▾` and
+  `sort ▾` in its title line. The server's `totals` follow the title in one
+  muted line, `34 · spent … · got … · net …`, when it has room for them, and
+  else stand below it, one line per currency. A phone's title has the period
+  and the count.
+- Days are split by a `chrome` line. A day's header sticks: `today` or
+  `yesterday` before a muted date, or the lower-case date (`fri oct 09`, with
+  the year when it is another one), and the muted day total from `dayTotals`
+  over exactly the filtered accounts. The list also groups by category
+  (`groups`, with each row's `groupKeys` saying which groups it is counted in,
+  so a split shows under each of its categories), or not at all.
+- Rows: time (blank without one), category icon, payee with its muted tags
+  (`bill` from `billId` / `billName`, `from savings`, `for a purchase`), the
+  category's own name (`Groceries +2` for a split; the full path is in the
+  detail), account, amount. A transfer has `from → to` in place of category
+  and account. Time and category show from 600 px and the account from
+  1000 px; a phone has the category, or `from → to`, after the payee. The
+  amount column is as wide as the list's widest amount, so all columns line
+  up from day to day, and the payee gives way first. The open row has the
+  `selection` fill.
 - The sort menu sends `sort=date-desc|date-asc|amount-desc|amount-asc`; it is in
   the URL (`?sort=`, default left out). By amount the list is flat (no day
   headers or totals) and same-day reordering is off, as it is for `date-asc`.
   The filter menu takes several accounts and categories (comma-separated
   `accountId` and `categoryId`).
-- Detail (`GET /v1/transactions/{id}`): an `entry` tile with the primary
-  edge beside the list from 1000 px; below, a sheet titled with the payee
-  that holds the same body. Icon and payee with the amount (20 px) on one
-  line, then a key-value list (muted keys, values right-aligned): date
-  (`fri oct 09 · 12:30`), category (icon and path), account, budget (name
-  and what was left after this entry, one row per budget line, from
-  `budget.lines[].leftAfter`; no bar, since the budget's amount and spent
-  are not sent), cover (`budget.lines[].covers` and what was not covered,
-  or `none`), source, history (`earlier version`, `edited since`,
-  `deleted since`, `brought back as`, or `—`).
-  Below: a withdrawal-links section (see **Withdrawal links** below), the
-  versions with `[go back to this]` when there is history, the
-  newest three other entries from the same payee (date, account, amount;
-  any date; `first time` when none; a `[see all]` link opens
-  `/transactions?payee=…&type=expense&period=all`), then a ruled action row:
-  edit · split · split with people · cover · move up · move down · delete
-  (restore on a deleted entry).
-- Lists over 200 rows are virtualised.
+- Detail (`GET /v1/transactions/{id}`): an `entry` tile beside the list from
+  1000 px, a sheet below. The amount in pixel figures and its tone, the payee
+  in full (`deleted`, `edited` or `earlier version` after it), then the facts:
+  when; category with its parent, or each category of a split with its
+  amount, and the price when it was in another currency; the account `from`,
+  `into` or both for a transfer, with what arrived in another currency; the
+  rate; `outside money`; the bill; budget (its name and what was left after
+  this entry, one line per budget, from `budget.lines[].leftAfter`; for what
+  people owe, `$X owed to you`); cover, only when something was covered or
+  left uncovered (`budget.lines[].covers`); the source, unless it was typed in
+  here.
+- Its actions follow: edit · split · split with people · cover · paid from
+  savings or paid for · delete, and `[⋮]` with move up and move down. A
+  deleted entry has restore instead.
+- Below them, each only when there is something to show: the withdrawal links,
+  the history (the versions with `[go back]`, the newer version, the delete,
+  the copy brought back), and `before at` the payee: the newest four other
+  entries from there (any date) with a bar against the largest of them and
+  this one, and `[see all]`, which opens
+  `/transactions?payee=…&type=expense&period=all`.
+- The forms of an entry (new, edit, split) start with the amount. A split has
+  one line per category and people one line per person: the name, the amount
+  and a remove button.
+- A long list loads by page as it scrolls. Rows off screen are not painted,
+  and a day draws again only when something in it changed.
 - Moving within a day: when grouped by day, rows of a day with more than one
   entry can be dragged (long press on touch) to change their place; there is
-  no visible handle. The drag key appears on focus, and the detail has
-  `[move up]` and `[move down]`. The day that continues on an unloaded page
+  no visible handle. The drag key appears on focus, and the detail's
+  `[⋮]` has `move up` and `move down`. The day that continues on an unloaded page
   is not movable. With a search or a payee, type, account or category filter
-  on, moving is off (drag and the buttons, which say why): the list may hide
+  on, moving is off (drag and the menu, which says why): the list may hide
   entries of a day, so a visible neighbour is not the neighbour in time. The
   server refuses a move that would break the time order
   of timed entries. A move never changes a date.
@@ -543,18 +545,18 @@ settings, so no ledger read is made that the server would refuse.
   as the user's share and replaces the entry (an undo plus the split).
 
 - Withdrawal links ([ADR 0038](adr/0038-withdrawal-links.md)): an expense
-  has a **Paid from savings** section and a savings withdrawal (a transfer
-  the server names so) has **Paid for**; an entry with neither role and no
-  links shows none. Each link is a row (date, the other entry's note and
-  accounts, amount, `[open]`, `[remove]`); a link that does not count is
-  muted with a `not counting` tag and the reason on a line below. `[remove]`
-  asks first, inline. `[Paid from savings…]` / `[Paid for…]` opens a sheet
+  that is linked has a **paid from savings** section and a savings withdrawal
+  (a transfer the server names so) has **paid for**. Each link is a row (date,
+  the other entry's note and accounts, amount, `[×]`) that opens the other
+  entry; a link that does not count is
+  muted with a `not counting` tag and the reason on a line below. `[×]`
+  asks first, inline. `[paid from savings…]` / `[paid for…]` opens a sheet
   listing the entries the server offers (`GET
 /v1/transactions/{id}/withdrawal-links/candidates`: within 14 days, with
-  room left), one to choose; the amount is prefilled with the server's
+  room left), one to choose (a single one is chosen already); the amount is prefilled with the server's
   `room` and may be lowered (an input aid; the server refuses what does not
-  fit, and its code is shown as a message). With no candidates the section
-  says so instead of showing the button. The list tags an entry with a link
+  fit, and its code is shown as a message). With no candidates there is
+  no button. The list tags an entry with a link
   that counts (`from savings` on the expense, `for a purchase` on the
   withdrawal). After an edit or a revert, a link the server could not carry
   over is said at the top of the new entry until dismissed. Linking or
