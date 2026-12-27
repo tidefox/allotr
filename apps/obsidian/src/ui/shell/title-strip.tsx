@@ -137,7 +137,7 @@ export function TitleStrip() {
       <Link
         to={settingsItem.to}
         aria-label={t('nav.settings')}
-        className="press flex min-w-10 items-center justify-center bg-canvas medium:hidden"
+        className="press flex min-w-8 items-center justify-center bg-canvas medium:hidden"
       >
         <IconSettings3Line className="size-4" />
       </Link>

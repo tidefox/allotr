@@ -221,6 +221,30 @@ for (const width of [402, 360]) {
   );
 }
 
+// --- the largest cube on the narrowest phone
+const setCube = async (size) => {
+  await open('settings', 'app');
+  await page
+    .getByLabel('Cube size')
+    .getByText(String(size), { exact: true })
+    .first()
+    .tap();
+  await page.waitForTimeout(200);
+};
+await page.setViewportSize({ width: 360, height: 874 });
+await setCube(9);
+const cramped = [];
+for (const [screen, subs] of Object.entries(tabs)) {
+  await open(screen, subs[0]);
+  cramped.push(...(await problems()).map((p) => `${screen} ${p}`));
+}
+check(
+  '360 px, cube 9: every sub-tab name is whole',
+  cramped.length === 0,
+  cramped.join('; '),
+);
+await setCube(8);
+
 // --- a screen starts at the top, whatever the one before was scrolled to
 await page.setViewportSize({ width: 360, height: 640 });
 const content = page.locator('#content > div > .scroll');
