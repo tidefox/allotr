@@ -93,6 +93,8 @@ export function savedColumns(
 export type CycleRow = Readonly<{
   key: string;
   label: string;
+  /** The day it opened on, for a row too narrow for both dates. */
+  opened: string;
   income: Money;
   spent: Money;
   saved: Money;
@@ -109,6 +111,7 @@ export function cycleRows(
   return cycles.map((cycle) => ({
     key: cycle.openedOn,
     label: cycleLabel(cycle, locale),
+    opened: formatTerminalDate(cycle.openedOn, locale),
     income: cycle.income,
     spent: cycle.spending,
     saved: cycle.savingsNetChange,

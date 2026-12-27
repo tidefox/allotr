@@ -29,5 +29,6 @@ describe('statWidth', () => {
   it('measures the longest line, a big figure wider', () => {
     expect(statWidth('income', '$3,231.20', undefined)).toBe(18);
     expect(statWidth('saved', '19%', '$626.20 to savings')).toBe(22);
+    expect(statWidth('saved', '19%', '$626.20 to savings', true)).toBe(21);
   });
 });

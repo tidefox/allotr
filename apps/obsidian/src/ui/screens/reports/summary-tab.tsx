@@ -13,6 +13,7 @@ import { CategoryIcon, EmptyState } from '@/components/states';
 import type { Stat } from '@/components/stats';
 import { ChartLegend } from '@/charts/chart';
 import { DayColumns } from '@/charts/day-columns';
+import { amountChars } from './amount-width.ts';
 import { useCubes } from '@/components/use-cubes';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { formatMoneyShort } from '@/lib/format-money';
@@ -60,14 +61,19 @@ const FALLBACK_DAY = localDate('2000-01-01');
 
 // Lead is added by the row; icon, name, bar, spent, budget, share. Phones
 // drop the budget column and narrow the bar, as the locked design does.
-const categoryColumns = [
-  { width: '1rem' },
-  { width: 'minmax(0,1fr)' },
-  { width: 'minmax(3.125rem,1.8fr)', at: { compact: 'minmax(1.875rem,1fr)' } },
-  { width: amountTrack(11), at: { compact: amountTrack(10) } },
-  { width: amountTrack(10), from: 'medium' },
-  { width: '5ch', at: { compact: '4ch' } },
-] as const;
+// The amount tracks take the longest amount of the list, so the bars line up.
+const categoryColumns = (spent: number, budget: number) =>
+  [
+    { width: '1rem' },
+    { width: 'minmax(0,1fr)', at: { compact: 'minmax(0,1.6fr)' } },
+    {
+      width: 'minmax(3.125rem,1.8fr)',
+      at: { compact: 'minmax(1.875rem,1fr)' },
+    },
+    { width: amountTrack(spent) },
+    { width: amountTrack(budget), from: 'medium' },
+    { width: '5ch', at: { compact: '4ch' } },
+  ] as const;
 
 // The whole row where the categories leave the payees alone on one.
 const payeeSpan = 'cols2:col-span-2 cols3:col-span-1 cols4:col-span-2';
@@ -294,6 +300,16 @@ function CategoriesTile({ params }: { params: ReportParams }) {
   }
   if (summary.data === undefined) return <SkeletonTile span={2} rows={5} />;
   const shown = visibleRows(rows, folded);
+  const columns = categoryColumns(
+    amountChars(
+      rows.map((r) => r.amount),
+      9,
+    ),
+    amountChars(
+      rows.map((r) => r.budget),
+      9,
+    ),
+  );
   const groups = [
     ...new Set(rows.filter((r) => r.role === 'parent').map((r) => r.group)),
   ];
@@ -355,6 +371,7 @@ function CategoriesTile({ params }: { params: ReportParams }) {
             <CategoryLine
               key={row.key}
               row={row}
+              columns={columns}
               pace={pace?.fraction}
               folded={folded.has(row.group)}
               onToggle={() => {
@@ -409,11 +426,13 @@ function CategoriesTile({ params }: { params: ReportParams }) {
 
 function CategoryLine({
   row,
+  columns,
   pace,
   folded,
   onToggle,
 }: {
   row: CategoryRow;
+  columns: ReturnType<typeof categoryColumns>;
   pace: number | undefined;
   folded: boolean;
   onToggle: () => void;
@@ -434,7 +453,13 @@ function CategoryLine({
     </span>,
     row.budget === null ? (
       <span key="bar" className="text-text-muted">
-        {t('reportsSummary.categories.noBudget')}
+        {/* A phone's bar column has no room for the words. */}
+        <span className="compact:sr-only">
+          {t('reportsSummary.categories.noBudget')}
+        </span>
+        <span aria-hidden="true" className="hidden compact:inline">
+          —
+        </span>
       </span>
     ) : (
       // Room for the pace tick, which reaches past the track.
@@ -469,7 +494,7 @@ function CategoryLine({
   if (row.role === 'flat') {
     return (
       <Row
-        columns={[{ width: '1.5rem' }, ...categoryColumns]}
+        columns={[{ width: '1.5rem' }, ...columns]}
         cells={[null, ...cells]}
       />
     );
@@ -480,7 +505,7 @@ function CategoryLine({
       expanded={!folded}
       onToggle={onToggle}
       label={t('reportsSummary.categories.fold', { name: row.name })}
-      columns={categoryColumns}
+      columns={columns}
       cells={cells}
       {...(row.role === 'parent' ? { className: 'font-semibold' } : {})}
     />

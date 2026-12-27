@@ -14,7 +14,7 @@ export function StatRows({ stats }: { stats: readonly MeasuredStat[] }) {
   // A phone takes two to a row (`Stats`), or one when they are long.
   const phone = useFrameWidth() < 600;
   const need = Math.max(
-    ...stats.map((s) => statWidth(s.label, s.measure, s.sub)),
+    ...stats.map((s) => statWidth(s.label, s.measure, s.sub, phone)),
   );
   const fit = width === 0 ? stats.length : Math.floor(width / need);
   const rows = statRows(stats.length, phone ? Math.min(2, fit) : fit);

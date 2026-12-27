@@ -16,6 +16,7 @@ import { t } from '@/messages/t';
 import { worthDays } from '@/features/net-worth/model';
 import { BudgetLine } from '../budget/budget-line.tsx';
 import { budgetRows, periodPace } from '../dashboard/tiles/budgets.ts';
+import { amountChars } from './amount-width.ts';
 import { recentCycles } from './cycles-model.ts';
 import { PeriodToolbar } from './period-menu.tsx';
 import { rateColumns, worthChart } from './plan-model.ts';
@@ -52,13 +53,13 @@ export function PlanTab() {
 // Lead, icon, name, bar, spent, left; phones drop the spent column and
 // narrow the bar, as left is the figure to act on (the budget rows of the
 // locked design, without actions).
-const budgetColumns: readonly RowColumn[] = [
+const budgetColumns = (spent: number, left: number): readonly RowColumn[] => [
   { width: '1.5rem' },
   { width: '1rem' },
-  { width: 'minmax(0, 1fr)' },
-  { width: 'minmax(3.75rem, 2.4fr)', at: { compact: 'minmax(2.25rem, 1fr)' } },
-  { width: amountTrack(9), from: 'medium' },
-  { width: amountTrack(9) },
+  { width: 'minmax(0, 1.4fr)' },
+  { width: 'minmax(3.75rem, 2fr)', at: { compact: 'minmax(2.25rem, 1fr)' } },
+  { width: amountTrack(spent), from: 'medium' },
+  { width: amountTrack(left) },
 ];
 
 function BudgetTile() {
@@ -78,6 +79,17 @@ function BudgetTile() {
       !folded.has(row.group),
   );
   const pace = status.data === undefined ? null : periodPace(status.data);
+  // The longest amount of the list, so the bars line up.
+  const columns = budgetColumns(
+    amountChars(
+      rows.map((r) => r.spent),
+      9,
+    ),
+    amountChars(
+      rows.map((r) => r.left),
+      9,
+    ),
+  );
   return (
     <Tile
       title={t('reportsPlan.budget.title')}
@@ -119,7 +131,7 @@ function BudgetTile() {
               foldLabel={t('budgetBudgets.tree.fold', { name: row.name })}
               setAsideLabel={t('budgetBudgets.tree.setAside')}
               barLabel={t('reportsPlan.budget.barLabel', { name: row.name })}
-              columns={budgetColumns}
+              columns={columns}
             />
           ))}
           {pace === null ? null : (

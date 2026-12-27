@@ -16,8 +16,9 @@ export function statRows(count: number, perRow: number): number[] {
   );
 }
 
-/** Cubes of padding in a pane. */
+/** Cubes of padding in a pane, both sides together. */
 const PADDING = 4;
+const PHONE_PADDING = 3;
 
 /**
  * The cubes a figure's pane needs: its longest line. A character of type is
@@ -27,9 +28,10 @@ export function statWidth(
   label: string,
   figure: string,
   sub: string | undefined,
+  phone = false,
 ): number {
   return (
-    PADDING +
+    (phone ? PHONE_PADDING : PADDING) +
     Math.max(
       [...label].length,
       Math.ceil([...figure].length * 1.5),
