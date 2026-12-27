@@ -207,12 +207,7 @@ export function CalendarGrid(props: CalendarGridProps) {
                   aria-hidden="true"
                   className="flex w-full items-center justify-between gap-1"
                 >
-                  <span
-                    className={cn(
-                      isToday &&
-                        'font-semibold text-primary',
-                    )}
-                  >
+                  <span className={cn(isToday && 'font-semibold text-primary')}>
                     {Number(day.date.slice(8))}
                   </span>
                   {fits && share !== null ? (
