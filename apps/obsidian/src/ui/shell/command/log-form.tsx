@@ -214,14 +214,18 @@ export function LogForm({
   }, [opened]);
 
   const goesOn = first.fromLine === true && first.input.amount !== '';
+  const lacksReceived =
+    first.input.kind === 'transfer' && first.input.received === '';
   useEffect(() => {
     if (!placed || !goesOn) return;
     (
       form.current?.querySelector<HTMLElement>(
-        '[data-tray="category"] button',
+        lacksReceived
+          ? '[data-log-part="received"] input'
+          : '[data-tray="category"] button',
       ) ?? noteInput.current
     )?.focus();
-  }, [placed, goesOn]);
+  }, [placed, goesOn, lacksReceived]);
 
   if (context === null || resolved === null || result === null)
     return (
@@ -790,7 +794,7 @@ export function LogForm({
             {input.kind === 'transfer' &&
             toAccount !== undefined &&
             toAccount.currency !== currency ? (
-              <div className="w-52">
+              <div data-log-part="received" className="w-52">
                 <TextField
                   label={t('quickEntry.receivedIn', {
                     currency: toAccount.currency,

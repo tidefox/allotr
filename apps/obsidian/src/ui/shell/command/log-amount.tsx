@@ -139,12 +139,13 @@ export function LogAmount({
       <span
         className={cn(
           'flex font-semibold whitespace-pre',
-          figureSize(sign.length + symbol.length + value.length + 1, width),
+          figureSize(sign.length + symbol.length + value.length + 2, width),
           'leading-10',
         )}
       >
         {sign}
         {symbol}
+        {symbol.length > 1 ? ' ' : ''}
         {Array.from(value, (char, index) => (
           <span key={index} className="flex">
             {caret(index)}

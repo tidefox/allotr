@@ -116,8 +116,12 @@ export function ResultLine({
       <span className="min-w-0 flex-1 truncate font-ui text-text-muted">
         {account}
       </span>
-      <span className="shrink-0">{left}</span>
-      <Button kind="bare" className="hover:bg-canvas" onPress={onUndo}>
+      {/* Without room for it, it wraps out of the line and is dropped whole. */}
+      <span className="flex h-6 min-w-0 flex-wrap justify-end overflow-hidden">
+        <span className="h-6 w-0" />
+        <span className="leading-6 whitespace-nowrap">{left}</span>
+      </span>
+      <Button kind="bare" className="shrink-0 hover:bg-canvas" onPress={onUndo}>
         {undoLabel}
       </Button>
     </ReplyLine>
