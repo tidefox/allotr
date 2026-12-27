@@ -1,280 +1,225 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { IouDirectionView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { formatSigned } from '@/lib/format-money';
 import { SkeletonTile } from '@/components/bars';
-import { Button, Tag } from '@/components/buttons';
-import { Split, Tile } from '@/components/layout';
+import { Button } from '@/components/buttons';
+import { Split, Stack, Tile } from '@/components/layout';
+import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { Row } from '@/components/row';
-import { amountTrack, type RowColumn } from '@/components/row-columns';
-import { Sheet } from '@/components/sheet';
-import { EmptyState } from '@/components/states';
+import type { RowColumn } from '@/components/row-columns';
 import { useFrameWidth } from '@/components/use-frame-width';
-import { IconAddLine, IconHandCoinLine } from '@/generated/icons';
-import { formatTerminalDate } from '@/features/today/format';
-import { useAutoSelectFirst, useRevealSelected } from '@/lib/auto-select';
+import { IconAddLine, IconUserLine } from '@/generated/icons';
+import { formatMoney, formatSigned } from '@/lib/format-money';
 import { allIousQuery } from '@/lib/ious';
 import { t } from '@/messages/t';
-import { PersonDetail } from './iou-detail.tsx';
+import { moneyTrack, textTrack } from './columns.ts';
+import { dueText, PersonDetail } from './iou-detail.tsx';
 import { IouSheet, type IouFlow } from './iou-sheets.tsx';
 import {
   groupPeople,
-  nextDue,
-  personFigure,
+  iouLines,
+  type IouLine,
   type Person,
 } from './ious-model.ts';
-import { SumLine } from './sum-line.tsx';
 import { TabFailed } from './tab-failed.tsx';
 
 const locale = 'en';
 
-// Icon, name with the direction, status tag, figure (`rows tall`).
-const columns: readonly RowColumn[] = [
-  { width: '1rem' },
-  { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
-  { width: amountTrack(12) },
-];
+/** The day a line should be paid, empty when it has none. */
+const statusOf = (line: IouLine) =>
+  line.dueOn === null && line.daysOverdue === 0 ? '' : dueText(line);
 
-function direction(person: Person): string {
-  if (person.settled) return t('budgetGoalsIous.ious.even');
-  return [
-    person.owedToMe.length > 0 ? t('budgetGoalsIous.ious.owesYouTag') : null,
-    person.owedByMe.length > 0 ? t('budgetGoalsIous.ious.youOweTag') : null,
-  ]
-    .filter((part) => part !== null)
-    .join(' · ');
-}
-
-function StatusTag({ person }: { person: Person }) {
-  if (person.settled)
-    return <Tag tone="positive">{t('budgetGoalsIous.ious.settledTag')}</Tag>;
-  if (person.daysOverdue > 0)
-    return (
-      <Tag tone="negative">
-        {t('budgetGoalsIous.ious.overdueTag', { count: person.daysOverdue })}
-      </Tag>
-    );
-  const due = nextDue(person);
-  return due === null ? null : <Tag>{formatTerminalDate(due, locale)}</Tag>;
-}
-
-function PersonRow({
-  person,
-  selected,
-  onSelect,
-}: {
-  person: Person;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const figure = personFigure(person);
-  return (
-    <Row
-      columns={columns}
-      selected={selected}
-      onPress={onSelect}
-      tall
-      cells={[
-        <IconHandCoinLine
-          key="i"
-          aria-hidden="true"
-          className="size-4 text-text-muted"
-        />,
-        <span key="name" className="font-sans">
-          <span data-name="">{person.name}</span>{' '}
-          <span className="text-text-muted">{direction(person)}</span>
-        </span>,
-        <StatusTag key="tag" person={person} />,
-        <span key="figure" className="block text-right">
-          {figure === null ? (
-            <span className="text-text-muted">
-              {t('budgetGoalsIous.ious.openMany', {
-                count: person.open.length,
-              })}
-            </span>
-          ) : (
-            <Amount
-              amount={figure.amount}
-              locale={locale}
-              className={
-                person.settled
-                  ? 'text-text-muted'
-                  : figure.toMe
-                    ? 'text-positive'
-                    : 'text-negative'
-              }
-            />
-          )}
-        </span>,
-      ]}
-    />
-  );
-}
-
-// IOUs (docs/ui.md §6): the people list and, beside it from 1000 px or in a
-// sheet, the open person's IOUs, payments and actions. Totals and every
-// amount are the server's; a person's open IOUs are never added up here.
+// Budget · ious (docs/ui.md §6): who owes me, whom I owe, who is settled,
+// and one person. Totals and every amount are the server's.
 export function IousTab() {
   const ious = useQuery(allIousQuery);
   const wide = useFrameWidth() >= 1000;
-  const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [flow, setFlow] = useState<IouFlow | null>(null);
-
   const list = ious.data?.ious;
-  const people = useMemo(
-    () => (list === undefined ? undefined : groupPeople(list, true)),
+  const view = useMemo(
+    () =>
+      list === undefined
+        ? undefined
+        : { lines: iouLines(list), people: groupPeople(list) },
     [list],
   );
-  const person =
-    selected === null ? undefined : people?.find((p) => p.key === selected);
 
-  // From 1000 px the first person is open by default; the choice is local
-  // state, so there is no address to replace. Clicking the open person
-  // closes the detail below 1000 px and keeps it open beside the list.
-  const select = useCallback((key: string) => {
-    setSelected(key);
-  }, []);
-  useAutoSelectFirst({
-    selected: selected ?? undefined,
-    first: people?.[0]?.key,
-    context: 'people',
-    select,
-  });
-  const listRoot = useRef<HTMLDivElement>(null);
-  useRevealSelected(listRoot, selected ?? undefined);
-
-  let body;
   if (ious.isError) {
-    body = (
-      <TabFailed
-        retry={() => {
-          void ious.refetch();
-        }}
-      />
+    return (
+      <Stack className="min-h-full">
+        <Tile title={t('budgetGoalsIous.ious.owedToYou')}>
+          <TabFailed
+            retry={() => {
+              void ious.refetch();
+            }}
+          />
+        </Tile>
+      </Stack>
     );
-  } else if (people === undefined || ious.data === undefined) {
-    body = <SkeletonTile />;
-  } else if (people.length === 0) {
-    body = (
-      <EmptyState
-        title={t('budgetGoalsIous.ious.empty')}
-        hint={t('budgetGoalsIous.ious.emptyHint')}
+  }
+  if (ious.data === undefined || view === undefined) {
+    return (
+      <Split
+        fill
+        list={<SkeletonTile rows={4} />}
+        detail={<SkeletonTile rows={4} />}
       />
-    );
-  } else {
-    const { totals } = ious.data;
-    body = (
-      <>
-        <SumLine
-          className="px-pad pt-2"
-          parts={[
-            {
-              key: 'to-me',
-              label: t('budgetGoalsIous.ious.owedToYou'),
-              value: <Amount amount={totals.owedToMe} locale={locale} />,
-              tone: 'positive',
-            },
-            {
-              key: 'by-me',
-              label: t('budgetGoalsIous.ious.youOweTag'),
-              value: <Amount amount={totals.owedByMe} locale={locale} />,
-              tone: 'negative',
-            },
-            {
-              key: 'net',
-              label: t('budgetGoalsIous.ious.net'),
-              value: formatSigned(totals.net, 'symbol', locale),
-            },
-          ]}
-        />
-        <div ref={listRoot}>
-          {people.map((p) => (
-            <PersonRow
-              key={p.key}
-              person={p}
-              selected={p.key === selected}
-              onSelect={() => {
-                setSelected(wide || p.key !== selected ? p.key : null);
-              }}
-            />
-          ))}
-        </div>
-      </>
     );
   }
 
+  const { totals } = ious.data;
+  const { lines, people } = view;
+  const bothWays =
+    totals.owedToMe.amountMinor > 0 && totals.owedByMe.amountMinor > 0;
+  const settled = people.filter((person) => person.settled);
+  // Beside the list one person is always open; a sheet opens on a tap.
+  const first =
+    lines.find((line) => line.direction === 'owed-to-me') ?? lines[0];
+  const person =
+    people.find((p) => p.key === picked) ??
+    (wide
+      ? (people.find((p) => p.key === first?.person) ?? people[0])
+      : undefined);
+  const open = (key: string) => {
+    setPicked(key);
+  };
+  // Both lists share the tracks, so the columns run through the screen.
+  const columns: readonly RowColumn[] = [
+    { width: '1rem', from: 'medium' },
+    { width: 'minmax(0, 1fr)' },
+    { width: textTrack(lines.map(statusOf)) },
+    { width: moneyTrack(lines.map((line) => line.amount)) },
+    { width: '10ch' },
+  ];
+  const tileOf = (direction: IouDirectionView) => {
+    const toMe = direction === 'owed-to-me';
+    const own = lines.filter((line) => line.direction === direction);
+    return (
+      <Tile
+        primary={toMe}
+        title={
+          toMe
+            ? t('budgetGoalsIous.ious.owedToYou')
+            : t('budgetGoalsIous.ious.youOwe')
+        }
+        subtitle={
+          own.length === 0
+            ? undefined
+            : formatMoney(
+                toMe ? totals.owedToMe : totals.owedByMe,
+                'symbol',
+                locale,
+              )
+        }
+        bodyClassName="px-0"
+        actions={
+          <Button
+            icon={IconAddLine}
+            aria-label={
+              toMe
+                ? t('budgetGoalsIous.ious.lentLabel')
+                : t('budgetGoalsIous.ious.borrowedLabel')
+            }
+            onPress={() => {
+              setFlow({ kind: 'loan', direction });
+            }}
+          >
+            {toMe
+              ? t('budgetGoalsIous.ious.lent')
+              : t('budgetGoalsIous.ious.borrowed')}
+          </Button>
+        }
+      >
+        {own.length === 0 ? (
+          <p className="px-pad font-ui text-text-muted">
+            {toMe
+              ? t('budgetGoalsIous.ious.nobodyOwes')
+              : t('budgetGoalsIous.ious.oweNobody')}
+          </p>
+        ) : (
+          <ul>
+            {own.map((line) => (
+              <LineRow
+                key={line.id}
+                line={line}
+                columns={columns}
+                selected={wide && person?.key === line.person}
+                onOpen={() => {
+                  open(line.person);
+                }}
+                onSettle={() => {
+                  setFlow({ kind: 'repay', iou: line.ious[0] });
+                }}
+              />
+            ))}
+          </ul>
+        )}
+        {toMe || !bothWays ? null : (
+          <p className="mt-1 flex items-center justify-between gap-2 border-t-2 px-pad pt-1 text-text-muted">
+            {t('budgetGoalsIous.ious.net')}
+            <span className="font-semibold text-text">
+              {formatSigned(totals.net, 'symbol', locale)}
+            </span>
+          </p>
+        )}
+        {!own.some((line) =>
+          totals.missingRates.includes(line.currency),
+        ) ? null : (
+          <p className="px-pad font-ui text-text-muted">
+            {t('budgetGoalsIous.ious.missingRates', {
+              currencies: totals.missingRates.join(', '),
+            })}
+          </p>
+        )}
+      </Tile>
+    );
+  };
+  const tiles = (
+    <>
+      {tileOf('owed-to-me')}
+      {tileOf('owed-by-me')}
+      {settled.length === 0 ? null : (
+        <SettledTile
+          people={settled}
+          selected={wide ? person?.key : undefined}
+          onOpen={open}
+        />
+      )}
+    </>
+  );
   const detail =
     person === undefined ? null : (
-      <PersonDetail person={person} onFlow={setFlow} />
+      <PersonDetail
+        key={person.key}
+        person={person}
+        sheet={!wide}
+        onClose={() => {
+          setPicked(null);
+        }}
+        onFlow={setFlow}
+      />
     );
-
   return (
     <>
-      <Split
-        fill
-        className="min-h-full"
-        list={
-          <Tile
-            title={t('budgetGoalsIous.ious.title')}
-            className="h-full wide:min-h-0 wide:flex-1"
-            bodyClassName="px-0 pt-0 pb-0"
-            scroll={t('budgetGoalsIous.ious.scroll')}
-            actions={
-              <>
-                <Button
-                  icon={IconAddLine}
-                  aria-label={t('budgetGoalsIous.ious.lendLabel')}
-                  onPress={() => {
-                    setFlow({ kind: 'loan', direction: 'owed-to-me' });
-                  }}
-                >
-                  {t('budgetGoalsIous.ious.lend')}
-                </Button>
-                <Button
-                  icon={IconAddLine}
-                  aria-label={t('budgetGoalsIous.ious.borrowLabel')}
-                  onPress={() => {
-                    setFlow({ kind: 'loan', direction: 'owed-by-me' });
-                  }}
-                >
-                  {t('budgetGoalsIous.ious.borrow')}
-                </Button>
-              </>
-            }
-          >
-            {body}
-          </Tile>
-        }
-        detail={
-          wide ? (
-            <Tile
-              title={person?.name ?? t('budgetGoalsIous.ious.detailTitle')}
-              primary={person !== undefined}
-              className="h-full wide:min-h-0 wide:flex-1"
-              scroll={t('budgetGoalsIous.ious.detailScroll')}
+      {wide && detail !== null ? (
+        <Split
+          fill
+          list={
+            <OverlayScrollbar
+              label={t('budgetGoalsIous.ious.listScroll')}
+              className="flex-1"
             >
-              {detail ?? (
-                <p className="font-sans text-text-muted">
-                  {t('budgetGoalsIous.ious.pickOne')}
-                </p>
-              )}
-            </Tile>
-          ) : null
-        }
-      />
-      {wide ? null : (
-        <Sheet
-          isOpen={person !== undefined}
-          onOpenChange={(open) => {
-            if (!open) setSelected(null);
-          }}
-          title={person?.name ?? t('budgetGoalsIous.ious.detailTitle')}
-          closeLabel={t('budgetGoalsIous.ious.closeDetail')}
-        >
-          <div className="px-pad py-3">{detail}</div>
-        </Sheet>
+              <Stack className="min-h-full">{tiles}</Stack>
+            </OverlayScrollbar>
+          }
+          detail={detail}
+        />
+      ) : (
+        <Stack className="min-h-full">{tiles}</Stack>
       )}
+      {wide ? null : detail}
       <IouSheet
         flow={flow}
         onClose={() => {
@@ -282,5 +227,128 @@ export function IousTab() {
         }}
       />
     </>
+  );
+}
+
+function LineRow({
+  line,
+  columns,
+  selected,
+  onOpen,
+  onSettle,
+}: {
+  line: IouLine;
+  columns: readonly RowColumn[];
+  selected: boolean;
+  onOpen: () => void;
+  onSettle: () => void;
+}) {
+  const toMe = line.direction === 'owed-to-me';
+  const action = toMe
+    ? t('budgetGoalsIous.ious.gotIt')
+    : t('budgetGoalsIous.ious.payBack');
+  return (
+    <li>
+      <Row
+        columns={columns}
+        selected={selected}
+        onRowClick={onOpen}
+        cells={[
+          <IconUserLine
+            key="i"
+            aria-hidden="true"
+            className="size-4 text-text-muted"
+          />,
+          // The name opens the person for the keyboard, the row for a pointer.
+          <button
+            key="n"
+            type="button"
+            aria-pressed={selected}
+            onClick={onOpen}
+            className="block h-hit w-full truncate text-left font-ui"
+          >
+            {line.name}
+            {line.ious.length === 1 ? null : (
+              <span className="text-text-muted">
+                {' '}
+                {t('budgetGoalsIous.ious.open', { count: line.ious.length })}
+              </span>
+            )}
+          </button>,
+          <span
+            key="d"
+            className={
+              line.daysOverdue > 0 ? 'text-negative' : 'text-text-muted'
+            }
+          >
+            {statusOf(line)}
+          </span>,
+          <Amount
+            key="a"
+            amount={line.amount}
+            className={
+              toMe
+                ? 'block text-right text-positive'
+                : 'block text-right text-negative'
+            }
+          />,
+          <span key="x" className="flex justify-end">
+            <Button
+              kind="plain"
+              aria-label={t('budgetGoalsIous.ious.actionFor', {
+                action,
+                person: line.name,
+              })}
+              onPress={onSettle}
+            >
+              {action}
+            </Button>
+          </span>,
+        ]}
+      />
+    </li>
+  );
+}
+
+const settledColumns: readonly RowColumn[] = [
+  { width: '1rem', from: 'medium' },
+  { width: 'minmax(0, 1fr)' },
+];
+
+function SettledTile({
+  people,
+  selected,
+  onOpen,
+}: {
+  people: readonly Person[];
+  selected: string | undefined;
+  onOpen: (key: string) => void;
+}) {
+  return (
+    <Tile title={t('budgetGoalsIous.ious.settled')} bodyClassName="px-0">
+      <ul>
+        {people.map((person) => (
+          <li key={person.key}>
+            <Row
+              columns={settledColumns}
+              selected={selected === person.key}
+              onPress={() => {
+                onOpen(person.key);
+              }}
+              cells={[
+                <IconUserLine
+                  key="i"
+                  aria-hidden="true"
+                  className="size-4 text-text-muted"
+                />,
+                <span key="n" className="block text-left font-ui">
+                  {person.name}
+                </span>,
+              ]}
+            />
+          </li>
+        ))}
+      </ul>
+    </Tile>
   );
 }

@@ -48,28 +48,31 @@ describe('payday sheet lines', () => {
     });
   });
 
-  it('keeps an existing budget at zero and reports bad text', () => {
+  it('leaves a budget with an empty field as it is', () => {
     expect(
       toConfirmBody(
         lines,
-        { b1: '0', c1: '', c2: '' },
+        { b1: ' ', c1: '200', c2: '' },
         'USD',
         'en-US',
         undefined,
       ),
     ).toEqual({
       ok: true,
-      body: { budgets: [{ budgetId: 'b1', amount: usd(0) }] },
+      body: { budgets: [{ categoryId: 'c1', amount: usd(20_000) }] },
     });
+  });
+
+  it('reports bad text and zero, which no budget can have', () => {
     expect(
       toConfirmBody(
         lines,
-        { b1: 'lots', c1: '', c2: '' },
+        { b1: 'lots', c1: '0', c2: '-5' },
         'USD',
         'en-US',
         undefined,
       ),
-    ).toEqual({ ok: false, invalid: ['b1'] });
+    ).toEqual({ ok: false, invalid: ['b1', 'c1', 'c2'] });
   });
 
   it('passes the savings transfer through', () => {

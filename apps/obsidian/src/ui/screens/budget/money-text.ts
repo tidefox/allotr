@@ -1,0 +1,13 @@
+import { MoneyError, parseMoney, type Money } from '@allotr/shared';
+
+const locale = 'en';
+
+/** What was typed as an amount, or null when it is not one. */
+export function typedMoney(text: string, currency: string): Money | null {
+  try {
+    return parseMoney(text, currency, locale);
+  } catch (caught) {
+    if (!(caught instanceof MoneyError)) throw caught;
+    return null;
+  }
+}

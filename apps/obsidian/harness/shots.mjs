@@ -82,12 +82,38 @@ const overlays = [
     open: (demo) => fromNewMenu(demo, 'Split with people'),
     shows: 'dialog',
   },
+  ...[
+    ['budget-budget-sheet', 'budget/budgets', /^add a budget$/i],
+    ['budget-pool-sheet', 'budget/pools', /^add a pool$/i],
+    ['budget-move-sheet', 'budget/pools', /^move money out of budget$/i],
+    ['budget-bill-sheet', 'budget/bills', /^(add|new) (a )?bill$/i],
+    ['budget-goal-sheet', 'budget/goals', /^add a goal$/i],
+    ['budget-iou-sheet', 'budget/ious', /^record money you lent$/i],
+    ['budget-repay-sheet', 'budget/ious', /^got it priya$/i],
+  ].map(([name, on, opener]) => ({
+    name,
+    on,
+    open: ({ app, press }) => press(button(app, opener)),
+    shows: 'dialog',
+  })),
   {
-    name: 'budget-bill-sheet',
-    on: 'budget/bills',
-    open: ({ app, press }) => press(button(app, /^(add|new) (a )?bill$/i)),
+    name: 'budget-payday-sheet',
+    on: 'budget/budgets',
+    open: (demo) => fromNewMenu(demo, 'Payday'),
     shows: 'dialog',
   },
+  // Wider screens show these beside the list instead.
+  ...[
+    ['budget-budget-detail', 'budget/budgets', /^groceries/i],
+    ['budget-bill-detail', 'budget/bills', /^internet/i],
+    ['budget-iou-detail', 'budget/ious', /^priya/i],
+  ].map(([name, on, opener]) => ({
+    name,
+    on,
+    sizes: ['tablet', 'phone'],
+    open: ({ app, press }) => press(button(app, opener)),
+    shows: 'dialog',
+  })),
   {
     name: 'transactions-filter',
     on: 'transactions',
