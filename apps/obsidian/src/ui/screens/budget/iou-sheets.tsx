@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import {
   formatMoneyInput,
   isLocalDate,
@@ -11,33 +11,29 @@ import {
   type LocalDate,
 } from '@allotr/shared';
 import { Button } from '@/components/buttons';
+import { ChoiceField, TextField } from '@/components/form-fields';
 import { Sheet } from '@/components/sheet';
-import {
-  parseEntryDate,
-  positive,
-  toLoanBody,
-  type DateError,
-  type PersonError,
-} from '@/features/ious/draft';
-import { formatLongDay } from '@/features/ledger/format';
+import { parseEntryDate, positive, toLoanBody } from '@/features/ious/draft';
 import { amountExample } from '@/features/quick-entry/draft';
-import { formatMoney } from '@/lib/format-money';
+import { formatTerminalDate } from '@/features/today/format';
 import { ApiError } from '@/lib/api';
+import { formatMoney } from '@/lib/format-money';
+import {
+  allIousQuery,
+  createIou,
+  iouQueryKeys,
+  peopleQuery,
+  repayIous,
+  updateIou,
+  writeOffIou,
+} from '@/lib/ious';
 import {
   accountsQuery,
   categoriesQuery,
   reverseTransaction,
   todayQuery,
 } from '@/lib/ledger';
-import {
-  allIousQuery,
-  createIou,
-  iouQueryKeys,
-  repayIous,
-  updateIou,
-  writeOffIou,
-} from '@/lib/ious';
-import { describeProblem } from '@/lib/problem';
+import { errorMessage } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
 import {
@@ -45,9 +41,20 @@ import {
   categoryChoicesFor,
 } from '@/screens/transactions/detail/choices.ts';
 import {
-  ChoiceField,
-  TextField,
-} from '@/screens/transactions/detail/fields.tsx';
+  dueDates,
+  entryDates,
+  ON_A_DATE,
+  presetOf,
+  type DatePreset,
+} from './date-presets.ts';
+import {
+  DateChoice,
+  More,
+  SegmentField,
+  SheetForm,
+  SheetStatus,
+} from './form-parts.tsx';
+import { useErrors, type FieldErrors } from './use-errors.ts';
 
 const locale = 'en';
 
@@ -59,27 +66,23 @@ export type IouFlow =
   | Readonly<{ kind: 'repay' | 'writeoff' | 'due' | 'delete'; iou: IouView }>;
 
 function titleOf(flow: IouFlow): string {
+  if (flow.kind === 'loan') return t('budgetGoalsIous.ious.sheets.loan');
+  const { person, direction } = flow.iou;
   switch (flow.kind) {
-    case 'loan':
-      return t('budgetGoalsIous.ious.sheets.loan');
     case 'repay':
-      return flow.iou.direction === 'owed-to-me'
-        ? t('budgetGoalsIous.ious.sheets.repay', { person: flow.iou.person })
-        : t('budgetGoalsIous.ious.sheets.payBack', { person: flow.iou.person });
+      return direction === 'owed-to-me'
+        ? t('budgetGoalsIous.ious.sheets.repay', { person })
+        : t('budgetGoalsIous.ious.sheets.payBack', { person });
     case 'writeoff':
-      return t('budgetGoalsIous.ious.sheets.writeOff', {
-        person: flow.iou.person,
-      });
+      return t('budgetGoalsIous.ious.sheets.writeOff', { person });
     case 'due':
-      return t('budgetGoalsIous.ious.sheets.due', { person: flow.iou.person });
+      return t('budgetGoalsIous.ious.sheets.due', { person });
     case 'delete':
-      return t('budgetGoalsIous.ious.sheets.delete', {
-        person: flow.iou.person,
-      });
+      return t('budgetGoalsIous.ious.sheets.delete', { person });
   }
 }
 
-/** One sheet for the IOU forms: new, repay, write off and due date. */
+/** One sheet for the IOU forms: new, repay, write off, due date, delete. */
 export function IouSheet({
   flow,
   onClose,
@@ -97,7 +100,7 @@ export function IouSheet({
         if (!open) onClose();
       }}
       title={flow === null ? '' : titleOf(flow)}
-      closeLabel={t('budgetGoalsIous.close')}
+      closeLabel={t('budgetForms.close')}
     >
       {flow === null ? null : (
         <Forms flow={flow} onClose={onClose} onRecorded={onRecorded} />
@@ -119,11 +122,7 @@ function Forms({
   const accounts = useQuery(accountsQuery).data?.accounts;
   const categories = useQuery(categoriesQuery).data?.categories;
   if (today === undefined || accounts === undefined || categories === undefined)
-    return (
-      <p role="status" className="px-pad py-4 text-text-muted">
-        {t('budgetGoalsIous.payday.loading')}
-      </p>
-    );
+    return <SheetStatus>{t('budgetForms.loading')}</SheetStatus>;
   switch (flow.kind) {
     case 'loan':
       return (
@@ -157,7 +156,14 @@ function Forms({
         />
       );
     case 'due':
-      return <DueForm key={flow.iou.id} iou={flow.iou} onClose={onClose} />;
+      return (
+        <DueForm
+          key={flow.iou.id}
+          iou={flow.iou}
+          today={today}
+          onClose={onClose}
+        />
+      );
     case 'delete':
       return <DeleteForm key={flow.iou.id} iou={flow.iou} onClose={onClose} />;
   }
@@ -178,65 +184,75 @@ function useIouChange<A, R>(
   });
 }
 
-function FormShell({
-  onSubmit,
-  error,
-  errorText,
-  pending,
-  submitLabel,
-  disabled = false,
-  onClose,
-  children,
-}: {
-  onSubmit: () => void;
-  error: unknown;
-  /** Shown instead of `error`'s own message. */
-  errorText?: string | undefined;
-  pending: boolean;
-  submitLabel: string;
-  disabled?: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <form
-      className="flex flex-col gap-3 px-pad py-3"
-      noValidate
-      onSubmit={(event: SyntheticEvent) => {
-        event.preventDefault();
-        onSubmit();
-      }}
-    >
-      {children}
-      {errorText !== undefined ? (
-        <p role="alert" className="text-negative">
-          {errorText}
-        </p>
-      ) : error === null || error === undefined ? null : (
-        <p role="alert" className="text-negative">
-          {describeProblem(error).message}
-        </p>
-      )}
-      <div className="flex items-center justify-end gap-2">
-        <Button onPress={onClose}>{t('budgetGoalsIous.cancel')}</Button>
-        <Button kind="primary" type="submit" isDisabled={pending || disabled}>
-          {pending ? t('budgetGoalsIous.saving') : submitLabel}
-        </Button>
-      </div>
-    </form>
-  );
+/** A date field's text, and whether the user is typing one. */
+function useDate(initial: string) {
+  const [value, setValue] = useState(initial);
+  const [typing, setTyping] = useState(false);
+  return {
+    value,
+    typing,
+    set: (next: string, typed: boolean) => {
+      setValue(next);
+      setTyping(typed);
+    },
+  };
 }
 
-function dateError(
-  error: DateError | undefined,
-  notBefore: LocalDate | undefined,
+/** The day in words, for the line that says what `more` holds. */
+function dayText(presets: readonly DatePreset[], value: string): string {
+  const id = presetOf(presets, value);
+  if (id !== ON_A_DATE) return presets.find((p) => p.id === id)?.label ?? '';
+  return isLocalDate(value)
+    ? formatTerminalDate(localDate(value), locale)
+    : value;
+}
+
+/** Why the entry's date cannot be used, or undefined when it can. */
+function entryDateError(
+  value: string,
+  notBefore?: LocalDate,
 ): string | undefined {
-  if (error === undefined) return undefined;
-  return error === 'invalid'
-    ? t('budgetGoalsIous.ious.form.errors.date')
+  const result = parseEntryDate(value, notBefore);
+  if (result.ok) return undefined;
+  return result.error === 'invalid' || notBefore === undefined
+    ? t('budgetForms.dateError')
     : t('budgetGoalsIous.ious.form.errors.beforeIou', {
-        date: formatLongDay(notBefore ?? localDate('1970-01-01'), locale),
+        date: formatTerminalDate(notBefore, locale),
       });
+}
+
+const wrongAmount = (currency: string) =>
+  t('budgetForms.amountError', { example: amountExample(currency, locale) });
+
+/** Names used before that match what is typed; a tap fills the field. */
+function EarlierNames({
+  value,
+  onPick,
+}: {
+  value: string;
+  onPick: (name: string) => void;
+}) {
+  const names = useQuery(peopleQuery(value.trim())).data?.people ?? [];
+  const shown = names.filter((name) => name !== value).slice(0, 4);
+  if (shown.length === 0) return null;
+  return (
+    <div
+      role="group"
+      aria-label={t('transactionDetail.iou.suggestions')}
+      className="-mt-2 flex flex-wrap gap-1"
+    >
+      {shown.map((name) => (
+        <Button
+          key={name}
+          onPress={() => {
+            onPick(name);
+          }}
+        >
+          {name}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 function LoanForm({
@@ -258,12 +274,14 @@ function LoanForm({
   const [accountId, setAccountId] = useState(open[0]?.id ?? '');
   const [person, setPerson] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState<string>(today);
-  const [dueOn, setDueOn] = useState('');
   const [note, setNote] = useState('');
-  const [personError, setPersonError] = useState<PersonError>();
-  const [dateIssue, setDateIssue] = useState<DateError>();
-  const [dueIssue, setDueIssue] = useState(false);
+  const [more, setMore] = useState(false);
+  const date = useDate(today);
+  const due = useDate('');
+  const { errors, check, clear } = useErrors<
+    'person' | 'amount' | 'date' | 'due'
+  >();
+  // One key for this form, so a retry never records the loan twice.
   const [key] = useState(() => randomId());
   const create = useIouChange(
     (body: Parameters<typeof createIou>[0]) => createIou(body, key),
@@ -272,103 +290,136 @@ function LoanForm({
       onClose();
     },
   );
-  const currency = open.find((a) => a.id === accountId)?.currency ?? 'USD';
+  const account = open.find((a) => a.id === accountId);
+  const currency = account?.currency ?? 'USD';
+  const dates = entryDates(today);
+  const dues = dueDates(today);
 
   const submit = () => {
+    const found: FieldErrors<'person' | 'amount' | 'date' | 'due'> = {};
+    if (person.trim() === '')
+      found.person = t('budgetGoalsIous.ious.form.errors.person');
+    if (positive(amount, currency, locale) === null)
+      found.amount = wrongAmount(currency);
+    const badDate = entryDateError(date.value);
+    if (badDate !== undefined) found.date = badDate;
+    if (due.value.trim() !== '' && !isLocalDate(due.value))
+      found.due = t('budgetForms.dateError');
+    if (found.date !== undefined || found.due !== undefined) setMore(true);
+    if (!check(found)) return;
     const result = toLoanBody(
       direction,
       accountId,
-      { person, amount, dueOn },
+      { person, amount, dueOn: due.value },
       currency,
       locale,
       note,
     );
-    const on = parseEntryDate(date);
-    const dueBad = dueOn.trim() !== '' && !isLocalDate(dueOn.trim());
-    setPersonError(result.ok ? undefined : result.errors[0]);
-    setDateIssue(on.ok ? undefined : on.error);
-    setDueIssue(dueBad);
-    if (!result.ok || !on.ok || dueBad) return;
-    create.mutate({ ...result.body, occurredOn: on.date });
+    if (result.ok)
+      create.mutate({ ...result.body, occurredOn: localDate(date.value) });
   };
 
   return (
-    <FormShell
+    <SheetForm
       onSubmit={submit}
-      error={create.error}
+      error={create.isError ? errorMessage(create.error) : null}
       pending={create.isPending}
       submitLabel={t('budgetGoalsIous.ious.form.record')}
       disabled={accountId === ''}
       onClose={onClose}
     >
-      <ChoiceField
+      <SegmentField
         label={t('budgetGoalsIous.ious.form.direction')}
         value={direction}
-        choices={[
+        options={[
           { id: 'owed-to-me', label: t('budgetGoalsIous.ious.form.lend') },
           { id: 'owed-by-me', label: t('budgetGoalsIous.ious.form.borrow') },
         ]}
-        placeholder={t('budgetGoalsIous.ious.form.direction')}
-        onChange={(id) => {
-          setDirection(id === 'owed-by-me' ? 'owed-by-me' : 'owed-to-me');
-        }}
-      />
-      <ChoiceField
-        label={
-          direction === 'owed-to-me'
-            ? t('budgetGoalsIous.ious.form.paidFrom')
-            : t('budgetGoalsIous.ious.form.receivedIn')
-        }
-        value={accountId}
-        choices={accountChoicesFor(open, [])}
-        placeholder={t('budgetGoalsIous.ious.form.account')}
-        onChange={setAccountId}
+        onChange={setDirection}
       />
       <TextField
         label={t('budgetGoalsIous.ious.form.person')}
         value={person}
-        error={
-          personError === 'person'
-            ? t('budgetGoalsIous.ious.form.errors.person')
-            : undefined
-        }
-        onChange={setPerson}
+        autoFocus
+        error={errors.person}
+        onChange={(value) => {
+          setPerson(value);
+          clear('person');
+        }}
+      />
+      <EarlierNames
+        value={person}
+        onPick={(name) => {
+          setPerson(name);
+          clear('person');
+        }}
       />
       <TextField
-        label={t('budgetGoalsIous.ious.form.amount')}
+        label={t('budgetGoalsIous.ious.form.amount', { currency })}
         value={amount}
         inputMode="decimal"
-        error={
-          personError === 'amount'
-            ? t('budgetGoalsIous.ious.form.errors.amount', {
-                example: amountExample(currency, locale),
-              })
-            : undefined
-        }
-        onChange={setAmount}
+        error={errors.amount}
+        onChange={(value) => {
+          setAmount(value);
+          clear('amount');
+        }}
       />
-      <TextField
-        label={t('budgetGoalsIous.ious.form.date')}
-        value={date}
-        placeholder={t('budgetGoalsIous.ious.form.dateHint')}
-        error={dateError(dateIssue, undefined)}
-        onChange={setDate}
-      />
-      <TextField
-        label={t('budgetGoalsIous.ious.form.due')}
-        value={dueOn}
-        placeholder={t('budgetGoalsIous.ious.form.dateHint')}
-        error={
-          dueIssue ? t('budgetGoalsIous.ious.form.errors.dueDate') : undefined
-        }
-        onChange={setDueOn}
-      />
-      <TextField
-        label={t('budgetGoalsIous.ious.form.note')}
-        value={note}
-        onChange={setNote}
-      />
-    </FormShell>
+      <More
+        open={more}
+        onToggle={() => {
+          setMore(!more);
+        }}
+        summary={[
+          due.value === ''
+            ? t('budgetGoalsIous.ious.form.noDue')
+            : t('budgetGoalsIous.ious.due', { date: dayText(dues, due.value) }),
+          account?.name ?? '',
+          dayText(dates, date.value),
+        ]}
+      >
+        <DateChoice
+          label={t('budgetGoalsIous.ious.form.due')}
+          value={due.value}
+          presets={dues}
+          typing={due.typing}
+          error={errors.due}
+          onChange={(value, typed) => {
+            due.set(value, typed);
+            clear('due');
+          }}
+        />
+        <ChoiceField
+          label={
+            direction === 'owed-to-me'
+              ? t('budgetGoalsIous.ious.form.paidFrom')
+              : t('budgetGoalsIous.ious.form.receivedIn')
+          }
+          value={accountId}
+          choices={accountChoicesFor(open, [])}
+          placeholder={t('budgetGoalsIous.ious.form.account')}
+          onChange={(id) => {
+            setAccountId(id);
+            clear('amount');
+          }}
+        />
+        <DateChoice
+          label={t('budgetGoalsIous.ious.form.date')}
+          value={date.value}
+          presets={dates}
+          typing={date.typing}
+          error={errors.date}
+          onChange={(value, typed) => {
+            date.set(value, typed);
+            clear('date');
+          }}
+        />
+        <TextField
+          label={t('budgetGoalsIous.ious.form.note')}
+          value={note}
+          onChange={setNote}
+        />
+      </More>
+    </SheetForm>
   );
 }
 
@@ -397,9 +448,10 @@ function RepayForm({
   const owed = byPerson ? iou.personOpen.outstanding : iou.outstanding;
   const [accountId, setAccountId] = useState(options[0]?.id ?? '');
   const [amount, setAmount] = useState(formatMoneyInput(owed, locale));
-  const [date, setDate] = useState<string>(today);
-  const [amountBad, setAmountBad] = useState(false);
-  const [dateIssue, setDateIssue] = useState<DateError>();
+  const [more, setMore] = useState(false);
+  const date = useDate(today);
+  const dates = entryDates(today);
+  const { errors, check, clear } = useErrors<'amount' | 'date'>();
   const surplusChoices = categoryChoicesFor(
     categories,
     toMe ? 'income' : 'expense',
@@ -408,88 +460,72 @@ function RepayForm({
   const repay = useIouChange(repayIous, onClose);
   // More than is owed (a round-up or a tip): the server settles what is owed
   // and records the rest, so the browser only compares.
-  const parsedNow = positive(amount, currency, locale);
-  const over = parsedNow !== null && parsedNow.amountMinor > owed.amountMinor;
+  const parsed = positive(amount, currency, locale);
+  const over = parsed !== null && parsed.amountMinor > owed.amountMinor;
+
+  if (options.length === 0)
+    return (
+      <SheetStatus>
+        {t('budgetGoalsIous.ious.form.noAccount', { currency })}
+      </SheetStatus>
+    );
 
   const submit = () => {
-    const parsed = positive(amount, currency, locale);
-    const on = parseEntryDate(date, iou.recordedOn);
-    setAmountBad(parsed === null);
-    setDateIssue(on.ok ? undefined : on.error);
-    if (parsed === null || !on.ok) return;
+    const found: FieldErrors<'amount' | 'date'> = {};
+    if (parsed === null) found.amount = wrongAmount(currency);
+    const badDate = entryDateError(date.value, iou.recordedOn);
+    if (badDate !== undefined) {
+      found.date = badDate;
+      setMore(true);
+    }
+    if (!check(found) || parsed === null) return;
     const settled = over ? owed : parsed;
-    const surplus = over ? { paid: parsed, surplusCategoryId: surplusId } : {};
-    repay.mutate(
-      byPerson
-        ? {
-            accountId,
-            person: iou.person,
-            amount: settled,
-            direction: iou.direction,
-            occurredOn: on.date,
-            ...surplus,
-          }
-        : {
-            accountId,
-            settles: [{ iouId: iou.id, amount: settled }],
-            direction: iou.direction,
-            occurredOn: on.date,
-            ...surplus,
-          },
-    );
+    repay.mutate({
+      accountId,
+      direction: iou.direction,
+      occurredOn: localDate(date.value),
+      ...(byPerson
+        ? { person: iou.person, amount: settled }
+        : { settles: [{ iouId: iou.id, amount: settled }] }),
+      ...(over ? { paid: parsed, surplusCategoryId: surplusId } : {}),
+    });
   };
 
   return (
-    <FormShell
+    <SheetForm
       onSubmit={submit}
-      error={repay.error}
+      error={repay.isError ? errorMessage(repay.error) : null}
       pending={repay.isPending}
-      submitLabel={
-        toMe
-          ? t('budgetGoalsIous.ious.form.recordRepayment')
-          : t('budgetGoalsIous.ious.form.recordPayBack')
-      }
-      disabled={accountId === '' || (over && surplusId === '')}
+      submitLabel={t('budgetGoalsIous.ious.form.record')}
+      disabled={over && surplusId === ''}
       onClose={onClose}
     >
-      <ChoiceField
-        label={
-          toMe
-            ? t('budgetGoalsIous.ious.form.arrivedIn')
-            : t('budgetGoalsIous.ious.form.paidFrom')
-        }
-        value={accountId}
-        choices={accountChoicesFor(options, [])}
-        placeholder={t('budgetGoalsIous.ious.form.account')}
-        onChange={setAccountId}
-      />
-      <TextField
-        label={t('budgetGoalsIous.ious.form.amount')}
-        value={amount}
-        inputMode="decimal"
-        autoFocus
-        error={
-          amountBad
-            ? t('budgetGoalsIous.ious.form.errors.amount', {
-                example: amountExample(currency, locale),
+      <div>
+        <TextField
+          label={t('budgetGoalsIous.ious.form.amount', { currency })}
+          value={amount}
+          inputMode="decimal"
+          autoFocus
+          error={errors.amount}
+          onChange={(value) => {
+            setAmount(value);
+            clear('amount');
+          }}
+        />
+        <p className="pt-1 text-text-muted">
+          {byPerson
+            ? t('budgetGoalsIous.ious.form.stillOwedAcross', {
+                count: iou.personOpen.count,
+                amount: formatMoney(owed, 'symbol', locale),
               })
-            : undefined
-        }
-        onChange={setAmount}
-      />
-      <p className="num text-text-muted">
-        {byPerson
-          ? t('budgetGoalsIous.ious.form.stillOwedAcross', {
-              count: iou.personOpen.count,
-              amount: formatMoney(owed, 'symbol', locale),
-            })
-          : t('budgetGoalsIous.ious.form.stillOwed', {
-              amount: formatMoney(owed, 'symbol', locale),
-            })}
-      </p>
+            : t('budgetGoalsIous.ious.form.stillOwed', {
+                amount: formatMoney(owed, 'symbol', locale),
+              })}
+        </p>
+      </div>
       {over ? (
-        <>
-          <p className="font-sans text-text-muted">
+        <div>
+          <p className="pb-1 font-ui">
             {toMe
               ? t('budgetGoalsIous.ious.form.surplusIncome')
               : t('budgetGoalsIous.ious.form.surplusSpending')}
@@ -501,16 +537,42 @@ function RepayForm({
             placeholder={t('budgetGoalsIous.ious.form.category')}
             onChange={setSurplusId}
           />
-        </>
+        </div>
       ) : null}
-      <TextField
-        label={t('budgetGoalsIous.ious.form.date')}
-        value={date}
-        placeholder={t('budgetGoalsIous.ious.form.dateHint')}
-        error={dateError(dateIssue, iou.recordedOn)}
-        onChange={setDate}
-      />
-    </FormShell>
+      <More
+        open={more}
+        onToggle={() => {
+          setMore(!more);
+        }}
+        summary={[
+          options.find((a) => a.id === accountId)?.name ?? '',
+          dayText(dates, date.value),
+        ]}
+      >
+        <ChoiceField
+          label={
+            toMe
+              ? t('budgetGoalsIous.ious.form.arrivedIn')
+              : t('budgetGoalsIous.ious.form.paidFrom')
+          }
+          value={accountId}
+          choices={accountChoicesFor(options, [])}
+          placeholder={t('budgetGoalsIous.ious.form.account')}
+          onChange={setAccountId}
+        />
+        <DateChoice
+          label={t('budgetGoalsIous.ious.form.date')}
+          value={date.value}
+          presets={dates}
+          typing={date.typing}
+          error={errors.date}
+          onChange={(value, typed) => {
+            date.set(value, typed);
+            clear('date');
+          }}
+        />
+      </More>
+    </SheetForm>
   );
 }
 
@@ -526,38 +588,33 @@ function WriteOffForm({
   onClose: () => void;
 }) {
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
-  const [date, setDate] = useState<string>(today);
-  const [dateIssue, setDateIssue] = useState<DateError>();
+  const [more, setMore] = useState(false);
+  const date = useDate(today);
+  const dates = entryDates(today);
+  const { errors, check, clear } = useErrors<'date'>();
   const off = useIouChange(
     (on: LocalDate) => writeOffIou(iou.id, { categoryId, occurredOn: on }),
     onClose,
   );
   const submit = () => {
-    const on = parseEntryDate(date, iou.recordedOn);
-    setDateIssue(on.ok ? undefined : on.error);
-    if (on.ok) off.mutate(on.date);
+    const bad = entryDateError(date.value, iou.recordedOn);
+    if (bad !== undefined) setMore(true);
+    if (check(bad === undefined ? {} : { date: bad }))
+      off.mutate(localDate(date.value));
   };
   return (
-    <FormShell
+    <SheetForm
       onSubmit={submit}
-      error={off.error}
+      error={off.isError ? errorMessage(off.error) : null}
       pending={off.isPending}
       submitLabel={t('budgetGoalsIous.ious.form.confirmWriteOff')}
       disabled={categoryId === ''}
       onClose={onClose}
     >
-      <p className="font-sans">
+      <p className="font-ui">
         {t('budgetGoalsIous.ious.form.writeOffBody', {
           amount: formatMoney(iou.outstanding, 'symbol', locale),
-          person: iou.person,
         })}
-      </p>
-      <p className="font-sans text-text-muted">
-        {iou.writeOffOffered || iou.writeOffOfferedOn === null
-          ? t('budgetGoalsIous.ious.form.writeOffOffered')
-          : t('budgetGoalsIous.ious.form.writeOffAnyTime', {
-              date: formatLongDay(iou.writeOffOfferedOn, locale),
-            })}
       </p>
       <ChoiceField
         label={t('budgetGoalsIous.ious.form.category')}
@@ -566,47 +623,70 @@ function WriteOffForm({
         placeholder={t('budgetGoalsIous.ious.form.category')}
         onChange={setCategoryId}
       />
-      <TextField
-        label={t('budgetGoalsIous.ious.form.date')}
-        value={date}
-        placeholder={t('budgetGoalsIous.ious.form.dateHint')}
-        error={dateError(dateIssue, iou.recordedOn)}
-        onChange={setDate}
-      />
-    </FormShell>
+      <More
+        open={more}
+        onToggle={() => {
+          setMore(!more);
+        }}
+        summary={[dayText(dates, date.value)]}
+      >
+        <DateChoice
+          label={t('budgetGoalsIous.ious.form.date')}
+          value={date.value}
+          presets={dates}
+          typing={date.typing}
+          error={errors.date}
+          onChange={(value, typed) => {
+            date.set(value, typed);
+            clear('date');
+          }}
+        />
+      </More>
+    </SheetForm>
   );
 }
 
-function DueForm({ iou, onClose }: { iou: IouView; onClose: () => void }) {
-  const [dueOn, setDueOn] = useState(iou.dueOn ?? '');
-  const [bad, setBad] = useState(false);
+function DueForm({
+  iou,
+  today,
+  onClose,
+}: {
+  iou: IouView;
+  today: LocalDate;
+  onClose: () => void;
+}) {
+  const due = useDate(iou.dueOn ?? '');
+  const { errors, check, clear } = useErrors<'due'>();
   const save = useIouChange(
     (body: Parameters<typeof updateIou>[1]) => updateIou(iou.id, body),
     onClose,
   );
   const submit = () => {
-    const text = dueOn.trim();
-    const invalid = text !== '' && !isLocalDate(text);
-    setBad(invalid);
-    if (!invalid) save.mutate({ dueOn: text === '' ? null : localDate(text) });
+    const text = due.value.trim();
+    const bad = text === '' ? due.typing : !isLocalDate(text);
+    if (check(bad ? { due: t('budgetForms.dateError') } : {}))
+      save.mutate({ dueOn: text === '' ? null : localDate(text) });
   };
   return (
-    <FormShell
+    <SheetForm
       onSubmit={submit}
-      error={save.error}
+      error={save.isError ? errorMessage(save.error) : null}
       pending={save.isPending}
       submitLabel={t('budgetGoalsIous.ious.form.saveDue')}
       onClose={onClose}
     >
-      <TextField
+      <DateChoice
         label={t('budgetGoalsIous.ious.form.due')}
-        value={dueOn}
-        autoFocus
-        placeholder={t('budgetGoalsIous.ious.form.dateHint')}
-        error={bad ? t('budgetGoalsIous.ious.form.errors.dueDate') : undefined}
-        onChange={setDueOn}
+        value={due.value}
+        presets={dueDates(today)}
+        typing={due.typing}
+        error={errors.due}
+        onChange={(value, typed) => {
+          due.set(value, typed);
+          clear('due');
+        }}
       />
-    </FormShell>
+    </SheetForm>
   );
 }
 
@@ -625,26 +705,29 @@ function DeleteForm({ iou, onClose }: { iou: IouView; onClose: () => void }) {
     remove.error instanceof ApiError &&
     remove.error.problem.code === 'iou_has_payments';
   return (
-    <FormShell
+    <SheetForm
       onSubmit={() => {
         remove.mutate(undefined);
       }}
-      error={hasPayments ? null : remove.error}
-      errorText={
-        hasPayments ? t('budgetGoalsIous.ious.form.hasPayments') : undefined
+      error={
+        hasPayments
+          ? t('budgetGoalsIous.ious.form.hasPayments')
+          : remove.isError
+            ? errorMessage(remove.error)
+            : null
       }
       pending={remove.isPending}
       submitLabel={t('budgetGoalsIous.ious.form.confirmDelete')}
       onClose={onClose}
     >
-      <p className="font-sans">{t('budgetGoalsIous.ious.form.deleteBody')}</p>
+      <p className="font-ui">{t('budgetGoalsIous.ious.form.deleteBody')}</p>
       {shared.length > 0 ? (
-        <p className="font-sans text-text-muted">
+        <p className="font-ui text-text-muted">
           {t('budgetGoalsIous.ious.form.deleteShared', {
             names: shared.map((other) => other.person).join(', '),
           })}
         </p>
       ) : null}
-    </FormShell>
+    </SheetForm>
   );
 }

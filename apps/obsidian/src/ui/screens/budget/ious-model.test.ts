@@ -1,14 +1,6 @@
 import { localDate, money, type IouView } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  groupPeople,
-  nextDue,
-  openCount,
-  personFigure,
-  overdueCount,
-  personKey,
-  soleOpen,
-} from './ious-model.ts';
+import { groupPeople, iouLines, personKey } from './ious-model.ts';
 
 function iou(patch: Partial<IouView> & { id: string }): IouView {
   return {
@@ -32,118 +24,120 @@ function iou(patch: Partial<IouView> & { id: string }): IouView {
   };
 }
 
-describe('groupPeople', () => {
-  const list = [
-    iou({ id: '1', person: 'alex' }),
-    iou({ id: '2', person: 'Alex', recordedOn: localDate('2026-09-20') }),
-    iou({ id: '3', person: 'Bea', direction: 'owed-by-me' }),
-    iou({ id: '4', person: 'Cy', settled: true }),
-    iou({ id: '5', person: 'Dee', overdue: true, daysOverdue: 4 }),
-  ];
-
-  it('merges names that differ only in case, newest IOU first', () => {
-    const alex = groupPeople(list, false).find((p) => p.key === 'alex');
-    expect(alex?.ious.map((i) => i.id)).toEqual(['2', '1']);
-    expect(alex?.open).toHaveLength(2);
-  });
-
-  it('puts overdue first, then open by name, and hides settled', () => {
-    expect(groupPeople(list, false).map((p) => p.name)).toEqual([
-      'Dee',
-      'Alex',
-      'Bea',
-    ]);
-  });
-
-  it('lists settled people last when asked', () => {
-    const people = groupPeople(list, true);
-    expect(people.map((p) => p.name)).toEqual(['Dee', 'Alex', 'Bea', 'Cy']);
-    expect(people.at(-1)?.settled).toBe(true);
-  });
-
-  it('splits open IOUs by direction and flags a write-off offer', () => {
-    const people = groupPeople(
-      [
-        iou({ id: '1', person: 'Bea', direction: 'owed-by-me' }),
-        iou({ id: '2', person: 'Bea', writeOffOffered: true }),
-      ],
-      false,
-    );
-    expect(people[0]?.owedByMe).toHaveLength(1);
-    expect(people[0]?.owedToMe).toHaveLength(1);
-    expect(people[0]?.writeOffOffered).toBe(true);
-  });
-});
-
-describe('counts', () => {
-  const list = [
-    iou({ id: '1', overdue: true, daysOverdue: 2 }),
-    iou({ id: '2', settled: true, overdue: true }),
-    iou({ id: '3' }),
-  ];
-
-  it('counts open and overdue ones', () => {
-    expect(openCount(list)).toBe(2);
-    expect(overdueCount(list)).toBe(1);
-  });
-});
-
-describe('soleOpen', () => {
-  it('is the only open IOU, else null', () => {
-    const [one] = groupPeople([iou({ id: '1' })], false);
-    const [many] = groupPeople([iou({ id: '1' }), iou({ id: '2' })], false);
-    expect(one && soleOpen(one)?.id).toBe('1');
-    expect(many && soleOpen(many)).toBeNull();
-  });
-});
-
 describe('personKey', () => {
   it('trims and lower-cases', () => {
     expect(personKey('  Alex ')).toBe('alex');
   });
 });
 
-describe('personFigure', () => {
-  it("uses the server's per-person total when IOUs run one way", () => {
+describe('iouLines', () => {
+  it("uses the server's total for a person with several IOUs", () => {
     const total = money(9000, 'USD');
-    const [alex] = groupPeople(
-      [
-        iou({ id: '1', personOpen: { count: 2, outstanding: total } }),
-        iou({ id: '2', personOpen: { count: 2, outstanding: total } }),
-      ],
-      false,
-    );
-    expect(alex && personFigure(alex)).toEqual({ amount: total, toMe: true });
+    const lines = iouLines([
+      iou({
+        id: '1',
+        person: 'alex',
+        personOpen: { count: 2, outstanding: total },
+      }),
+      iou({
+        id: '2',
+        person: 'Alex',
+        recordedOn: localDate('2026-09-20'),
+        personOpen: { count: 2, outstanding: total },
+      }),
+    ]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.amount).toEqual(total);
+    // Named as last typed; a payment goes to the oldest first.
+    expect(lines[0]?.name).toBe('Alex');
+    expect(lines[0]?.ious.map((i) => i.id)).toEqual(['1', '2']);
   });
 
-  it('is null when IOUs run both ways', () => {
-    const [alex] = groupPeople(
-      [iou({ id: '1' }), iou({ id: '2', direction: 'owed-by-me' })],
-      false,
-    );
-    expect(alex && personFigure(alex)).toBeNull();
+  it('never sets one direction or currency against another', () => {
+    const lines = iouLines([
+      iou({ id: '1' }),
+      iou({ id: '2', direction: 'owed-by-me' }),
+      iou({
+        id: '3',
+        outstanding: money(900, 'JPY'),
+        personOpen: { count: 1, outstanding: money(900, 'JPY') },
+      }),
+    ]);
+    expect(lines.map((l) => [l.direction, l.currency])).toEqual([
+      ['owed-by-me', 'USD'],
+      ['owed-to-me', 'JPY'],
+      ['owed-to-me', 'USD'],
+    ]);
   });
 
-  it('is the settled zero when nothing is open', () => {
-    const zero = money(0, 'USD');
-    const [cy] = groupPeople(
-      [iou({ id: '1', settled: true, outstanding: zero })],
-      true,
-    );
-    expect(cy && personFigure(cy)?.amount).toEqual(zero);
+  it('puts late ones first, then the soonest due, then by name', () => {
+    const lines = iouLines([
+      iou({ id: '1', person: 'Bea' }),
+      iou({ id: '2', person: 'Alex' }),
+      iou({ id: '3', person: 'Cy', dueOn: localDate('2026-11-02') }),
+      iou({ id: '4', person: 'Dee', dueOn: localDate('2026-10-20') }),
+      iou({
+        id: '5',
+        person: 'Eve',
+        dueOn: localDate('2026-10-01'),
+        overdue: true,
+        daysOverdue: 4,
+      }),
+      iou({ id: '6', person: 'Flo', settled: true }),
+    ]);
+    expect(lines.map((l) => l.name)).toEqual([
+      'Eve',
+      'Dee',
+      'Cy',
+      'Alex',
+      'Bea',
+    ]);
+  });
+
+  it('takes the earliest due date and the worst delay', () => {
+    const [line] = iouLines([
+      iou({ id: '1', dueOn: localDate('2026-11-02') }),
+      iou({ id: '2', dueOn: localDate('2026-10-02'), daysOverdue: 3 }),
+      iou({ id: '3' }),
+    ]);
+    expect(line?.dueOn).toBe('2026-10-02');
+    expect(line?.daysOverdue).toBe(3);
+  });
+
+  it('offers a write-off only for money owed to me', () => {
+    const offered = (direction: IouView['direction']) =>
+      iouLines([iou({ id: '1', direction, writeOffOffered: true })])[0]
+        ?.writeOffOffered;
+    expect(offered('owed-to-me')).toBe(true);
+    expect(offered('owed-by-me')).toBe(false);
   });
 });
 
-describe('nextDue', () => {
-  it('is the earliest due date among open IOUs', () => {
-    const [alex] = groupPeople(
-      [
-        iou({ id: '1', dueOn: localDate('2026-11-02') }),
-        iou({ id: '2', dueOn: localDate('2026-10-20') }),
-        iou({ id: '3' }),
-      ],
-      false,
-    );
-    expect(alex && nextDue(alex)).toBe('2026-10-20');
+describe('groupPeople', () => {
+  const people = groupPeople([
+    iou({ id: '1', person: 'alex' }),
+    iou({ id: '2', person: 'Alex', recordedOn: localDate('2026-09-20') }),
+    iou({ id: '3', person: 'Bea', direction: 'owed-by-me' }),
+    iou({ id: '4', person: 'Abe', settled: true }),
+    iou({ id: '5', person: 'Bea' }),
+  ]);
+
+  it('merges names that differ only in case, newest IOU first', () => {
+    const alex = people.find((p) => p.key === 'alex');
+    expect(alex?.ious.map((i) => i.id)).toEqual(['2', '1']);
+    expect(alex?.lines).toHaveLength(1);
+  });
+
+  it('lists settled people last', () => {
+    expect(people.map((p) => p.name)).toEqual(['Alex', 'Bea', 'Abe']);
+    expect(people.map((p) => p.settled)).toEqual([false, false, true]);
+  });
+
+  it('keeps both directions of one person', () => {
+    const bea = people.find((p) => p.key === 'bea');
+    expect(bea?.lines.map((l) => l.direction).sort()).toEqual([
+      'owed-by-me',
+      'owed-to-me',
+    ]);
   });
 });

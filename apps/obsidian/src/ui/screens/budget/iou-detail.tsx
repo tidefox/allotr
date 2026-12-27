@@ -7,91 +7,171 @@ import {
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { Button, Tag } from '@/components/buttons';
-import { SectionTitle } from '@/components/layout';
+import { FormMessage } from '@/components/form-message';
+import { MenuButton, MenuItem } from '@/components/menu';
+import { Figure } from '@/components/pixels';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
-import { IconCalendar2Line, IconCheckLine } from '@/generated/icons';
+import { IconMore2Line } from '@/generated/icons';
 import { formatDay, formatTerminalDate } from '@/features/today/format';
 import { iouQueryKeys } from '@/lib/ious';
 import { formatMoney } from '@/lib/format-money';
 import { reverseTransaction } from '@/lib/ledger';
-import { describeProblem } from '@/lib/problem';
+import { errorMessage } from '@/lib/problem';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
+import { moneyTrack, textTrack } from './columns.ts';
+import { DetailPane, SectionHead } from './detail-parts.tsx';
 import type { IouFlow } from './iou-sheets.tsx';
-import { personFigure, type Person } from './ious-model.ts';
+import type { IouLine, Person } from './ious-model.ts';
 
 const locale = 'en';
 
-function kindLabel(settlement: IouSettlementView, iou: IouView): string {
-  return settlement.kind === 'write-off'
-    ? t('budgetGoalsIous.ious.writtenOff')
-    : iou.direction === 'owed-to-me'
-      ? t('budgetGoalsIous.ious.repaid')
-      : t('budgetGoalsIous.ious.paidBack');
+/** `12d late`, `due oct 20`, or `no due date`. */
+export function dueText(iou: {
+  dueOn: IouView['dueOn'];
+  daysOverdue: number;
+}): string {
+  if (iou.daysOverdue > 0)
+    return t('budgetGoalsIous.ious.late', { count: iou.daysOverdue });
+  return iou.dueOn === null
+    ? t('budgetGoalsIous.ious.noDue')
+    : t('budgetGoalsIous.ious.due', {
+        date: formatTerminalDate(iou.dueOn, locale),
+      });
 }
 
-const historyColumns: readonly RowColumn[] = [
-  { width: '7ch' },
-  { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
-  { width: 'auto' },
-];
+function kindLabel(settlement: IouSettlementView, iou: IouView): string {
+  if (settlement.kind === 'write-off')
+    return t('budgetGoalsIous.ious.writtenOff');
+  return iou.direction === 'owed-to-me'
+    ? t('budgetGoalsIous.ious.repaid')
+    : t('budgetGoalsIous.ious.paidBack');
+}
 
 /**
- * A person's IOUs (the locked design's person pane): what they owe or you
- * owe, then each IOU's history (the loan and its payments) and the ways to
- * settle it.
+ * One person: what is open either way with the button that settles it, then
+ * every IOU with its payments.
  */
 export function PersonDetail({
   person,
+  sheet,
   onFlow,
+  onClose,
 }: {
   person: Person;
+  sheet: boolean;
+  onFlow: (flow: IouFlow) => void;
+  onClose: () => void;
+}) {
+  // One set of tracks for every IOU, so dates and amounts line up.
+  const columns: readonly RowColumn[] = [
+    {
+      width: textTrack(
+        person.ious.flatMap((iou) =>
+          [iou.recordedOn, ...iou.settlements.map((s) => s.on)].map((date) =>
+            formatTerminalDate(date, locale),
+          ),
+        ),
+      ),
+    },
+    { width: 'minmax(0, 1fr)' },
+    { width: '8ch' },
+    {
+      width: `calc(${moneyTrack(person.ious.map((iou) => iou.amount))} + 1ch)`,
+    },
+  ];
+  return (
+    <DetailPane
+      sheet={sheet}
+      title={person.name}
+      scroll={t('budgetGoalsIous.ious.detailScroll')}
+      onClose={onClose}
+    >
+      {person.settled ? (
+        <Tag tone="positive">{t('budgetGoalsIous.ious.allSettled')}</Tag>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {person.lines.map((line) => (
+            <OpenLine key={line.id} line={line} onFlow={onFlow} />
+          ))}
+        </div>
+      )}
+      <div className="mt-4">
+        <SectionHead title={t('budgetGoalsIous.ious.history')} />
+      </div>
+      <div className="-mx-pad flex flex-col gap-1">
+        {person.ious.map((iou) => (
+          <IouBlock key={iou.id} iou={iou} columns={columns} onFlow={onFlow} />
+        ))}
+      </div>
+    </DetailPane>
+  );
+}
+
+function OpenLine({
+  line,
+  onFlow,
+}: {
+  line: IouLine;
   onFlow: (flow: IouFlow) => void;
 }) {
-  const figure = personFigure(person);
-  const headline = person.settled
-    ? t('budgetGoalsIous.ious.allSettled')
-    : figure === null
-      ? t('budgetGoalsIous.ious.openMany', { count: person.open.length })
-      : figure.toMe
-        ? t('budgetGoalsIous.ious.owesYouTag')
-        : t('budgetGoalsIous.ious.youOweTag');
+  const toMe = line.direction === 'owed-to-me';
+  const [oldest] = line.ious;
+  const offered = line.ious.find((iou) => iou.writeOffOffered);
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-text-muted">{headline}</span>
-        {figure === null ? null : (
-          <span
-            className={cn(
-              'text-big font-semibold',
-              !person.settled &&
-                (figure.toMe ? 'text-positive' : 'text-negative'),
-            )}
+      <Figure
+        text={formatMoney(line.amount, 'symbol', locale)}
+        className={toMe ? 'text-positive' : 'text-negative'}
+      />
+      <p className="text-text-muted">
+        {toMe
+          ? t('budgetGoalsIous.ious.owesYou')
+          : t('budgetGoalsIous.ious.youOwe')}
+        {' · '}
+        <span className={cn(line.daysOverdue > 0 && 'text-negative')}>
+          {dueText(line)}
+        </span>
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          kind="primary"
+          onPress={() => {
+            onFlow({ kind: 'repay', iou: oldest });
+          }}
+        >
+          {toMe
+            ? t('budgetGoalsIous.ious.gotIt')
+            : t('budgetGoalsIous.ious.payBack')}
+        </Button>
+        {offered === undefined || !line.writeOffOffered ? null : (
+          <Button
+            kind="plain"
+            onPress={() => {
+              onFlow({ kind: 'writeoff', iou: offered });
+            }}
           >
-            <Amount amount={figure.amount} locale={locale} />
-          </span>
+            {t('budgetGoalsIous.ious.writeOff')}
+          </Button>
         )}
       </div>
-      <SectionTitle>{t('budgetGoalsIous.ious.history')}</SectionTitle>
-      {person.ious.map((iou) => (
-        <IouBlock key={iou.id} iou={iou} onFlow={onFlow} />
-      ))}
     </div>
   );
 }
 
-/** Money in for you shows `+` and `positive`, money out `−` and `negative`. */
-function signed(amount: Money, inward: boolean): Money {
-  return inward ? amount : money(-amount.amountMinor, amount.currency);
-}
+/** Lending and borrowing add to what is owed; a payment takes from it. */
+const taken = (amount: Money): Money =>
+  money(-amount.amountMinor, amount.currency);
 
+/** The entry that made an IOU, its payments, and what is left of it. */
 function IouBlock({
   iou,
+  columns,
   onFlow,
 }: {
   iou: IouView;
+  columns: readonly RowColumn[];
   onFlow: (flow: IouFlow) => void;
 }) {
   const queryClient = useQueryClient();
@@ -103,158 +183,135 @@ function IouBlock({
     },
   });
   const toMe = iou.direction === 'owed-to-me';
+  const kind = toMe
+    ? t('budgetGoalsIous.ious.lentKind')
+    : t('budgetGoalsIous.ious.borrowedKind');
   const payments = iou.settlements.filter((s) => !s.undone);
-  const date = formatDay(iou.recordedOn, locale);
-  const name = iou.person;
-  const act = (action: string) =>
-    t('budgetGoalsIous.ious.actionFor', { action, person: name });
+  const named = (what: string, amount: Money, on: IouView['recordedOn']) => ({
+    kind: what,
+    amount: formatMoney(amount, 'symbol', locale),
+    date: formatDay(on, locale),
+  });
+  const day = (date: IouView['recordedOn']) => (
+    <span className="text-text-muted">{formatTerminalDate(date, locale)}</span>
+  );
   return (
     <section
-      aria-label={`${name} ${toMe ? t('budgetGoalsIous.ious.owesYouTag') : t('budgetGoalsIous.ious.youOweTag')} ${date}`}
-      className="mb-3"
+      aria-label={[kind, formatDay(iou.recordedOn, locale)].join(' ')}
+      className="border-t-2 first:border-t-0"
     >
-      <div className="-mx-pad">
-        <Row
-          columns={historyColumns}
-          cells={[
-            <span key="d" className="text-text-muted">
-              {formatTerminalDate(iou.recordedOn, locale)}
-            </span>,
-            <span key="k" className="font-sans">
-              {toMe
-                ? t('budgetGoalsIous.ious.lentKind')
-                : t('budgetGoalsIous.ious.borrowedKind')}
-              <span className="text-text-muted">
-                {' · '}
-                {iou.dueOn === null
-                  ? t('budgetGoalsIous.ious.noDue')
-                  : t('budgetGoalsIous.ious.dueOn', {
-                      date: formatTerminalDate(iou.dueOn, locale),
-                    })}
-              </span>
-            </span>,
-            <span key="t" className="flex gap-1">
-              {iou.settled ? (
-                <Tag tone="positive">
-                  {t('budgetGoalsIous.ious.settledTag')}
-                </Tag>
-              ) : null}
-              {iou.overdue ? (
-                <Tag tone="negative">
-                  {t('budgetGoalsIous.ious.overdueTag', {
-                    count: iou.daysOverdue,
-                  })}
-                </Tag>
-              ) : null}
-            </span>,
-            <Amount
-              key="a"
-              amount={signed(iou.amount, toMe)}
-              kind="change"
-              locale={locale}
-            />,
-          ]}
-        />
-        {payments.map((s) => {
-          const kind = kindLabel(s, iou);
-          const shown = formatMoney(s.amount, 'symbol', locale);
-          const when = formatDay(s.on, locale);
-          return (
-            <Row
-              key={s.id}
-              columns={historyColumns}
-              cells={[
-                <span key="d" className="text-text-muted">
-                  {formatTerminalDate(s.on, locale)}
-                </span>,
-                <span key="k" className="font-sans">
-                  {kind}
-                </span>,
+      <Row
+        columns={columns}
+        cells={[
+          day(iou.recordedOn),
+          <span key="k" className="font-ui">
+            {kind}{' '}
+            <span
+              className={
+                iou.overdue && !iou.settled
+                  ? 'text-negative'
+                  : 'text-text-muted'
+              }
+            >
+              {iou.settled ? t('budgetGoalsIous.ious.settled') : dueText(iou)}
+            </span>
+          </span>,
+          <span key="m" className="flex justify-end">
+            <MenuButton
+              variant="icon"
+              icon={IconMore2Line}
+              label={t(
+                'budgetGoalsIous.ious.actionsOf',
+                named(kind, iou.amount, iou.recordedOn),
+              )}
+              title={iou.person}
+            >
+              {iou.settled ? null : (
+                <MenuItem
+                  id="due"
+                  label={t('budgetGoalsIous.ious.menu.due')}
+                  onAction={() => {
+                    onFlow({ kind: 'due', iou });
+                  }}
+                />
+              )}
+              {iou.settled || !toMe ? null : (
+                <MenuItem
+                  id="writeoff"
+                  label={t('budgetGoalsIous.ious.menu.writeOff')}
+                  onAction={() => {
+                    onFlow({ kind: 'writeoff', iou });
+                  }}
+                />
+              )}
+              <MenuItem
+                id="delete"
+                label={t('budgetGoalsIous.ious.menu.delete')}
+                onAction={() => {
+                  onFlow({ kind: 'delete', iou });
+                }}
+              />
+            </MenuButton>
+          </span>,
+          <Amount key="a" amount={iou.amount} className="block text-right" />,
+        ]}
+      />
+      {payments.map((s) => {
+        const what = kindLabel(s, iou);
+        return (
+          <Row
+            key={s.id}
+            columns={columns}
+            cells={[
+              day(s.on),
+              <span key="k" className="font-ui">
+                {what}
+              </span>,
+              <span key="x" className="flex justify-end">
                 <Button
-                  key="x"
                   kind="danger"
-                  aria-label={t('budgetGoalsIous.ious.deletePayment', {
-                    kind: kind.toLowerCase(),
-                    amount: shown,
-                    date: when,
-                  })}
+                  aria-label={t(
+                    'budgetGoalsIous.ious.deletePayment',
+                    named(what, s.amount, s.on),
+                  )}
                   isDisabled={remove.isPending}
                   onPress={() => {
                     remove.mutate(s.transactionId);
                   }}
                 >
                   {t('budgetGoalsIous.ious.delete')}
-                </Button>,
-                <Amount
-                  key="a"
-                  amount={signed(s.amount, !toMe)}
-                  kind="change"
-                  locale={locale}
-                />,
-              ]}
-            />
-          );
-        })}
-      </div>
-      {payments.length === 0 ? (
-        <p className="pt-1 font-sans text-text-muted">
-          {t('budgetGoalsIous.ious.noPayments')}
-        </p>
-      ) : null}
-      {remove.isError ? (
-        <p role="alert" className="pt-1 text-negative">
-          {describeProblem(remove.error).message}
-        </p>
-      ) : null}
-      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t-2 pt-2.5">
-        {iou.settled ? null : (
-          <>
-            <Button
-              icon={IconCheckLine}
-              aria-label={act(
-                toMe
-                  ? t('budgetGoalsIous.ious.repay')
-                  : t('budgetGoalsIous.ious.payBack'),
-              )}
-              onPress={() => {
-                onFlow({ kind: 'repay', iou });
-              }}
-            >
-              {toMe
-                ? t('budgetGoalsIous.ious.repay')
-                : t('budgetGoalsIous.ious.payBack')}
-            </Button>
-            <Button
-              icon={IconCalendar2Line}
-              aria-label={act(t('budgetGoalsIous.ious.dueDate'))}
-              onPress={() => {
-                onFlow({ kind: 'due', iou });
-              }}
-            >
-              {t('budgetGoalsIous.ious.dueDate')}
-            </Button>
-            {toMe ? (
-              <Button
-                kind="danger"
-                aria-label={act(t('budgetGoalsIous.ious.writeOff'))}
-                onPress={() => {
-                  onFlow({ kind: 'writeoff', iou });
-                }}
-              >
-                {t('budgetGoalsIous.ious.writeOff')}
-              </Button>
-            ) : null}
-          </>
-        )}
-        <Button
-          kind="danger"
-          aria-label={act(t('budgetGoalsIous.ious.deleteEntry'))}
-          onPress={() => {
-            onFlow({ kind: 'delete', iou });
-          }}
-        >
-          {t('budgetGoalsIous.ious.deleteEntry')}
-        </Button>
+                </Button>
+              </span>,
+              <Amount
+                key="a"
+                amount={taken(s.amount)}
+                className="block text-right"
+              />,
+            ]}
+          />
+        );
+      })}
+      {iou.settled || payments.length === 0 ? null : (
+        <Row
+          columns={columns}
+          cells={[
+            null,
+            <span key="k" className="font-ui text-text-muted">
+              {t('budgetGoalsIous.ious.stillOwed')}
+            </span>,
+            null,
+            <Amount
+              key="a"
+              amount={iou.outstanding}
+              className="block text-right font-semibold"
+            />,
+          ]}
+        />
+      )}
+      <div className="px-pad">
+        <FormMessage
+          message={remove.isError ? errorMessage(remove.error) : null}
+        />
       </div>
     </section>
   );
