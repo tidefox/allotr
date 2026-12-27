@@ -1,6 +1,6 @@
-import { localDate, type CalendarDayView } from '@allotr/shared';
+import { localDate, money, type CalendarDayView } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import { dayMarks, heatBackground, heatPercent } from './calendar-grid.tsx';
+import { dayMarks, dayShare } from './calendar-grid.tsx';
 
 const base = {
   date: localDate('2026-10-09'),
@@ -12,25 +12,21 @@ const base = {
   ious: [],
 } as unknown as CalendarDayView;
 
-describe('heatPercent', () => {
-  it('runs from 0 to 55 percent', () => {
-    expect([0, 1, 2, 3, 4].map(heatPercent)).toEqual([
-      0, 13.75, 27.5, 41.25, 55,
-    ]);
+describe('dayShare', () => {
+  const day = (amountMinor: number) => ({
+    ...base,
+    spent: money(amountMinor, 'USD'),
   });
-  it('treats no data as none and clamps', () => {
-    expect(heatPercent(null)).toBe(0);
-    expect(heatPercent(9)).toBe(55);
-    expect(heatPercent(-3)).toBe(0);
-  });
-});
 
-describe('heatBackground', () => {
-  it('is an opaque mix into the canvas', () => {
-    const css = heatBackground(4);
-    expect(css).toContain('color-mix');
-    expect(css).toContain('var(--canvas)');
-    expect(css).not.toMatch(/rgba|opacity|transparent/);
+  it('measures a day against the busiest one', () => {
+    const days = [day(5000), day(20_000), day(0)];
+    expect(days.map((d) => dayShare(d.spent, days))).toEqual([0.25, 1, 0]);
+  });
+
+  it('has no share for a day still ahead, and none over 1 or under 0', () => {
+    expect(dayShare(null, [base])).toBeNull();
+    expect(dayShare(money(0, 'USD'), [day(0)])).toBe(0);
+    expect(dayShare(money(-300, 'USD'), [day(500)])).toBe(0);
   });
 });
 

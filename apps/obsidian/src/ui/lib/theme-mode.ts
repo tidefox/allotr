@@ -19,10 +19,8 @@ import {
 import { z } from 'zod';
 
 // The theme mode, and the resolved role colours of any slot not on its
-// default theme, are cached in localStorage so public/theme-init.js can
-// apply them before first paint; the account's copy wins once signed in.
-// That script repeats the keys and the resolution rule: change both
-// together.
+// default theme, are cached in localStorage so src/plugin/mount.tsx can paint
+// them before the ledger is open; the ledger's copy wins once it is.
 
 export const THEME_MODE_KEY = 'allotr.theme-mode';
 export const THEME_ROLES_KEY = 'allotr.theme-roles';

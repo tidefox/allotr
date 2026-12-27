@@ -106,9 +106,9 @@ export function BudgetsTab() {
   return (
     <>
       <Grid className="min-h-full">
-        {compact ? null : <CycleAllocationTile />}
+        {compact ? null : <CycleAllocationTile span={3} />}
         <TreeTile data={data} categories={cats} onOpen={setOpen} />
-        {compact ? <CycleAllocationTile /> : null}
+        {compact ? <CycleAllocationTile span={3} /> : null}
         <CoverTile data={data} categories={cats} />
       </Grid>
       {open === null ? null : 'sheet' in open ? (

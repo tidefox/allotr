@@ -6,7 +6,6 @@ import {
   type CategoryIcon as CategoryIconKey,
   type CategoryView,
   type IncomeClass,
-  type TagView,
 } from '@allotr/shared';
 import { Button, ToggleGroup } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
@@ -20,11 +19,8 @@ import { describeProblem } from '@/lib/problem';
 import {
   categoryQueryKeys,
   createCategory,
-  createTag,
   deleteCategory,
   invalidate,
-  renameTag,
-  tagQueryKeys,
   updateCategory,
 } from '@/lib/settings';
 import { t } from '@/messages/t';
@@ -36,7 +32,7 @@ const TOP = '__top';
 
 function useWrite<A, R>(
   run: (args: A) => Promise<R>,
-  keys: typeof categoryQueryKeys | typeof tagQueryKeys,
+  keys: typeof categoryQueryKeys,
   onDone: () => void,
 ) {
   const queryClient = useQueryClient();
@@ -133,7 +129,7 @@ function IncomeClassField({
         onChange={onChange}
         className="flex-wrap self-start"
       />
-      <p className="font-sans text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsCategories.create.incomeClass')}
         {': '}
         {t('settingsCategories.create.incomeClassHint')}
@@ -211,7 +207,7 @@ export function CreateSheet({
               onChange={setPaycheck}
               className="self-start"
             />
-            <p className="font-sans text-text-muted">
+            <p className="font-ui text-text-muted">
               {t('settingsCategories.create.paycheck')}
               {': '}
               {t('settingsCategories.create.paycheckHint')}
@@ -320,7 +316,7 @@ export function RenameSheet({
               onChange={setPaycheck}
               className="self-start"
             />
-            <p className="font-sans text-text-muted">
+            <p className="font-ui text-text-muted">
               {t('settingsCategories.create.paycheck')}
               {': '}
               {t('settingsCategories.create.paycheckHint')}
@@ -384,7 +380,7 @@ export function StyleSheet({
         className="flex flex-col gap-3 px-pad py-3"
       >
         <ColourField value={colour} onChange={setColour} />
-        <p className="font-sans text-text-muted">
+        <p className="font-ui text-text-muted">
           {t('settingsCategories.style.colourHint')}
         </p>
         <IconField value={icon} colour={colour} onChange={setIcon} />
@@ -448,7 +444,7 @@ export function MoveSheet({
         noValidate
         className="flex flex-col gap-3 px-pad py-3"
       >
-        <p className="font-sans text-text-muted">
+        <p className="font-ui text-text-muted">
           {hasChildren
             ? t('settingsCategories.move.hasChildren')
             : choices.length === 0
@@ -545,7 +541,7 @@ export function ArchiveSheet({
         noValidate
         className="flex flex-col gap-3 px-pad py-3"
       >
-        <p className="font-sans text-text-muted">
+        <p className="font-ui text-text-muted">
           {hasChildren
             ? t('settingsCategories.archive.hasChildren')
             : inUse
@@ -555,7 +551,7 @@ export function ArchiveSheet({
                 : t('settingsCategories.archive.intro')}
         </p>
         {!asking || hasChildren ? null : targets.length === 0 ? (
-          <p className="font-sans">
+          <p className="font-ui">
             {t('settingsCategories.archive.noTargets', {
               kind: t(
                 `settingsCategories.kinds.${category.kind}`,
@@ -592,69 +588,6 @@ export function ArchiveSheet({
               : 'settingsCategories.archive.archive',
           )}
           working={t('settingsCategories.archive.working')}
-        />
-      </form>
-    </CategorySheet>
-  );
-}
-
-/** Adds a tag, or renames one. */
-export function TagSheet({
-  tag,
-  onClose,
-}: {
-  tag: TagView | null;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState(tag?.name ?? '');
-  const [error, setError] = useState<string | undefined>();
-  const save = useWrite(
-    (value: string) =>
-      tag === null ? createTag(value) : renameTag(tag.id, value),
-    tagQueryKeys,
-    onClose,
-  );
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    const value = name.trim();
-    const invalid = validName(value);
-    setError(invalid);
-    if (invalid !== undefined) return;
-    if (tag !== null && value === tag.name) {
-      onClose();
-      return;
-    }
-    save.mutate(value);
-  };
-  return (
-    <CategorySheet
-      title={
-        tag === null
-          ? t('settingsCategories.tags.newTitle')
-          : t('settingsCategories.tags.renameTitle', { name: tag.name })
-      }
-      onClose={onClose}
-    >
-      <form
-        onSubmit={submit}
-        noValidate
-        className="flex flex-col gap-3 px-pad py-3"
-      >
-        <TextField
-          label={t('settingsCategories.tags.name')}
-          value={name}
-          onChange={setName}
-          error={error}
-          autoFocus
-        />
-        <Failure
-          message={save.isError ? t('settingsCategories.tags.failed') : null}
-        />
-        <Actions
-          onCancel={onClose}
-          pending={save.isPending}
-          label={t('settingsCategories.tags.save')}
-          working={t('settingsCategories.tags.saving')}
         />
       </form>
     </CategorySheet>

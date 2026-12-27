@@ -1,8 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  areaPath,
-  columnLayout,
   cubicAt,
   extent,
   linePath,
@@ -97,7 +95,7 @@ describe('monotoneSegments', () => {
     expect(monotoneSegments([])).toEqual([]);
     expect(monotoneSegments([{ x: 1, y: 1 }])).toEqual([]);
     expect(linePath([{ x: 1, y: 1 }])).toBe('');
-    expect(areaPath([], 0)).toBe('');
+    expect(linePath([])).toBe('');
   });
 
   it('joins consecutive points end to end', async () => {
@@ -173,46 +171,13 @@ describe('monotoneSegments', () => {
     expect(segments[0]?.to).toEqual({ x: 2, y: 8 });
   });
 
-  it('writes a path that starts at the first point and closes areas', () => {
+  it('writes a path that starts at the first point', () => {
     const points = [
       { x: 0, y: 10 },
       { x: 50, y: 20 },
       { x: 100, y: 5 },
     ];
     expect(linePath(points).startsWith('M0 10C')).toBe(true);
-    expect(areaPath(points, 100).endsWith('L100 100L0 100Z')).toBe(true);
-  });
-});
-
-describe('columnLayout', () => {
-  it('fills the width without overlap', async () => {
-    await fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 40 }),
-        fc.integer({ min: 40, max: 400 }),
-        fc.integer({ min: 0, max: 5 }),
-        (count, total, gap) => {
-          const columns = columnLayout(count, total, gap);
-          expect(columns).toHaveLength(count);
-          for (let i = 0; i < columns.length; i += 1) {
-            const column = columns[i];
-            if (column === undefined) continue;
-            expect(column.x).toBeGreaterThanOrEqual(0);
-            expect(column.x + column.width).toBeLessThanOrEqual(total + 1e-9);
-            const next = columns[i + 1];
-            if (next !== undefined) {
-              expect(column.x + column.width).toBeLessThanOrEqual(
-                next.x + 1e-9,
-              );
-            }
-          }
-        },
-      ),
-    );
-  });
-
-  it('has no columns for none', () => {
-    expect(columnLayout(0, 100)).toEqual([]);
   });
 });
 

@@ -3,14 +3,11 @@ import {
   ACCENT_LIMIT,
   CANONICAL_HUES,
   DEFAULT_PALETTE_THEME_ID,
-  formatContrastRatio,
   NEUTRAL_SLOTS,
   PALETTE_THEMES,
   THEME_SCHEMES,
   type CustomThemeView,
   type PaletteTheme,
-  type ResolvedTheme,
-  type Role,
   type ThemeBodyV2,
 } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,11 +16,10 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import {
   Input,
   TextField as AriaTextField,
-  ToggleButton,
   Text,
   type Selection,
 } from 'react-aria-components';
-import { Button, Tag, ToggleGroup } from '@/components/buttons';
+import { Button, ToggleGroup } from '@/components/buttons';
 import { Grid, Tile } from '@/components/layout';
 import { MenuButton, MenuItem, MenuRadioItem } from '@/components/menu';
 import { EmptyState } from '@/components/states';
@@ -31,19 +27,20 @@ import { useTheme } from '@/components/theme-provider';
 import {
   checkDraft,
   draftFrom,
-  NOTICEABLE_DELTA_L,
   pickerValue,
-  roleEntry,
   withAccentName,
   withNewAccent,
   withoutAccent,
-  withRole,
   type DraftCheck,
   type ThemeDraft,
 } from '@/features/themes/draft';
 import { clearDraft, peekDraft } from '@/features/themes/import-handoff';
-import { failureText, ROLE_GROUPS, roleLabel } from '@/features/themes/labels';
-import { IconCheckLine, IconPaletteLine } from '@/generated/icons';
+import { failureText, ROLE_GROUPS } from '@/features/themes/labels';
+import {
+  IconAddLine,
+  IconDeleteBinLine,
+  IconPaletteLine,
+} from '@/generated/icons';
 import {
   appearanceQuery,
   createTheme,
@@ -64,12 +61,9 @@ import {
   blockedReason,
   colorChoices,
   contrastVerdict,
-  isContentRole,
-  roleRatios,
-  roleSlotChoices,
-  slotChoices,
 } from './theme-editor-model.ts';
 import { ThemePreview } from './theme-preview.tsx';
+import { RoleGroupTile } from './theme-role-rows.tsx';
 
 // The theme editor (ADR 0016, docs/ui.md §6) for /settings/themes/new and
 // /settings/themes/$id: the palette (neutral ramp, named accents, which
@@ -93,7 +87,7 @@ function HexField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col">
       <div className="flex items-center gap-1">
         <Swatch color={pickerValue(value)} />
         <AriaTextField
@@ -170,7 +164,7 @@ function NeutralsTile({
       <div
         aria-hidden="true"
         data-testid="neutral-strip"
-        className="mx-3 mb-1 flex h-5 border border-outline-variant"
+        className="mx-pad mb-1 flex h-4"
       >
         {NEUTRAL_SLOTS.map((slot) => (
           <span
@@ -219,6 +213,7 @@ function AccentsTile({
       actions={
         added === undefined ? undefined : (
           <Button
+            icon={IconAddLine}
             onPress={() => {
               onChange(added);
             }}
@@ -236,7 +231,7 @@ function AccentsTile({
         return (
           <div
             key={accent.key}
-            className="flex flex-wrap items-start gap-x-3 gap-y-1 px-pad py-1"
+            className="flex flex-wrap items-start gap-x-2 gap-y-1 px-pad py-1"
           >
             <AriaTextField
               aria-label={t('themes.accentName')}
@@ -247,14 +242,14 @@ function AccentsTile({
                 );
               }}
               isInvalid={badName}
-              className="flex flex-col gap-0.5"
+              className="flex min-w-28 flex-1 flex-col"
             >
               <Input
                 spellCheck={false}
                 autoComplete="off"
                 autoCapitalize="off"
                 maxLength={24}
-                className={cn(fieldClass, 'w-32')}
+                className={cn(fieldClass, 'min-w-28')}
               />
               {badName ? (
                 <Text slot="errorMessage" className="text-negative">
@@ -277,15 +272,15 @@ function AccentsTile({
               }}
             />
             <Button
-              kind="danger"
+              kind="bare"
+              icon={IconDeleteBinLine}
+              className="h-field px-1 text-negative"
               isDisabled={draft.accents.length <= 1}
               aria-label={t('themes.removeAccent', { name: accent.name })}
               onPress={() => {
                 onChange(withoutAccent(draft, accent.key));
               }}
-            >
-              <span aria-hidden="true">{t('themeEditor.removeAccent')}</span>
-            </Button>
+            />
           </div>
         );
       })}
@@ -310,214 +305,31 @@ function HuesTile({
         {t('themes.huesHint')}
       </p>
       {CANONICAL_HUES.map((hue) => (
-        <PreferenceRow key={hue} label={t(`themes.hueNames.${hue}`)}>
-          <MenuButton
-            label={t(`themes.hueNames.${hue}`)}
-            value={draft.hues[hue]}
-            selectionMode="single"
-            selectedKeys={new Set([draft.hues[hue]])}
-            onSelectionChange={(keys: Selection) => {
-              const [first] = keys === 'all' ? [] : [...keys];
-              if (first !== undefined)
-                onChange({
-                  ...draft,
-                  hues: { ...draft.hues, [hue]: String(first) },
-                });
-            }}
-          >
-            {draft.accents.map((accent) => (
-              <MenuRadioItem
-                key={accent.key}
-                id={accent.name}
-                label={accent.name}
-              />
-            ))}
-          </MenuButton>
-        </PreferenceRow>
-      ))}
-    </Tile>
-  );
-}
-
-function FitToggle({
-  role,
-  checked,
-  onChange,
-}: {
-  role: Role;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <ToggleButton
-      isSelected={checked}
-      onChange={onChange}
-      aria-label={t('themes.fit', { role: roleLabel(role) })}
-      className="press inline-flex min-h-hit min-w-hit items-center gap-1 px-1"
-    >
-      {({ isSelected }) => (
-        <>
-          <span
-            className={cn(
-              'flex size-4 items-center justify-center border border-outline',
-              isSelected && 'bg-primary text-on-primary',
-            )}
-          >
-            {isSelected ? <IconCheckLine className="size-3" /> : null}
-          </span>
-          <span aria-hidden="true">{t('themeEditor.fit')}</span>
-        </>
-      )}
-    </ToggleButton>
-  );
-}
-
-function RoleRow({
-  role,
-  draft,
-  resolved,
-  slots,
-  onChange,
-}: {
-  role: Role;
-  draft: ThemeDraft;
-  resolved: ResolvedTheme;
-  slots: readonly string[];
-  onChange: (next: ThemeDraft) => void;
-}) {
-  const entry = roleEntry(draft, role);
-  const fit = resolved.fitted[role];
-  const label = roleLabel(role);
-  const ratios = roleRatios(role, resolved);
-  return (
-    <li
-      data-role={role}
-      aria-label={label}
-      className="flex flex-col gap-0.5 px-pad py-1"
-    >
-      <div className="flex min-h-row flex-wrap items-center gap-x-2 gap-y-1">
-        <span
-          data-testid={fit === undefined ? undefined : 'split-swatch'}
-          className="flex shrink-0"
-        >
-          {fit === undefined ? null : <Swatch color={fit.from} />}
-          <Swatch
-            color={resolved.roles[role]}
-            className={fit === undefined ? '' : '-ml-px'}
-          />
-        </span>
-        <span className="min-w-24 flex-1 truncate">{label}</span>
         <MenuButton
-          label={t('themeEditor.slotFrom')}
-          value={entry.slot}
-          title={t('themes.slot', { role: label })}
+          key={hue}
+          variant="row"
+          label={t(`themes.hueNames.${hue}`)}
+          value={draft.hues[hue]}
           selectionMode="single"
-          selectedKeys={new Set([entry.slot])}
+          selectedKeys={new Set([draft.hues[hue]])}
           onSelectionChange={(keys: Selection) => {
             const [first] = keys === 'all' ? [] : [...keys];
             if (first !== undefined)
-              onChange(
-                withRole(draft, role, { ...entry, slot: String(first) }),
-              );
+              onChange({
+                ...draft,
+                hues: { ...draft.hues, [hue]: String(first) },
+              });
           }}
         >
-          {roleSlotChoices(slots, entry.slot).map((slot) => (
-            <MenuRadioItem key={slot} id={slot} label={slot} />
-          ))}
-        </MenuButton>
-        {isContentRole(role) ? (
-          <FitToggle
-            role={role}
-            checked={entry.fit !== 'off'}
-            onChange={(on) => {
-              onChange(
-                withRole(draft, role, { ...entry, fit: on ? 'auto' : 'off' }),
-              );
-            }}
-          />
-        ) : null}
-        {draft.roles[role] === undefined ? null : (
-          <Button
-            aria-label={t('themes.reset', { role: label })}
-            onPress={() => {
-              onChange(withRole(draft, role, undefined));
-            }}
-          >
-            <span aria-hidden="true">{t('themeEditor.reset')}</span>
-          </Button>
-        )}
-      </div>
-      {fit === undefined ? null : (
-        <p className="text-text-muted">
-          {t('themes.fitted', {
-            from: fit.from,
-            to: fit.to,
-            delta: fit.deltaL.toPrecision(2),
-          })}
-          {fit.deltaL >= NOTICEABLE_DELTA_L ? (
-            <span className="block text-text">{t('themes.noticeable')}</span>
-          ) : null}
-        </p>
-      )}
-      {ratios.length === 0 ? null : (
-        <ul className="flex flex-wrap gap-1 pb-0.5">
-          {ratios.map(({ surface, ratio, pass }) => (
-            <li key={surface}>
-              <Tag tone={pass ? 'positive' : 'negative'}>
-                <span aria-hidden="true">{pass ? '✓ ' : '✗ '}</span>
-                {t('themes.ratioOn', {
-                  ratio: formatContrastRatio(ratio),
-                  surface: roleLabel(surface),
-                })}
-                <span className="sr-only">
-                  {' '}
-                  {pass ? t('themes.ratioPass') : t('themes.ratioFail')}
-                </span>
-              </Tag>
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
-function RoleGroupTile({
-  group,
-  roles,
-  draft,
-  resolved,
-  onChange,
-}: {
-  group: (typeof ROLE_GROUPS)[number][0];
-  roles: readonly Role[];
-  draft: ThemeDraft;
-  resolved: ResolvedTheme | null;
-  onChange: (next: ThemeDraft) => void;
-}) {
-  const slots = slotChoices(draft);
-  return (
-    <Tile
-      title={t(`themes.groups.${group}`)}
-      subtitle={t('themes.tabs.roles')}
-      bodyClassName="px-0 pb-0"
-    >
-      {resolved === null ? (
-        <p className="px-pad py-2 text-text-muted">{t('themes.fixPalette')}</p>
-      ) : (
-        <ul>
-          {roles.map((role) => (
-            <RoleRow
-              key={role}
-              role={role}
-              draft={draft}
-              resolved={resolved}
-              slots={slots}
-              onChange={onChange}
+          {draft.accents.map((accent) => (
+            <MenuRadioItem
+              key={accent.key}
+              id={accent.name}
+              label={accent.name}
             />
           ))}
-        </ul>
-      )}
+        </MenuButton>
+      ))}
     </Tile>
   );
 }
@@ -541,18 +353,24 @@ function ContrastTile({ check }: { check: DraftCheck }) {
       </p>
       <p
         data-testid="contrast-summary"
-        className={cn('py-2 font-ui', bad ? 'text-negative' : 'text-text')}
+        className={cn('flex gap-2 font-ui', bad && 'text-negative')}
       >
-        {summary}
+        <span aria-hidden="true" className={bad ? '' : 'text-positive'}>
+          {bad ? '✗' : '✓'}
+        </span>
+        <span>{summary}</span>
       </p>
       {check.problems.length > 0 ? (
-        <ul data-testid="contrast-failures" className="pb-2">
+        <ul
+          data-testid="contrast-failures"
+          className="flex flex-col gap-1 pt-1"
+        >
           {check.problems.map(({ path, failure }) => (
             <li
               key={`${path}-${failure.role}-${failure.reason === 'contrast' ? failure.surface : failure.slot}`}
             >
-              <code className="text-text-muted">{path}</code>{' '}
-              <span className="font-ui">{failureText(failure)}</span>
+              <span className="block font-ui">{failureText(failure)}</span>
+              <code className="block truncate text-text-muted">{path}</code>
             </li>
           ))}
         </ul>
@@ -644,13 +462,14 @@ function ThemeEditor({
         submit(false);
       }}
     >
-      <Grid className="min-h-full content-start">
+      {/* The preview and the contrast stay in view beside the long list. */}
+      <div className="grid grid-cols-1 gap-1 wide:grid-cols-[minmax(0,1fr)_calc(var(--u)*48)] wide:grid-rows-[auto_1fr]">
         <Tile
-          title={t('themeEditor.theme.title')}
-          subtitle={
+          title={
             editing === undefined ? t('themes.newTitle') : t('themes.editTitle')
           }
-          bodyClassName="flex flex-col gap-3 py-3"
+          primary
+          bodyClassName="flex flex-col gap-2"
         >
           <p className="font-ui text-text-muted">{t('themes.intro')}</p>
           <TextField
@@ -665,84 +484,97 @@ function ThemeEditor({
               change({ ...draft, name });
             }}
           />
-          {editing === undefined && starts.length > 0 ? (
-            <ChoiceField
-              label={t('themes.startFrom')}
-              value={start}
-              placeholder={t('themes.startFrom')}
-              choices={starts.map((theme) => ({
-                id: theme.id,
-                label: `${theme.name} (${t(`themes.schemes.${theme.scheme}`)})`,
-              }))}
-              onChange={(id) => {
-                const theme = starts.find((s) => s.id === id);
-                setStart(id);
-                if (theme !== undefined) change(draftFrom(theme, draft.name));
-              }}
-            />
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-text-muted">{t('themes.scheme')}</span>
-            <ToggleGroup
-              label={t('themes.scheme')}
-              options={THEME_SCHEMES.map((id) => ({
-                id,
-                label: t(`themes.schemes.${id}`),
-              }))}
-              value={draft.scheme}
-              onChange={(scheme) => {
-                change({ ...draft, scheme });
-              }}
-            />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&>*]:min-w-0">
+            {editing === undefined && starts.length > 0 ? (
+              <ChoiceField
+                label={t('themes.startFrom')}
+                value={start}
+                placeholder={t('themes.startFrom')}
+                choices={starts.map((theme) => ({
+                  id: theme.id,
+                  label: `${theme.name} (${t(`themes.schemes.${theme.scheme}`)})`,
+                }))}
+                onChange={(id) => {
+                  const theme = starts.find((s) => s.id === id);
+                  setStart(id);
+                  if (theme !== undefined) change(draftFrom(theme, draft.name));
+                }}
+              />
+            ) : null}
+            <div className="flex items-center gap-2">
+              <span className="text-text-muted">{t('themes.scheme')}</span>
+              <ToggleGroup
+                label={t('themes.scheme')}
+                options={THEME_SCHEMES.map((id) => ({
+                  id,
+                  label: t(`themes.schemes.${id}`),
+                }))}
+                value={draft.scheme}
+                onChange={(scheme) => {
+                  change({ ...draft, scheme });
+                }}
+              />
+            </div>
           </div>
         </Tile>
-        <Tile
-          title={t('themeEditor.preview.title')}
-          subtitle={t('themeEditor.preview.subtitle')}
-          bodyClassName="flex flex-col gap-3 py-3"
-        >
-          {check.resolved === null ? (
-            <p className="font-ui text-text-muted">{t('themes.fixPalette')}</p>
-          ) : (
-            <ThemePreview roles={check.resolved.roles} testId="theme-preview" />
-          )}
-          {message === undefined ? null : (
-            <p role="alert" className="text-negative">
-              {message}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button kind="primary" type="submit" isDisabled={busy}>
-              {busy ? t('themeEditor.saving') : t('themeEditor.save')}
-            </Button>
-            <Button
-              isDisabled={busy}
-              onPress={() => {
-                submit(true);
-              }}
-            >
-              {t('themeEditor.saveAndUse')}
-            </Button>
-            <ButtonLink to="/settings/$sub" params={{ sub: 'app' }}>
-              {t('themeEditor.cancel')}
-            </ButtonLink>
+        <div className="flex flex-col bg-canvas wide:col-start-2 wide:row-span-2 wide:row-start-1">
+          <div className="flex flex-col gap-1 bg-chrome wide:sticky wide:top-0">
+            <Tile title={t('themeEditor.preview.title')}>
+              {check.resolved === null ? (
+                <p className="font-ui text-text-muted">
+                  {t('themes.fixPalette')}
+                </p>
+              ) : (
+                <ThemePreview
+                  roles={check.resolved.roles}
+                  testId="theme-preview"
+                />
+              )}
+            </Tile>
+            <ContrastTile check={check} />
           </div>
-        </Tile>
-        <ContrastTile check={check} />
-        <NeutralsTile draft={draft} check={check} onChange={change} />
-        <AccentsTile draft={draft} check={check} onChange={change} />
-        <HuesTile draft={draft} onChange={change} />
-        {ROLE_GROUPS.map(([group, roles]) => (
-          <RoleGroupTile
-            key={group}
-            group={group}
-            roles={roles}
-            draft={draft}
-            resolved={check.resolved}
-            onChange={change}
-          />
-        ))}
-      </Grid>
+        </div>
+        <div className="@container/editor min-w-0">
+          <div className="grid grid-cols-1 gap-1 @min-[44rem]/editor:grid-cols-2">
+            <NeutralsTile draft={draft} check={check} onChange={change} />
+            <AccentsTile draft={draft} check={check} onChange={change} />
+            <HuesTile draft={draft} onChange={change} />
+            {ROLE_GROUPS.map(([group, roles]) => (
+              <RoleGroupTile
+                key={group}
+                group={group}
+                roles={roles}
+                draft={draft}
+                resolved={check.resolved}
+                onChange={change}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="sticky bottom-0 z-[1] mt-1 border-t-4 bg-canvas px-pad py-2">
+        {message === undefined ? null : (
+          <p role="alert" className="pb-1 text-negative">
+            {message}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button kind="primary" type="submit" isDisabled={busy}>
+            {busy ? t('themeEditor.saving') : t('themeEditor.save')}
+          </Button>
+          <Button
+            isDisabled={busy}
+            onPress={() => {
+              submit(true);
+            }}
+          >
+            {t('themeEditor.saveAndUse')}
+          </Button>
+          <ButtonLink to="/settings/$sub" params={{ sub: 'app' }}>
+            {t('themeEditor.cancel')}
+          </ButtonLink>
+        </div>
+      </div>
     </form>
   );
 }
@@ -817,8 +649,7 @@ function EditTheme({ userId, id }: { userId: string; id: string }) {
 /** `/settings/themes/new` (no id) and `/settings/themes/$id`. */
 export function ThemeEditorScreen({ id }: { id?: string }) {
   const session = useQuery(sessionQuery).data;
-  if (session === undefined || session === null)
-    return <Notice>{t('themeEditor.loading')}</Notice>;
+  if (session === undefined) return <Notice>{t('themeEditor.loading')}</Notice>;
   return id === undefined ? (
     <NewTheme userId={session.user.id} />
   ) : (

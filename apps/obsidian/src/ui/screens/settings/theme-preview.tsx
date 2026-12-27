@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { money, type Role } from '@allotr/shared';
 import { formatMoney } from '@/lib/format-money';
 import { roleProperties } from '@/lib/theme-mode';
+import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 
 // A small Today in a theme's resolved role colours. The roles are set as
@@ -34,46 +35,56 @@ export function ThemePreview({
       aria-hidden="true"
       data-testid={testId}
       style={roleStyle(roles)}
-      className="grid gap-px border border-outline-variant bg-canvas px-pad py-3 text-text"
+      className="grid gap-1 bg-chrome p-1 text-text"
     >
-      <div className="border border-outline-variant bg-card px-pad py-3">
+      <div className="bg-canvas p-2">
         <p className="text-text-muted">{t('themes.previewHero')}</p>
-        <p className="text-[1.75rem] leading-none font-bold text-hero-ok">
-          {amount(4250)}
-        </p>
+        <p className="text-figure text-hero-ok">{amount(4250)}</p>
+        <div className="cubes my-1 flex">
+          {Array.from({ length: 20 }, (_, i) => (
+            <span
+              key={i}
+              className={cn(
+                'size-2',
+                i < 9 ? 'bg-hero-ok' : 'bg-outline-variant',
+              )}
+            />
+          ))}
+        </div>
         <p className="text-text-muted">{t('themes.previewMuted')}</p>
       </div>
-      <ul className="border border-outline-variant bg-card">
-        <li className="flex justify-between gap-3 border-b border-outline-variant px-pad py-1.5">
+      <div className="bg-canvas">
+        <div className="flex items-center justify-between gap-3 bg-selection px-2">
           <span className="min-w-0 truncate font-ui">
             {t('themes.previewCaption')}
           </span>
           <span className="shrink-0 whitespace-nowrap text-negative">
             {amount(-1890)}
           </span>
-        </li>
-        <li className="flex justify-between gap-3 px-pad py-1.5">
+        </div>
+        <div className="flex items-center justify-between gap-3 px-2">
           <span className="min-w-0 truncate font-ui">
             {t('themes.previewIncome')}
           </span>
           <span className="shrink-0 whitespace-nowrap text-positive">
             {amount(210000)}
           </span>
-        </li>
-      </ul>
-      <p className="bg-danger-container px-pad py-1.5 text-on-danger-container">
+        </div>
+      </div>
+      <p className="bg-danger-container px-2 py-1 text-on-danger-container">
         {t('themes.previewOver', { amount: amount(1200) })}
       </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex h-8 items-center bg-primary px-pad font-semibold text-on-primary outline-2 outline-offset-2 outline-ring">
+      <div className="flex flex-wrap items-center gap-2 bg-canvas p-2">
+        <span className="bg-primary px-2 py-1 font-semibold text-on-primary">
           {t('themes.previewPrimary')}
         </span>
-        <span className="inline-flex h-8 items-center border border-outline px-pad text-negative">
+        <span className="bg-primary-hover px-2 py-1 font-semibold text-on-primary">
+          {t('themes.previewHover')}
+        </span>
+        <span className="bg-card px-2 py-1 text-negative outline-2 outline-ring">
           {t('themes.previewDanger')}
         </span>
-        <span className="bg-inverse px-2 py-1 text-on-inverse">
-          {amount(1200)}
-        </span>
+        <span className="bg-inverse px-2 text-on-inverse">{amount(1200)}</span>
       </div>
     </div>
   );

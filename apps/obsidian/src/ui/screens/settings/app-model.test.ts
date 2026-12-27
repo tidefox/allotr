@@ -8,12 +8,7 @@ import {
   type PaletteTheme,
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  creditedThemes,
-  slotOptions,
-  themeFileName,
-  themeFileText,
-} from './app-model.ts';
+import { creditedThemes, themeFileName, themeFileText } from './app-model.ts';
 
 const shippedDark = PALETTE_THEMES.find(
   (theme) => theme.id === DEFAULT_PALETTE_THEME_ID.dark,
@@ -30,21 +25,6 @@ function ownTheme(id: string, name: string): PaletteTheme {
     palette: dark.palette,
   });
 }
-
-describe('slotOptions', () => {
-  it('lists the scheme only, shipped first and the own ones marked', () => {
-    const mine = ownTheme('c1', 'Tidepool');
-    const options = slotOptions('dark', [mine]);
-    expect(options.at(-1)).toEqual({
-      id: 'c1',
-      name: 'Tidepool',
-      custom: true,
-    });
-    expect(options.slice(0, -1).every((option) => !option.custom)).toBe(true);
-    expect(options.length).toBeGreaterThan(1);
-    expect(slotOptions('light', [mine]).some((o) => o.custom)).toBe(false);
-  });
-});
 
 describe('creditedThemes', () => {
   const credited = {

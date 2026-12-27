@@ -11,9 +11,19 @@ import { enableShadowDOM } from 'allotr:shadow-flag';
 import { createRoot } from 'react-dom/client';
 import { appCss } from 'virtual:css';
 import { ThemeProvider } from '../ui/components/theme-provider.tsx';
-import { applyPrefs, readPref } from '../ui/lib/device-prefs.ts';
+import {
+  applyPrefs,
+  currentPaintedPrefs,
+  deviceStorage,
+} from '../ui/lib/device-prefs.ts';
 import { EmbedContext, type EmbedHost } from '../ui/lib/embed.tsx';
 import { createQueryClient } from '../ui/lib/query-client.ts';
+import {
+  applyScheme,
+  readCachedMode,
+  readCachedRoles,
+  resolveScheme,
+} from '../ui/lib/theme-mode.ts';
 import { createAppRouter } from '../ui/router.tsx';
 import { followWindow } from './follow-window.ts';
 import {
@@ -126,23 +136,20 @@ export function mountAllotr(container: HTMLElement, runtime: Runtime): Mounted {
   wrapper.append(appArea);
   shadow.append(style, wrapper);
 
-  // The pre-paint work theme-init.js does on a normal page.
+  // Before the first paint, from what this device remembers: the theme
+  // provider then takes over with the ledger's settings.
   const scheme = obsidianColorScheme(host);
-  wrapper.dataset['theme'] = scheme.prefersDark() ? 'dark' : 'light';
-  applyPrefs(
-    { documentElement: wrapper },
-    {
-      motion: readPref('motion'),
-      density: readPref('density'),
-      hints: readPref('hints'),
-    },
-  );
+  const themeTarget = {
+    documentElement: wrapper,
+    querySelectorAll: () => [] as unknown as NodeListOf<Element>,
+  };
+  const storage = deviceStorage();
+  const shown = resolveScheme(readCachedMode(storage), scheme.prefersDark());
+  applyScheme(themeTarget, shown, readCachedRoles(storage)[shown]);
+  applyPrefs(themeTarget, currentPaintedPrefs());
 
   const embed: EmbedHost = {
-    themeTarget: {
-      documentElement: wrapper,
-      querySelectorAll: () => [] as unknown as NodeListOf<Element>,
-    },
+    themeTarget,
     colorScheme: scheme,
     root: shadow,
     keyTarget: wrapper,

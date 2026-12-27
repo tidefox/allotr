@@ -1,6 +1,8 @@
 import {
   formatMoney as formatSharedMoney,
   formatMoneyCompact,
+  minorUnit,
+  money,
   type Money,
 } from '@allotr/shared';
 
@@ -56,9 +58,19 @@ export function formatSigned(
 }
 
 /**
- * A short axis label such as "$1.5k". It rounds, so it never stands in for
- * an amount.
+ * A short label for an axis or a column: "$1.5k", "$805", "$2.50". It rounds
+ * to whole units from ten up, so it never stands in for an amount.
  */
 export function formatMoneyShort(amount: Money, locale = 'en'): string {
-  return formatMoneyCompact(amount, locale).replace(/(\d)K/, '$1k');
+  const unit = 10 ** minorUnit(amount.currency);
+  const minor = amount.amountMinor;
+  // "$2.5" is not how a person writes a price.
+  if (minor % unit !== 0 && Math.abs(minor) < 10 * unit)
+    return formatMoney(amount, 'symbol', locale);
+  const whole =
+    Math.abs(minor) < 1000 * unit ? Math.round(minor / unit) * unit : minor;
+  return formatMoneyCompact(money(whole, amount.currency), locale).replace(
+    /(\d)K/,
+    '$1k',
+  );
 }
