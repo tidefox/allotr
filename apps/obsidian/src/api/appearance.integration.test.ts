@@ -17,8 +17,8 @@ afterAll(async () => {
 
 const defaults = {
   mode: 'system',
-  light: 'catppuccin-latte',
-  dark: 'catppuccin-mocha',
+  light: 'graphitefox-light',
+  dark: 'graphitefox-dark',
 };
 
 function theme(name: string, scheme: 'light' | 'dark' = 'light') {
@@ -44,7 +44,7 @@ async function clearAlice() {
 }
 
 describe('appearance settings', () => {
-  it('defaults to following the system with Catppuccin', async () => {
+  it('defaults to following the system with Graphitefox', async () => {
     const response = await h.alice.get('/v1/settings/appearance');
     expect(response.status).toBe(200);
     expect(response.body).toEqual(defaults);
@@ -57,6 +57,16 @@ describe('appearance settings', () => {
     expect(saved.body).toEqual(next);
     expect(await aliceAppearance()).toEqual(next);
     expect((await h.bob.get('/v1/settings/appearance')).body).toEqual(defaults);
+  });
+
+  it('keeps an earlier default that was chosen', async () => {
+    const chosen = {
+      mode: 'system',
+      light: 'catppuccin-latte',
+      dark: 'catppuccin-mocha',
+    };
+    await h.alice.put('/v1/settings/appearance', chosen);
+    expect(await aliceAppearance()).toEqual(chosen);
   });
 
   it('keeps the slots a change leaves out', async () => {
@@ -290,7 +300,7 @@ describe('custom themes', () => {
     expect(await aliceAppearance()).toEqual({
       mode: 'dark',
       light: 'paper',
-      dark: 'catppuccin-mocha',
+      dark: 'graphitefox-dark',
     });
     expect((await h.alice.get('/v1/settings/themes')).body).toEqual({
       themes: [],

@@ -314,6 +314,7 @@ export type ThemeFamily = Readonly<{
 }>;
 
 const FAMILY_NAMES: Readonly<Record<string, string>> = {
+  graphitefox: 'Graphitefox',
   catppuccin: 'Catppuccin',
   nord: 'Nord',
   solarized: 'Solarized',
@@ -349,8 +350,8 @@ export const THEME_ID_ALIASES: Readonly<Record<string, string>> = {
 
 /** The theme each slot starts with. */
 export const DEFAULT_PALETTE_THEME_ID: Readonly<Record<ThemeScheme, string>> = {
-  light: 'catppuccin-latte',
-  dark: 'catppuccin-mocha',
+  light: 'graphitefox-light',
+  dark: 'graphitefox-dark',
 };
 
 /** A shipped theme by id or earlier id, or one of the given custom themes. */

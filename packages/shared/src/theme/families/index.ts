@@ -1,5 +1,6 @@
 import catppuccin from './catppuccin.json' with { type: 'json' };
 import dracula from './dracula.json' with { type: 'json' };
+import graphitefox from './graphitefox.json' with { type: 'json' };
 import gruvbox from './gruvbox.json' with { type: 'json' };
 import neutral from './neutral.json' with { type: 'json' };
 import nightfox from './nightfox.json' with { type: 'json' };
@@ -8,14 +9,19 @@ import rosePine from './rose-pine.json' with { type: 'json' };
 import solarized from './solarized.json' with { type: 'json' };
 import tokyoNight from './tokyo-night.json' with { type: 'json' };
 
-// Third-party palette families shipped under their own names (ADR 0017),
-// each a list of v2 theme files, light flavours first. Their licences are
+// Palette families, each a list of v2 theme files, light flavours first.
+// Third-party ones ship under their own names (ADR 0017); their licences are
 // in THIRD_PARTY_NOTICES.md. Hexes are copied from the upstream source
 // named below and pinned by the golden test; upstream changes are pulled
 // on purpose, never automatically. Neutral slots a family has no colour
 // for are left out and derived by completePalette; so are canonical hues
 // with no native accent.
 //
+// Graphitefox: ours, no upstream, and the default (ADR 0041). Derived from
+//   the maintainer's own Emberfox palette, tuned by hand and locked: every
+//   slot is written out and no role needs fitting. mantle is the text on an
+//   accent; surface0 and surface1–2 are unlit cubes and controls. Hues:
+//   orange ember (the accent), purple magenta.
 // Catppuccin (palette.json v1.8.0): every neutral and accent is native.
 //   Hues: orange peach, cyan teal, purple mauve.
 // Nord (src/nord.css): dark only upstream.
@@ -56,6 +62,7 @@ import tokyoNight from './tokyo-night.json' with { type: 'json' };
 
 /** Family id → its theme files, in picker order. */
 export const FAMILY_FILES: Readonly<Record<string, readonly unknown[]>> = {
+  graphitefox,
   catppuccin,
   nord,
   solarized,

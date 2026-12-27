@@ -40,7 +40,8 @@ on every screen, and savings never count toward it.
 
 ### 2.1 Colour (theme roles, ADR 0016)
 
-The interface uses only existing roles, so the theme format does not change.
+The interface uses only theme roles. The theme file format does not change
+when a role is added: a file that does not set it still reads.
 
 | Use                                                                                                 | Role                                                                                     |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -53,6 +54,7 @@ The interface uses only existing roles, so the theme format does not change.
 | Primary text                                                                                        | `text`                                                                                   |
 | Secondary text, labels, axis labels, units                                                          | `text-muted`                                                                             |
 | Accent: selection fill, links, bracket-button labels, focus ring, primary action                    | `primary` (+ `on-primary` for text on it), `ring`                                        |
+| The accent fill under the pointer                                                                   | `primary-hover` (+ `on-primary` for text on it)                                          |
 | Money in / out / transfer                                                                           | `positive` / `negative` / `text` (text); `success` / `danger` / `info` (fills and marks) |
 | Warnings, bills set aside (borders, marks and fills, never text); a budget bar at 90 % used or more | `warning`                                                                                |
 | Left-today edge and figure                                                                          | `positive` (`hero-tight` / `hero-over` when tight or over)                               |
@@ -69,10 +71,15 @@ contrast (3:1), so they colour borders, marks, bars and fills, never text.
 pushed towards `text` by the tinted roles. Text on a container tint or an
 accent fill uses `text` or the matching `on-*` role, never `text-muted`.
 
-The default themes, Catppuccin Latte and Mocha, set their own roles in the
-family file: a blue `primary` and `ring`, `base` text on the accent, yellow
-`warning` and `reserved`, and red `negative`. Other families keep the
-default role map.
+`primary-hover` is optional: a theme that does not set it hovers in its own
+`primary`. One that does has the colour fitted to `on-primary` (4.5:1), so
+the text on an accent stays readable and no other role moves.
+
+The default themes, Graphitefox Light and Dark (ADR 0041), set their own
+roles in the family file: an ember `primary` and `ring` with a brighter
+(dark) or deeper (light) ember for `primary-hover`, a green `hero-ok`, yellow
+`warning` and `reserved`, and red `danger` and `negative`. Catppuccin also
+sets its own roles; most other families keep the default role map.
 
 Do not use translucency (`opacity` or alpha) for surfaces. Use opacity only
 on an item while it is being dragged. The one exception that looks like
@@ -594,9 +601,9 @@ The **accent** is a device preference: `theme` (the palette's own), one of
 the palette's eight hues as a swatch, or a typed `#rrggbb`. It moves
 `primary`, its container, the dashboard figure and the focus ring, and the
 resolver fits contrast as for any palette. A palette that sets its own
-`primary` (Catppuccin and the Allotr palettes) keeps it; the picker is then
-shown disabled with a note. The choice is cached with the role colours so
-`theme-init.js` paints it before first paint.
+`primary` (Graphitefox, Catppuccin and the Allotr palettes) keeps it; the
+picker is then shown disabled with a note. The choice is cached with the role
+colours so `theme-init.js` paints it before first paint.
 
 ## 7. Category icon map
 

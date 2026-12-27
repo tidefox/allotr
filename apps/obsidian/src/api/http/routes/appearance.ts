@@ -58,7 +58,7 @@ const getAppearanceRoute = createRoute({
   tags: ['Settings'],
   summary: 'Appearance settings',
   description:
-    '`system` follows the device light or dark preference. `light` and `dark` name the theme used for each scheme: a shipped theme id or a custom theme id. Before any change, they are Catppuccin Latte and Mocha. The earlier ids `light` and `dark` read as `allotr-classic-light` and `allotr-classic-dark`.',
+    '`system` follows the device light or dark preference. `light` and `dark` name the theme used for each scheme: a shipped theme id or a custom theme id. Before any change, they are `graphitefox-light` and `graphitefox-dark`. The earlier ids `light` and `dark` read as `allotr-classic-light` and `allotr-classic-dark`.',
   responses: {
     200: json(appearanceSchema, 'Current appearance settings.'),
     ...signedIn,

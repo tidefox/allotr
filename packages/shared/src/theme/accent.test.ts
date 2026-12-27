@@ -40,6 +40,8 @@ describe('accentRoles', () => {
 
   it('takes a custom hex and keeps it readable on every theme', () => {
     for (const id of [
+      'graphitefox-light',
+      'graphitefox-dark',
       'catppuccin-latte',
       'catppuccin-mocha',
       'neutral-black',
@@ -52,6 +54,20 @@ describe('accentRoles', () => {
           `${id} on ${surface}`,
         ).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('moves the hover fill with the accent, even one the theme sets', () => {
+    const own = paletteTheme(
+      'own',
+      toThemeFileV2({
+        name: 'Own',
+        scheme: 'light',
+        palette: fixtureDawn,
+        roles: { 'primary-hover': { slot: 'red' } },
+      }),
+    );
+    const roles = accentRoles(own, 'blue');
+    expect(roles['primary-hover']).toBe(roles.primary);
   });
 
   it('keeps a shipped theme that sets its own primary', () => {

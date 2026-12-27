@@ -47,19 +47,26 @@ describe('slotOptions', () => {
 });
 
 describe('creditedThemes', () => {
+  const credited = {
+    ...DEFAULT_APPEARANCE,
+    light: 'catppuccin-latte',
+    dark: 'catppuccin-mocha',
+  };
+
   it('lists the credited themes in use', () => {
-    const ids = creditedThemes(DEFAULT_APPEARANCE, []).map((theme) => theme.id);
-    expect(ids).toEqual([
-      DEFAULT_PALETTE_THEME_ID.light,
-      DEFAULT_PALETTE_THEME_ID.dark,
-    ]);
+    const ids = creditedThemes(credited, []).map((theme) => theme.id);
+    expect(ids).toEqual(['catppuccin-latte', 'catppuccin-mocha']);
+  });
+
+  it('has none for the default themes, which are our own', () => {
+    expect(creditedThemes(DEFAULT_APPEARANCE, [])).toEqual([]);
   });
 
   it('leaves out an own theme, which has no credit', () => {
     const mine = ownTheme('c1', 'Tidepool');
-    const appearance = { ...DEFAULT_APPEARANCE, dark: 'c1' };
+    const appearance = { ...credited, dark: 'c1' };
     expect(creditedThemes(appearance, [mine]).map((theme) => theme.id)).toEqual(
-      [DEFAULT_PALETTE_THEME_ID.light],
+      ['catppuccin-latte'],
     );
   });
 });

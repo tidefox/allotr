@@ -9,6 +9,7 @@ import { fromOklch, toOklch } from './oklch.ts';
 import { slotColor, type Palette } from './palette.ts';
 import {
   DEFAULT_ROLE_MAP,
+  FOLLOWED_ROLE,
   ROLE_SPECS,
   ROLES,
   type Role,
@@ -103,6 +104,12 @@ export function resolveTheme({
     resolved[role] ?? normalizeHex(palette.neutrals.base);
 
   for (const role of ROLES) {
+    const followed = FOLLOWED_ROLE[role];
+    if (followed !== undefined && overrides[role] === undefined) {
+      // The colour as resolved, with any fitting the followed role had.
+      resolved[role] = colorOf(followed);
+      continue;
+    }
     const { kind, on } = ROLE_SPECS[role];
     const entry = overrides[role] ?? defaults[role];
     let color = lookup(palette, entry.slot);

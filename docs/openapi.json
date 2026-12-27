@@ -201,6 +201,9 @@
           "on-primary": {
             "$ref": "#/components/schemas/ThemeRoleEntry"
           },
+          "primary-hover": {
+            "$ref": "#/components/schemas/ThemeRoleEntry"
+          },
           "on-primary-container": {
             "$ref": "#/components/schemas/ThemeRoleEntry"
           },
@@ -38973,7 +38976,7 @@
           "Settings"
         ],
         "summary": "Appearance settings",
-        "description": "`system` follows the device light or dark preference. `light` and `dark` name the theme used for each scheme: a shipped theme id or a custom theme id. Before any change, they are Catppuccin Latte and Mocha. The earlier ids `light` and `dark` read as `allotr-classic-light` and `allotr-classic-dark`.",
+        "description": "`system` follows the device light or dark preference. `light` and `dark` name the theme used for each scheme: a shipped theme id or a custom theme id. Before any change, they are `graphitefox-light` and `graphitefox-dark`. The earlier ids `light` and `dark` read as `allotr-classic-light` and `allotr-classic-dark`.",
         "responses": {
           "200": {
             "description": "Current appearance settings.",

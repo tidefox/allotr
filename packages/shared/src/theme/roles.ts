@@ -42,6 +42,8 @@ export const ROLES = [
   'text-muted',
   'on-inverse',
   'on-primary',
+  // After on-primary, so the text decides the hover fill, never the reverse.
+  'primary-hover',
   'on-primary-container',
   'on-danger-container',
   'outline',
@@ -89,6 +91,8 @@ export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
   'text-muted': { kind: 'text', on: PAGE },
   'on-inverse': { kind: 'text', on: ['inverse'] },
   'on-primary': { kind: 'text', on: ['primary'] },
+  // A fill, but held to the text it carries: contrast is the same both ways.
+  'primary-hover': { kind: 'text', on: ['on-primary'] },
   'on-primary-container': { kind: 'text', on: ['primary-container'] },
   'on-danger-container': { kind: 'text', on: ['danger-container'] },
   outline: { kind: 'non-text', on: ['canvas', 'card'] },
@@ -154,6 +158,7 @@ function roleMap(scheme: ThemeScheme): RoleMap {
     'text-muted': slot('subtext0'),
     'on-inverse': slot('base'),
     'on-primary': slot(light ? 'base' : 'crust'),
+    'primary-hover': slot('purple'),
     'on-primary-container': slot('text'),
     'on-danger-container': slot('text'),
     outline: slot('overlay1'),
@@ -184,3 +189,26 @@ export const DEFAULT_ROLE_MAP: Readonly<Record<ThemeScheme, RoleMap>> = {
   light: roleMap('light'),
   dark: roleMap('dark'),
 };
+
+/**
+ * Roles that take another role's colour until a theme sets them. The hover
+ * fill follows `primary`, so a theme file from before it keeps one accent
+ * even when it sets its own `primary` (ADR 0041).
+ */
+export const FOLLOWED_ROLE: Readonly<Partial<Record<Role, Role>>> = {
+  'primary-hover': 'primary',
+};
+
+/** The entry a role is resolved from: the theme's, else the default. */
+export function effectiveRoleEntry(
+  scheme: ThemeScheme,
+  roles: Readonly<Partial<Record<Role, RoleEntry>>>,
+  role: Role,
+): RoleEntry {
+  const followed = FOLLOWED_ROLE[role];
+  return (
+    roles[role] ??
+    (followed === undefined ? undefined : roles[followed]) ??
+    DEFAULT_ROLE_MAP[scheme][role]
+  );
+}

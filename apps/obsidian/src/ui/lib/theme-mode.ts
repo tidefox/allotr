@@ -78,9 +78,18 @@ const roleColorsSchema = z.strictObject(
     typeof hexColorSchema
   >,
 );
+// Colours cached before `primary-hover` existed still paint the chosen
+// theme until the account loads; the role then follows `primary`.
+const cachedColorsSchema = z.preprocess(
+  (value) =>
+    typeof value === 'object' && value !== null && 'primary' in value
+      ? { 'primary-hover': value.primary, ...value }
+      : value,
+  roleColorsSchema,
+);
 const slotRolesSchema = z.object({
-  light: roleColorsSchema.optional(),
-  dark: roleColorsSchema.optional(),
+  light: cachedColorsSchema.optional(),
+  dark: cachedColorsSchema.optional(),
 });
 
 /**

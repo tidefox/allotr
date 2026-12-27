@@ -791,6 +791,7 @@ export const en = {
       'card-raised': 'Raised card',
       inverse: 'Tooltip',
       primary: 'Primary',
+      'primary-hover': 'Primary, hovered',
       info: 'Info',
       success: 'Success',
       warning: 'Warning',

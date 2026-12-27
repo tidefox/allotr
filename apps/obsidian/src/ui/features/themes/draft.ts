@@ -3,7 +3,7 @@ import {
   accentNameSchema,
   CANONICAL_HUES,
   completePalette,
-  DEFAULT_ROLE_MAP,
+  effectiveRoleEntry,
   hexColorSchema,
   NEUTRAL_SLOTS,
   paletteSchema,
@@ -170,7 +170,7 @@ export function checkDraft(draft: ThemeDraft): DraftCheck {
 
 /** A role's entry as the resolver will read it: the draft's, or the default. */
 export function roleEntry(draft: ThemeDraft, role: Role): RoleEntry {
-  return draft.roles[role] ?? DEFAULT_ROLE_MAP[draft.scheme][role];
+  return effectiveRoleEntry(draft.scheme, draft.roles, role);
 }
 
 /** Sets a role's entry; the default entry itself is not stored. */
@@ -182,7 +182,7 @@ export function withRole(
   const rest = Object.fromEntries(
     Object.entries(draft.roles).filter(([key]) => key !== role),
   ) as ThemeRoles;
-  const fallback = DEFAULT_ROLE_MAP[draft.scheme][role];
+  const fallback = effectiveRoleEntry(draft.scheme, rest, role);
   const same =
     entry !== undefined &&
     entry.slot === fallback.slot &&

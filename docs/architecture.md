@@ -272,10 +272,10 @@ is not built yet; devices exchange whole exports as above.
   day (the 1st until set) and payday override; switching the default currency
   changes figures, never entries. `/v1/settings/appearance` holds the theme
   mode (`light`, `dark` or `system`, the default) and the theme for each
-  scheme: a shipped theme (a palette family such as Catppuccin, Allotr
+  scheme: a shipped theme (Graphitefox, a third-party palette family, Allotr
   Classic or a community theme, in `packages/shared/src/theme/`) or one of
-  the user's custom themes. Before any change the slots are Catppuccin
-  Latte and Mocha; the earlier ids `light` and `dark` read as Allotr
+  the user's custom themes. Before any change the slots are Graphitefox
+  Light and Dark (ADR 0041); the earlier ids `light` and `dark` read as Allotr
   Classic. `/v1/settings/themes` keeps up to 20 custom themes per user as
   palette themes (theme file v2, ADR 0016): a palette and the roles it
   sets, each role resolved with contrast fitting, and a theme whose roles

@@ -79,6 +79,7 @@ describe('shipped palette themes', () => {
   it('credits every third-party family', () => {
     for (const family of THEME_FAMILIES) {
       const ours = [
+        'graphitefox',
         'allotr-classic',
         'high-contrast',
         'paper',
@@ -88,6 +89,16 @@ describe('shipped palette themes', () => {
       if (ours.includes(family.id)) expect(family.credit).toBeUndefined();
       else expect(family.credit, family.id).toBeDefined();
     }
+  });
+
+  it('lists Graphitefox first, painted exactly as written', () => {
+    expect(THEME_FAMILIES[0]).toMatchObject({
+      id: 'graphitefox',
+      name: 'Graphitefox',
+      themes: ['graphitefox-light', 'graphitefox-dark'],
+    });
+    for (const id of THEME_FAMILIES[0]?.themes ?? [])
+      expect(findPaletteTheme(id, [])?.resolved.fitted, id).toEqual({});
   });
 
   it('lists each family with light flavours first', () => {
@@ -134,16 +145,16 @@ describe('theme ids', () => {
     }
   });
 
-  it('starts each slot on Catppuccin', () => {
+  it('starts each slot on Graphitefox', () => {
     expect(DEFAULT_PALETTE_THEME_ID).toEqual({
-      light: 'catppuccin-latte',
-      dark: 'catppuccin-mocha',
+      light: 'graphitefox-light',
+      dark: 'graphitefox-dark',
     });
     expect(slotPaletteTheme('no-such-theme', 'dark', []).id).toBe(
-      'catppuccin-mocha',
+      'graphitefox-dark',
     );
     expect(slotPaletteTheme('catppuccin-mocha', 'light', []).id).toBe(
-      'catppuccin-latte',
+      'graphitefox-light',
     );
   });
 

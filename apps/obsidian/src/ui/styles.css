@@ -133,6 +133,7 @@ html::-webkit-scrollbar {
   --color-card-raised: var(--card-raised);
   --color-inverse: var(--inverse);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-info: var(--info);
   --color-success: var(--success);
   --color-warning: var(--warning);
