@@ -150,11 +150,7 @@ export function PoolsTab() {
         </Grid>
         <Tile title={t('budgetPools.how')}>
           {today.data === undefined ? null : (
-            <Formula
-              figures={today.data}
-              daysLeft={today.data.daysLeft}
-              className="mt-0 border-t-0 pt-0 compact:mt-0 compact:block compact:pt-0 compact:[&>span]:inline compact:[&>span]:whitespace-normal"
-            />
+            <Formula figures={today.data} daysLeft={today.data.daysLeft} />
           )}
         </Tile>
       </Stack>
