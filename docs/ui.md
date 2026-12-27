@@ -2,7 +2,7 @@
 
 The plugin UI's design system, components, patterns and screens. "The server"
 below means the in-process API. Decisions:
-[ADR 0026](adr/0026-visual-language-v3.md) (visual language),
+[ADR 0041](adr/0041-cube-grid-and-graphitefox.md) (visual language),
 [0027](adr/0027-navigation-v3.md) (navigation),
 [0028](adr/0028-ui-foundation-v2.md) (foundation),
 [0029](adr/0029-ui-customisation.md) (customisation, later),
@@ -13,10 +13,11 @@ on every screen, and savings never count toward it.
 
 ## 1. Principles
 
-1. **Terminal, not toy.** Flat, square, opaque. A monospace interface on the
-   user's terminal palette.
-2. **No dead space.** Tiles run edge to edge and stretch to fill. Empty cells
-   are blank tiles, never gaps showing the seam colour.
+1. **Terminal, not toy.** Flat, square, opaque. Everything is monospace, on
+   the user's terminal palette, on a grid of cubes (§2.3).
+2. **Panes and gaps.** Half a cube of `chrome` shows between panes; there are
+   no lines around them. Panes stretch to fill the frame, so a gap is never a
+   hole in the page.
 3. **First things first.** The summary bar (left today · on-budget total ·
    pools) is on every screen; a phone shows its pools on the Dashboard only.
 4. **One line per row.** Truncate with "…" and hide columns at narrow widths.
@@ -25,16 +26,17 @@ on every screen, and savings never count toward it.
    pointer target, a touch path (long press for moving things) and a key.
 6. **Menus, not pickers.** Every choice opens an in-app menu. Native
    `<select>`, date and colour pickers are never used.
-7. **Draw the data exactly.** Real axes, exact bar widths, monotone curves,
-   and labels in HTML.
+7. **Draw the data in cubes.** Real axes, bars in whole cubes, monotone
+   curves, and labels in HTML. A cube shows the shape; the exact value is
+   always written beside the mark or in its accessible name.
 8. **The server owns money.** The web app formats amounts, but every sum,
    balance, projection and series comes from the API (architecture §4).
    Two narrow exceptions (ADR 0030): a bar, column or share may be sized
    from a ratio of same-currency server figures, and a form may sum or
    split the amounts the user typed as an input aid. Neither result is
    ever shown as money or sent to the server as fact.
-9. **Colour is never the only signal.** Amounts carry a sign and an arrow.
-   Status carries text.
+9. **Colour is never the only signal.** An amount carries its sign, and a
+   transfer a ↔. Status carries text.
 
 ## 2. Tokens
 
@@ -45,19 +47,20 @@ when a role is added: a file that does not set it still reads.
 
 | Use                                                                                                 | Role                                                                                     |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Tile and content background                                                                         | `canvas`                                                                                 |
-| Title bars, top bar, sidebar, status line, menus, sheets                                            | `chrome`                                                                                 |
-| Hover, bar tracks, raised controls                                                                  | `card`                                                                                   |
-| Selected row                                                                                        | `card-raised` (`card` is the seam colour in the dark themes)                             |
-| Seams between tiles and rows (1 px)                                                                 | `outline-variant`                                                                        |
-| Strong lines: axes, chart borders, control borders, decorative glyphs (tree lines, `[ ]` brackets)  | `outline`                                                                                |
+| Pane background | `canvas` |
+| Gaps between panes, wells inside one (fields), the title bar of a sheet | `chrome` |
+| Controls: buttons, menu buttons, chips, toggles; the reply line | `card` |
+| Hover, and the unlit cubes of a gauge | `card-raised` |
+| Selected row | `selection` |
+| Unlit cubes and gridlines of a chart | `outline-variant` |
+| Strong lines: axes, the edge of a popover, tree lines | `outline` |
 | Primary text                                                                                        | `text`                                                                                   |
 | Secondary text, labels, axis labels, units                                                          | `text-muted`                                                                             |
-| Accent: selection fill, links, bracket-button labels, focus ring, primary action                    | `primary` (+ `on-primary` for text on it), `ring`                                        |
+| Accent: selected tab, links, bare button labels, focus ring, primary action, the active pane's edge                    | `primary` (+ `on-primary` for text on it), `ring`                                        |
 | The accent fill under the pointer                                                                   | `primary-hover` (+ `on-primary` for text on it)                                          |
 | Money in / out / transfer                                                                           | `positive` / `negative` / `text` (text); `success` / `danger` / `info` (fills and marks) |
 | Warnings, bills set aside (borders, marks and fills, never text); a budget bar at 90 % used or more | `warning`                                                                                |
-| Left-today edge and figure                                                                          | `positive` (`hero-tight` / `hero-over` when tight or over)                               |
+| Left-today edge, figure and bar | `positive`, or `negative` below zero |
 | Category, pool and chart series colours                                                             | `series-1` … `series-8`                                                                  |
 | Calendar heat                                                                                       | `negative` mixed into `canvas` at 0–55 % (an opaque mix, never transparency)             |
 
@@ -82,22 +85,33 @@ roles in the family file: an ember `primary` and `ring` with a brighter
 sets its own roles; most other families keep the default role map.
 
 Do not use translucency (`opacity` or alpha) for surfaces. Use opacity only
-on an item while it is being dragged. The one exception that looks like
-translucency is the dim behind a sheet: a `backdrop-filter: brightness()` on
-the sheet's overlay (0.5 on dark themes, 0.65 on light ones). It is a filter
-on what is behind, not a surface with an alpha, so no surface or text colour
-changes.
+on an item while it is being dragged. The one translucent element is the
+scrollbar (§3). The dim behind a sheet only looks like it: it is a
+`backdrop-filter: brightness()` on the sheet's overlay (0.5 on dark themes,
+0.65 on light ones), a filter on what is behind and not a surface with an
+alpha, so no surface or text colour changes.
 
 ### 2.2 Type
 
-| Face                | Default    | Used for                                                                                                                           |
-| ------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Interface & numbers | Geist Mono | Everything by default: buttons, tags, titles, headers, tabs, labels, menus, amounts, times, axes, command line, status line        |
-| Text                | Geist      | Content text only: names in rows (payees, accounts, bills, people, budgets), detail values, paragraphs, notes, the log result line |
+Everything is Geist Mono, names and notes too. There are three sizes, and
+hierarchy comes from the grey (`text`, `text-muted`) and the weight before the
+size.
 
-Numbers use `font-variant-numeric: tabular-nums`. In code, `font-ui` (or
-its alias `font-sans`) marks content text; everything else inherits the
-interface face.
+| Class         | Size / line (cubes) | Used for                                              |
+| ------------- | ------------------- | ----------------------------------------------------- |
+| `text-base`   | 1 ÷ 0.6 / 3         | Everything: a character is exactly one cube wide      |
+| `text-big`    | 2.5 / 3             | Key figures, stats, the figure of a pane              |
+| `text-figure` | 3 / 5               | Summary bar figures                                   |
+| pixel face    | 5 tall              | Left today, the amount being entered, an entry's amount, the logo |
+
+The pixel face draws digits, signs and separators 3 cubes wide and 5 tall
+(`PixelAmount`). A currency sign and any other glyph it lacks stay type, an
+amount that does not fit becomes type, and assistive technology always gets
+the text.
+
+Content text (names, notes, hints) carries `font-ui` or its alias
+`font-sans`. Both are the interface face today; they are the hook for the text
+font setting (ADR 0029).
 
 Interface labels are lower case, as a terminal shows them: navigation,
 sub-tabs, tile titles and subtitles, summary and status labels ("left
@@ -106,43 +120,40 @@ codes keep their usual case.
 
 ### 2.3 Scale and sizes
 
-The root is `font-size: 100%` (ADR 0031) and every size is in `rem`. The
-table lists design sizes in px; divide by 16 for `rem`. The rendered size
-equals the design size.
+One **cube** is `--u`, 0.5 rem (8 px at the usual root size, ADR 0031), and
+every size follows from it. Tailwind's spacing unit is half a cube, so `h-6`
+is a line of text, `p-2` a cube and `gap-1` the gap between panes. Sizes that
+differ by frame have names:
 
-| Token                                 | Desktop / tablet            | Phone (< 600)   |
-| ------------------------------------- | --------------------------- | --------------- |
-| Base text                             | 13                          | 12              |
-| Small text (labels, sub-lines)        | 11–12                       | 10–11           |
-| Top bar figure: left today            | 34 (≥ 1000) / 26 (≥ 600)    | 20              |
-| Top bar figure: other                 | 23 / 19                     | 16              |
-| Top bar labels and sub-lines          | 11                          | 10              |
-| Top bar pool cell: name / figure      | 11 / 15 (≥ 1000), 10 / 12   | 10 / 12         |
-| Stat figure (primary / other)         | 32 / 26 (≥ 1000), 20 / 20   | 20 / 16         |
-| Key figure                            | 22 (≥ 1000) / 18            | 14              |
-| Big figure in tiles                   | 26                          | 20              |
-| Title strip height                    | 36                          | 34              |
-| Tile title bar height / text          | 32 / 12                     | 28 / 11.5       |
-| Row min height                        | 30 (46 for tall lists)      | 38              |
-| Command line height                   | 42                          | 40              |
-| Status line height / text             | 24 / 11                     | —               |
-| Tab bar button                        | —                           | 46              |
-| Rail button / sidebar row             | 58 / 36 (= title strip)     | —               |
-| Top bar height                        | 82 (600–999) / 104 (≥ 1000) | auto (two rows) |
-| Tile padding                          | 0 12 10                     | 0 12 10         |
-| Seam                                  | 1                           | 1               |
-| Bar height (exact / "left of" / pool) | 8 / 4 / 2–3                 | same            |
+| Token (utility)                              | Cubes (≥ 600) | Phone (< 600)            |
+| -------------------------------------------- | ------------- | ------------------------ |
+| Row (`h-row`)                                | 3             | 5                        |
+| Button, chip, toggle (`h-hit`)               | 3             | 5, or 4 in a row or title |
+| Field (`h-field`)                            | 4             | 5                        |
+| Tile title line (`h-bar`)                    | 4             | 4                        |
+| Title strip, sidebar row (`h-strip`)         | 4             | 5                        |
+| Command line (`h-cmd`)                       | 5             | 5                        |
+| Status line (`h-status`)                     | 3             | —                        |
+| Tab bar (`h-tab`)                            | —             | 6                        |
+| Summary bar (`h-topbar`)                     | 11            | 11, then 4 per pool row  |
+| Side padding of a pane (`px-pad`)            | 2             | 1.5                      |
+| Gap between panes (`gap-1`)                  | 0.5           | 0.5                      |
+| Bar, gauge                                   | 1             | 1                        |
+| Icon (`size-4`)                              | 2             | 2                        |
+
+A sheet takes the sizes of the app's frame, not of its own width. Typed
+fields are at least 16 px on touch, so iOS does not zoom.
 
 The rendered minimum interactive size must stay ≥ 24 × 24 CSS px (WCAG 2.2
-target size).
+target size), which is one line of text.
 
 ### 2.4 Breakpoints (container queries on the app frame)
 
 | Width   | Navigation      | Notes                                                              |
 | ------- | --------------- | ------------------------------------------------------------------ |
 | < 600   | bottom tab bar  | top bar on two rows; extra columns hidden; menus are bottom sheets |
-| 600–999 | 72 px icon rail | status line on; menus are popovers                                 |
-| ≥ 1000  | 212 px sidebar  | list + detail split; top bar shows payday and extras               |
+| 600–999 | rail, 7 cubes | icons only; status line on; menus are popovers |
+| ≥ 1000 | sidebar, 27 cubes | list + detail split; top bar shows payday; the sidebar shows the accounts |
 
 #### Phone structure (locked)
 
@@ -184,113 +195,126 @@ column setting, 4 from 1500.
 └ status line: MODE │ cycle │ payday │ currency │ key hints │ ● synced ───┘
 ```
 
-- **Summary bar.** Items in order: left today (fixed first) · on-budget total ·
-  pools · payday (≥ 1000).
-  - Every item has an icon and a lower-case label over its figure, a
-    muted sub-line and a "left of" bar. Items sit on 1 px seams.
-  - **Left today:** `$36.80 / $55.20` (the allowance a small muted suffix),
-    a sub-line with spent and days to payday (`14d to payday`), and a "left"
-    bar. Its figure and left edge are `positive`, and it sits on `canvas`.
-  - **On-budget total:** "left of" the cycle's on-budget start, with bills
-    set aside and free money in the sub-line.
-  - **Headlines are never cut.** A secondary part (the allowance, `bills`,
-    `free`) is dropped whole when it does not fit beside its headline, the
-    last first, and the item's `title` keeps every value.
-  - **Pools:** a grid of cells, each with the pool's own icon (else one for
-    its kind, spending or savings) in its colour (the stored one, else the
-    series at its place among the open pools), name, balance, a ● if it counts toward
-    the daily number, and a "left of" bar for on-budget pools. Pools that do
-    not count show a muted figure. From 600 px they form two rows when
-    there are more than two pools. Below 600 px they show on the
-    Dashboard only, up to four in a row, and wrap onto more rows.
-  - **Payday** (≥ 1000): days left (`14d`), the date and `day 15/28`, and a
-    bar of the days left. Days are counted from dates.
-  - Each item links to its screen.
+The pieces share one grid with half a cube between them, so the edges line up
+by construction. In the sidebar the accounts fill the room between the
+navigation and settings.
+
+- **Summary bar.** Panes in order: left today (fixed first) · on-budget total ·
+  pools · payday (≥ 1000). Each links to its screen.
+  - A pane is a label line, a figure five cubes tall and a bar.
+  - **Left today:** the figure in pixels, `positive` with a `positive` edge
+    (`negative` below zero), and a bar of what is left of the allowance.
+    Beside the label: `of $55.20`, `· spent $18.40` and the change from
+    yesterday.
+  - **On-budget total:** the bar shows what is left of the cycle's on-budget
+    start. The pane's `title` has the start, the bills set aside and the free
+    money.
+  - **Figures are never cut.** A figure steps down a size when it does not
+    fit. A part beside a label is dropped whole, the last one first.
+  - **Pools:** the pool's own icon (else one for its kind) in its colour (the
+    stored one, else the series at its place among the open pools), name, a
+    `positive` cube if it counts toward the daily number, and balance, muted
+    when it does not count. The name gives way, never the amount. From 600 px
+    they share one pane, up to three rows high, with `+2 more` when not all
+    fit. Below 600 px they show on the Dashboard only, two to a row (one when
+    its amount is long).
+  - **Payday** (≥ 1000): days left (`14d`), the date and a bar of the days
+    left; `payday overdue` when it has passed. Days are counted from dates.
 - **Title strip.**
-  - Sits on `canvas`, parts split by 1 px seams. The screen's icon (in
-    `primary`) and name, then either its sub-tabs (full-height cells,
-    selected = filled `primary`), the screen's own controls (search, period,
-    filter with a count badge) or, on the dashboard, a context line:
-    `fri oct 09 · week 41 · payday fri oct 23`. The layout button comes
-    with the dashboard layout editor (ADR 0029, later).
+  - The screen's icon (in `primary`) and name, then its sub-tabs (selected =
+    filled `primary`), the screen's own controls (search, period, filter with
+    a count badge) or, on the dashboard, a context line:
+    `fri oct 09 · week 41 · payday fri oct 23` (no week on a phone). Each is a
+    pane of its own. The layout button comes with the dashboard layout editor
+    (ADR 0029, later).
   - On phones the label is hidden and a gear opens Settings.
   - **Nothing in the shell scrolls sideways.** On Obsidian mobile that swipe
     opens the left or right sidebar, so the sub-tabs always fit: on a phone
     they share the strip's width and the screen icon beside them goes, and a
     label that still has no room ends in "…". A phone has no `cover order`
-    tab: `[order]` in Budgets opens it, and Budgets stays selected.
+    tab: `order` in Budgets opens it, and Budgets stays selected.
 - **Command line.**
-  - Sits on `canvas`. `›` prompt and an input for the grammar
-    ([grammar.md](grammar.md)).
+  - `›` prompt and an input for the grammar ([grammar.md](grammar.md)).
   - Key hints (≥ 600): `/ focus · ⏎ log`.
-  - An account menu: a full-height strip button with a wallet icon, the
-    account's name (hidden on phones) and ▾, named "Account to log into".
+  - An account menu: a pane with a wallet icon, the account's name (hidden on
+    phones) and ▴, named "Account to log into".
   - A filled **+ new** menu: expense, income, transfer, split with people,
     payday, bill, IOU. Expense, income and transfer open a form in a bottom
     sheet over the quick entry draft; the "into" account and "transfer from
     here" preset its account. An expense can still be spread over categories
-    with its `[split across categories]` lines. **Split with people** records
+    with its `split across categories` lines. **Split with people** records
     a new expense shared with people: the amount is the whole bill, each
     person owes an even share until typed, and the server keeps the rest as
     the user's own share (one IOU request). Payday and IOU open the Budget
     screen's sheets. **Bill** opens a create-bill sheet (name, paying account,
     amount, due day of the month from a menu, optional category); the Bills
-    tab has the same `[+ bill]`.
-  - After logging, a result line slides up over the content with the amount,
-    category, account, "left today" and **undo**.
-- **Navigation.** Phone: square bar fixed to the bottom, five equal buttons,
-  icon and short label, selected = filled. Rail: icon and short label.
-  Short labels: dash, accts, txns, budget, reports, settings; each link is
-  still named in full for assistive technology. Labels and icons are muted
-  until selected. Sidebar: the `▍allotr` wordmark with the user's name
-  under it in the logo block, then rows with icon, full label and key
-  number, selected = filled full width; settings at the foot (icon only on
-  the rail).
+    tab has the same `+ bill`.
+  - **Reply line:** right above the command line, over the content. After
+    logging it shows the amount, category, account, "left today" and **undo**
+    for 5 s; a typed line that cannot be read gets its answer there for 8 s.
+- **Navigation.** Phone: a bar fixed to the bottom, five equal buttons, icon
+  and short label (dash, accts, txns, budget, reports). Rail: icons only.
+  Each link is named in full for assistive technology. Sidebar: the logo in
+  pixels, then rows with icon, full label and key number; settings at the
+  foot. Selected = filled `primary`.
+- **Accounts in the sidebar** (≥ 1000): the accounts that count today and the
+  savings, each group under its total, and the net worth at the foot. Every
+  figure is the server's. An account opens its detail; long names end in "…".
 - **Status line** (≥ 600): mode block (filled, the current screen:
-  `DASH`, `BUDGET`…), `cycle 15/28`, `payday fri oct 23 · 14d`, currency
-  code, key hints, and on the right the sync state with the time of the
-  last refresh (`● synced 12:31`). Segments are split by 1 px seams.
-- **Overlay scrollbar.** Hide the native bar. Draw a 4 px thumb (7 px on hover
-  or drag) over the right edge, which can be dragged, and clicking the track
-  scrolls a page. It takes no width.
+  `DASH`, `BUDGET`…), `cycle 15/28`, the payday where the summary bar has no
+  room for it, currency code, key hints, and on the right the sync state with
+  the time of the last refresh (`synced 12:31`).
+- **Scrollbar.** The native bar is hidden. A see-through column of `text`
+  cubes, one cube wide, lies over the right edge and takes no width. It is
+  drawn only when there is more to see.
+  - It moves in whole cubes and is at least three long. It can be dragged, and
+    a click on the track scrolls a page. The pane itself stays focusable, so
+    the keys scroll it.
+  - Its opacity is the least that stands out 3:1 from a pane: 36 % at rest,
+    52 % under the pointer and 68 % while dragged on dark themes; 46, 62 and
+    78 % on light ones. Forced colours draw it solid.
+  - On touch it shows only while the pane moves and never takes a tap.
+  - A scrolling pane inside a page that scrolls too keeps its bar one cube in,
+    beside the page's.
 
 ## 4. Components
 
 | Component                | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tile** (`pane`)        | `canvas` background. A title bar on `chrome`: a muted icon, the title (semibold) and a muted subtitle on one truncated line, actions on the right. The body starts 8 px below it and is padded 0 12 10. Focused or primary tiles get a 3 px `primary` inset on the title bar and a `primary` title. Seams come from each tile's own 1 px outline, so empty grid cells show `canvas`. A tile spans 1 or 2 columns, `w3` (3 columns from 1500 px, the full width below) or the full width, and 1 or 2 rows (`h2`, from two columns).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| **Grid / Stack / Split** | Grid: fixed column counts as in §2.4, `dense` flow, tiles stretch per row, the last row fills to the bottom. Stack: vertical, the last child grows. Split: list + 400 px detail (≥ 1000), the list alone below; `even` shares the width 1.6 : 1 from 1000 and stacks both below. `fill` (Accounts, Transactions, IOUs) makes the pair fill the content height from 1000 px, and a tile with `scroll` keeps its title bar fixed while its body scrolls in an overlay scrollbar (a focusable, named region); below 1000 px both are inert and the page scrolls.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| **Row**                  | One line, `min-height` per §2.3, 1 px seams. Hover and selection span the full tile width. Selection = `card-raised` fill plus a 3 px `primary` inset and a semibold name. Hierarchy: names in `text`; secondary cells (time, category, account, reconcile status) in `text-muted`; amounts medium weight, tabular. Columns come from a per-row template with tablet and phone variants. Hidden columns are removed, not wrapped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| **Tree row**             | A 24 px lead column: a fold handle (▾ / ▸, keyboard expandable) on parents, or `├` / `└` in `outline` on children. Parents are bold and show the server's `parents` totals (never summed in the browser). React Aria `Tree`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| **Amount**               | Number font, tabular, medium weight. `↓ −$14.00` `negative`, `↑ +$2,140.00` `positive`, `↔ $150.00` `text`. Always one formatter (§5.1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **Bracket button**       | `[pay]`, with no space inside the brackets, in the surrounding text size. Brackets in `outline`, label in `primary`. Destructive actions in `negative`. An icon goes before the label. Minimum target 26 design px. Links (`[all]`, `[history]`) use the same face.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| **Primary button**       | Filled `primary` with `on-primary`. One per strip (for example **+ new**).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Menu button**          | Bordered (`ddb`, 28 px): muted label, value, ▾; with no value the label shows alone (`sort ▾`). Opens a menu. The strip variant is a full-height `hbtn` (icon, value or label, ▾ unless left out, an optional filled count); the bracket variant is `[⋮]`, named by its label.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| **Toggle group**         | Bordered segments. The pressed segment is filled `primary`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **Tag**                  | Bordered, number font, 11 px: `3d`, `9d late`, `✓ paid`, `review`. Colour by meaning: `negative` and `positive` colour the label and border; muted text has an `outline` border; `warning` colours the border and keeps a `text` label.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| **Chip**                 | A filter chip: a muted kind, the value and a remove (×) button. Lives in the chip bar above a list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| **Menu**                 | React Aria `Menu` inside a `Popover` (≥ 600) or a `Modal` bottom sheet (< 600) with a title and a close button. Sections with uppercase headers, radio and checkbox items, nested groups with fold handles, key hints on the right. Rows are 30 px in popovers and 44 px in sheets. Arrow keys move, → / ← fold, Esc closes. A menu re-anchors to the same control after a re-render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| **Sheet**                | A bottom sheet on `chrome` with a 2 px `primary` top edge and up to 84 % of the height. Used for menus and for details below 1000 px. The page behind is dimmed (§2.1). The panel slides and the dim fades on the same ease-in-out curve and duration (`--ease-sheet` `cubic-bezier(0.65, 0, 0.35, 1)`, `--dur-sheet` 300 ms), on the way in and on the way out. Clicking the dimmed area closes it. A sheet that its screen drops while it is open (most are mounted only while open) leaves an inert copy of itself that plays the same exit, so every sheet slides out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Bar**                  | Exact width on a `card` track, filled `primary` or a category's series colour. A 1 px `text` tick at even pace (days elapsed ÷ period length) reaching 3 px past the track above and below. Over budget fills `negative`; at 90 % used or more (not over) it fills `warning`, a mark, never text.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| **"Left of" bar**        | 2–4 px, showing what remains. Used in the top bar, stats, pools and bills.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Share bar**            | Stacked flex segments with 1 px gaps. Used for pools, categories and IOUs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Allocation**           | Stacked bar of the cycle's on-budget money: bills paid · to savings · spent · other · bills set aside · free to spend. "Other" is what the other parts do not explain (money lent, conversions) and may be negative; like any negative part it has an empty share. A 22 px bar; a `text` bracket under the last two reads "on-budget left $X of $Y". Below, a legend strip of seamed cells running to the tile edges (`minmax(130px, 1fr)` columns, 3 on phone): swatch, label, amount (17 px semibold, free money in `positive`) and share. Fills: bills paid `outline`, savings and spent series colours, set aside `reserved`, free `success`. Hovering a bar segment or a legend cell keeps that part at full colour and steps the other segments and swatches back toward `canvas` (an opaque mix).                                                                                                                                                                                                                                                  |
-| **Stats**                | 4 tiles (2 × 2 on phone): label with icon, figure, sub-line, optional "left of" bar. The primary stat gets a 3 px edge and a larger figure: `positive` (the figure in `positive` too) or `primary`. A stat can be hidden on a phone or given a full row there, so the list is not pushed down.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| **Key figures**          | One line of up to 4 label-over-figure pairs, each as wide as its content (gap 26 px) and truncated with "…".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| **Tile** (`pane`) | `canvas`. A title line four cubes tall with the title (semibold) and a muted subtitle on one truncated line, and actions on the right, where a button is `bare`. The body is padded to line up with the title; a list whose rows run to the edges takes `px-0`. The screen's active pane (`primary`) has a half-cube `primary` edge down its left. A tile spans 1 or 2 columns, `w3` (3 columns from 1500 px, the full width below) or the full width, and 1 or 2 rows (`h2`, from two columns). |
+| **Grid / Stack / Split** | Half a cube between their children. Grid: fixed column counts as in §2.4, `dense` flow, tiles stretch per row, the last row fills to the bottom. Stack: vertical, the last child grows. Split: list and detail 1.7 : 1 (≥ 1000), the list alone below; `even` shares the width 1.6 : 1 from 1000 and stacks both below. `fill` (Accounts, Transactions, IOUs) makes the pair fill the content height from 1000 px, and a tile with `scroll` keeps its title line fixed while its body scrolls under a scrollbar (a focusable, named region); below 1000 px both are inert and the page scrolls. |
+| **Toolbar** | A pane of controls over a screen's panes: the period, layers or filter chips. Wraps on a phone. |
+| **Row** | One line, `h-row` tall, no lines between rows; groups are split by a 2 px `chrome` line. Hover and selection (`selection`) span the full tile width. Hierarchy: names in `text`; secondary cells (time, category, account, reconcile status) in `text-muted`. Columns come from a per-row template with tablet and phone variants; hidden columns are removed, not wrapped. An amount's column is an `amountTrack`: it lines up down the list and grows for a long amount, which is never cut. |
+| **Tree row** | A lead column three cubes wide: a fold handle (▾ / ▸, keyboard expandable) on parents, or `├` / `└` in `outline` on children. Parents are bold and show the server's `parents` totals (never summed in the browser). React Aria `Tree`. |
+| **Amount** | `−$14.00` in `negative`, `+$2,140.00` in `positive`, `↔ $150.00` in `text`. Always one formatter (§5.1). |
+| **Pixel amount** | The largest figure of a pane, five cubes tall, in the pixel face (§2.2). `Figure` is the same line in type. |
+| **Button** | `plain` on `card` (`pay`, `edit`); `primary` filled, one per form or strip; `danger` with a `negative` label; `bare` a `primary` label on the pane, for title lines and links (`all`, `history`). An icon goes before the label, a muted `[e]` key hint after it. `ButtonLink` is the same for a link. |
+| **Menu button** | On `card`: muted label, value, ▾; with no value the label shows alone (`sort ▾`). Short of room, the label gives way before the value. Opens a menu. The strip variant is a full-height pane (icon, value or label, an arrow to where the menu opens unless left out, an optional filled count); the icon variant is `⋮` alone, named by its label; the row variant is a whole settings row. |
+| **Field** | A `chrome` well with a 2 px line at its foot: `ring` when focused, `negative` when wrong. The label is above it, the error in words below. |
+| **Toggle group** | Segments on `card`, side by side. The pressed one is filled `primary`. Wraps on a phone. |
+| **Tag** | A word in the colour of what it means: `9d late` in `negative`, `✓ paid` in `positive`, `3d` muted. `warning` is fitted for marks, not text, so it colours a cube before a `text` label. |
+| **Chip** | A filter chip on `card`: a muted kind, the value and a remove (×) button. Lives in the toolbar above a list. |
+| **Menu** | React Aria `Menu` inside a `Popover` (≥ 600; `canvas` with an `outline` edge, since it lies over other panes) or a bottom sheet (< 600) with a title and a close button. Sections with muted headers, radio and checkbox items with a ✓, nested groups with fold handles, key hints on the right. Items are one row tall. Arrow keys move, → / ← fold, Esc closes. A long menu scrolls under the scrollbar. A menu re-anchors to the same control after a re-render. |
+| **Sheet**                | A bottom sheet up to 84 % of the height and 68 cubes wide: a title bar on `chrome` that stays, and a `canvas` body that scrolls. Used for menus and for details below 1000 px. The page behind is dimmed (§2.1). The panel slides and the dim fades on the same ease-in-out curve and duration (`--ease-sheet` `cubic-bezier(0.65, 0, 0.35, 1)`, `--dur-sheet` 300 ms), on the way in and on the way out. Clicking the dimmed area closes it. A sheet that its screen drops while it is open (most are mounted only while open) leaves an inert copy of itself that plays the same exit, so every sheet slides out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **Bar** | One row of whole cubes: lit cubes in `text`, the rest `card-raised`; any value above zero lights at least one. A 2 px `primary` tick at even pace (days elapsed ÷ period length) reaches half a cube past the bar. A state colour only when it means something: `positive` for money left, `warning` at 90 % used or more, `negative` over budget. |
+| **Share bar** | Parts of a whole, every cube filled, up to three rows tall and filled down each column. Every part that is not zero has at least one cube. Used for pools, categories and IOUs. |
+| **Allocation**           | Stacked bar of the cycle's on-budget money: bills paid · to savings · spent · other · bills set aside · free to spend. "Other" is what the other parts do not explain (money lent, conversions) and may be negative; like any negative part it has an empty share. A share bar three rows tall, then a line per part: a cube in its colour, label, amount (free money in `positive`) and share; the last line reads "on-budget left $X of $Y". Fills: bills paid `outline`, savings and spent series colours, set aside `reserved`, free `success`. Hovering a bar segment or a line keeps that part at full colour and steps the other cubes back toward `canvas` (an opaque mix).                                                                                                                                                                                                                                                  |
+| **Stats** | Up to four figures, each in its own pane (2 × 2 on a phone): a muted label, the figure (a size smaller when it would be cut), a muted sub-line and an optional bar. Only a figure that means something takes a colour. A stat can be hidden on a phone or given a full row there, so the list is not pushed down. |
+| **Key figures** | One line of up to 4 label-over-figure pairs, each as wide as its content (4 cubes apart) and truncated with "…". |
 | **Formula line**         | The daily number as a sum: `on-budget $1,240.00 − bills $412.00 = free $828.00 ÷ 15 days = $55.20/day`. On a phone one row: the working ends in "…" and the daily number after it is never cut.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | **Chart**                | A y-axis label column, then a plot with 1 px gridlines, then x labels. SVG marks in a 0–100 viewBox with `preserveAspectRatio="none"` and `vector-effect: non-scaling-stroke`. Lines use monotone cubic interpolation. An area fill mixes the series colour into `canvas` at 16 % (opaque). The end point is a square marker with an HTML value label. An optional dashed reference line (even pace), which can end in a marker and label like a series, and a dotted `outline` "today" line. End labels sit right of a point in the left 70 % and above-left further right; an end label that another line carries on from sits above the point instead (above-left when there is room, else above-right). A series can carry a `band`, a range filled at 10 % behind its line, with highs past the top held at the edge so the range never rescales the axis. A legend line below names the marks (solid, dashed, tick, band). A chart takes a design height (×0.75 on phone, ×1.75 at ≥ 1000 and ×2 at ≥ 1400 px) and can grow to fill its tile. Hover (or touch) snaps to the nearest real data point, never a value read off the smoothed curve, and shows a marker, a crosshair and the series' own `hoverLabels` text (for example `Oct 12 · $34.00/day`); a series without labels has no hover. A series can be `dashed` for a projection. |
 | **Columns**              | Bar columns with value labels above, x labels below, and a 1 px baseline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | **Sparkline**            | 20–28 px tall, monotone line, no axes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **Timeline**             | A 96 px band: a cycle-day axis with weekly ticks and the dates along the bottom. Events (a 7 px square and a 10 px label such as `Rent $950`) alternate above and below on two levels: bills (`warning`, paid ones muted), payday (`positive`). A 2 px `text` "today" marker and a 3 px elapsed fill (`primary`). Labels are hidden on phone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| **Timeline**             | A band 14 cubes tall: a cycle-day axis with weekly ticks and the dates along the bottom. Events (a cube and a label such as `Rent $950`) alternate above and below on two levels: bills (`warning`, paid ones muted), payday (`positive`). A 2 px `text` "today" marker and a 3 px elapsed fill (`primary`). Labels are hidden on phone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | **Calendar**             | A 7-column month grid. Day cells show the day number, marks (b bill, i IOU, $ payday) and the spent amount over a heat fill. Each sits on a small opaque `canvas` chip so the text keeps its contrast at any heat. Blank `canvas` cells pad the first and last weeks. Today is outlined in `primary` and the picked day in `text`. Every day has a text label and there is a table view.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Summary line**         | `14 entries · spent $1,201.60 · income $2,140.00 · net +$938.40`. The figures come from the server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| **Result line**          | After logging: ✓, category icon, amount, account, "left today", **undo**. Stays for 5 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **Reply line** | On `card`, above the command line (§3). After logging (`ResultLine`): ✓, category icon, amount, account, "left today", **undo**. |
 | **Skeleton**             | Content-shaped skeleton tiles while loading, never page spinners (kept from 0022).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| **Category icon**        | A Remix glyph (§7) in the category's series colour, 16 design px.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Category icon**        | A Remix glyph (§7) in the category's series colour, two cubes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## 5. Patterns
 
-- **Primary action** sits in the tile title bar (`[+ budget]`) or the command
+- **Primary action** sits in the tile title bar (`+ budget`) or the command
   line (**+ new**). Rare actions go in a `⋮` menu. Actions on one item go in
   the detail pane or sheet, with icons.
 - **Truncation.** Names, labels and subtitles end in "…". Amounts never
@@ -380,9 +404,9 @@ settings, so no ledger read is made that the server would refuse.
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | this cycle (2 × 2)      | Key figures (spent day-to-day, which leaves bills out; even pace; `under pace` / `over pace` with the server's `paceDiff` as an unsigned amount (`on pace` at zero); days over of days so far), a spent-vs-even-pace chart (nice y ticks, weekly x ticks with today, a dotted today line, end labels on both lines, a dotted forecast line from today using the server's `forecast` with its 80% range from `forecastLow`/`forecastHigh` as a band behind it, the hover giving both) with its legend line, and the formula line built from server figures only: on-budget − bills (− owed) = free (− set aside) ÷ days = daily, then `cover used $X budget ← source` for each of the first two (budget, source) pairs the server lists (`+N more cover` for the rest); `[history]` opens Reports › cycles | `/v1/today` (`paceDiff`), `/v1/cycles/{openedOn}/days`, `/v1/budgets` (`coverUsed`)                                                                                                                                                                                               |
 | needs attention         | Tag (`today` / `Nd late` for a due bill, `payday`, `rate`, `review`, `iou`), text, `[action]` (the weekly review's `[open]` opens its sheet), `[⋮]`; `[mark all read]` in the title bar while a reminder is unread. Items run most urgent first: bills by days late (the latest first), bills due today, payday, missing rates, then reminders. With no items the tile is not rendered. A fold toggle (the tree row's chevron, `aria-expanded`) at the right of the title bar keeps only the bar: the count, then the most urgent item's tag and text, truncated. Folded by default under 600 px and open from 600 px; a choice made with the toggle is remembered on this device (`allotr.attention`)                             | `/v1/today` attention items, `/v1/reminders`                                                                                                                                                                                                                                      |
-| today's entries         | Time, category icon, payee then `·` and its category in a smaller muted type (an entry with neither is named by its kind), amount with its arrow; an IOU lent or repaid is a transfer with one own side, so it shows its direction and amount like any entry; the title bar shows the count and `spentToday`                                                                                                                                                                                                                                                                                                                                                                                                                       | `/v1/transactions?on=today`, `/v1/today`                                                                                                                                                                                                                                          |
-| cycle allocation (`w3`) | Allocation component: a 22 px bar, the on-budget-left bracket, and a legend strip of seamed cells (swatch, label, amount, share); `other` shows only when it is not zero. The title bar shows `paycheck $X + carried $Y`; `[plan next payday]` opens the payday plan sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `/v1/today` `allocation` (`paycheck` and `carried`, which add up to `start`; six parts: paid bills, savings, spent, set aside, free, other; each part's `shareBp`, its share of `start` in basis points, is what the legend prints; bar widths are a ratio of two server figures) |
-| budgets                 | A compact, borderless category tree: fold handle or tree line, icon, name (`set aside` muted on set-aside budgets), a bar in the category colour with the period's even-pace tick (none on set-aside budgets), spent (muted; from 600 px), left (semibold, and the only figure on a phone; a budget past what it had shows its `overflow` with a minus sign); parent rows are bold throughout; a budget bar at 90 % used or more fills `warning`; a pace legend line; `[all]`                                                                                                                                                                                                                                                      | `/v1/budgets` (`parents`: totals per parent category; `period` for the pace tick)                                                                                                                                                                                                 |
+| today's entries         | Time, category icon, payee then `·` and its category in a smaller muted type (an entry with neither is named by its kind), amount; an IOU lent or repaid is a transfer with one own side, so it shows its direction and amount like any entry; the title bar shows the count and `spentToday`                                                                                                                                                                                                                                                                                                                                                                                                                       | `/v1/transactions?on=today`, `/v1/today`                                                                                                                                                                                                                                          |
+| cycle allocation (`w3`) | Allocation component; `other` shows only when it is not zero. The title bar shows `paycheck $X + carried $Y`; `[plan next payday]` opens the payday plan sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `/v1/today` `allocation` (`paycheck` and `carried`, which add up to `start`; six parts: paid bills, savings, spent, set aside, free, other; each part's `shareBp`, its share of `start` in basis points, is what the legend prints; bar widths are a ratio of two server figures) |
+| budgets                 | A compact, borderless category tree: fold handle or tree line, icon, name (`set aside` muted on set-aside budgets), a bar with the period's even-pace tick (none on set-aside budgets), spent (muted; from 600 px), left (semibold, and the only figure on a phone; a budget past what it had shows its `overflow` with a minus sign); parent rows are bold throughout; a budget bar at 90 % used or more fills `warning`; a pace legend line; `[all]`                                                                                                                                                                                                                                                      | `/v1/budgets` (`parents`: totals per parent category; `period` for the pace tick)                                                                                                                                                                                                 |
 | next 7 days             | Every day from today, `sat 10` style; days with nothing show `·`; bill, IOU and payday rows with an icon and amount; `[calendar]` opens Reports › calendar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `/v1/reports/calendar`                                                                                                                                                                                                                                                            |
 | pools                   | Pool rows (the pool's icon, else its kind's, in its colour; name, a `daily` checkbox, balance; bold when the pool counts), then a share bar; the title bar shows on-budget; `[manage]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `/v1/pools` (`shareBp` per pool), `/v1/today` `onBudget`                                                                                                                                                                                                                          |
 | emergency fund          | Figure, `of target · share`, bar, then covers, this cycle and at this rate (`full in N cycles`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `/v1/insights/emergency-fund` (`addedThisCycle`, `cyclesToTarget`)                                                                                                                                                                                                                |
@@ -475,11 +499,11 @@ settings, so no ledger read is made that the server would refuse.
   under each), or groups by category (`groups`, with each row's `groupKeys`
   saying which groups it is counted in, so a split shows under each of its
   categories), or none.
-- Rows (30 px, 38 px on phones; seams between rows only): time (from 600 px),
+- Rows: time (from 600 px),
   category icon, payee (with a `bill` tag from `billId` / `billName`),
   muted `parent ›` category (from 600 px, 16ch below 1000 px and 18ch from
   there; on a phone it follows the payee as a muted `·` suffix), muted
-  account (from 1000 px), amount with its arrow, right-aligned. The selected
+  account (from 1000 px), amount, right-aligned. The selected
   row has the `card-raised` fill, a 3 px `primary` edge and a semibold payee.
 - The sort menu sends `sort=date-desc|date-asc|amount-desc|amount-asc`; it is in
   the URL (`?sort=`, default left out). By amount the list is flat (no day
@@ -549,12 +573,11 @@ settings, so no ledger read is made that the server would refuse.
 
 ### Reports `/reports/…`
 
-A toolbar under the sub-tabs (on `chrome`) on summary, trends and plan: the
+A toolbar under the sub-tabs on summary, trends and plan: the
 period menu (this cycle · last cycle · this month · last month; a custom
 range is not built) and the dates it covers, `sep 25 – oct 22 · day 15/28`
 (the day count only for a running period). Calendar has the layer toggles in
-that place; cycles has no toolbar. The sub-tabs sit in one stack with 1 px
-seams; the last tile grows to fill the screen. Columns are 8 px apart with the
+that place; cycles has no toolbar. The panes sit in one stack; the last tile grows to fill the screen. Columns are 8 px apart with the
 value on each column, a 1 px baseline and muted labels, and grow with the tile
 from their design height (`--h`).
 
@@ -704,7 +727,7 @@ property tests:
   destination: axe checks, keyboard paths, and screenshot comparisons.
 - Alignment checks: the logo block bottom equals the summary bar bottom, nav
   rows equal the title strip height, the settings row top equals the command
-  line top, and no grid cell shows the seam colour.
+  line top.
 - Unit and property tests for the chart maths (scales, monotone paths never
   overshoot), the money formatter, and the column templates per breakpoint.
 - `pnpm --filter @allotr/obsidian shots` (after a build) takes pictures of
