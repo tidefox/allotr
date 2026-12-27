@@ -30,6 +30,7 @@ import {
   type ConvertToIouBody,
   type CoverPreviewView,
   type CreateIouBody,
+  type EntryNotice,
   type IouListView,
   type IouView,
   type RepaymentBody,
@@ -51,6 +52,7 @@ import {
   resolveCategory,
   storeTransaction,
 } from './transactions.ts';
+import { carryWithdrawalLinks } from './withdrawal-links.ts';
 import { iouLinks } from './iou-links.ts';
 import {
   ensureSystemAccounts,
@@ -454,6 +456,7 @@ export async function convertToIou(
   reversal: TransactionView;
   transaction: TransactionView;
   ious: IouView[];
+  notices: EntryNotice[];
   replayed: boolean;
 }> {
   const done = await db.transaction().execute(async (trx) => {
@@ -472,6 +475,7 @@ export async function convertToIou(
           reversalId: original.reversedById,
           id: earlier.id,
           ious: await iousOfOrigin(trx, userId, earlier.id),
+          notices: [],
           replayed: true,
         };
       }
@@ -541,12 +545,21 @@ export async function convertToIou(
       { time: original.occurredTime, placeAfter: transactionId(id) },
     );
     await recordReplacement(trx, userId, id, created.id, reversalId, now);
-    return { reversalId, ...created };
+    // The new entry replaces the expense, so its links follow (ADR 0038).
+    const notices = await carryWithdrawalLinks(
+      trx,
+      userId,
+      id,
+      created.id,
+      now,
+    );
+    return { reversalId, notices, ...created };
   });
   return {
     reversal: await getTransaction(db, userId, done.reversalId),
     transaction: await getTransaction(db, userId, done.id),
     ious: await viewsOf(db, userId, done.ious, now),
+    notices: done.notices,
     replayed: done.replayed,
   };
 }

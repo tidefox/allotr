@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { localDateSchema } from './dates.ts';
 import { transactionSchema } from './ledger.ts';
+import { entryNoticeSchema } from './withdrawal-links.ts';
 import { currencyCodeSchema, moneySchema } from './money/schemas.ts';
 
 // IOUs and split bills (ADR 0024, FR-L6, docs/domain.md "IOUs"). People are
@@ -153,6 +154,8 @@ export const convertedIouSchema = z.object({
   /** The split bill or loan that replaces it. */
   transaction: transactionSchema,
   ious: z.array(iouSchema),
+  /** Side effects the user should know about; empty when there are none. */
+  notices: z.array(entryNoticeSchema),
 });
 
 export const repaymentBodySchema = z

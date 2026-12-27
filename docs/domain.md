@@ -408,7 +408,9 @@ with autocomplete from earlier ones, not contacts.
   was recorded. It is undone and replaced by one IOU entry with the same
   account, amount, date, note and tags, so the account's balance does not
   move; the own share keeps the expense's category unless another is chosen.
-  The IOU entry is recorded as an edit of the expense, not a delete of it.
+  The IOU entry is recorded as an edit of the expense, not a delete of it,
+  so its withdrawal links follow while they fit the own share, and are
+  dropped with a notice otherwise ([Withdrawal links](#withdrawal-links)).
 - **Owed to the user** lowers free money from the day it is lent (the cash is
   gone, as with a transfer to savings) but is never spending: it is not in
   `spent_today`, not in `cycle_spent` or pace, not in the weekly review and not

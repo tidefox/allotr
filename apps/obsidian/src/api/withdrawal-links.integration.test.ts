@@ -624,3 +624,73 @@ describe('export and import', () => {
     }
   });
 });
+
+// Splitting a linked expense with people replaces it, as an edit does, so
+// its links follow or are dropped with a notice (ADR 0038 "Changes").
+describe('splitting a linked expense with people', () => {
+  type Converted = {
+    transaction: Entry;
+    reversal: Entry;
+    notices: { code: string; reason: string }[];
+  };
+
+  async function split(owed: number) {
+    const withdrawalId = await withdraw(usd(3000));
+    const expenseId = await spend(usd(5000));
+    await linked(withdrawalId, expenseId, usd(3000));
+    const converted = await created<Converted>(
+      h.alice,
+      `/v1/ious/from/${expenseId}`,
+      { people: [{ person: 'Sam Example', amount: usd(owed) }] },
+    );
+    return { withdrawalId, expenseId, converted };
+  }
+
+  const linksOf = async (id: string) =>
+    (await entry(id)).withdrawalLinks.map((l) => [
+      l.withdrawalId,
+      l.expenseId,
+      l.amount.amountMinor,
+      l.valid,
+    ]);
+
+  it('carries the link while the own share covers it', async () => {
+    const { withdrawalId, expenseId, converted } = await split(2000);
+    const id = converted.transaction.id;
+    expect(converted.notices).toEqual([]);
+    expect(await linksOf(id)).toEqual([[withdrawalId, id, 3000, true]]);
+    expect(await linksOf(withdrawalId)).toEqual([
+      [withdrawalId, id, 3000, true],
+    ]);
+    expect(await linksOf(expenseId)).toEqual([]);
+
+    // The bundle carries the link on the split entry.
+    const file = await get<unknown>(h.alice, '/v1/export?format=json');
+    const sent = bundleSchema.parse(file).withdrawalLinks ?? [];
+    const other = await startWithTwoUsers({ now: () => clock });
+    try {
+      const imported = await other.alice.post('/v1/import', file);
+      expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+      expect(imported.body).toMatchObject({ withdrawalLinks: sent.length });
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('drops the link, saying so, when the own share is smaller', async () => {
+    const { withdrawalId, converted } = await split(4000);
+    expect(converted.notices).toMatchObject([
+      { code: 'withdrawal_link_dropped' },
+    ]);
+    expect(await linksOf(withdrawalId)).toEqual([]);
+    expect(await linksOf(converted.transaction.id)).toEqual([]);
+  });
+
+  it('drops the link, saying so, when the expense becomes a loan', async () => {
+    const { withdrawalId, converted } = await split(5000);
+    expect(converted.notices).toMatchObject([
+      { code: 'withdrawal_link_dropped', reason: 'expense_not_expense' },
+    ]);
+    expect(await linksOf(withdrawalId)).toEqual([]);
+  });
+});

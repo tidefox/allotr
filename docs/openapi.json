@@ -17483,7 +17483,7 @@
           "IOUs"
         ],
         "summary": "Split a logged expense with people",
-        "description": "Turns a logged expense into a split bill, or a loan when people owe all of it. The expense is undone and replaced by one entry with the same account, amount, date, note and tags: each person's line is receivable and the rest is the user's own share, an expense in `categoryId` (the expense's category by default). Only a live expense in one category, in the account's currency and tied to no IOU, can be turned. With an `Idempotency-Key` header, repeating a request returns what the key first created (200).",
+        "description": "Turns a logged expense into a split bill, or a loan when people owe all of it. The expense is undone and replaced by one entry with the same account, amount, date, note and tags: each person's line is receivable and the rest is the user's own share, an expense in `categoryId` (the expense's category by default). Only a live expense in one category, in the account's currency and tied to no IOU, can be turned. Its withdrawal links move to the new entry while they still fit it; `notices` names the ones dropped. With an `Idempotency-Key` header, repeating a request returns what the key first created (200).",
         "parameters": [
           {
             "schema": {
@@ -18437,12 +18437,97 @@
                           "personOpen"
                         ]
                       }
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "withdrawal_link_dropped"
+                            ]
+                          },
+                          "link": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "withdrawalId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "expenseId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "amount": {
+                                "type": "object",
+                                "properties": {
+                                  "amountMinor": {
+                                    "type": "integer"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3}$"
+                                  }
+                                },
+                                "required": [
+                                  "amountMinor",
+                                  "currency"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "withdrawalId",
+                              "expenseId",
+                              "amount"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "withdrawal_missing",
+                              "withdrawal_undone",
+                              "withdrawal_not_transfer",
+                              "withdrawal_not_from_savings",
+                              "expense_missing",
+                              "expense_undone",
+                              "expense_not_expense",
+                              "expense_outside_funded",
+                              "expense_bill_payment",
+                              "expense_not_on_budget",
+                              "amount_not_positive",
+                              "currency_mismatch",
+                              "withdrawal_exceeded",
+                              "expense_exceeded"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "link",
+                          "reason",
+                          "message"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "reversal",
                     "transaction",
-                    "ious"
+                    "ious",
+                    "notices"
                   ]
                 }
               }
@@ -19320,12 +19405,97 @@
                           "personOpen"
                         ]
                       }
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "withdrawal_link_dropped"
+                            ]
+                          },
+                          "link": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "withdrawalId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "expenseId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "amount": {
+                                "type": "object",
+                                "properties": {
+                                  "amountMinor": {
+                                    "type": "integer"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3}$"
+                                  }
+                                },
+                                "required": [
+                                  "amountMinor",
+                                  "currency"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "withdrawalId",
+                              "expenseId",
+                              "amount"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "withdrawal_missing",
+                              "withdrawal_undone",
+                              "withdrawal_not_transfer",
+                              "withdrawal_not_from_savings",
+                              "expense_missing",
+                              "expense_undone",
+                              "expense_not_expense",
+                              "expense_outside_funded",
+                              "expense_bill_payment",
+                              "expense_not_on_budget",
+                              "amount_not_positive",
+                              "currency_mismatch",
+                              "withdrawal_exceeded",
+                              "expense_exceeded"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "link",
+                          "reason",
+                          "message"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "reversal",
                     "transaction",
-                    "ious"
+                    "ious",
+                    "notices"
                   ]
                 }
               }
