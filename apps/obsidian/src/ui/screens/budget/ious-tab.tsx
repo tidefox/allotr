@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { IouDirectionView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { Button } from '@/components/buttons';
+import { Button, inRowClass } from '@/components/buttons';
 import { Split, Stack, Tile } from '@/components/layout';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { Row } from '@/components/row';
@@ -295,6 +295,7 @@ function LineRow({
           <span key="x" className="flex justify-end">
             <Button
               kind="plain"
+              className={inRowClass}
               aria-label={t('budgetGoalsIous.ious.actionFor', {
                 action,
                 person: line.name,

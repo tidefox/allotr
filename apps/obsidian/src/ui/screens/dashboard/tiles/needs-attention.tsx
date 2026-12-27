@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
 import { SkeletonTile } from '@/components/bars';
-import { Button, type TagTone } from '@/components/buttons';
+import { Button, inRowClass, type TagTone } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
@@ -259,8 +259,7 @@ export function NeedsAttentionTile({
                     action: view.action,
                     item: view.text,
                   })}
-                  // Lower than its row, so two do not run together.
-                  className="h-5 w-full align-middle compact:h-8"
+                  className={cn(inRowClass, 'w-full')}
                   onPress={() => {
                     go(view.href);
                   }}

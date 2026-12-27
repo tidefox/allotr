@@ -33,6 +33,13 @@ export function buttonClass(kind: ButtonKind = 'plain'): string {
   );
 }
 
+/**
+ * A button in a list row. Its fill stops short of the row's edges, so the
+ * buttons of neighbouring rows do not read as one strip; the whole height
+ * still takes the press.
+ */
+export const inRowClass = 'border-y-2 border-transparent bg-clip-padding';
+
 /** `[k]`: the key that does the same as a control; hidden with key hints off. */
 export function KeyHint({ children }: { children: string }) {
   return (

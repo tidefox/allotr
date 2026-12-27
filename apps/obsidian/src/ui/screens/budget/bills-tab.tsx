@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BillView, Money } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { Button, Tag } from '@/components/buttons';
+import { Button, inRowClass, Tag } from '@/components/buttons';
 import { FormMessage } from '@/components/form-message';
 import { Split, Stack, Tile } from '@/components/layout';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
@@ -232,6 +232,7 @@ export function BillsTab() {
                   {due === undefined || bill === undefined ? null : unpaid ? (
                     <Button
                       kind="plain"
+                      className={inRowClass}
                       aria-label={t('budgetBills.payOf', { name: line.name })}
                       isDisabled={payingId === line.id}
                       onPress={() => {
