@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { replaceEqualDeep } from '@tanstack/react-query';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+} from 'react';
 import {
   Button as AriaButton,
   GridList,
@@ -302,6 +310,98 @@ function chipKind(key: string): string | undefined {
   return undefined;
 }
 
+interface SectionProps {
+  section: TxSection;
+  columns: Columns;
+  selectedId: string | undefined;
+  movable: boolean;
+  busy: boolean;
+  onSelect: (id: string) => void;
+  onMove: (move: Move) => void;
+}
+
+/**
+ * One day or category. A long list has hundreds of them, so one draws again
+ * only when something in it changed, not with every selection or page.
+ */
+const Section = memo(function Section({
+  section,
+  columns,
+  selectedId,
+  movable,
+  busy,
+  onSelect,
+  onMove,
+}: SectionProps) {
+  return (
+    <section aria-label={section.title ?? t('transactions.list.title')}>
+      {section.title === null ? null : (
+        // A thin `chrome` line keeps a day apart from the one before. The
+        // header covers the pane's edge as it sticks, so it draws its own.
+        <h3 className="edge sticky top-0 z-[1] flex h-7 items-center gap-2 border-t-2 bg-canvas px-pad text-text-muted">
+          <span className="min-w-0 flex-1 truncate">
+            {section.relative == null ? null : (
+              <>
+                <b className="font-semibold text-text">
+                  {t(`transactions.list.relative.${section.relative}`)}
+                </b>{' '}
+              </>
+            )}
+            <span
+              className={cn(
+                section.relative == null && 'font-semibold text-text',
+              )}
+            >
+              {section.heading ?? section.title}
+            </span>
+          </span>
+          {section.total === null ? null : (
+            <span className="shrink-0">{section.total}</span>
+          )}
+        </h3>
+      )}
+      {movable ? (
+        <MovableDay
+          label={t('transactions.reorder.day', {
+            day: section.title ?? '',
+          })}
+          rows={section.rows}
+          columns={columns}
+          selectedId={selectedId}
+          busy={busy}
+          onSelect={onSelect}
+          onMove={onMove}
+        />
+      ) : (
+        section.rows.map((row) => (
+          <EntryRow
+            key={row.id}
+            row={row}
+            columns={columns}
+            selected={row.id === selectedId}
+            onSelect={onSelect}
+          />
+        ))
+      )}
+    </section>
+  );
+}, sameSection);
+
+function shallowEqual<T extends object>(a: T, b: T): boolean {
+  return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
+}
+
+function sameSection(
+  { section: before, ...propsBefore }: SectionProps,
+  { section: after, ...propsAfter }: SectionProps,
+): boolean {
+  return (
+    shallowEqual(propsBefore, propsAfter) &&
+    // Each page builds the rows anew, so they are compared by what they say.
+    replaceEqualDeep(before, after) === before
+  );
+}
+
 const STEPS: Readonly<Record<string, (at: number, last: number) => number>> = {
   ArrowDown: (at) => at + 1,
   ArrowUp: (at) => at - 1,
@@ -368,14 +468,23 @@ export function EntryList({
   const sentinel = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const width = useFrameWidth();
-  const columns = useMemo(
-    () =>
-      rowColumns(
-        sections.reduce((n, { rows }) => Math.max(n, amountWidth(rows)), 0),
-        width >= ROOMY_FROM,
-      ),
-    [sections, width],
+  const widest = useMemo(
+    () => sections.reduce((n, { rows }) => Math.max(n, amountWidth(rows)), 0),
+    [sections],
   );
+  const roomy = width >= ROOMY_FROM;
+  const columns = useMemo(() => rowColumns(widest, roomy), [widest, roomy]);
+  // The same two functions for every section and every draw.
+  const latest = useRef({ onSelect, onMove });
+  useEffect(() => {
+    latest.current = { onSelect, onMove };
+  });
+  const selectRow = useCallback((id: string) => {
+    latest.current.onSelect(id);
+  }, []);
+  const moveRow = useCallback((move: Move) => {
+    latest.current.onMove(move);
+  }, []);
   useRevealSelected(root, selectedId);
   useEffect(() => {
     const el = sentinel.current;
@@ -435,59 +544,21 @@ export function EntryList({
         </div>
       )}
       {sections.map((section) => (
-        <section
+        <Section
           key={section.key}
-          aria-label={section.title ?? t('transactions.list.title')}
-        >
-          {section.title === null ? null : (
-            // A thin `chrome` line keeps a day apart from the one before. The
-            // header covers the pane's edge as it sticks, so it draws its own.
-            <h3 className="edge sticky top-0 z-[1] flex h-7 items-center gap-2 border-t-2 bg-canvas px-pad text-text-muted">
-              <span className="min-w-0 flex-1 truncate">
-                {section.relative == null ? null : (
-                  <>
-                    <b className="font-semibold text-text">
-                      {t(`transactions.list.relative.${section.relative}`)}
-                    </b>{' '}
-                  </>
-                )}
-                <span
-                  className={cn(
-                    section.relative == null && 'font-semibold text-text',
-                  )}
-                >
-                  {section.heading ?? section.title}
-                </span>
-              </span>
-              {section.total === null ? null : (
-                <span className="shrink-0">{section.total}</span>
-              )}
-            </h3>
-          )}
-          {movable.has(section.key) ? (
-            <MovableDay
-              label={t('transactions.reorder.day', {
-                day: section.title ?? '',
-              })}
-              rows={section.rows}
-              columns={columns}
-              selectedId={selectedId}
-              busy={moving}
-              onSelect={onSelect}
-              onMove={onMove}
-            />
-          ) : (
-            section.rows.map((row) => (
-              <EntryRow
-                key={row.id}
-                row={row}
-                columns={columns}
-                selected={row.id === selectedId}
-                onSelect={onSelect}
-              />
-            ))
-          )}
-        </section>
+          section={section}
+          columns={columns}
+          // Only the open entry's own section draws again as it changes.
+          selectedId={
+            section.rows.some((row) => row.id === selectedId)
+              ? selectedId
+              : undefined
+          }
+          movable={movable.has(section.key)}
+          busy={moving}
+          onSelect={selectRow}
+          onMove={moveRow}
+        />
       ))}
       {hasMore ? (
         <div ref={sentinel} className="border-t-2 px-pad py-1">
