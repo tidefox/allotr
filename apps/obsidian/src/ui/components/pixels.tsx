@@ -1,6 +1,10 @@
 import type { Money } from '@allotr/shared';
 import { useRef } from 'react';
-import { formatMoney, type CurrencyDisplay } from '@/lib/format-money';
+import {
+  formatMoney,
+  formatSigned,
+  type CurrencyDisplay,
+} from '@/lib/format-money';
 import { cn } from '@/lib/utils';
 import { figureSize } from './cubes.ts';
 import {
@@ -105,12 +109,15 @@ export function Figure({
  */
 export function PixelAmount({
   amount,
+  signed = false,
   mode = 'symbol',
   locale,
   className,
 }: {
   /** Signed as it should read: an expense negative. */
   amount: Money;
+  /** Writes `+` before money that came in. */
+  signed?: boolean;
   mode?: CurrencyDisplay;
   locale?: string;
   /** The colour, `text` by default. */
@@ -118,7 +125,9 @@ export function PixelAmount({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const { width } = useCubes(ref);
-  const text = formatMoney(amount, mode, locale).replace('-', '−');
+  const text = signed
+    ? formatSigned(amount, mode, locale)
+    : formatMoney(amount, mode, locale).replace('-', '−');
   const fits = pixelWidth(pixelRuns(text)) <= width;
   return (
     <span ref={ref} className={cn('block h-10 w-full min-w-0', className)}>

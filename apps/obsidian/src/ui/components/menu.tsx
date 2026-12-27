@@ -46,6 +46,8 @@ export type MenuItemProps = {
   destructive?: boolean;
   /** A subcategory-style row, set in from its parent. */
   indent?: boolean;
+  /** Shown muted, and skipped: the action does not apply right now. */
+  disabled?: boolean;
   onAction?: () => void;
 };
 
@@ -56,16 +58,19 @@ export function MenuItem({
   hint,
   destructive = false,
   indent = false,
+  disabled = false,
   onAction,
 }: MenuItemProps) {
   return (
     <AriaMenuItem
       id={id}
       textValue={label}
+      isDisabled={disabled}
       {...(onAction === undefined ? {} : { onAction })}
       className={cn(
         'press flex min-h-row items-center gap-2 px-pad outline-none focus:bg-card',
         destructive && 'text-negative',
+        disabled && 'cursor-not-allowed text-text-muted hover:bg-transparent',
         indent && 'pl-8',
       )}
     >
@@ -130,6 +135,8 @@ export type MenuButtonProps = {
   icon?: ComponentType<IconProps>;
   /** Shows only the icon; the label stays as the accessible name. */
   iconOnly?: boolean;
+  /** `field` only: shows the value alone; the label stays in the name. */
+  labelHidden?: boolean;
   /** The sheet's title on phones. Defaults to the label. */
   title?: string;
   selectionMode?: 'none' | 'single' | 'multiple';
@@ -162,6 +169,7 @@ export function MenuButton({
   value,
   icon: Icon,
   iconOnly = false,
+  labelHidden = false,
   title,
   selectionMode = 'none',
   open: controlledOpen,
@@ -232,7 +240,7 @@ export function MenuButton({
         className={cn(
           // Short of room, the value stays and the label gives way.
           value !== undefined && 'min-w-0 shrink-9999 truncate text-text-muted',
-          iconOnly && 'sr-only',
+          (iconOnly || labelHidden) && 'sr-only',
         )}
       >
         {label}

@@ -6,6 +6,7 @@ import {
   type Selection,
 } from 'react-aria-components';
 import { MenuButton, MenuRadioItem } from '@/components/menu';
+import { cn } from '@/lib/utils';
 
 // The two controls the detail sheets share: a text field with its label and
 // error, and a choice that opens an in-app menu (never a native select).
@@ -22,8 +23,13 @@ export function TextField({
   placeholder,
   inputMode,
   autoFocus,
+  labelHidden = false,
+  inputClassName,
 }: {
   label: string;
+  /** Leaves the label to assistive technology, where a heading says it. */
+  labelHidden?: boolean;
+  inputClassName?: string;
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
@@ -39,11 +45,13 @@ export function TextField({
       {...(autoFocus === true ? { autoFocus: true } : {})}
       className="flex min-w-0 flex-col"
     >
-      <Label className="text-text-muted">{label}</Label>
+      <Label className={cn('text-text-muted', labelHidden && 'sr-only')}>
+        {label}
+      </Label>
       <Input
         {...(placeholder === undefined ? {} : { placeholder })}
         {...(inputMode === undefined ? {} : { inputMode })}
-        className={fieldClass}
+        className={cn(fieldClass, inputClassName)}
       />
       {error === undefined ? null : (
         <Text slot="errorMessage" className="text-negative">
@@ -64,8 +72,11 @@ export function ChoiceField({
   placeholder,
   onChange,
   error,
+  labelHidden = false,
 }: {
   label: string;
+  /** Leaves the label to assistive technology, where a heading says it. */
+  labelHidden?: boolean;
   value: string;
   choices: readonly Choice[];
   placeholder: string;
@@ -77,6 +88,7 @@ export function ChoiceField({
     <div className="flex flex-col gap-1">
       <MenuButton
         label={label}
+        labelHidden={labelHidden}
         value={chosen?.label ?? placeholder}
         selectionMode="single"
         selectedKeys={new Set(value === '' ? [] : [value])}
