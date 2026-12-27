@@ -20,6 +20,8 @@ import {
   type LedgerView,
   type SystemRole,
   type Transaction,
+  type TransactionId,
+  transactionId,
 } from '@allotr/core';
 import {
   localDate,
@@ -34,6 +36,7 @@ import {
   type TransactionView,
   type UpdateIouBody,
   type WriteOffBody,
+  type LocalTime,
 } from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
@@ -251,11 +254,15 @@ function checkCurrency(body: CreateIouBody, currency: string): void {
 
 type Built = Readonly<{ transaction: Transaction; tagIds: string[] }>;
 
+// The logged entry an IOU entry takes the place of.
+type Replaced = Readonly<{ id: TransactionId; time: LocalTime | null }>;
+
 async function buildCreate(
   db: Db,
   userId: string,
   body: CreateIouBody,
   now: Date,
+  time: LocalTime | null,
 ): Promise<Built> {
   const loaded = await loadView(db, userId);
   const account = userAccountOf(loaded.view.chart, body.accountId);
@@ -279,6 +286,7 @@ async function buildCreate(
     now,
     body.occurredOn ?? (await userToday(db, userId, now)),
     body.note,
+    time,
   );
   const owed = body.people.map((p) => p.amount);
   if (body.direction === 'owed-by-me') {
@@ -364,6 +372,7 @@ export async function createIouIn(
   idempotencyKey: string | null,
   source: IouSource,
   now: Date,
+  replaced?: Replaced,
 ): Promise<{ id: string; ious: string[]; replayed: boolean }> {
   if (idempotencyKey !== null) {
     const earlier = await byIdempotencyKey(trx, userId, idempotencyKey);
@@ -375,7 +384,13 @@ export async function createIouIn(
       };
     }
   }
-  const { transaction, tagIds } = await buildCreate(trx, userId, body, now);
+  const { transaction, tagIds } = await buildCreate(
+    trx,
+    userId,
+    body,
+    now,
+    replaced?.time ?? null,
+  );
   await storeTransaction(
     trx,
     userId,
@@ -383,6 +398,7 @@ export async function createIouIn(
     tagIds,
     idempotencyKey,
     source,
+    replaced?.id,
   );
   const ious = await insertIous(trx, userId, body, transaction, now);
   return { id: transaction.id, ious, replayed: false };
@@ -515,6 +531,8 @@ export async function convertToIou(
       key,
       'api',
       now,
+      // The new entry keeps the time and the place in the day (ADR 0025).
+      { id: transactionId(id), time: original.occurredTime },
     );
     await recordReplacement(trx, userId, id, created.id, reversalId, now);
     return { reversalId, ...created };

@@ -124,7 +124,9 @@ differ.
   entry timed no later than it. Timed entries always stay in time order: a
   move that would break it is refused, and the user changes or clears the
   time instead. Untimed entries go anywhere. When entry times are turned
-  off, existing times are still shown and kept.
+  off, existing times are still shown and kept: whatever replaces an entry
+  (an edit, a split, sharing it with people) has the replaced entry's time,
+  also on another day, and a time the request sends is ignored.
 
 ## Events
 
