@@ -165,7 +165,12 @@ export function ThemeList({
             aria-label={group.name}
             className="py-0.5 @min-[30rem]/list:flex"
           >
-            <h3 className={cn(titleClass, 'truncate leading-(--h-row)')}>
+            <h3
+              className={cn(
+                titleClass,
+                'truncate @min-[30rem]/list:leading-(--h-row)',
+              )}
+            >
               {group.name}
             </h3>
             <div className={sidesClass}>
