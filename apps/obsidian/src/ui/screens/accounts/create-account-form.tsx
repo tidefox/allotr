@@ -1,7 +1,7 @@
 import { type AccountView, type LedgerSettingsView } from '@allotr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
-import { PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import {
   ACCOUNT_FIELD_ORDER,
   newAccountDraft,
@@ -17,7 +17,11 @@ import { createAccount, entryQueryKeys } from '@/lib/ledger';
 import { describeProblem } from '@/lib/problem';
 import { t } from '@/messages/t';
 import { FormMessage } from '@/components/form-message';
-import { ChoiceField, TextField } from '../transactions/detail/fields.tsx';
+import {
+  ChoiceField,
+  FormActions,
+  TextField,
+} from '../transactions/detail/fields.tsx';
 
 // The new-account form, shared by setup and the Accounts screen (FR-L2).
 // The currency is fixed once the account exists; the server validates
@@ -112,7 +116,7 @@ export function CreateAccountForm({
   }
 
   return (
-    <form className="flex max-w-md flex-col gap-3" onSubmit={submit} noValidate>
+    <form className="flex max-w-lg flex-col gap-3" onSubmit={submit} noValidate>
       <TextField
         label={t('accounts.create.name')}
         value={draft.name}
@@ -134,14 +138,6 @@ export function CreateAccountForm({
           update({ kind: kind === 'liability' ? 'liability' : 'asset' });
         }}
       />
-      <TextField
-        label={t('accounts.create.subtype')}
-        value={draft.subtype}
-        onChange={(subtype) => {
-          update({ subtype });
-        }}
-        error={errorText('subtype')}
-      />
       <ChoiceField
         label={t('accounts.create.currency')}
         value={draft.currency}
@@ -152,6 +148,34 @@ export function CreateAccountForm({
         }}
         error={errorText('currency')}
       />
+      <div
+        onBlur={() => {
+          update({
+            openingBalance: reformatAmountInput(
+              draft.openingBalance,
+              draft.currency,
+              settings.locale,
+            ),
+          });
+        }}
+      >
+        <TextField
+          label={t('accounts.create.balance', { currency: draft.currency })}
+          value={draft.openingBalance}
+          inputMode="decimal"
+          onChange={(openingBalance) => {
+            update({ openingBalance });
+          }}
+          error={errorText('openingBalance')}
+        />
+      </div>
+      <p className="-mt-2 font-ui text-text-muted">
+        {credit
+          ? t('accounts.create.creditBalanceHint', {
+              example: `-${amountExample(draft.currency, settings.locale)}`,
+            })
+          : t('accounts.create.balanceHint')}
+      </p>
       {group === undefined ? (
         <ChoiceField
           label={t('accounts.create.group')}
@@ -221,49 +245,29 @@ export function CreateAccountForm({
               error={errorText('minPayment')}
             />
           </div>
-          <p className="-mt-2 font-sans text-small text-text-muted">
+          <p className="-mt-2 font-ui text-text-muted">
             {t('accounts.create.creditHint')}
           </p>
         </>
       ) : null}
-      <div
-        onBlur={() => {
-          update({
-            openingBalance: reformatAmountInput(
-              draft.openingBalance,
-              draft.currency,
-              settings.locale,
-            ),
-          });
+      <TextField
+        label={t('accounts.create.subtype')}
+        value={draft.subtype}
+        onChange={(subtype) => {
+          update({ subtype });
         }}
-      >
-        <TextField
-          label={t('accounts.create.balance', { currency: draft.currency })}
-          value={draft.openingBalance}
-          inputMode="decimal"
-          onChange={(openingBalance) => {
-            update({ openingBalance });
-          }}
-          error={errorText('openingBalance')}
-        />
-      </div>
-      <p className="-mt-2 font-ui text-small text-text-muted">
-        {credit
-          ? t('accounts.create.creditBalanceHint', {
-              example: `-${amountExample(draft.currency, settings.locale)}`,
-            })
-          : t('accounts.create.balanceHint')}
-      </p>
+        error={errorText('subtype')}
+      />
       <FormMessage
         message={create.isError ? describeProblem(create.error).message : null}
       />
-      <div>
-        <PrimaryButton type="submit" isDisabled={create.isPending}>
+      <FormActions>
+        <Button kind="primary" type="submit" isDisabled={create.isPending}>
           {create.isPending
             ? t('accounts.create.saving')
             : t('accounts.create.save')}
-        </PrimaryButton>
-      </div>
+        </Button>
+      </FormActions>
     </form>
   );
 }

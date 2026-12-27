@@ -17,7 +17,7 @@ export const accountDetail = {
     due: 'next due',
   },
   credit: { bar: 'Credit left of the limit', free: '{free} free of {limit}' },
-  poolCounts: '{pool} · counts toward daily',
+  poolCounts: '{pool} · counts toward today',
   poolOff: '{pool} · off-budget',
   creditPool: 'credit',
   typeLine: '{kind} · {currency}',
@@ -47,7 +47,7 @@ export const accountDetail = {
   },
   actions: {
     reconcile: 'reconcile',
-    transfer: 'transfer',
+    transfer: 'move money',
     edit: 'edit',
     more: 'More actions for {name}',
     move: 'Move to another pool',

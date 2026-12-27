@@ -1,4 +1,5 @@
 import {
+  localDate,
   money,
   type AccountView,
   type CategoryView,
@@ -6,10 +7,13 @@ import {
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  amountWidth,
   entryCategoryLabel,
+  entryCategoryShort,
   groupTotal,
   sections,
   signTone,
+  summaryLines,
   summaryParts,
   txRows,
 } from './list-model.ts';
@@ -124,8 +128,11 @@ describe('txRows', () => {
       time: '08:30',
     });
     expect(second).toMatchObject({ payee: 'Fun', category: 'Fun', time: null });
-    expect(first?.categoryParts).toEqual({ parent: 'Food', name: 'Cafés' });
-    expect(second?.categoryParts).toEqual({ parent: null, name: 'Fun' });
+    // The list has room for the category's own name only.
+    expect([first?.categoryShort, second?.categoryShort]).toEqual([
+      'Cafés',
+      'Fun',
+    ]);
   });
 
   it('labels a split with its categories', () => {
@@ -135,6 +142,7 @@ describe('txRows', () => {
     expect(entryCategoryLabel(split, categories)).toBe(
       'Split: Fun, Food › Cafés',
     );
+    expect(entryCategoryShort(split, categories)).toBe('Fun +1');
   });
 });
 
@@ -184,18 +192,47 @@ describe('totals', () => {
     expect(text(summaryParts(totals(2550, 0, 3)))).toEqual([
       '3 entries',
       'spent $25.50',
-      'income $0.00',
+      'got $0.00',
       'net −$25.50',
     ]);
     expect(text(summaryParts(totals(2550, 10000, 4)))).toEqual([
       '4 entries',
       'spent $25.50',
-      'income $100.00',
+      'got $100.00',
       'net +$74.50',
     ]);
-    expect(summaryParts(totals(2550, 10000, 4))[2]?.tone).toBe('positive');
     expect(groupTotal(totals(450, 0, 1))).toBe('$4.50');
     expect(groupTotal(totals(0, 0, 1))).toBeNull();
+  });
+});
+
+describe('amountWidth', () => {
+  it('is the characters of the widest amount, sign and arrow included', () => {
+    const rows = txRows(entries, accounts, categories);
+    // −$12.00
+    expect(amountWidth(rows)).toBe(7);
+    expect(amountWidth([])).toBe(0);
+    expect(
+      amountWidth(rows.map((r) => ({ ...r, moves: true, amount: usd(1200) }))),
+    ).toBe('↔ $12.00'.length);
+  });
+});
+
+describe('summaryLines', () => {
+  it('gives the figures of each currency a line of their own', () => {
+    const jpy = (minor: number) => money(minor, 'JPY');
+    const both = {
+      count: 2,
+      byCurrency: [
+        ...totals(450, 0, 1).byCurrency,
+        { spent: jpy(6300), income: jpy(0), net: jpy(-6300) },
+      ],
+    };
+    const lines = summaryLines(summaryParts(both).slice(1));
+    expect(lines.map((line) => line.map((part) => part.value))).toEqual([
+      ['$4.50', '$0.00', '−$4.50'],
+      ['¥6,300', '¥0', '−¥6,300'],
+    ]);
   });
 });
 
@@ -231,19 +268,32 @@ describe('sections', () => {
     ]);
   });
 
-  it('titles days in lower case and marks today', () => {
-    const days = sections({ ...base, group: 'day', today: '2026-03-12' });
-    expect(days.map((d) => d.title)).toEqual([
-      'thu mar 12 · today',
-      'wed mar 11',
+  it('titles days in lower case and says today and yesterday', () => {
+    const titles = (today: string) =>
+      sections({ ...base, group: 'day', today: localDate(today) }).map(
+        (d) => d.title,
+      );
+    expect(titles('2026-03-12')).toEqual([
+      'today, thu mar 12',
+      'yesterday, wed mar 11',
+    ]);
+    expect(titles('2026-04-01')).toEqual(['thu mar 12', 'wed mar 11']);
+    // Another year is named, so a long period reads without a doubt.
+    expect(titles('2027-01-02')).toEqual([
+      'thu mar 12 2026',
+      'wed mar 11 2026',
     ]);
   });
 
   it('splits today from the date and tones each day by its net', () => {
-    const days = sections({ ...base, group: 'day', today: '2026-03-12' });
-    expect(days.map((d) => [d.heading, d.today, d.totalTone])).toEqual([
-      ['thu mar 12', true, 'negative'],
-      ['wed mar 11', false, 'negative'],
+    const days = sections({
+      ...base,
+      group: 'day',
+      today: localDate('2026-03-12'),
+    });
+    expect(days.map((d) => [d.heading, d.relative, d.totalTone])).toEqual([
+      ['thu mar 12', 'today', 'negative'],
+      ['wed mar 11', 'yesterday', 'negative'],
     ]);
     const income = sections({
       ...base,

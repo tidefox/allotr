@@ -1,8 +1,9 @@
-import { daysBetween, type LocalDate } from '@allotr/shared';
+import { daysBetween, type LocalDate, type Money } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import type { ComponentType } from 'react';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag, type TagTone } from '@/components/buttons';
+import { Button, inRowClass, type TagTone } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
@@ -11,13 +12,19 @@ import { useFrameWidth } from '@/components/use-frame-width';
 import {
   IconArrowDownSLine,
   IconArrowRightSLine,
-  IconErrorWarningLine,
+  IconBillLine,
+  IconCalendarCheckLine,
+  IconExchangeLine,
+  IconHandCoinLine,
+  IconMoneyDollarCircleLine,
   IconMore2Line,
+  type IconProps,
 } from '@/generated/icons';
 import { useDevicePref } from '@/lib/device-prefs';
 import { formatMoney } from '@/lib/format-money';
 import { todayQuery } from '@/lib/ledger';
 import { markRead, remindersQuery } from '@/lib/reminders';
+import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { openBudgetSheet } from '@/screens/budget/sheets/store';
 import { TileFailed } from './tile-failed.tsx';
@@ -31,16 +38,21 @@ const locale = 'en';
 const WEEKLY_REVIEW = '#weekly-review';
 
 const columns: readonly RowColumn[] = [
-  { width: 'auto' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
-  { width: 'auto' },
+  { width: 'max-content' },
+  { width: 'calc(var(--u) * 8)' },
+  { width: 'calc(var(--u) * 3)' },
 ];
 
 type Presented = Readonly<{
+  icon: ComponentType<IconProps>;
   tag: string;
   tone: TagTone;
   text: string;
+  /** The whole sentence, where `text` is a shorter form of it. */
+  full?: string;
+  amount: Money | null;
   action: string;
   href: string;
 }>;
@@ -51,7 +63,9 @@ function present(item: AttentionItem, today: LocalDate): Presented {
       return {
         tag: t('dashboardTiles.needsAttention.tagPayday'),
         tone: 'warning',
+        icon: IconMoneyDollarCircleLine,
         text: t('dashboardTiles.needsAttention.payday'),
+        amount: null,
         action: t('dashboardTiles.needsAttention.actionPayday'),
         href: '/settings/money',
       };
@@ -63,10 +77,9 @@ function present(item: AttentionItem, today: LocalDate): Presented {
             ? t('dashboardTiles.needsAttention.tagLate', { days: late })
             : t('dashboardTiles.needsAttention.tagToday'),
         tone: late > 0 ? 'negative' : 'warning',
-        text: t('dashboardTiles.needsAttention.billDue', {
-          name: item.name,
-          amount: formatMoney(item.amount, 'symbol', locale),
-        }),
+        icon: IconBillLine,
+        text: item.name,
+        amount: item.amount,
         action: t('dashboardTiles.needsAttention.actionBill'),
         href: '/budget/bills',
       };
@@ -75,9 +88,11 @@ function present(item: AttentionItem, today: LocalDate): Presented {
       return {
         tag: t('dashboardTiles.needsAttention.tagRate'),
         tone: 'muted',
+        icon: IconExchangeLine,
         text: t('dashboardTiles.needsAttention.missingRate', {
           currency: item.currency,
         }),
+        amount: null,
         action: t('dashboardTiles.needsAttention.actionRate'),
         href: '/settings/money',
       };
@@ -88,7 +103,17 @@ function present(item: AttentionItem, today: LocalDate): Presented {
             ? t('dashboardTiles.needsAttention.tagReview')
             : t('dashboardTiles.needsAttention.tagIou'),
         tone: 'muted',
-        text: item.body,
+        icon:
+          item.reminderKind === 'weekly_review'
+            ? IconCalendarCheckLine
+            : IconHandCoinLine,
+        ...(item.reminderKind === 'weekly_review'
+          ? {
+              text: t('dashboardTiles.needsAttention.weekReview'),
+              full: item.body,
+            }
+          : { text: item.body }),
+        amount: null,
         action: t('dashboardTiles.needsAttention.actionOpen'),
         // The weekly review is a sheet, not a page.
         href: item.reminderKind === 'weekly_review' ? WEEKLY_REVIEW : item.url,
@@ -101,7 +126,12 @@ function present(item: AttentionItem, today: LocalDate): Presented {
 // show it renders nothing. A fold toggle in the title bar keeps only the
 // bar (the count and the most urgent item); folded by default under 600 px,
 // and the choice is remembered on this device.
-export function NeedsAttentionTile() {
+export function NeedsAttentionTile({
+  fill = false,
+}: {
+  /** Shrink to the room there is and scroll inside it. */
+  fill?: boolean;
+}) {
   const today = useQuery(todayQuery);
   const reminders = useQuery(remindersQuery);
   const router = useRouter();
@@ -164,7 +194,6 @@ export function NeedsAttentionTile() {
   return (
     <Tile
       title={title}
-      icon={IconErrorWarningLine}
       subtitle={
         folded
           ? t('dashboardTiles.needsAttention.folded', {
@@ -178,19 +207,20 @@ export function NeedsAttentionTile() {
       actions={
         <>
           {!folded && items.some((item) => item.kind === 'reminder') ? (
-            <BracketButton
+            <Button
               isDisabled={readAll.isPending}
               onPress={() => {
                 readAll.mutate();
               }}
             >
               {t('dashboardTiles.needsAttention.markAllRead')}
-            </BracketButton>
+            </Button>
           ) : null}
           {toggle}
         </>
       }
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
+      {...(fill && !folded ? { scroll: title, className: 'shrink' } : {})}
     >
       <div>
         {items.map((item) => {
@@ -200,25 +230,54 @@ export function NeedsAttentionTile() {
               key={item.id}
               columns={columns}
               cells={[
-                <Tag key="tag" tone={view.tone}>
-                  {view.tag}
-                </Tag>,
-                <span key="text" className="font-sans">
-                  {view.text}
+                <view.icon
+                  key="icon"
+                  className={cn(
+                    'size-4',
+                    view.tone === 'negative'
+                      ? 'text-negative'
+                      : view.tone === 'warning'
+                        ? 'text-warning'
+                        : 'text-text-muted',
+                  )}
+                />,
+                // A long name gives way, the tag never does.
+                <span key="text" className="flex min-w-0 gap-2">
+                  <span className="truncate" title={view.full ?? view.text}>
+                    {view.text}
+                  </span>
+                  <span
+                    className={cn(
+                      'shrink-0',
+                      view.tone === 'negative'
+                        ? 'text-negative'
+                        : 'text-text-muted',
+                    )}
+                  >
+                    {view.tag}
+                  </span>
                 </span>,
-                <BracketButton
+                view.amount === null
+                  ? null
+                  : formatMoney(view.amount, 'symbol', locale),
+                <Button
                   key="action"
+                  aria-label={t('dashboardTiles.needsAttention.actionOn', {
+                    action: view.action,
+                    item: view.full ?? view.text,
+                  })}
+                  className={cn(inRowClass, 'w-full')}
                   onPress={() => {
                     go(view.href);
                   }}
                 >
                   {view.action}
-                </BracketButton>,
+                </Button>,
                 <MenuButton
                   key="more"
                   label={t('dashboardTiles.needsAttention.more')}
                   icon={IconMore2Line}
-                  variant="bracket"
+                  variant="icon"
                 >
                   <MenuItem
                     id="open"

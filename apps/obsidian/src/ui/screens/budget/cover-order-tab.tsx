@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  Button,
+  Button as AriaButton,
   GridList,
   GridListItem,
   useDragAndDrop,
@@ -10,17 +10,15 @@ import type {
   BudgetStatusView,
   CategoryView,
   CoverPreviewView,
-  Money,
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Split, Stack, Tile } from '@/components/layout';
-import { Row } from '@/components/row';
+import { ChoiceField, TextField } from '@/components/form-fields';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import {
   IconArrowDownLine,
-  IconArrowUpDownLine,
   IconArrowUpLine,
   IconCoinsLine,
   IconWallet3Line,
@@ -28,16 +26,14 @@ import {
 import { moveItem } from '@/features/budget/order';
 import { useCoverPreview } from '@/features/budget/cover-preview';
 import { budgetQueryKeys, budgetsQuery, setCoverOrder } from '@/lib/budgets';
-import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import { budgetRows } from '../dashboard/tiles/budgets.ts';
 import { TileFailed } from '../dashboard/tiles/tile-failed.tsx';
-import { ChoiceField, TextField } from '../transactions/detail/fields.tsx';
 import { reorder } from '@/lib/reorder';
+import { moneyTrack } from './columns.ts';
+import { Fact, Facts } from '@/components/facts';
 import { previewRequest } from './cover-order-model.ts';
-
-const money = (amount: Money) => formatMoney(amount, 'symbol', 'en');
 
 // Cover order (docs/ui.md §6): who pays first when a budget overspends, as
 // a list you reorder by dragging a row or with ↑ ↓, and a preview that asks
@@ -48,7 +44,7 @@ export function CoverOrderTab() {
   if (status.isError) {
     return (
       <Stack className="min-h-full">
-        <Tile title={t('budgetBudgets.order.title')} icon={IconArrowUpDownLine}>
+        <Tile title={t('budgetBudgets.order.title')}>
           <TileFailed
             retry={() => {
               void status.refetch();
@@ -62,7 +58,7 @@ export function CoverOrderTab() {
     return (
       <Split
         even
-        className="min-h-full"
+        fill
         list={<SkeletonTile rows={5} />}
         detail={<SkeletonTile rows={5} />}
       />
@@ -71,7 +67,8 @@ export function CoverOrderTab() {
   return (
     <Split
       even
-      className="min-h-full"
+      fill
+      className="narrow:min-h-full narrow:grid-rows-[auto_1fr]"
       list={
         <OrderTile
           data={status.data}
@@ -98,11 +95,11 @@ function OrderTile({
 }) {
   const queryClient = useQueryClient();
   const rows = budgetRows(data, categories);
-  const icons = new Map(
+  const rowOf = new Map(
     rows.flatMap((row) =>
       row.budget === null || row.icon === null
         ? []
-        : [[row.budget.id, row.icon] as const],
+        : [[row.budget.id, row] as const],
     ),
   );
   const budgets = new Map(data.budgets.map((b) => [b.id, b]));
@@ -126,6 +123,12 @@ function OrderTile({
     setPending(next);
     save.mutate(next);
   };
+  const leftOf = (item: BudgetStatusView['coverOrder'][number]) => {
+    const budget = budgets.get(item.id);
+    if (item.kind === 'free') return data.free;
+    return budget?.mode === 'set-aside' ? budget.held : budget?.left;
+  };
+  const track = moneyTrack(server.map(leftOf));
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: (keys) => [...keys].map((key) => ({ 'text/plain': String(key) })),
     onReorder: (event) => {
@@ -143,9 +146,9 @@ function OrderTile({
   return (
     <Tile
       title={t('budgetBudgets.order.title')}
-      icon={IconArrowUpDownLine}
       primary
       className="h-full"
+      scroll={t('budgetBudgets.order.listLabel')}
       bodyClassName="px-0"
     >
       {ids.length === 0 ? (
@@ -155,7 +158,7 @@ function OrderTile({
         />
       ) : (
         <>
-          <p className="mb-2 px-3 font-sans text-text-muted">
+          <p className="px-pad pb-1 font-ui text-text-muted">
             {t('budgetBudgets.order.intro')}
           </p>
           <GridList
@@ -167,77 +170,76 @@ function OrderTile({
               const item = byId.get(id);
               if (item === undefined) return null;
               const name = sourceName(item);
-              const budget = budgets.get(id);
-              const icon = icons.get(id);
+              const row = rowOf.get(id);
               const Icon =
                 item.kind === 'free' ? IconWallet3Line : IconCoinsLine;
-              const left =
-                item.kind === 'free'
-                  ? t('budgetBudgets.order.has', { amount: money(data.free) })
-                  : budget === undefined
-                    ? null
-                    : budget.mode === 'set-aside'
-                      ? t('budgetBudgets.order.setAside', {
-                          amount: money(budget.held),
-                        })
-                      : t('budgetBudgets.order.left', {
-                          amount: money(budget.left),
-                        });
+              const left = leftOf(item);
               return (
                 <GridListItem
                   key={id}
                   id={id}
                   textValue={name}
-                  className="border-b outline-none focus-visible:bg-card data-[dragging]:bg-card data-[drop-target]:bg-card"
+                  className="outline-none hover:bg-card focus-visible:bg-card data-[dragging]:bg-card-raised data-[drop-target]:bg-card"
                 >
-                  <div className="flex min-h-row items-center gap-2.5 px-3">
+                  <div className="tight flex min-h-row items-center gap-2 pr-2 pl-pad">
                     {/* Keyboard and screen reader users pick a row up with
                         this; it shows only while it has focus, so there is
                         no drag handle to see. */}
-                    <Button
+                    <AriaButton
                       slot="drag"
-                      className="sr-only focus-visible:not-sr-only focus-visible:text-small focus-visible:text-primary"
+                      className="sr-only focus-visible:not-sr-only focus-visible:text-primary"
                     >
                       ⠿
-                    </Button>
-                    <span className="num w-[3ch] shrink-0 text-text-muted">
+                    </AriaButton>
+                    <span className="w-[3ch] shrink-0 text-text-muted">
                       {t('budgetBudgets.cover.place', { n: index + 1 })}
                     </span>
-                    {icon === undefined ? (
+                    {row?.icon == null ? (
                       <Icon
                         aria-hidden="true"
                         className="size-4 shrink-0 text-text-muted"
                       />
                     ) : (
-                      <CategoryIcon name={icon} />
+                      <CategoryIcon name={row.icon} color={row.colour} />
                     )}
-                    <span className="min-w-0 flex-1 truncate font-sans">
+                    <span className="min-w-0 flex-1 truncate font-ui">
                       {name}
-                      {left === null ? null : (
-                        <span className="text-text-muted"> {left}</span>
-                      )}
+                      {budgets.get(id)?.mode === 'set-aside' ? (
+                        <span className="text-text-muted">
+                          {' '}
+                          {t('budgetBudgets.order.setAside')}
+                        </span>
+                      ) : null}
                     </span>
+                    {left === undefined ? null : (
+                      <span
+                        className="shrink-0 text-right"
+                        style={{ width: track }}
+                      >
+                        <Amount amount={left} />
+                      </span>
+                    )}
                     <span className="flex shrink-0">
-                      <BracketButton
+                      <Button
+                        kind="bare"
+                        className="disabled:bg-transparent"
                         icon={IconArrowUpLine}
                         aria-label={t('budgetBudgets.order.up', { name })}
                         isDisabled={index === 0}
                         onPress={() => {
                           apply(moveItem(ids, index, index - 1));
                         }}
-                      >
-                        {null}
-                      </BracketButton>
-                      <BracketButton
+                      />
+                      <Button
+                        kind="bare"
+                        className="disabled:bg-transparent"
                         icon={IconArrowDownLine}
                         aria-label={t('budgetBudgets.order.down', { name })}
                         isDisabled={index === ids.length - 1}
                         onPress={() => {
                           apply(moveItem(ids, index, index + 1));
                         }}
-                      >
-                        {null}
-                      </BracketButton>
+                      />
                     </span>
                   </div>
                 </GridListItem>
@@ -245,7 +247,7 @@ function OrderTile({
             })}
           </GridList>
           {save.isError ? (
-            <p role="alert" className="px-3 pt-2 text-small text-negative">
+            <p role="alert" className="px-pad pt-2 text-negative">
               {t('budgetBudgets.order.saveFailed')}
             </p>
           ) : null}
@@ -255,21 +257,21 @@ function OrderTile({
   );
 }
 
-const resultColumns = [{ width: 'minmax(0,1fr)' }, { width: '7rem' }] as const;
-
 function NextTile({ data }: { data: BudgetStatusView }) {
   const accounts = useQuery(accountsQuery);
   const onBudget = (accounts.data?.accounts ?? []).filter(
     (a) => a.budgetGroup === 'on' && !a.archived,
   );
   const budgets = data.budgets.filter((b) => b.target.kind === 'category');
-  const [budgetId, setBudgetId] = useState('');
-  const [accountId, setAccountId] = useState('');
+  // The first of each to begin with, so an amount is enough to get an answer.
+  const [budgetId, setBudgetId] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
-  const account = onBudget.find((a) => a.id === accountId);
+  const budget = budgets.find((b) => b.id === budgetId) ?? budgets[0];
+  const account = onBudget.find((a) => a.id === accountId) ?? onBudget[0];
   const request = previewRequest({
-    budget: budgets.find((b) => b.id === budgetId),
-    accountId,
+    budget,
+    accountId: account?.id ?? '',
     currency: account?.currency,
     amount,
   });
@@ -279,114 +281,96 @@ function NextTile({ data }: { data: BudgetStatusView }) {
   return (
     <Tile
       title={t('budgetBudgets.next.title')}
-      icon={IconArrowUpDownLine}
       className="h-full"
-      bodyClassName="px-0 pb-0"
+      scroll={t('budgetBudgets.next.title')}
     >
       {budgets.length === 0 ? (
-        <EmptyState
-          title={t('budgetBudgets.next.noBudgets')}
-          hint={t('budgetBudgets.next.intro')}
-        />
+        <p className="font-ui text-text-muted">
+          {t('budgetBudgets.next.noBudgets')}
+        </p>
       ) : (
-        <div className="flex flex-col gap-3 border-b px-3 pb-3">
-          <p className="font-sans text-text-muted">
+        <div className="flex flex-col gap-3">
+          <p className="font-ui text-text-muted">
             {t('budgetBudgets.next.intro')}
           </p>
-          <div className="grid grid-cols-1 items-end gap-2 medium:grid-cols-3 wide:grid-cols-1">
-            <ChoiceField
-              label={t('budgetBudgets.next.budget')}
-              value={budgetId}
-              choices={budgets.map((b) => ({ id: b.id, label: b.name }))}
-              placeholder={t('budgetBudgets.next.budgetPick')}
-              onChange={setBudgetId}
-            />
-            <ChoiceField
-              label={t('budgetBudgets.next.account')}
-              value={accountId}
-              choices={onBudget.map((a) => ({ id: a.id, label: a.name }))}
-              placeholder={t('budgetBudgets.next.accountPick')}
-              onChange={setAccountId}
-            />
-            <TextField
-              label={
-                account === undefined
-                  ? t('budgetBudgets.next.amountPlain')
-                  : t('budgetBudgets.next.amount', {
-                      currency: account.currency,
-                    })
-              }
-              value={amount}
-              onChange={setAmount}
-              inputMode="decimal"
-            />
-          </div>
+          <TextField
+            label={
+              account === undefined
+                ? t('budgetBudgets.next.amountPlain')
+                : t('budgetBudgets.next.amount', {
+                    currency: account.currency,
+                  })
+            }
+            value={amount}
+            onChange={setAmount}
+            inputMode="decimal"
+          />
+          <ChoiceField
+            label={t('budgetBudgets.next.budget')}
+            value={budget?.id ?? ''}
+            choices={budgets.map((b) => ({ id: b.id, label: b.name }))}
+            placeholder={t('budgetBudgets.next.budgetPick')}
+            onChange={setBudgetId}
+          />
+          <ChoiceField
+            label={t('budgetBudgets.next.account')}
+            value={account?.id ?? ''}
+            choices={onBudget.map((a) => ({ id: a.id, label: a.name }))}
+            placeholder={t('budgetBudgets.next.accountPick')}
+            onChange={setAccountId}
+          />
         </div>
       )}
-      {current === undefined ? null : <PreviewRows preview={current} />}
+      {current === undefined ? null : (
+        <div role="status">
+          <Preview preview={current} />
+        </div>
+      )}
     </Tile>
   );
 }
 
-function PreviewRows({ preview }: { preview: CoverPreviewView }) {
+/** Who would pay, in order, and what it does to left today. */
+function Preview({ preview }: { preview: CoverPreviewView }) {
   if (!preview.counted) {
     return (
-      <p className="px-3 py-2 font-sans text-small text-text-muted">
+      <p className="pt-3 font-ui text-text-muted">
         {t('budgetBudgets.next.notCounted')}
       </p>
     );
   }
   return (
-    <div>
-      <Row
-        columns={resultColumns}
-        cells={[
-          t('budgetBudgets.next.own'),
-          <Amount key="own" amount={preview.own} />,
-        ]}
-      />
-      {preview.covers.map((cover) => (
-        <Row
-          key={cover.source}
-          columns={resultColumns}
-          cells={[
-            <span key="n" className="font-sans">
-              {cover.name}
-            </span>,
-            <Amount key="a" amount={cover.amount} />,
-          ]}
-        />
-      ))}
+    <>
+      <Facts>
+        <Fact label={t('budgetBudgets.next.own')}>
+          <Amount amount={preview.own} />
+        </Fact>
+        {preview.covers.map((cover) => (
+          <Fact key={cover.source} label={cover.name}>
+            <Amount amount={cover.amount} />
+          </Fact>
+        ))}
+        {preview.uncovered.amountMinor > 0 ? (
+          <Fact label={t('budgetBudgets.next.uncovered')}>
+            <Amount amount={preview.uncovered} className="text-negative" />
+          </Fact>
+        ) : null}
+        <Fact label={t('budgetBudgets.next.leftToday')}>
+          <Amount amount={preview.leftToday.before} />
+          <span aria-hidden="true"> → </span>
+          <Amount amount={preview.leftToday.after} />
+        </Fact>
+      </Facts>
       {preview.covers.length === 0 && !preview.overspend ? (
-        <p className="px-3 py-2 font-sans text-small text-text-muted">
+        <p className="font-ui text-text-muted">
           {t('budgetBudgets.next.noOverspend')}
         </p>
       ) : null}
-      {preview.uncovered.amountMinor > 0 ? (
-        <Row
-          columns={resultColumns}
-          cells={[
-            t('budgetBudgets.next.uncovered'),
-            <Amount key="u" amount={preview.uncovered} />,
-          ]}
-        />
-      ) : null}
       {preview.reachesSetAside ? (
-        <p className="px-3 py-2 font-sans text-small text-text">
+        <Tag tone="warning" className="whitespace-normal">
           {t('budgetBudgets.next.reachesSetAside')}
-        </p>
+        </Tag>
       ) : null}
-      <Row
-        columns={resultColumns}
-        cells={[
-          t('budgetBudgets.next.leftToday'),
-          <span key="l" className="flex items-center justify-end gap-1">
-            <Amount amount={preview.leftToday.before} />
-            <span aria-hidden="true">→</span>
-            <Amount amount={preview.leftToday.after} />
-          </span>,
-        ]}
-      />
-    </div>
+    </>
   );
 }

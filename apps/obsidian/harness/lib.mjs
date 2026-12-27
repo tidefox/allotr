@@ -14,10 +14,31 @@ export const shotDir = resolve(
 );
 export const engines = { chromium, webkit };
 
+/**
+ * `Date` stands still at `now`, and timers keep running. Not Playwright's
+ * clock: it also replaces the timers, and an exception in one of those is
+ * logged instead of thrown, so it would not count as a page error.
+ */
+function stopDate(now) {
+  window.Date = new Proxy(Date, {
+    construct: (target, args, newTarget) =>
+      Reflect.construct(target, args.length === 0 ? [now] : args, newTarget),
+    apply: (target) => new target(now).toString(),
+    get: (target, key) =>
+      key === 'now' ? () => now : Reflect.get(target, key),
+  });
+}
+
 /** A page on a fake https origin; every request is answered from disk. */
 export async function newHarnessPage(
   browser,
-  { viewport, query = '', context: contextOptions = {}, requests = [] } = {},
+  {
+    viewport,
+    query = '',
+    context: contextOptions = {},
+    requests = [],
+    now,
+  } = {},
 ) {
   const context = await browser.newContext({
     viewport: viewport ?? { width: 1280, height: 800 },
@@ -49,6 +70,7 @@ export async function newHarnessPage(
   page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
   page.logs = logs;
   page.setDefaultTimeout(20000);
+  if (now !== undefined) await page.addInitScript(stopDate, Date.parse(now));
   await page.goto(`${ORIGIN}/${query}`);
   return { context, page };
 }

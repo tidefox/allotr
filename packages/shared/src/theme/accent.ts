@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { hexColorSchema, normalizeHex } from './color.ts';
 import { CANONICAL_HUES } from './palette.ts';
-import type { PaletteTheme } from './palette-themes.ts';
+import type { PaletteTheme, ThemeRoles } from './palette-themes.ts';
 import { resolveTheme } from './resolve.ts';
 import type { Role, RoleEntry } from './roles.ts';
 
@@ -49,11 +49,15 @@ export function accentRoles(
         accents: { ...theme.palette.accents, [CUSTOM]: normalizeHex(accent) },
       }
     : theme.palette;
+  // The hover fill follows the picked accent, not the theme's own.
+  const roles = Object.fromEntries(
+    Object.entries(theme.roles).filter(([role]) => role !== 'primary-hover'),
+  ) as ThemeRoles;
   return resolveTheme({
     scheme: theme.scheme,
     palette,
     roles: {
-      ...theme.roles,
+      ...roles,
       primary: { slot },
       'primary-container': container,
       'hero-ok': { slot },

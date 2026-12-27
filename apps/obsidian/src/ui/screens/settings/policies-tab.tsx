@@ -1,17 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   entryTimesSchema,
   formatMoneyInput,
   type LedgerSettingsView,
-  type TagView,
 } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
-import { Grid, Stack, Tile } from '@/components/layout';
-import { Row } from '@/components/row';
-import { EmptyState } from '@/components/states';
-import { IconAddLine, IconSettings3Line } from '@/generated/icons';
+import { Tile } from '@/components/layout';
 import {
   payKind,
   percentText,
@@ -19,67 +14,64 @@ import {
   type PayKind,
 } from '@/features/settings/plan-draft.ts';
 import { formatMoney } from '@/lib/format-money';
-import { ledgerSettingsQuery, tagsQuery } from '@/lib/ledger';
-import { createTag, invalidate, renameTag, tagQueryKeys } from '@/lib/settings';
+import { ledgerSettingsQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import {
   ChoiceField,
   TextField,
 } from '@/screens/transactions/detail/fields.tsx';
-import { parseTagName, parseWhole } from './policies-model.ts';
+import { parseWhole } from './policies-model.ts';
 import {
   ChoiceRow,
   EditSheet,
   Failed,
   FormRow,
-  Note,
+  Panes,
+  RowGroup,
   SaveError,
   useSaveSettings,
   useSheet,
 } from './setting-parts.tsx';
+import { TagsTile } from './tags-tile.tsx';
 
 // Settings, policies (docs/ui.md §6): the rules around the plan (payday
 // savings line, emergency fund, IOU write-off), what entries ask for, how
 // Reports summarises, and tags. Every value row opens a menu or a sheet.
 export function PoliciesTab() {
   const settings = useQuery(ledgerSettingsQuery);
-  const tags = useQuery(tagsQuery);
-  if (settings.data === undefined) {
-    return settings.isError ? (
-      <Grid>
-        <Tile title={t('settingsPolicies.title')} icon={IconSettings3Line}>
-          <Failed
-            retry={() => {
-              void settings.refetch();
-            }}
-          />
-        </Tile>
-      </Grid>
-    ) : (
-      <Grid>
-        <SkeletonTile rows={3} />
-        <SkeletonTile rows={2} />
-        <SkeletonTile rows={2} />
-      </Grid>
-    );
-  }
   return (
-    <Stack className="min-h-full">
-      <Tile title={t('settingsPolicies.title')} icon={IconSettings3Line}>
-        <div className="-mx-3 -mb-2.5 flex flex-col">
-          <PlanRows settings={settings.data} />
-          <EntriesRows settings={settings.data} />
-          <ReportsRows settings={settings.data} />
-        </div>
-      </Tile>
-      <TagsTile
-        tags={tags.data?.tags}
-        failed={tags.isError}
-        retry={() => {
-          void tags.refetch();
-        }}
-      />
-    </Stack>
+    <Panes>
+      {settings.data === undefined ? (
+        settings.isError ? (
+          <Tile title={t('settingsPolicies.title')}>
+            <Failed
+              retry={() => {
+                void settings.refetch();
+              }}
+            />
+          </Tile>
+        ) : (
+          <SkeletonTile rows={6} />
+        )
+      ) : (
+        <Tile
+          title={t('settingsPolicies.title')}
+          primary
+          bodyClassName="px-0 pb-0"
+        >
+          <RowGroup>
+            <PlanRows settings={settings.data} />
+          </RowGroup>
+          <RowGroup>
+            <EntriesRows settings={settings.data} />
+          </RowGroup>
+          <RowGroup>
+            <ReportsRows settings={settings.data} />
+          </RowGroup>
+        </Tile>
+      )}
+      <TagsTile />
+    </Panes>
   );
 }
 
@@ -214,7 +206,7 @@ function NumberSheet({
         }}
         autoFocus
       />
-      <p className="font-ui text-small text-text-muted">{hint}</p>
+      <p className="font-ui text-text-muted">{hint}</p>
     </EditSheet>
   );
 }
@@ -291,7 +283,7 @@ function PaySheet({
           autoFocus
         />
       )}
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsPolicies.payday.payFirstHint')}
       </p>
     </EditSheet>
@@ -363,142 +355,5 @@ function ReportsRows({ settings }: { settings: LedgerSettingsView }) {
       />
       <SaveError error={save.error} />
     </>
-  );
-}
-
-const tagColumns = [{ width: 'minmax(0,1fr)' }, { width: 'auto' }] as const;
-
-function TagsTile({
-  tags,
-  failed,
-  retry,
-}: {
-  tags: readonly TagView[] | undefined;
-  failed: boolean;
-  retry: () => void;
-}) {
-  // `null` closed, `'new'` adding, or the tag being renamed.
-  const [editing, open, close] = useSheet<TagView | 'new'>();
-  return (
-    <Tile
-      title={t('settingsPolicies.tags.title')}
-      subtitle={t('settingsPolicies.tags.subtitle')}
-      bodyClassName="px-0 pb-0"
-      actions={
-        <PrimaryButton
-          icon={IconAddLine}
-          onPress={() => {
-            open('new');
-          }}
-        >
-          {t('settingsPolicies.tags.add')}
-        </PrimaryButton>
-      }
-    >
-      {failed ? (
-        <Failed retry={retry} />
-      ) : tags === undefined ? (
-        <p role="status" className="px-3 py-2 text-small text-text-muted">
-          {t('settingsMoney.common.loading')}
-        </p>
-      ) : tags.length === 0 ? (
-        <EmptyState
-          title={t('settingsPolicies.tags.title')}
-          hint={t('settingsPolicies.tags.none')}
-        />
-      ) : (
-        <div role="list" aria-label={t('settingsPolicies.tags.listLabel')}>
-          {tags.map((tag) => (
-            <div key={tag.id} role="listitem">
-              <Row
-                columns={tagColumns}
-                cells={[
-                  <span key="n" className="font-sans">
-                    {tag.name}
-                  </span>,
-                  <BracketButton
-                    key="r"
-                    aria-label={t('settingsPolicies.tags.renameLabel', {
-                      name: tag.name,
-                    })}
-                    onPress={() => {
-                      open(tag);
-                    }}
-                  >
-                    {t('settingsPolicies.tags.rename')}
-                  </BracketButton>,
-                ]}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-      <Note>{t('settingsPolicies.tags.deleteNote')}</Note>
-      {editing === null ? null : (
-        <TagSheet tag={editing === 'new' ? null : editing} onClose={close} />
-      )}
-    </Tile>
-  );
-}
-
-function TagSheet({
-  tag,
-  onClose,
-}: {
-  tag: TagView | null;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [name, setName] = useState(tag?.name ?? '');
-  const [bad, setBad] = useState(false);
-  const save = useMutation({
-    mutationFn: (value: string) =>
-      tag === null ? createTag(value) : renameTag(tag.id, value),
-    onSuccess: async () => {
-      await invalidate(queryClient, tagQueryKeys);
-      onClose();
-    },
-  });
-  return (
-    <EditSheet
-      title={
-        tag === null
-          ? t('settingsPolicies.tags.addTitle')
-          : t('settingsPolicies.tags.renameTitle', { name: tag.name })
-      }
-      submitLabel={
-        tag === null
-          ? t('settingsPolicies.tags.submitAdd')
-          : t('settingsMoney.common.save')
-      }
-      onClose={onClose}
-      pending={save.isPending}
-      error={save.error}
-      onSubmit={() => {
-        const value = parseTagName(name);
-        if (value === null) {
-          setBad(true);
-          return;
-        }
-        setBad(false);
-        if (tag !== null && value === tag.name) {
-          onClose();
-          return;
-        }
-        save.mutate(value);
-      }}
-    >
-      <TextField
-        label={t('settingsPolicies.tags.name')}
-        value={name}
-        error={bad ? t('settingsPolicies.tags.nameInvalid') : undefined}
-        onChange={(value) => {
-          setName(value);
-          setBad(false);
-          if (save.isError) save.reset();
-        }}
-        autoFocus
-      />
-    </EditSheet>
   );
 }

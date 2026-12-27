@@ -46,7 +46,17 @@ export const ROLE_GROUPS = [
       'reserved',
     ],
   ],
-  ['controls', ['primary', 'outline', 'outline-variant', 'ring', 'selection']],
+  [
+    'controls',
+    [
+      'primary',
+      'primary-hover',
+      'outline',
+      'outline-variant',
+      'ring',
+      'selection',
+    ],
+  ],
   ['status', ['info', 'success', 'warning', 'danger']],
   [
     'charts',

@@ -49,6 +49,7 @@ export {
 } from './accent.ts';
 export {
   DEFAULT_ROLE_MAP,
+  effectiveRoleEntry,
   ROLE_SPECS,
   roleEntrySchema,
   ROLES,
@@ -153,7 +154,7 @@ export const appearanceBodySchema = appearanceSchema.partial({
 });
 export type AppearanceBody = z.infer<typeof appearanceBodySchema>;
 
-/** What a user gets before choosing: Catppuccin Latte and Mocha. */
+/** What a user gets before choosing: Graphitefox, light and dark. */
 export const DEFAULT_APPEARANCE: Appearance = {
   mode: 'system',
   ...DEFAULT_PALETTE_THEME_ID,

@@ -75,10 +75,14 @@ export async function call<Res, Body, Path extends string>(
     headers?: Readonly<Record<string, string>>;
   };
   let url = fillTemplate(target.path, params ?? {}, encodeURIComponent);
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(query ?? {}))
-    if (value !== undefined) search.append(key, String(value));
-  if (search.size > 0) url += `?${search.toString()}`;
+  // Not URLSearchParams, which writes a space as `+`: a typed line starts
+  // with a real one.
+  const search = Object.entries(query ?? {})
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) =>
+      [key, String(value).toWellFormed()].map(encodeURIComponent).join('='),
+    );
+  if (search.length > 0) url += `?${search.join('&')}`;
 
   let response: Response;
   try {
@@ -95,9 +99,14 @@ export async function call<Res, Body, Path extends string>(
   } catch (cause) {
     throw new NetworkError(cause);
   }
+  if (!response.ok) throw await fetchProblem(response);
+  return target.response.parse(await response.json().catch(() => undefined));
+}
+
+/** The problem an unsuccessful answer carries. */
+export async function fetchProblem(response: Response): Promise<ApiError> {
   const payload: unknown = await response.json().catch(() => undefined);
-  if (!response.ok) throw new ApiError(toProblem(response.status, payload));
-  return target.response.parse(payload);
+  return new ApiError(toProblem(response.status, payload));
 }
 
 function toProblem(status: number, payload: unknown): ProblemDetails {

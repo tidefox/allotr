@@ -184,6 +184,23 @@ function inTiers(entries: readonly TreeEntry[]): readonly TreeEntry[] {
     .flatMap(({ block }) => block);
 }
 
+/**
+ * The daily budgets, then the set-aside ones with the Buffer. A group with
+ * both kinds stays whole, with the daily ones.
+ */
+export function budgetSections<
+  T extends Readonly<{ group: string; budget: BudgetView | null }>,
+>(rows: readonly T[]): Readonly<{ daily: T[]; setAside: T[] }> {
+  const own = new Map<string, BudgetView[]>();
+  for (const { group, budget } of rows)
+    if (budget !== null) own.set(group, [...(own.get(group) ?? []), budget]);
+  const isDaily = (row: T) => tierOf(own.get(row.group) ?? []) === 0;
+  return {
+    daily: rows.filter(isDaily),
+    setAside: rows.filter((row) => !isDaily(row)),
+  };
+}
+
 /** The entries to show, leaving out children of folded parents. */
 export function visibleEntries(
   entries: readonly TreeEntry[],

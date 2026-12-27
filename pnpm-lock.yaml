@@ -269,15 +269,15 @@ importers:
       '@allotr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@allotr/parser':
+        specifier: workspace:*
+        version: link:../../packages/parser
       '@allotr/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@allotr/store':
         specifier: workspace:*
         version: link:../../packages/store
-      '@fontsource-variable/geist':
-        specifier: 5.3.1
-        version: 5.3.1
       '@fontsource-variable/geist-mono':
         specifier: 5.3.1
         version: 5.3.1
@@ -392,6 +392,22 @@ importers:
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/core:
+    dependencies:
+      '@allotr/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      fast-check:
+        specifier: 'catalog:'
+        version: 5.0.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/parser:
     dependencies:
       '@allotr/shared':
         specifier: workspace:*
@@ -741,9 +757,6 @@ packages:
 
   '@fontsource-variable/geist-mono@5.3.1':
     resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
-
-  '@fontsource-variable/geist@5.3.1':
-    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
   '@hono/zod-openapi@1.7.0':
     resolution: {integrity: sha512-D+RiCtLq3mMAgbxBnIggm/e8gXaT3vyN7YWmW2VqCVm9k2VZuFMSHB+5IEQ7CjdUbUzDBXco7LLLvZbTw6HVGg==}
@@ -3041,8 +3054,6 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/geist-mono@5.3.1': {}
-
-  '@fontsource-variable/geist@5.3.1': {}
 
   '@hono/zod-openapi@1.7.0(hono@5.0.5)(zod@4.6.7)':
     dependencies:

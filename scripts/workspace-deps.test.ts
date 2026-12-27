@@ -35,6 +35,19 @@ describe('findViolations', () => {
     ]);
   });
 
+  it('keeps the parser apart from the ledger', () => {
+    const parser: Workspace = {
+      name: '@allotr/parser',
+      kind: 'package',
+      dependencies: ['@allotr/shared'],
+    };
+    expect(findViolations([...valid, parser])).toEqual([]);
+    const reading = { ...parser, dependencies: ['@allotr/store'] };
+    expect(findViolations([...valid, reading])).toEqual([
+      '@allotr/parser must not depend on @allotr/store; allowed: @allotr/shared',
+    ]);
+  });
+
   it('rejects shared depending on anything in the workspace', () => {
     const coupled = { ...shared, dependencies: ['@allotr/core'] };
     expect(findViolations([coupled, core])).toEqual([

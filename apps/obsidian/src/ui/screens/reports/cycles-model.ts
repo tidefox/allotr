@@ -53,6 +53,11 @@ export function cycleLabel(cycle: CycleSummaryView, locale: string): string {
       });
 }
 
+/** Columns are `text`; `primary` marks the cycle still running. */
+export function columnColor(cycle: CycleSummaryView): 'text' | 'primary' {
+  return cycle.closedOn === null ? 'primary' : 'text';
+}
+
 /** One column per cycle: what the server says each spent. */
 export function spentColumns(
   cycles: readonly CycleSummaryView[],
@@ -64,7 +69,7 @@ export function spentColumns(
     fraction: fractions[i] ?? 0,
     valueLabel: formatMoneyShort(cycle.spending, locale),
     xLabel: formatTerminalDate(cycle.openedOn, locale),
-    color: 'primary',
+    color: columnColor(cycle),
   }));
 }
 
@@ -81,13 +86,15 @@ export function savedColumns(
     fraction: fractions[i] ?? 0,
     valueLabel: formatMoneyShort(cycle.savingsNetChange, locale),
     xLabel: formatTerminalDate(cycle.openedOn, locale),
-    color: 'positive',
+    color: columnColor(cycle),
   }));
 }
 
 export type CycleRow = Readonly<{
   key: string;
   label: string;
+  /** The day it opened on, for a row too narrow for both dates. */
+  opened: string;
   income: Money;
   spent: Money;
   saved: Money;
@@ -104,6 +111,7 @@ export function cycleRows(
   return cycles.map((cycle) => ({
     key: cycle.openedOn,
     label: cycleLabel(cycle, locale),
+    opened: formatTerminalDate(cycle.openedOn, locale),
     income: cycle.income,
     spent: cycle.spending,
     saved: cycle.savingsNetChange,

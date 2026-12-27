@@ -3,9 +3,9 @@ import { useEffect } from 'react';
 import { useEmbed } from '@/lib/embed.tsx';
 import { readShortcutsEnabled, shortcutAction } from '@/lib/shortcuts';
 import { navItems, settingsItem, subTabs } from '../nav-items.ts';
-import { focusCommandLine } from './command/store.ts';
+import { focusCommandLine, openNewForm, openPalette } from './command/store.ts';
 import { requestFilterMenu } from './filter-menu.ts';
-import { screenOf, subTabPath } from './title-strip.tsx';
+import { screenOf, subTabPath, tabPathOf } from './title-strip.tsx';
 
 function storage(): Storage | undefined {
   try {
@@ -42,7 +42,9 @@ export function adjacentSubTab(pathname: string, step: -1 | 1): string | null {
   if (!(screen in subTabs)) return null;
   const key = screen as keyof typeof subTabs;
   const tabs: readonly string[] = subTabs[key];
-  const current = tabs.findIndex((sub) => subTabPath(key, sub) === pathname);
+  const current = tabs.findIndex(
+    (sub) => subTabPath(key, sub) === tabPathOf(pathname),
+  );
   const from = current === -1 ? 0 : current;
   const next = Math.min(tabs.length - 1, Math.max(0, from + step));
   const sub = tabs[next];
@@ -60,7 +62,10 @@ export function useShortcuts() {
     const listenOn = keyTarget ?? window;
     const onKeyDown = (event: Event) => {
       if (!isKeyboardEvent(event)) return;
-      const el = isHtmlElement(event.target) ? event.target : null;
+      const target = isHtmlElement(event.target) ? event.target : null;
+      // A panel that is sliding out still has the focus, but the key is
+      // already meant for the app.
+      const el = target?.closest('[data-exiting]') == null ? target : null;
       const action = shortcutAction(
         {
           key: event.key,
@@ -97,6 +102,14 @@ export function useShortcuts() {
           void navigate({ href: to });
           return;
         }
+        case 'log':
+          event.preventDefault();
+          openNewForm('expense');
+          return;
+        case 'palette':
+          event.preventDefault();
+          openPalette();
+          return;
         case 'command-line':
           event.preventDefault();
           focusCommandLine();
@@ -111,13 +124,10 @@ export function useShortcuts() {
           requestFilterMenu();
           return;
         case 'escape':
-          // Overlays close themselves; this only leaves the command line.
-          if (
-            el !== null &&
-            isHtmlInput(el) &&
-            el.closest('[data-slot="command"]') !== null
-          )
-            el.blur();
+          // Overlays close themselves; this only leaves the command line. The
+          // focus stays on its section, inside the app, so the keys go on.
+          if (el !== null && isHtmlInput(el))
+            el.closest<HTMLElement>('[data-slot="command"]')?.focus();
           return;
       }
     };

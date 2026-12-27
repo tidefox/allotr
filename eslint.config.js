@@ -19,7 +19,8 @@ export default tseslint.config(
       '**/playwright-report/',
       'docs/drafts/',
       // The plugin shell is linted by its own config with the Obsidian
-      // plugin rules, through `pnpm --filter @allotr/obsidian lint`.
+      // plugin rules, through `pnpm --filter @allotr/obsidian lint`. The
+      // rest of apps/obsidian is linted by this one (`pnpm run lint:app`).
       'apps/obsidian/src/plugin/',
       'apps/obsidian/harness/',
       'apps/obsidian/gen/',
@@ -81,6 +82,7 @@ export default tseslint.config(
     files: [
       'apps/**/*.{ts,tsx}',
       'packages/core/**/*.ts',
+      'packages/parser/**/*.ts',
       'packages/store/**/*.ts',
     ],
     rules: {

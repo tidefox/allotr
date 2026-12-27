@@ -10,9 +10,9 @@ import type {
   Money,
 } from '@allotr/shared';
 import type { SeriesColor, ShareSegment } from '@/components/bars';
-import type { ColumnDatum } from '@/charts/columns';
-import { formatLongDay } from '@/features/today/format';
-import { formatMoney, formatMoneyShort } from '@/lib/format-money';
+import type { DayColumn } from '@/charts/day-columns';
+import { formatLongDay, formatTerminalDate } from '@/features/today/format';
+import { formatMoney } from '@/lib/format-money';
 import { categoryStyles } from '@/lib/category-style';
 import { t } from '@/messages/t';
 import type { DateRange } from '../transactions/period.ts';
@@ -330,13 +330,13 @@ export function monthDayFigures(calendar: CalendarView): DayFigure[] {
 }
 
 export interface DayChart {
-  columns: ColumnDatum[];
+  /** Every day of the period; one still ahead has no value. */
+  days: DayColumn[];
+  /** Days with a figure, today included. */
+  spentCount: number;
   overCount: number;
   rows: string[][];
 }
-
-/** Value labels fit above every column only while there are few. */
-const LABEL_ALL_UP_TO = 14;
 
 export function dayChart(
   figures: readonly DayFigure[],
@@ -345,24 +345,28 @@ export function dayChart(
   const spentDays = figures.flatMap((f) =>
     f.spent === null ? [] : [{ ...f, spent: f.spent }],
   );
-  const peak = spentDays.reduce(
-    (max, f) => Math.max(max, f.spent.amountMinor),
-    0,
-  );
-  const labelAll = spentDays.length <= LABEL_ALL_UP_TO;
   return {
+    spentCount: spentDays.length,
     overCount: spentDays.filter((f) => f.over).length,
-    columns: spentDays.map((f, i) => ({
-      id: f.date,
-      fraction: fractionOf(f.spent.amountMinor, peak),
-      valueLabel:
-        labelAll || f.over || (peak > 0 && f.spent.amountMinor === peak)
-          ? formatMoneyShort(f.spent, locale)
-          : '',
-      // The day of the period: 1 on its first day.
-      xLabel: String(i + 1),
-      ...(f.over ? { color: 'negative' as const } : {}),
-    })),
+    days: figures.map((f, i) => {
+      const date = formatTerminalDate(f.date, locale);
+      return {
+        id: f.date,
+        // The day of the period: 1 on its first day.
+        day: i + 1,
+        value: f.spent?.amountMinor ?? null,
+        over: f.over,
+        reading:
+          f.spent === null
+            ? t('reportsSummary.days.readAhead', { date })
+            : t(
+                f.over
+                  ? 'reportsSummary.days.readOver'
+                  : 'reportsSummary.days.read',
+                { date, spent: formatMoney(f.spent, 'symbol', locale) },
+              ),
+      };
+    }),
     rows: spentDays.map((f) => [
       formatLongDay(f.date, locale),
       formatMoney(f.spent, 'symbol', locale),

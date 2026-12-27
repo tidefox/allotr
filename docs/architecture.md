@@ -32,13 +32,16 @@ rules are in [domain.md](domain.md); the reasons for each choice are in the
 |---|---|---|
 | `packages/core` | Domain types, ledger, projections, policy strategies, invariants | Pure TypeScript, **no I/O**. Fully unit- and property-tested |
 | `packages/shared` | Zod schemas, money and currency utilities, ISO 4217 table | Single source for the API and bundle shapes |
+| `packages/parser` | The command grammar ([grammar.md](grammar.md)): one typed line in, fields, positions and problems out | Depends on `shared` only. Pure: today, the time, the locale and the user's names are inputs |
 | `packages/store` | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework or `node:*` imports. The loaded ledger is cached between writes (`withLedgerCache` counts every statement that is not plainly a read and drops what was loaded earlier). Nothing cached depends on "now" |
 | `apps/obsidian/src/api` | Hono routes, database setup and migrations, reminders | Reached only through HTTP-shaped requests |
 | `apps/obsidian/src/ui` | React screens, design system, messages | Computes no money figures ([ADR 0030](adr/0030-display-ratios.md)) |
 | `apps/obsidian/src/plugin` | Views, commands, persistence, vault copies, sync between devices, mobile layout | The only code that uses Obsidian's API |
 
 Dependency direction: `apps/obsidian → packages/store → packages/core →
-packages/shared` (checked by `scripts/check-workspace-deps.ts`).
+packages/shared`, with `packages/parser` beside the store: `apps/obsidian →
+packages/parser → packages/shared` (checked by
+`scripts/check-workspace-deps.ts`).
 
 ## 3. Technology stack
 
@@ -48,7 +51,7 @@ packages/shared` (checked by `scripts/check-workspace-deps.ts`).
 | Database | SQLite compiled to WebAssembly (sql.js), STRICT tables | [0004](adr/0004-sqlite-kysely.md), [0032](adr/0032-local-mode-event-log.md) |
 | Query layer | Kysely, forward-only `.sql` migrations, generated types | [0004](adr/0004-sqlite-kysely.md) |
 | API | Hono, Zod schemas → OpenAPI 3.1, in-process | [0008](adr/0008-api-contract.md), [0037](adr/0037-in-process-runtime.md) |
-| UI | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), Geist and Geist Mono, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md); spec in [ui.md](ui.md) |
+| UI | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), Geist Mono, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md), [0041](adr/0041-cube-grid-and-graphitefox.md); spec in [ui.md](ui.md) |
 | Charts / motion | In-house SVG chart kit; CSS transitions and View Transitions with generated easing tokens | [0028](adr/0028-ui-foundation-v2.md) |
 | Build | esbuild for the plugin, Vite for its stylesheet | |
 | Monorepo | pnpm workspaces + Turborepo | [0003](adr/0003-typescript-node-stack.md) |
@@ -272,10 +275,10 @@ is not built yet; devices exchange whole exports as above.
   day (the 1st until set) and payday override; switching the default currency
   changes figures, never entries. `/v1/settings/appearance` holds the theme
   mode (`light`, `dark` or `system`, the default) and the theme for each
-  scheme: a shipped theme (a palette family such as Catppuccin, Allotr
+  scheme: a shipped theme (Graphitefox, a third-party palette family, Allotr
   Classic or a community theme, in `packages/shared/src/theme/`) or one of
-  the user's custom themes. Before any change the slots are Catppuccin
-  Latte and Mocha; the earlier ids `light` and `dark` read as Allotr
+  the user's custom themes. Before any change the slots are Graphitefox
+  Light and Dark (ADR 0041); the earlier ids `light` and `dark` read as Allotr
   Classic. `/v1/settings/themes` keeps up to 20 custom themes per user as
   palette themes (theme file v2, ADR 0016): a palette and the roles it
   sets, each role resolved with contrast fitting, and a theme whose roles
@@ -363,6 +366,22 @@ is not built yet; devices exchange whole exports as above.
   `unnamed`, and `total` is the currency's whole net spending so the client
   can show "other" without adding anything up; `more` counts payees cut by
   `limit`.
+- `GET /v1/parse?line=&defaultAccountId=` says what one line of the command
+  grammar means ([grammar.md](grammar.md)). It never writes, and it is a `GET`
+  because other methods mark the database as changed (except the two
+  `cover-preview` ones, which only read); a `+` in the line
+  must be sent as `%2B`. The store reads the open accounts, categories, tags
+  and people of the user (`loadLineBook`) and `packages/parser` does the rest.
+  A half-typed line is a normal `200`: `status` is `empty`, `incomplete`,
+  `invalid`, `unsupported` or `ready`, and only a `ready` line can be recorded
+  as it stands. `pieces` gives the place of everything understood, `missing`
+  what is still needed, and `problems` (at most 20) a stable `code`, the
+  offending `text`, its place, and the closest valid `suggestion`. An unknown
+  word is never guessed at: it is a problem and is listed in `unknown`, to
+  offer as the note. Positions count UTF-16 units. `lastUsed` is a hint apart
+  from the answer: the category and account of the latest entry whose note
+  matches the unknown words (`lastUses` in `packages/core`, kept with the
+  cached ledger).
 - `GET /v1/reports/calendar?from=&to=` gives one row per day (at most 62;
   the current month when both are left out): pace spending (linked bill
   payments left out), a heat level from 0 to 4 against the busiest day, bills
@@ -388,9 +407,9 @@ The native import format, version 1 (`bundleSchema` in `packages/shared`).
 Items refer to each other by name: account names, category paths (`"Fun"`,
 `"Food/Coffee"`) and tag names, all compared without case. A category that
 matches an existing one by name and parent is reused; the rest are created.
-Transactions need `occurredOn`, and an expense, income, transfer or
-write-off may give `time` (HH:MM); within a day, entries keep the order
-they have in the bundle. An account without `openedOn` opens on the
+Transactions need `occurredOn` and may give `time` (HH:MM); within a
+day, entries keep the order they have in the bundle. An account without
+`openedOn` opens on the
 earliest entry day. A transaction `ref` lets a bill payment or a
 reconciliation's adjustment link to it. An expense or income gives
 `category` or, for a split, `lines: [{category, amount}]`. An `expense` may carry
@@ -574,7 +593,7 @@ See [SECURITY.md](../SECURITY.md) for the threat model. Architectural rules:
 
 ```
 allotr/
-├─ packages/  core/  shared/  store/
+├─ packages/  core/  parser/  shared/  store/
 ├─ apps/      obsidian/  (src/plugin, src/api, src/ui, harness, scripts)
 ├─ migrations/                 forward-only SQL
 ├─ testdata/  golden/  eval/  synthetic/   (private/ is git-ignored)

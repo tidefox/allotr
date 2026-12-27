@@ -1,0 +1,304 @@
+[
+  {
+    "format": "allotr-theme",
+    "version": 2,
+    "name": "Graphitefox Light",
+    "family": "graphitefox",
+    "scheme": "light",
+    "palette": {
+      "neutrals": {
+        "crust": "#dddddd",
+        "mantle": "#f2f2f2",
+        "base": "#f8f8f8",
+        "surface0": "#e9e9e9",
+        "surface1": "#e3e3e3",
+        "surface2": "#d3d3d3",
+        "overlay0": "#afafaf",
+        "overlay1": "#929292",
+        "overlay2": "#7e7e7e",
+        "subtext0": "#5b5b5b",
+        "subtext1": "#333333",
+        "text": "#141414"
+      },
+      "accents": {
+        "ember": "#9e3c00",
+        "ember-bright": "#742a00",
+        "ember-subtle": "#f8e0cf",
+        "red": "#b11f2e",
+        "red-bright": "#b8002d",
+        "yellow": "#7a5400",
+        "green": "#1a692d",
+        "cyan": "#006660",
+        "blue": "#2655bc",
+        "blue-bright": "#455b89",
+        "magenta": "#7440ae",
+        "pink": "#9e2d7b"
+      },
+      "hues": {
+        "red": "red",
+        "orange": "ember",
+        "yellow": "yellow",
+        "green": "green",
+        "cyan": "cyan",
+        "blue": "blue",
+        "purple": "magenta",
+        "pink": "pink"
+      }
+    },
+    "roles": {
+      "chrome": {
+        "slot": "crust"
+      },
+      "canvas": {
+        "slot": "base"
+      },
+      "card": {
+        "slot": "surface1"
+      },
+      "card-raised": {
+        "slot": "surface2"
+      },
+      "selection": {
+        "slot": "ember-subtle"
+      },
+      "inverse": {
+        "slot": "text"
+      },
+      "text": {
+        "slot": "text"
+      },
+      "text-muted": {
+        "slot": "subtext0"
+      },
+      "on-primary": {
+        "slot": "mantle"
+      },
+      "on-inverse": {
+        "slot": "mantle"
+      },
+      "primary": {
+        "slot": "ember"
+      },
+      "primary-hover": {
+        "slot": "ember-bright"
+      },
+      "ring": {
+        "slot": "ember"
+      },
+      "outline": {
+        "slot": "overlay2"
+      },
+      "pace": {
+        "slot": "overlay2"
+      },
+      "positive": {
+        "slot": "green"
+      },
+      "negative": {
+        "slot": "red-bright"
+      },
+      "info": {
+        "slot": "blue"
+      },
+      "reserved": {
+        "slot": "yellow"
+      },
+      "success": {
+        "slot": "green"
+      },
+      "warning": {
+        "slot": "yellow"
+      },
+      "danger": {
+        "slot": "red"
+      },
+      "hero-ok": {
+        "slot": "green"
+      },
+      "hero-tight": {
+        "slot": "ember"
+      },
+      "hero-over": {
+        "slot": "red-bright"
+      },
+      "outline-variant": {
+        "slot": "surface0"
+      },
+      "series-1": {
+        "slot": "blue"
+      },
+      "series-2": {
+        "slot": "magenta"
+      },
+      "series-3": {
+        "slot": "cyan"
+      },
+      "series-4": {
+        "slot": "ember"
+      },
+      "series-5": {
+        "slot": "pink"
+      },
+      "series-6": {
+        "slot": "green"
+      },
+      "series-7": {
+        "slot": "yellow"
+      },
+      "series-8": {
+        "slot": "blue-bright"
+      }
+    }
+  },
+  {
+    "format": "allotr-theme",
+    "version": 2,
+    "name": "Graphitefox Dark",
+    "family": "graphitefox",
+    "scheme": "dark",
+    "palette": {
+      "neutrals": {
+        "crust": "#060606",
+        "mantle": "#141414",
+        "base": "#1b1b1b",
+        "surface0": "#232323",
+        "surface1": "#333333",
+        "surface2": "#3f3f3f",
+        "overlay0": "#4c4c4c",
+        "overlay1": "#666666",
+        "overlay2": "#7e7e7e",
+        "subtext0": "#aaaaaa",
+        "subtext1": "#d9d9d9",
+        "text": "#f2f2f2"
+      },
+      "accents": {
+        "ember": "#ffaf75",
+        "ember-bright": "#ffc7a1",
+        "ember-subtle": "#392e27",
+        "red": "#ff5f63",
+        "red-bright": "#ff8687",
+        "yellow": "#f8cf4b",
+        "green": "#9eeb7e",
+        "cyan": "#4aece0",
+        "blue": "#81abff",
+        "blue-bright": "#96b9ff",
+        "magenta": "#d98cff",
+        "pink": "#ffa5d2"
+      },
+      "hues": {
+        "red": "red",
+        "orange": "ember",
+        "yellow": "yellow",
+        "green": "green",
+        "cyan": "cyan",
+        "blue": "blue",
+        "purple": "magenta",
+        "pink": "pink"
+      }
+    },
+    "roles": {
+      "chrome": {
+        "slot": "crust"
+      },
+      "canvas": {
+        "slot": "base"
+      },
+      "card": {
+        "slot": "surface1"
+      },
+      "card-raised": {
+        "slot": "surface2"
+      },
+      "selection": {
+        "slot": "ember-subtle"
+      },
+      "inverse": {
+        "slot": "text"
+      },
+      "text": {
+        "slot": "text"
+      },
+      "text-muted": {
+        "slot": "subtext0"
+      },
+      "on-primary": {
+        "slot": "mantle"
+      },
+      "on-inverse": {
+        "slot": "mantle"
+      },
+      "primary": {
+        "slot": "ember"
+      },
+      "primary-hover": {
+        "slot": "ember-bright"
+      },
+      "ring": {
+        "slot": "ember"
+      },
+      "outline": {
+        "slot": "overlay2"
+      },
+      "pace": {
+        "slot": "overlay2"
+      },
+      "positive": {
+        "slot": "green"
+      },
+      "negative": {
+        "slot": "red-bright"
+      },
+      "info": {
+        "slot": "blue"
+      },
+      "reserved": {
+        "slot": "yellow"
+      },
+      "success": {
+        "slot": "green"
+      },
+      "warning": {
+        "slot": "yellow"
+      },
+      "danger": {
+        "slot": "red"
+      },
+      "hero-ok": {
+        "slot": "green"
+      },
+      "hero-tight": {
+        "slot": "ember"
+      },
+      "hero-over": {
+        "slot": "red-bright"
+      },
+      "outline-variant": {
+        "slot": "surface0"
+      },
+      "series-1": {
+        "slot": "blue"
+      },
+      "series-2": {
+        "slot": "magenta"
+      },
+      "series-3": {
+        "slot": "cyan"
+      },
+      "series-4": {
+        "slot": "ember"
+      },
+      "series-5": {
+        "slot": "pink"
+      },
+      "series-6": {
+        "slot": "green"
+      },
+      "series-7": {
+        "slot": "yellow"
+      },
+      "series-8": {
+        "slot": "blue-bright"
+      }
+    }
+  }
+]

@@ -5,7 +5,7 @@ import type {
   CategoryView,
   TransactionView,
 } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
   isSplit,
@@ -22,6 +22,7 @@ import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
 import { EntryFields } from './entry-fields.tsx';
+import { FormActions, formClass } from './fields.tsx';
 
 const locale = 'en';
 
@@ -67,9 +68,7 @@ export function EditSheet({
           onSaved={onSaved}
         />
       ) : (
-        <p className="px-3 py-4 text-small text-text-muted">
-          {t('quickEntry.loading')}
-        </p>
+        <p className="px-pad py-4 text-text-muted">{t('quickEntry.loading')}</p>
       )}
     </Sheet>
   );
@@ -116,7 +115,7 @@ function EditForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+    <form onSubmit={submit} noValidate className={formClass}>
       <EntryFields
         draft={draft}
         setDraft={setDraft}
@@ -126,20 +125,18 @@ function EditForm({
         locale={locale}
       />
       {save.isError ? (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {t('transactionDetail.actionFailed')}
         </p>
       ) : null}
-      <div className="flex items-center justify-end gap-2">
-        <BracketButton onPress={onClose}>
-          {t('transactionDetail.edit.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={save.isPending}>
+      <FormActions>
+        <Button onPress={onClose}>{t('transactionDetail.edit.cancel')}</Button>
+        <Button kind="primary" type="submit" isDisabled={save.isPending}>
           {save.isPending
             ? t('quickEntry.saving')
             : t('quickEntry.saveChanges')}
-        </PrimaryButton>
-      </div>
+        </Button>
+      </FormActions>
     </form>
   );
 }

@@ -1,7 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
-import { MoneyError, parseMoney, type BudgetStatusView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import {
+  formatMoneyInput,
+  MoneyError,
+  parseMoney,
+  type BudgetStatusView,
+} from '@allotr/shared';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
   budgetQueryKeys,
@@ -9,7 +14,7 @@ import {
   setCoverOverride,
 } from '@/lib/budgets';
 import { t } from '@/messages/t';
-import { ChoiceField, TextField } from './fields.tsx';
+import { ChoiceField, FormActions, formClass, TextField } from './fields.tsx';
 import type { CoverLine } from './detail-model.ts';
 
 /**
@@ -30,7 +35,10 @@ export function CoverSheet({
 }) {
   const queryClient = useQueryClient();
   const [source, setSource] = useState(line.covers[0]?.source ?? '');
-  const [amount, setAmount] = useState('');
+  // Starts from what is covered now, or what nothing covers yet.
+  const [amount, setAmount] = useState(() =>
+    formatMoneyInput(line.covers[0]?.amount ?? line.uncovered, 'en'),
+  );
   const [error, setError] = useState<string | undefined>();
   const currency = line.amount.currency;
 
@@ -82,8 +90,8 @@ export function CoverSheet({
       title={t('transactionDetail.coverSheet.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
+      <form onSubmit={submit} noValidate className={formClass}>
+        <p className="font-ui text-text-muted">
           {t('transactionDetail.coverSheet.intro')}
         </p>
         <ChoiceField
@@ -101,27 +109,27 @@ export function CoverSheet({
           inputMode="decimal"
         />
         {save.isError || clear.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('transactionDetail.actionFailed')}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
+        <FormActions>
           {line.overridden ? (
-            <BracketButton
+            <Button
               isDisabled={clear.isPending}
               onPress={() => {
                 clear.mutate();
               }}
             >
               {t('transactionDetail.coverSheet.clear')}
-            </BracketButton>
+            </Button>
           ) : null}
-          <PrimaryButton type="submit" isDisabled={save.isPending}>
+          <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('transactionDetail.coverSheet.saving')
               : t('transactionDetail.coverSheet.save')}
-          </PrimaryButton>
-        </div>
+          </Button>
+        </FormActions>
       </form>
     </Sheet>
   );

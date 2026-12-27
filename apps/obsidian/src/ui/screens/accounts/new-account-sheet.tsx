@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { AccountView } from '@allotr/shared';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { ledgerSettingsQuery, todayQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
+import { formClass } from '../transactions/detail/fields.tsx';
 import { CreateAccountForm } from './create-account-form.tsx';
 
 /**
@@ -33,7 +34,7 @@ export function NewAccountSheet({
       title={t('accountsScreen.add.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <div className="flex flex-col gap-3 p-3">
+      <div className={formClass}>
         {settings.data !== undefined && today.data !== undefined ? (
           <CreateAccountForm
             settings={settings.data}
@@ -43,23 +44,21 @@ export function NewAccountSheet({
             onCreated={onCreated}
           />
         ) : failed ? (
-          <div role="alert" className="flex items-center gap-2 text-small">
+          <div role="alert" className="flex items-center gap-2">
             <span className="text-negative">
               {t('accountsScreen.add.failed')}
             </span>
-            <BracketButton
+            <Button
               onPress={() => {
                 void settings.refetch();
                 void today.refetch();
               }}
             >
               {t('accountsScreen.retry')}
-            </BracketButton>
+            </Button>
           </div>
         ) : (
-          <p className="text-small text-text-muted">
-            {t('accountsScreen.add.loading')}
-          </p>
+          <p className="text-text-muted">{t('accountsScreen.add.loading')}</p>
         )}
       </div>
     </Sheet>

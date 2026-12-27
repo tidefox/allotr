@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BudgetView, CategoryView } from '@allotr/shared';
 import {
+  budgetSections,
   budgetTree,
   freeCategories,
   subCandidates,
@@ -194,5 +195,30 @@ describe('candidates', () => {
       'dining',
       'fun',
     ]);
+  });
+});
+
+describe('budgetSections', () => {
+  const row = (group: string, budget: BudgetView | null) => ({ group, budget });
+  it('puts set-aside budgets and the Buffer after the daily ones', () => {
+    const buffer: BudgetView = {
+      ...budget('buffer', ''),
+      target: { kind: 'buffer' },
+    };
+    const daily = row('fun', budget('fun', 'fun'));
+    const held = row('trips', setAside('trips', 'trips'));
+    const last = row('buffer', buffer);
+    expect(budgetSections([daily, held, last])).toEqual({
+      daily: [daily],
+      setAside: [held, last],
+    });
+  });
+  it('keeps a group with both kinds whole, with the daily ones', () => {
+    const rows = [
+      row('food', null),
+      row('food', budget('groceries', 'groceries')),
+      row('food', setAside('dining', 'dining')),
+    ];
+    expect(budgetSections(rows)).toEqual({ daily: rows, setAside: [] });
   });
 });

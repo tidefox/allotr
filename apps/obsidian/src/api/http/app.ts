@@ -15,6 +15,7 @@ import { registerReminderRoutes } from './routes/reminders.ts';
 import { registerReportRoutes } from './routes/reports.ts';
 import { registerExportRoutes } from './routes/export.ts';
 import { registerImportRoutes } from './routes/import.ts';
+import { registerParseRoutes } from './routes/parse.ts';
 import { registerPlanRoutes } from './routes/plan.ts';
 import { registerGoalRoutes } from './routes/goals.ts';
 import { registerPoolRoutes } from './routes/pools.ts';
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
   registerTagRoutes(app, deps);
   registerTransactionRoutes(app, deps);
   registerWithdrawalLinkRoutes(app, deps);
+  registerParseRoutes(app, deps);
   registerTodayRoutes(app, deps);
   registerCycleRoutes(app, deps);
   registerReportRoutes(app, deps);

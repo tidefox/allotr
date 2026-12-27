@@ -1,0 +1,472 @@
+[
+  {
+    "input": "=300 main>card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main", "to-account: card"]
+    }
+  },
+  {
+    "input": "=300 main>card 28/08",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-08-28",
+      "pieces": [
+        "amount: =300",
+        "account: main",
+        "to-account: card",
+        "date: 28/08"
+      ]
+    }
+  },
+  {
+    "input": "=100 card>eur-wallet 91.50",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 USD",
+      "account": "Daily Card (last-word)",
+      "toAccount": "Eur Wallet",
+      "received": "91.50 EUR",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: =100",
+        "account: card",
+        "to-account: eur-wallet",
+        "received-amount: 91.50"
+      ]
+    }
+  },
+  {
+    "input": "=100 USD card>eur-wallet 91.50 yesterday",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 USD",
+      "account": "Daily Card (last-word)",
+      "toAccount": "Eur Wallet",
+      "received": "91.50 EUR",
+      "date": "2026-10-14",
+      "pieces": [
+        "amount: =100 USD",
+        "account: card",
+        "to-account: eur-wallet",
+        "received-amount: 91.50",
+        "date: yesterday"
+      ]
+    }
+  },
+  {
+    "input": "=300 main>daily card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main", "to-account: daily card"]
+    }
+  },
+  {
+    "input": "=100 eur wallet>main 110",
+    "why": "EUR is a word of the account's name",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 EUR",
+      "account": "Eur Wallet",
+      "toAccount": "Main",
+      "received": "110.00 USD",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: =100",
+        "account: eur wallet",
+        "to-account: main",
+        "received-amount: 110"
+      ]
+    }
+  },
+  {
+    "input": "=100 eur eur wallet>main 110",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 EUR",
+      "account": "Eur Wallet",
+      "toAccount": "Main",
+      "received": "110.00 USD",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: =100 eur",
+        "account: eur wallet",
+        "to-account: main",
+        "received-amount: 110"
+      ]
+    }
+  },
+  {
+    "input": "=1200 yen-jar>dinar-box 2.500",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "1200 JPY",
+      "account": "Yen Jar",
+      "toAccount": "Dinar Box",
+      "received": "2.500 KWD",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: =1200",
+        "account: yen-jar",
+        "to-account: dinar-box",
+        "received-amount: 2.500"
+      ]
+    }
+  },
+  {
+    "input": "=100 card>eur-wallet",
+    "why": "asks for what arrived",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 USD",
+      "account": "Daily Card (last-word)",
+      "toAccount": "Eur Wallet",
+      "date": "2026-10-15",
+      "pieces": ["amount: =100", "account: card", "to-account: eur-wallet"],
+      "missing": ["received-amount"]
+    }
+  },
+  {
+    "input": "=",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "transfer",
+      "kind": "transfer",
+      "date": "2026-10-15",
+      "missing": ["amount", "account", "to-account"]
+    }
+  },
+  {
+    "input": "=300",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300"],
+      "missing": ["account", "to-account"]
+    }
+  },
+  {
+    "input": "=300 main",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main"],
+      "missing": ["to-account"]
+    }
+  },
+  {
+    "input": "=300 main>",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main"],
+      "missing": ["to-account"]
+    }
+  },
+  {
+    "input": "=300 >card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "to-account: card"],
+      "missing": ["account"]
+    }
+  },
+  {
+    "input": "=300 main > card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main", "to-account: card"],
+      "problems": [
+        {
+          "code": "space-around-arrow",
+          "text": " > ",
+          "suggestion": ">"
+        }
+      ]
+    }
+  },
+  {
+    "input": "=300 main>main",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Main",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main", "to-account: main"],
+      "problems": [
+        {
+          "code": "same-account",
+          "text": "main"
+        }
+      ]
+    }
+  },
+  {
+    "input": "=300 main>card 10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main", "to-account: card"],
+      "problems": [
+        {
+          "code": "unexpected-number",
+          "text": "10",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "=300 main>crad",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main"],
+      "problems": [
+        {
+          "code": "unknown-account",
+          "text": "crad",
+          "suggestion": "Daily Card",
+          "candidates": ["Daily Card"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "=300 nope>card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "to-account: card"],
+      "problems": [
+        {
+          "code": "unknown-account",
+          "text": "nope"
+        }
+      ]
+    }
+  },
+  {
+    "input": "=300 main card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main"],
+      "missing": ["to-account"],
+      "problems": [
+        {
+          "code": "unexpected-word",
+          "text": "card"
+        }
+      ],
+      "unknown": ["card"]
+    }
+  },
+  {
+    "input": "=€100 eur-wallet>main 110",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 EUR",
+      "account": "Eur Wallet",
+      "toAccount": "Main",
+      "received": "110.00 USD",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: =€100",
+        "account: eur-wallet",
+        "to-account: main",
+        "received-amount: 110"
+      ],
+      "problems": [
+        {
+          "code": "symbol-not-allowed",
+          "text": "=€100",
+          "suggestion": "=100 EUR"
+        }
+      ]
+    }
+  },
+  {
+    "input": "=100 EUR main>eur-wallet 91",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "100.00 EUR",
+      "account": "Main",
+      "toAccount": "Eur Wallet",
+      "received": "91.00 EUR",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: =100 EUR",
+        "account: main",
+        "to-account: eur-wallet",
+        "received-amount: 91"
+      ],
+      "problems": [
+        {
+          "code": "currency-mismatch",
+          "text": "EUR"
+        }
+      ]
+    }
+  },
+  {
+    "input": "=300 main>card food #trip // x",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "note": "x",
+      "pieces": [
+        "amount: =300",
+        "account: main",
+        "to-account: card",
+        "note: // x"
+      ],
+      "problems": [
+        {
+          "code": "unexpected-word",
+          "text": "food"
+        },
+        {
+          "code": "tag-not-allowed",
+          "text": "#trip",
+          "suggestion": ""
+        },
+        {
+          "code": "note-not-allowed",
+          "text": "// x",
+          "suggestion": ""
+        }
+      ],
+      "unknown": ["food"]
+    }
+  },
+  {
+    "input": "=300 main>card 08:15 !outside",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "transfer",
+      "kind": "transfer",
+      "amount": "300.00 USD",
+      "account": "Main",
+      "toAccount": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "pieces": ["amount: =300", "account: main", "to-account: card"],
+      "problems": [
+        {
+          "code": "time-not-allowed",
+          "text": "08:15",
+          "suggestion": ""
+        },
+        {
+          "code": "outside-not-allowed",
+          "text": "!outside",
+          "suggestion": ""
+        }
+      ]
+    }
+  }
+]

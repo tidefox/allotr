@@ -1,15 +1,26 @@
 import { money } from '@allotr/shared';
+import { blankInput } from '@/features/quick-entry/panel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closeNewForm,
+  closePalette,
   dismissLogged,
+  dropUnfinished,
+  dropUnlogged,
   focusCommandLine,
+  forgetLogged,
   getCommandState,
   NEW_FORM_KINDS,
+  openLogPanel,
   openNewForm,
+  openPalette,
+  openUnlogged,
   registerCommandInput,
   resetCommandState,
+  returnEntry,
+  setAsideReturned,
   setIntoAccount,
+  setPreview,
   showLogged,
   subscribeCommandState,
 } from './store.ts';
@@ -79,7 +90,7 @@ describe('command state', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('offers the seven + new items in order', () => {
+  it('can create seven kinds of thing', () => {
     expect(NEW_FORM_KINDS).toEqual([
       'expense',
       'income',
@@ -89,5 +100,145 @@ describe('command state', () => {
       'bill',
       'iou',
     ]);
+  });
+});
+
+describe('the log panel', () => {
+  const typed = { ...blankInput, amount: '12' };
+
+  it('keeps an unfinished entry until it is dropped', () => {
+    openNewForm('expense');
+    closeNewForm(typed);
+    expect(getCommandState().unfinished).toBe(typed);
+    // Another form in between does not touch it.
+    openNewForm('bill');
+    closeNewForm();
+    expect(getCommandState().unfinished).toBe(typed);
+    dropUnfinished();
+    expect(getCommandState().unfinished).toBeNull();
+  });
+
+  it('forgets it once an entry is logged', () => {
+    openNewForm('expense');
+    closeNewForm(typed);
+    openNewForm('expense');
+    closeNewForm();
+    expect(getCommandState().unfinished).toBeNull();
+  });
+
+  it('leaves a typed line to the command line', () => {
+    openLogPanel({ ...typed, kind: 'income' });
+    expect(getCommandState()).toMatchObject({
+      newForm: 'income',
+      panelInput: { amount: '12' },
+    });
+    closeNewForm(typed);
+    expect(getCommandState()).toMatchObject({
+      unfinished: null,
+      panelInput: null,
+    });
+  });
+
+  it('shows a preview only while it is open', () => {
+    const preview = { before: money(500, 'USD'), after: money(400, 'USD') };
+    setPreview(preview);
+    expect(getCommandState().preview).toBeNull();
+    openNewForm('expense');
+    setPreview(preview);
+    expect(getCommandState().preview).toEqual(preview);
+    closeNewForm();
+    expect(getCommandState().preview).toBeNull();
+  });
+});
+
+describe('the palette', () => {
+  it('gives way to a form, and does not open over one', () => {
+    openPalette();
+    expect(getCommandState().palette).toBe(true);
+    openNewForm('expense');
+    expect(getCommandState().palette).toBe(false);
+    openPalette();
+    expect(getCommandState().palette).toBe(false);
+    closeNewForm();
+    openPalette();
+    closePalette();
+    expect(getCommandState().palette).toBe(false);
+  });
+
+  it('can undo the last entry after its reply is gone, but once', () => {
+    showLogged({
+      id: 'tx_1',
+      amount: money(-1250, 'USD'),
+      kind: 'expense',
+      accountName: 'Daily card',
+      categoryLabel: 'Food',
+    });
+    dismissLogged();
+    expect(getCommandState().lastLogged?.id).toBe('tx_1');
+    forgetLogged();
+    expect(getCommandState().lastLogged).toBeNull();
+  });
+});
+
+describe('an entry that could not be logged', () => {
+  const refused = { ...blankInput, amount: '3.10', note: 'Corner grocer' };
+  const returned = { error: 'No' };
+  const next = {
+    id: 'tx_2',
+    amount: money(-420, 'USD'),
+    kind: 'expense',
+    accountName: 'Cash',
+    categoryLabel: null,
+  } as const;
+
+  it('comes straight back when nothing else is open', () => {
+    returnEntry(refused, returned);
+    expect(getCommandState()).toMatchObject({
+      newForm: 'expense',
+      panelInput: refused,
+      returned,
+      unlogged: [],
+    });
+  });
+
+  it('waits behind an open form, whatever is logged after it', () => {
+    openNewForm('expense');
+    returnEntry(refused, returned);
+    expect(getCommandState()).toMatchObject({ panelInput: null });
+    closeNewForm();
+    showLogged(next);
+    dismissLogged();
+    forgetLogged();
+    const [waiting] = getCommandState().unlogged;
+    expect(waiting).toEqual({ panelInput: refused, returned });
+    if (waiting !== undefined) openUnlogged(waiting);
+    expect(getCommandState()).toMatchObject({
+      newForm: 'expense',
+      panelInput: refused,
+      returned,
+      unlogged: [],
+    });
+  });
+
+  it('keeps every one of several until it is dealt with', () => {
+    openNewForm('expense');
+    returnEntry(refused, returned);
+    returnEntry({ ...refused, amount: '5' }, { confirm: 'key' });
+    const [first] = getCommandState().unlogged;
+    if (first !== undefined) dropUnlogged(first);
+    expect(
+      getCommandState().unlogged.map(({ panelInput }) => panelInput.amount),
+    ).toEqual(['5']);
+  });
+
+  it('makes way for the next one and waits again', () => {
+    returnEntry(refused, returned);
+    setAsideReturned({ panelInput: refused, returned });
+    expect(getCommandState()).toMatchObject({
+      newForm: 'expense',
+      panelInput: null,
+      returned: null,
+      unlogged: [{ panelInput: refused, returned }],
+    });
   });
 });

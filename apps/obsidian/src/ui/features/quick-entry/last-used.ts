@@ -14,6 +14,15 @@ const choiceSchema = z.object({
 const lastUsedSchema = z.partialRecord(z.enum(ENTRY_KINDS), choiceSchema);
 export type LastUsed = z.infer<typeof lastUsedSchema>;
 
+/** This device's storage, unless it is blocked. */
+export function deviceStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 export function readLastUsed(
   storage: Pick<Storage, 'getItem'> | undefined,
 ): LastUsed {

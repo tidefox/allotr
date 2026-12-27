@@ -1,33 +1,25 @@
 import type { CreateTransactionBody } from '@allotr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { postEntryNotices } from '@/lib/entry-notices';
-import {
-  createTransaction,
-  editTransaction,
-  entryQueryKeys,
-} from '@/lib/ledger';
+import { editTransaction, entryQueryKeys } from '@/lib/ledger';
 
 /**
- * Records a new entry, or with `editId` replaces that one (a reversal plus
- * the new entry). Resolves to the ID of the entry the body became.
+ * Replaces an entry: a reversal plus the new entry. Resolves to the ID of the
+ * entry the body became. New entries are logged by the log panel.
  */
-export function useSaveEntry(editId?: string) {
+export function useSaveEntry(editId: string) {
   const queryClient = useQueryClient();
   const refresh = () => {
     for (const queryKey of entryQueryKeys)
       void queryClient.invalidateQueries({ queryKey });
   };
   return useMutation({
-    mutationFn: async ({
-      body,
-      idempotencyKey,
-    }: {
+    mutationFn: async (entry: {
       body: CreateTransactionBody;
-      idempotencyKey: string;
+      /** Still sent by the edit sheet; an edit takes none. */
+      idempotencyKey?: string;
     }) => {
-      if (editId === undefined)
-        return (await createTransaction(body, idempotencyKey)).id;
-      const edited = await editTransaction(editId, body);
+      const edited = await editTransaction(editId, entry.body);
       postEntryNotices(edited.replacement.id, edited.notices);
       return edited.replacement.id;
     },
@@ -35,8 +27,6 @@ export function useSaveEntry(editId?: string) {
     onSuccess: refresh,
     // A refused edit usually means the entry changed elsewhere (undone in
     // another tab): show what it is now.
-    onError: () => {
-      if (editId !== undefined) refresh();
-    },
+    onError: refresh,
   });
 }

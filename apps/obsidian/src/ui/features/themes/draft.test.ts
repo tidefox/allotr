@@ -91,6 +91,17 @@ describe('editing', () => {
     expect(withRole(set, 'pace', undefined).roles).toEqual(base.roles);
   });
 
+  it('shows the hover fill as primary until it is set', () => {
+    const base = draft();
+    expect(roleEntry(base, 'primary-hover')).toEqual(
+      roleEntry(base, 'primary'),
+    );
+    const set = withRole(base, 'primary-hover', { slot: 'sky' });
+    expect(set.roles['primary-hover']).toEqual({ slot: 'sky' });
+    const back = withRole(set, 'primary-hover', roleEntry(base, 'primary'));
+    expect(back.roles).toEqual(base.roles);
+  });
+
   it('renames an accent with the hues and roles that use it', () => {
     const base = withRole(draft(), 'ring', { slot: 'pink' });
     const pink = base.accents.find((accent) => accent.name === 'pink');

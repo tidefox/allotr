@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import {
-  Button,
+  Button as AriaButton,
   DropIndicator,
   GridList,
   GridListItem,
   useDragAndDrop,
 } from 'react-aria-components';
-import type { CategoryView, TagView } from '@allotr/shared';
+import type { CategoryView } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
-import { Grid, SectionTitle, Stack, Tile } from '@/components/layout';
+import { Button, Tag } from '@/components/buttons';
+import { Stack, Tile } from '@/components/layout';
 import { MenuButton, MenuItem, MenuSeparator } from '@/components/menu';
 import { Row } from '@/components/row';
+import { amountTrack } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import {
   CATEGORY_KINDS,
@@ -24,7 +25,6 @@ import {
   IconArrowDownSLine,
   IconArrowRightSLine,
   IconMore2Line,
-  IconNodeTree,
 } from '@/generated/icons';
 import { budgetsQuery } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
@@ -35,7 +35,7 @@ import {
   seriesNumber,
   type CategoryStyle,
 } from '@/lib/category-style';
-import { categoriesQuery, tagsQuery } from '@/lib/ledger';
+import { categoriesQuery } from '@/lib/ledger';
 import { categoryQueryKeys, invalidate, updateCategory } from '@/lib/settings';
 import { t } from '@/messages/t';
 import { TileFailed } from '../dashboard/tiles/tile-failed.tsx';
@@ -54,8 +54,9 @@ import {
   MoveSheet,
   RenameSheet,
   StyleSheet,
-  TagSheet,
 } from './category-sheets.tsx';
+import { Panes } from './setting-parts.tsx';
+import { TagsTile } from './tags-tile.tsx';
 
 type Open =
   | Readonly<{
@@ -67,16 +68,14 @@ type Open =
       sheet: 'rename' | 'style' | 'move';
       category: CategoryView;
     }>
-  | Readonly<{ sheet: 'archive' | 'merge'; category: CategoryView }>
-  | Readonly<{ sheet: 'tag'; tag: TagView | null }>;
+  | Readonly<{ sheet: 'archive' | 'merge'; category: CategoryView }>;
 
-// Categories (docs/ui.md §6): a tree per kind, with tags beside it. Drag a
+// Categories (docs/ui.md §6): a tree per kind, and the tags. Drag a
 // row (press and hold on touch) or use the arrows to reorder it among its
 // siblings; everything else is in the row's menu. The server decides what
 // is allowed; the page only groups rows and numbers siblings.
 export function CategoriesTab() {
   const categories = useQuery(categoriesQuery);
-  const tags = useQuery(tagsQuery);
   const budgets = useQuery(budgetsQuery);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<Open | null>(null);
@@ -101,26 +100,22 @@ export function CategoriesTab() {
   const styles = useMemo(() => categoryStyles(all), [all]);
   const tree = useMemo(() => categoryTree(all), [all]);
 
-  if (categories.isError) {
-    return (
-      <Stack className="h-full">
-        <Tile title={t('settingsCategories.title')}>
-          <TileFailed
-            retry={() => {
-              void categories.refetch();
-            }}
-          />
-        </Tile>
-      </Stack>
-    );
-  }
   if (categories.data === undefined) {
     return (
-      <Grid>
-        <SkeletonTile span={2} rows={5} />
-        <SkeletonTile rows={4} />
-        <SkeletonTile rows={3} />
-      </Grid>
+      <Panes>
+        {categories.isError ? (
+          <Tile title={t('settingsCategories.title')}>
+            <TileFailed
+              retry={() => {
+                void categories.refetch();
+              }}
+            />
+          </Tile>
+        ) : (
+          <SkeletonTile rows={12} />
+        )}
+        <SkeletonTile rows={6} />
+      </Panes>
     );
   }
 
@@ -157,50 +152,33 @@ export function CategoriesTab() {
       );
   }
 
+  const listOf = (kind: CategoryKind) => (
+    <KindTile
+      key={kind}
+      kind={kind}
+      count={
+        kind === 'expense'
+          ? t('settingsCategories.count', { total, parents })
+          : undefined
+      }
+      nodes={tree[kind]}
+      styles={styles}
+      budgetOf={budgetOf}
+      failed={save.isError}
+      onOpen={setOpen}
+      onReorder={reorderTo}
+    />
+  );
   return (
     <>
-      <Stack className="min-h-full">
-        <Tile
-          title={t('settingsCategories.title')}
-          icon={IconNodeTree}
-          subtitle={t('settingsCategories.count', { total, parents })}
-          bodyClassName="px-0 pb-0"
-          actions={
-            <BracketButton
-              icon={IconAddLine}
-              onPress={() => {
-                setOpen({ sheet: 'create', kind: 'expense', parent: null });
-              }}
-            >
-              {t('settingsCategories.add')}
-            </BracketButton>
-          }
-        >
-          <p className="px-3 pt-2 pb-2 font-ui text-text-muted">
-            {t('settingsCategories.hint')}
-          </p>
-          {CATEGORY_KINDS.map((kind) => (
-            <KindList
-              key={kind}
-              kind={kind}
-              nodes={tree[kind]}
-              styles={styles}
-              budgetOf={budgetOf}
-              failed={save.isError}
-              onOpen={setOpen}
-              onReorder={reorderTo}
-            />
-          ))}
-        </Tile>
-        <TagsTile
-          tags={tags.data?.tags}
-          failed={tags.isError}
-          retry={() => {
-            void tags.refetch();
-          }}
-          onOpen={setOpen}
-        />
-      </Stack>
+      <Panes>
+        {listOf('expense')}
+        <Stack>
+          {listOf('income')}
+          {listOf('transfer')}
+          <TagsTile />
+        </Stack>
+      </Panes>
       {open === null ? null : (
         <Sheets
           open={open}
@@ -250,13 +228,13 @@ function Sheets({
           onClose={onClose}
         />
       );
-    case 'tag':
-      return <TagSheet tag={open.tag} onClose={onClose} />;
   }
 }
 
-function KindList({
+/** The tree of one kind; the expense one is the tab's main pane. */
+function KindTile({
   kind,
+  count,
   nodes,
   styles,
   budgetOf,
@@ -265,6 +243,7 @@ function KindList({
   onReorder,
 }: {
   kind: CategoryKind;
+  count: string | undefined;
   nodes: ReturnType<typeof categoryTree>[CategoryKind];
   styles: ReadonlyMap<string, CategoryStyle>;
   budgetOf: ReadonlyMap<string, string>;
@@ -331,20 +310,31 @@ function KindList({
   });
 
   return (
-    <>
-      {kind === 'expense' ? null : (
-        <div className="flex items-center justify-between gap-2 border-t px-3">
-          <SectionTitle>{t(`settingsCategories.kinds.${kind}`)}</SectionTitle>
-          <BracketButton
-            icon={IconAddLine}
-            onPress={() => {
-              onOpen({ sheet: 'create', kind, parent: null });
-            }}
-          >
-            {t('settingsCategories.add')}
-          </BracketButton>
-        </div>
-      )}
+    <Tile
+      title={
+        kind === 'expense'
+          ? t('settingsCategories.title')
+          : t(`settingsCategories.kinds.${kind}`)
+      }
+      subtitle={count}
+      primary={kind === 'expense'}
+      bodyClassName="px-0"
+      actions={
+        <Button
+          icon={IconAddLine}
+          onPress={() => {
+            onOpen({ sheet: 'create', kind, parent: null });
+          }}
+        >
+          {t('settingsCategories.add')}
+        </Button>
+      }
+    >
+      {kind === 'expense' ? (
+        <p className="px-pad pb-1 font-ui text-text-muted">
+          {t('settingsCategories.hint')}
+        </p>
+      ) : null}
       {rows.length === 0 ? (
         <EmptyState
           title={t('settingsCategories.none')}
@@ -391,23 +381,23 @@ function KindList({
             ))}
           </GridList>
           {failed ? (
-            <p role="alert" className="px-3 py-2 text-small text-negative">
+            <p role="alert" className="px-pad py-2 text-negative">
               {t('settingsCategories.saveFailed')}
             </p>
           ) : null}
         </>
       )}
-    </>
+    </Tile>
   );
 }
 
 const rowColumns = [
-  { width: '1.5rem' },
-  { width: '1.125rem' },
+  { width: 'max(calc(var(--u) * 3), 1.5rem)' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0,1fr)' },
-  { width: '14ch', from: 'medium' },
-  { width: 'auto' },
-  { width: 'auto' },
+  { width: amountTrack(14), from: 'medium' },
+  { width: 'calc(var(--u) * 7)', at: { compact: 'var(--h-hit)' } },
+  { width: 'var(--h-hit)' },
 ] as const;
 
 function CategoryRow({
@@ -447,7 +437,7 @@ function CategoryRow({
         aria-label={t('settingsCategories.foldOf', { name: category.name })}
         aria-expanded={!folded}
         onClick={onToggle}
-        className="flex size-hit items-center justify-center text-text-muted"
+        className="press flex h-hit w-full items-center justify-center text-text-muted"
       >
         {folded ? (
           <IconArrowRightSLine className="size-4" />
@@ -457,7 +447,7 @@ function CategoryRow({
       </button>
     ) : null
   ) : (
-    <span aria-hidden="true" className="block w-6 text-center text-outline">
+    <span aria-hidden="true" className="block text-center text-outline">
       {row.role === 'last-child' ? '└' : '├'}
     </span>
   );
@@ -475,12 +465,12 @@ function CategoryRow({
     <span className="flex min-w-0 items-center gap-2">
       {/* Keyboard and screen reader users pick a row up with this; it shows
           only while it has focus, so there is no drag handle to see. */}
-      <Button
+      <AriaButton
         slot="drag"
-        className="sr-only focus-visible:not-sr-only focus-visible:text-small focus-visible:text-primary"
+        className="sr-only focus-visible:not-sr-only focus-visible:text-primary"
       >
         ⠿
-      </Button>
+      </AriaButton>
       <span className={cn('truncate font-ui', parent && 'font-semibold')}>
         {category.name}
         {parent && subCount > 0 ? (
@@ -496,19 +486,21 @@ function CategoryRow({
     </span>
   );
   const addSub = parent ? (
-    <BracketButton
+    <Button
+      kind="bare"
       icon={IconAddLine}
+      className="text-text-muted hover:text-text"
       aria-label={t('settingsCategories.addSubOf', { name: category.name })}
       onPress={() => {
         onOpen({ sheet: 'create', kind: category.kind, parent: category });
       }}
     >
-      {t('settingsCategories.addSub')}
-    </BracketButton>
+      <span className="compact:hidden">{t('settingsCategories.addSub')}</span>
+    </Button>
   ) : null;
   const menu = (
     <MenuButton
-      variant="bracket"
+      variant="icon"
       icon={IconMore2Line}
       label={t('settingsCategories.actionsOf', { name: category.name })}
       title={category.name}
@@ -574,76 +566,12 @@ function CategoryRow({
         lead,
         icon,
         name,
-        <span key="budget" className="text-text-muted">
+        <span key="budget" className="block text-right text-text-muted">
           {budget}
         </span>,
         addSub,
         menu,
       ]}
     />
-  );
-}
-
-function TagsTile({
-  tags,
-  failed,
-  retry,
-  onOpen,
-}: {
-  tags: readonly TagView[] | undefined;
-  failed: boolean;
-  retry: () => void;
-  onOpen: (open: Open) => void;
-}) {
-  return (
-    <Tile
-      title={t('settingsCategories.tags.title')}
-      subtitle={t('settingsCategories.tags.subtitle')}
-      bodyClassName="px-0 pb-0"
-      actions={
-        <BracketButton
-          onPress={() => {
-            onOpen({ sheet: 'tag', tag: null });
-          }}
-        >
-          {t('settingsCategories.tags.add')}
-        </BracketButton>
-      }
-    >
-      {failed ? (
-        <TileFailed retry={retry} />
-      ) : tags === undefined ? null : tags.length === 0 ? (
-        <EmptyState
-          title={t('settingsCategories.tags.none')}
-          hint={t('settingsCategories.tags.noneHint')}
-        />
-      ) : (
-        <div role="list" aria-label={t('settingsCategories.tags.list')}>
-          {tags.map((tag) => (
-            <div key={tag.id} role="listitem">
-              <Row
-                columns={[{ width: 'minmax(0,1fr)' }, { width: 'auto' }]}
-                cells={[
-                  <span key="n" className="font-sans">
-                    {tag.name}
-                  </span>,
-                  <BracketButton
-                    key="r"
-                    aria-label={t('settingsCategories.tags.renameOf', {
-                      name: tag.name,
-                    })}
-                    onPress={() => {
-                      onOpen({ sheet: 'tag', tag });
-                    }}
-                  >
-                    {t('settingsCategories.tags.rename')}
-                  </BracketButton>,
-                ]}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-    </Tile>
   );
 }

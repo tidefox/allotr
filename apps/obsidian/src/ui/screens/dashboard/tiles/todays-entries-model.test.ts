@@ -1,3 +1,4 @@
+import { localDate } from '@allotr/shared';
 import {
   money,
   type AccountView,
@@ -5,7 +6,12 @@ import {
   type TransactionView,
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import { dashboardEntries, entryAmountKind } from './todays-entries-model.ts';
+import {
+  dashboardEntries,
+  entryAmountKind,
+  byDay,
+  type DashboardEntry,
+} from './todays-entries-model.ts';
 
 // Made-up accounts, categories and entries.
 const usd = (amountMinor: number) => money(amountMinor, 'USD');
@@ -148,5 +154,25 @@ describe('entryAmountKind', () => {
       ['expense', usd(-13400)],
       ['income', usd(12000)],
     ]);
+  });
+});
+
+describe('byDay', () => {
+  const entry = (id: string, day: string) =>
+    ({ id, day: localDate(day) }) as DashboardEntry;
+
+  it('puts entries under their day and keeps the order they came in', () => {
+    const list = [
+      entry('c', '2026-03-09'),
+      entry('b', '2026-03-09'),
+      entry('a', '2026-03-07'),
+    ];
+    expect(
+      byDay(list).map(({ day, entries }) => [day, entries.map((e) => e.id)]),
+    ).toEqual([
+      ['2026-03-09', ['c', 'b']],
+      ['2026-03-07', ['a']],
+    ]);
+    expect(byDay([])).toEqual([]);
   });
 });

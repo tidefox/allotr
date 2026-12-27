@@ -1,28 +1,28 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import {
   formatMoneyInput,
   type CreateGoalBody,
   type GoalView,
+  type LocalDate,
 } from '@allotr/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { ChoiceField, TextField } from '@/components/form-fields';
 import { Sheet } from '@/components/sheet';
 import { amountExample } from '@/features/quick-entry/draft';
 import {
   createGoal,
   goalsQuery,
   poolQueryKeys,
+  poolsQuery,
   updateGoal,
 } from '@/lib/budgets';
 import { accountsQuery, todayQuery } from '@/lib/ledger';
-import { describeProblem } from '@/lib/problem';
+import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
-import { poolsQuery } from '@/lib/budgets';
-import {
-  ChoiceField,
-  TextField,
-} from '@/screens/transactions/detail/fields.tsx';
+import { goalDates, presetOf, ON_A_DATE } from './date-presets.ts';
+import { DateChoice, SheetForm, SheetStatus } from './form-parts.tsx';
 import { toGoalBody, whereChoices, type GoalField } from './goals-model.ts';
+import { useErrors } from './use-errors.ts';
 
 const locale = 'en';
 
@@ -51,12 +51,12 @@ export function GoalSheet({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={t(
+      title={
         goal === undefined
-          ? 'budgetGoalsIous.goals.form.title'
-          : 'budgetGoalsIous.goals.form.editTitle',
-      )}
-      closeLabel={t('budgetGoalsIous.close')}
+          ? t('budgetGoalsIous.goals.form.title')
+          : t('budgetGoalsIous.goals.form.editTitle', { name: goal.name })
+      }
+      closeLabel={t('budgetForms.close')}
     >
       {loaded ? (
         <GoalForm
@@ -68,13 +68,12 @@ export function GoalSheet({
             accounts.data.accounts,
             (name) => t('budgetGoalsIous.goals.form.pool', { name }),
           )}
-          currency={today.data.available.currency}
+          currency={goal?.target.currency ?? today.data.available.currency}
+          today={today.data.today}
           onClose={onClose}
         />
       ) : (
-        <p role="status" className="px-3 py-4 text-small text-text-muted">
-          {t('budgetGoalsIous.payday.loading')}
-        </p>
+        <SheetStatus>{t('budgetForms.loading')}</SheetStatus>
       )}
     </Sheet>
   );
@@ -84,22 +83,26 @@ function GoalForm({
   goal,
   choices,
   currency,
+  today,
   onClose,
 }: {
   goal: GoalView | undefined;
   choices: ReturnType<typeof whereChoices>;
   currency: string;
+  today: LocalDate;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const presets = goalDates(today);
   const [name, setName] = useState(goal?.name ?? '');
-  const [where, setWhere] = useState('');
+  const [where, setWhere] = useState(choices[0]?.id ?? '');
   const [amount, setAmount] = useState(
     goal === undefined ? '' : formatMoneyInput(goal.target, locale),
   );
-  const [date, setDate] = useState(goal?.targetOn ?? '');
-  const [errors, setErrors] = useState<Partial<Record<GoalField, true>>>({});
-  const add = useMutation({
+  const [date, setDate] = useState<string>(goal?.targetOn ?? '');
+  const [typing, setTyping] = useState(presetOf(presets, date) === ON_A_DATE);
+  const { errors, check, clear } = useErrors<GoalField>();
+  const save = useMutation({
     mutationFn: (body: CreateGoalBody) =>
       goal === undefined
         ? createGoal(body)
@@ -114,35 +117,67 @@ function GoalForm({
       onClose();
     },
   });
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
+  const texts: Record<GoalField, string> = {
+    name: t('budgetGoalsIous.goals.form.errors.name'),
+    where: t('budgetGoalsIous.goals.form.errors.where'),
+    amount: t('budgetGoalsIous.goals.form.errors.amount', {
+      example: amountExample(currency, locale),
+    }),
+    date: t('budgetForms.dateError'),
+  };
+  const submit = () => {
     // An edit keeps its earmark, so the picker is skipped.
     const result = toGoalBody(
       { name, where: goal === undefined ? where : 'pool:-', amount, date },
-      goal?.target.currency ?? currency,
+      currency,
       locale,
     );
-    setErrors(result.ok ? {} : result.errors);
-    if (result.ok) add.mutate(result.body);
+    if (result.ok) {
+      check({});
+      save.mutate(result.body);
+      return;
+    }
+    check(
+      Object.fromEntries(
+        (Object.keys(result.errors) as GoalField[]).map((f) => [f, texts[f]]),
+      ),
+    );
   };
-  const error = (field: GoalField, key: string | undefined) =>
-    errors[field] === true ? key : undefined;
 
   if (goal === undefined && choices.length === 0)
-    return (
-      <p className="px-3 py-4 font-sans text-small">
-        {t('budgetGoalsIous.goals.form.none')}
-      </p>
-    );
+    return <SheetStatus>{t('budgetGoalsIous.goals.form.none')}</SheetStatus>;
 
   return (
-    <form className="flex flex-col gap-3 p-3" noValidate onSubmit={submit}>
+    <SheetForm
+      onSubmit={submit}
+      onClose={onClose}
+      pending={save.isPending}
+      error={save.isError ? errorMessage(save.error) : null}
+      submitLabel={t(
+        goal === undefined
+          ? 'budgetGoalsIous.goals.form.submit'
+          : 'budgetGoalsIous.goals.form.save',
+      )}
+    >
       <TextField
         label={t('budgetGoalsIous.goals.form.name')}
         value={name}
         autoFocus
-        error={error('name', t('budgetGoalsIous.goals.form.errors.name'))}
-        onChange={setName}
+        error={errors.name}
+        onChange={(text) => {
+          setName(text);
+          clear('name');
+        }}
+      />
+      <TextField
+        label={t('budgetGoalsIous.goals.form.amount', { currency })}
+        value={amount}
+        inputMode="decimal"
+        error={errors.amount}
+        onChange={(text) => {
+          setAmount(text);
+          clear('amount');
+        }}
       />
       {goal === undefined ? (
         <ChoiceField
@@ -150,48 +185,25 @@ function GoalForm({
           value={where}
           choices={choices}
           placeholder={t('budgetGoalsIous.goals.form.wherePlaceholder')}
-          error={error('where', t('budgetGoalsIous.goals.form.errors.where'))}
-          onChange={setWhere}
+          error={errors.where}
+          onChange={(id) => {
+            setWhere(id);
+            clear('where');
+          }}
         />
       ) : null}
-      <TextField
-        label={t('budgetGoalsIous.goals.form.amount')}
-        value={amount}
-        inputMode="decimal"
-        error={error(
-          'amount',
-          t('budgetGoalsIous.goals.form.errors.amount', {
-            example: amountExample(goal?.target.currency ?? currency, locale),
-          }),
-        )}
-        onChange={setAmount}
-      />
-      <TextField
+      <DateChoice
         label={t('budgetGoalsIous.goals.form.date')}
         value={date}
-        placeholder={t('budgetGoalsIous.goals.form.datePlaceholder')}
-        error={error('date', t('budgetGoalsIous.goals.form.errors.date'))}
-        onChange={setDate}
+        presets={presets}
+        typing={typing}
+        error={errors.date}
+        onChange={(value, typed) => {
+          setDate(value);
+          setTyping(typed);
+          clear('date');
+        }}
       />
-      {add.isError ? (
-        <p role="alert" className="text-small text-negative">
-          {describeProblem(add.error).message}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-end gap-2">
-        <BracketButton onPress={onClose}>
-          {t('budgetGoalsIous.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={add.isPending}>
-          {add.isPending
-            ? t('budgetGoalsIous.saving')
-            : t(
-                goal === undefined
-                  ? 'budgetGoalsIous.goals.form.submit'
-                  : 'budgetGoalsIous.goals.form.save',
-              )}
-        </PrimaryButton>
-      </div>
-    </form>
+    </SheetForm>
   );
 }

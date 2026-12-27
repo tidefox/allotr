@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The golden cases are outside the package; without them a changed case
+    // would replay an old pass from the cache.
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/testdata/golden/parser/**"]
+    }
+  }
+}

@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { BudgetView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { budgetQueryKeys, deleteBudget, endBudget } from '@/lib/budgets';
+import { errorMessage } from '@/lib/problem';
 import { t } from '@/messages/t';
+import { SheetForm } from './form-parts.tsx';
 
 /** Confirms ending a budget from this period, or deleting one outright. */
 export function BudgetConfirmSheet({
@@ -25,41 +26,27 @@ export function BudgetConfirmSheet({
       onClose();
     },
   });
-  const key = action === 'end' ? 'end' : 'delete';
   return (
     <Sheet
       isOpen
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t(`budgetBudgets.confirm.${key}Title`, { name: budget.name })}
-      closeLabel={t('quickEntry.close')}
+      title={t(`budgetBudgets.confirm.${action}Title`, { name: budget.name })}
+      closeLabel={t('budgetForms.close')}
     >
-      <div className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
-          {t(`budgetBudgets.confirm.${key}Body`)}
-        </p>
-        {run.isError ? (
-          <p role="alert" className="text-small text-negative">
-            {t('budgetBudgets.confirm.failed')}
-          </p>
-        ) : null}
-        <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('budgetBudgets.cancel')}
-          </BracketButton>
-          <PrimaryButton
-            isDisabled={run.isPending}
-            onPress={() => {
-              run.mutate();
-            }}
-          >
-            {run.isPending
-              ? t('budgetBudgets.confirm.working')
-              : t(`budgetBudgets.confirm.${key}Action`)}
-          </PrimaryButton>
-        </div>
-      </div>
+      <SheetForm
+        onSubmit={() => {
+          run.mutate();
+        }}
+        onClose={onClose}
+        pending={run.isPending}
+        pendingLabel={t('budgetBudgets.confirm.working')}
+        error={run.isError ? errorMessage(run.error) : null}
+        submitLabel={t(`budgetBudgets.confirm.${action}Action`)}
+      >
+        <p className="font-ui">{t(`budgetBudgets.confirm.${action}Body`)}</p>
+      </SheetForm>
     </Sheet>
   );
 }

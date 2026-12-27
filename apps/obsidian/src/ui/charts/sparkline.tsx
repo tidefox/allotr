@@ -1,9 +1,16 @@
+import { useRef } from 'react';
+import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
-import { seriesStroke, type ChartColor } from './chart.tsx';
-import { domainOf, lineGeometry } from './chart-model.ts';
+import type { ChartColor } from './chart.tsx';
+import { domainOf } from './chart-model.ts';
+import { CubeField } from './cube-field.tsx';
+import { areaCubes } from './cube-plot.ts';
 import type { Point } from './math.ts';
 
-/** A 20–28 px monotone line with no axes. */
+/**
+ * A balance over time in half cubes, with no axes: a row is too low for whole
+ * ones to show a shape. At least two cubes tall.
+ */
 export function Sparkline({
   points,
   color = 'series-1',
@@ -16,24 +23,34 @@ export function Sparkline({
   label: string;
   className?: string;
 }) {
-  const x = domainOf(points.map((p) => p.x));
-  const y = domainOf(points.map((p) => p.y));
-  const { line } = lineGeometry(points, x, y);
+  const ref = useRef<HTMLDivElement>(null);
+  const { width, height, size } = useCubes(ref);
+  const columns = width * 2;
+  const rows = height * 2;
+  const { edge, body } = areaCubes(
+    points,
+    domainOf(points.map((p) => p.x)),
+    domainOf(points.map((p) => p.y)),
+    columns,
+    rows,
+  );
   return (
-    <svg
+    <div
+      ref={ref}
       role="img"
       aria-label={label}
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      className={cn('h-6 w-full overflow-visible', className)}
+      className={cn('relative h-6 w-full', className, 'min-h-4')}
     >
-      <path
-        d={line}
-        fill="none"
-        className={seriesStroke[color]}
-        strokeWidth={1.5}
-        vectorEffect="non-scaling-stroke"
+      <CubeField
+        columns={columns}
+        rows={rows}
+        size={size / 2}
+        field={false}
+        layers={[
+          { id: 'body', fill: 'var(--outline-variant)', blocks: body },
+          { id: 'edge', fill: `var(--${color})`, blocks: edge },
+        ]}
       />
-    </svg>
+    </div>
   );
 }

@@ -124,7 +124,9 @@ differ.
   entry timed no later than it. Timed entries always stay in time order: a
   move that would break it is refused, and the user changes or clears the
   time instead. Untimed entries go anywhere. When entry times are turned
-  off, existing times are still shown and kept.
+  off, existing times are still shown and kept: whatever replaces an entry
+  (an edit, a split, sharing it with people) has the replaced entry's time,
+  also on another day, and a time the request sends is ignored.
 
 ## Events
 
@@ -406,7 +408,9 @@ with autocomplete from earlier ones, not contacts.
   was recorded. It is undone and replaced by one IOU entry with the same
   account, amount, date, note and tags, so the account's balance does not
   move; the own share keeps the expense's category unless another is chosen.
-  The IOU entry is recorded as an edit of the expense, not a delete of it.
+  The IOU entry is recorded as an edit of the expense, not a delete of it,
+  so its withdrawal links follow while they fit the own share, and are
+  dropped with a notice otherwise ([Withdrawal links](#withdrawal-links)).
 - **Owed to the user** lowers free money from the day it is lent (the cash is
   gone, as with a transfer to savings) but is never spending: it is not in
   `spent_today`, not in `cycle_spent` or pace, not in the weekly review and not
@@ -500,7 +504,7 @@ the cover order each time it is read; it is never stored, and no money moves.
   budget's own part only shrinks once that is gone. Spent plus refunds is the
   net expense. An undone entry is simply gone: neither it nor its cover
   counts.
-- **Preview.** Before saving, the entry sheet asks what an entry would take
+- **Preview.** Before saving, the log panel asks what an entry would take
   (`POST /v1/budgets/cover-preview`). Cover that reaches a set-aside budget or
   the Buffer, or is uncovered, is shown in a warning colour and needs a second
   tap to save.

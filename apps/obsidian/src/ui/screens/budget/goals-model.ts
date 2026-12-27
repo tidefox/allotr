@@ -1,4 +1,5 @@
 import {
+  daysBetween,
   isLocalDate,
   localDate,
   money,
@@ -85,12 +86,24 @@ export function toGoalBody(
   };
 }
 
-/** Whole days from one calendar day to another. */
-export function daysBetween(from: LocalDate, to: LocalDate): number {
-  return Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      86_400_000,
-  );
+export type GoalSpan = Readonly<{
+  /** At two columns. */
+  two: 'half' | 'full';
+  /** At three columns and wider: a third, a half or the whole row. */
+  three: 'third' | 'half' | 'full';
+}>;
+
+/**
+ * How wide each goal's tile is, so that no row has an empty cell: at three
+ * columns, what a row of three leaves over is shared by the last two or four.
+ */
+export function goalSpan(count: number, index: number): GoalSpan {
+  const over = count % 3;
+  const halves = over === 0 ? 0 : count < 3 ? count : over === 2 ? 2 : 4;
+  return {
+    two: count % 2 === 1 && index === count - 1 ? 'full' : 'half',
+    three: count === 1 ? 'full' : index >= count - halves ? 'half' : 'third',
+  };
 }
 
 export type GoalChart = Readonly<{

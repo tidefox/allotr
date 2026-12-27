@@ -25,8 +25,9 @@ import type {
   TransactionSort,
   TransactionView,
   Funding,
+  LocalTime,
 } from '@allotr/shared';
-import { factEventTypes, isRank } from '@allotr/shared';
+import { factEventTypes, isRank, localTime } from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { decodeBase64Url, encodeBase64Url } from './base64url.ts';
@@ -782,7 +783,10 @@ async function build(
   userId: string,
   body: CreateTransactionBody,
   now: Date,
-  keepTime = false,
+  // The time to record while entry times are off (ADR 0025 decision 8):
+  // none for a new entry, an import's own, or the time the replaced entry
+  // already has.
+  timeWhenOff: LocalTime | null = null,
 ): Promise<{
   transaction: Transaction;
   chart: Chart;
@@ -797,15 +801,14 @@ async function build(
     now,
   );
   const tagIds = await checkTags(db, userId, body.tagIds ?? []);
-  // A time is kept only when the user has entry times on, so a client that
-  // always sends one (such as a chat parser) follows the setting. An import
-  // keeps the times its history has.
+  // The request's time counts only when the user has entry times on, so a
+  // client that always sends one (such as a chat parser) follows the setting.
   const { entryTimes } = await readLedgerSettings(db, userId);
   const entry = newEntry(
     now,
     body.occurredOn ?? (await userToday(db, userId, now)),
     body.note,
-    entryTimes === 'off' && !keepTime ? null : (body.occurredTime ?? null),
+    entryTimes === 'off' ? timeWhenOff : (body.occurredTime ?? null),
   );
   if (body.kind === 'transfer') {
     const category =
@@ -875,6 +878,22 @@ async function fundingOf(db: Db, userId: string, id: string): Promise<Funding> {
   return row?.funding === 'outside' ? 'outside' : 'own';
 }
 
+/** The time of day a stored entry has, if any. */
+async function timeOf(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<LocalTime | null> {
+  const row = await db
+    .selectFrom('transactions')
+    .select('occurred_time')
+    .where('user_id', '=', userId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  const time = row?.occurred_time ?? null;
+  return time === null ? null : localTime(time);
+}
+
 /** Stores a built entry and its tags inside the caller's transaction. */
 export async function storeTransaction(
   db: Db,
@@ -932,13 +951,14 @@ export async function recordTransaction(
   body: CreateTransactionBody,
   source: TransactionSource,
   now: Date,
+  placeAfter?: TransactionId,
 ): Promise<string> {
   const { transaction, tagIds, funding } = await build(
     db,
     userId,
     body,
     now,
-    source === 'import',
+    source === 'import' ? (body.occurredTime ?? null) : null,
   );
   await storeTransaction(
     db,
@@ -947,7 +967,7 @@ export async function recordTransaction(
     tagIds,
     null,
     source,
-    undefined,
+    placeAfter,
     funding,
   );
   return transaction.id;
@@ -1161,7 +1181,13 @@ export async function editTransaction(
     .transaction()
     .execute(async (trx) => {
       await refuseIouEdit(trx, userId, id, 'edit');
-      const built = await build(trx, userId, body, now);
+      const built = await build(
+        trx,
+        userId,
+        body,
+        now,
+        await timeOf(trx, userId, id),
+      );
       const ledger = await loadLedger(trx, userId, built.chart);
       const [reversal, replacement] = edit(
         built.chart,

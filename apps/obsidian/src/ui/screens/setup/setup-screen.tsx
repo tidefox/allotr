@@ -6,11 +6,11 @@ import {
 } from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@/components/buttons';
 import { Stack, Tile } from '@/components/layout';
+import { PixelAmount } from '@/components/pixels';
 import { formatLongDay } from '@/features/today/format';
-import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, ledgerSettingsQuery, todayQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
 import { billsQuery } from '@/lib/settings';
@@ -22,6 +22,7 @@ import {
   saveSetup,
   setupQuery,
 } from '@/lib/setup';
+import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { FormMessage } from '@/components/form-message';
 import {
@@ -41,6 +42,36 @@ function useSaveSetup() {
   });
 }
 
+/** One question per step in a narrow column, with controls 5 cubes tall. */
+const columnClass =
+  'flex max-w-[calc(var(--u)*64)] flex-col pt-2 pb-4 [--h-field:calc(var(--u)*5)] [--h-hit:calc(var(--u)*5)]';
+
+/** A block of cubes per step, filled up to the one on screen. */
+function Progress({ done }: { done: number }) {
+  return (
+    <span aria-hidden="true" className="flex gap-1">
+      {setupSteps.map((step, index) => (
+        <span
+          key={step}
+          className={cn(
+            'cubes h-2 w-8',
+            index < done ? 'bg-primary' : 'bg-outline-variant',
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Puts the start of a step at the top of whatever scrolls it. */
+function scrollToTop(element: HTMLElement) {
+  for (let el = element.parentElement; el !== null; el = el.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
+      el.scrollTop = 0;
+      return;
+    }
+}
+
 // The end of setup (spec §11.7): the first daily number, with the days to
 // payday under it. The figure is the server's.
 function FirstNumber({
@@ -57,22 +88,25 @@ function FirstNumber({
     body.current?.focus();
   }, []);
   return (
-    <Stack>
-      <Tile title={t('setup.reveal.title')} primary bodyClassName="pt-3">
+    <Stack className="min-h-full">
+      <Tile title={t('setup.title')} primary>
         <div
           ref={body}
           role="group"
           tabIndex={-1}
           aria-label={t('setup.reveal.title')}
-          className="flex max-w-md flex-col gap-3 outline-none"
+          className={cn(columnClass, 'gap-4 outline-none')}
         >
-          <p className="font-ui text-small text-text-muted">
-            {t('setup.reveal.intro')}
-          </p>
-          <p data-testid="first-number" className="num text-hero text-hero-ok">
-            {formatMoney(today.leftToday, 'symbol', locale)}
-          </p>
-          <p className="text-small">
+          <Progress done={setupSteps.length} />
+          <h2 className="text-big">{t('setup.reveal.title')}</h2>
+          <div data-testid="first-number">
+            <PixelAmount
+              amount={today.leftToday}
+              locale={locale}
+              className="text-hero-ok"
+            />
+          </div>
+          <p>
             {today.overdue
               ? t('cycle.overdue')
               : t('cycle.payday', {
@@ -80,8 +114,11 @@ function FirstNumber({
                   count: today.daysLeft,
                 })}
           </p>
+          <p className="font-ui text-text-muted">{t('setup.reveal.intro')}</p>
           <div>
-            <PrimaryButton onPress={onGo}>{t('setup.reveal.go')}</PrimaryButton>
+            <Button kind="primary" className="px-4" onPress={onGo}>
+              {t('setup.reveal.go')}
+            </Button>
           </div>
         </div>
       </Tile>
@@ -91,7 +128,8 @@ function FirstNumber({
 
 // Setup after first sign-in (FR-W7): currency and region, payday, spending
 // accounts, savings, bills, then Today with a first daily number. Progress
-// is saved after every step, so signing in again resumes where it stopped.
+// is saved after every step, so signing in again resumes where it stopped, and
+// a step once shown stays mounted, so going back and forth loses nothing typed.
 // It renders in the shell's content, so the rest of the app stays reachable.
 export function SetupScreen() {
   const setup = useQuery(setupQuery);
@@ -110,12 +148,17 @@ export function SetupScreen() {
     setup.data === undefined ? null : (viewing ?? nextStep(setup.data));
   const shown = useRef<SetupStep | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [visited, setVisited] = useState<readonly SetupStep[]>([]);
+  if (step !== null && !visited.includes(step)) setVisited([...visited, step]);
 
   // A new step takes focus, and its label says where the user is.
   useEffect(() => {
     if (step === null) return;
-    if (shown.current !== null && shown.current !== step)
-      stepBody.current?.focus();
+    const body = stepBody.current;
+    if (body !== null && shown.current !== null && shown.current !== step) {
+      scrollToTop(body);
+      body.focus({ preventScroll: true });
+    }
     shown.current = step;
   }, [step]);
 
@@ -142,27 +185,24 @@ export function SetupScreen() {
       (query) => query.isError,
     );
     return (
-      <Stack>
+      <Stack className="min-h-full">
         <Tile title={t('setup.title')} primary>
           {failed === undefined ? (
-            <p
-              role="status"
-              className="py-2 font-ui text-small text-text-muted"
-            >
+            <p role="status" className="py-2 font-ui text-text-muted">
               {t('setup.loading')}
             </p>
           ) : (
             <div role="alert" className="flex items-center gap-2 py-2">
-              <span className="text-small text-negative">
+              <span className="text-negative">
                 {errorMessage(failed.error)}
               </span>
-              <BracketButton
+              <Button
                 onPress={() => {
                   void failed.refetch();
                 }}
               >
                 {t('errors.retry')}
-              </BracketButton>
+              </Button>
             </div>
           )}
         </Tile>
@@ -197,90 +237,106 @@ export function SetupScreen() {
     setAnnouncement('');
     go(afterStep(state, step), true);
   };
+  // The form folds away, so the step starts again from its top.
+  const added = (message: string) => {
+    setAnnouncement(message);
+    const body = stepBody.current;
+    if (body === null) return;
+    scrollToTop(body);
+    body.focus({ preventScroll: true });
+  };
+  const before = previousStep(step);
   const props = {
     busy: save.isPending,
     onNext: handled,
     onSkip: handled,
+    onBack:
+      before === null
+        ? undefined
+        : () => {
+            setAnnouncement('');
+            save.reset();
+            setViewing(before);
+          },
   };
   const number = setupSteps.indexOf(step) + 1;
-  const before = previousStep(step);
-  const stepTitle = t('setup.step', {
+  const stepName = t('setup.step', {
     n: number,
     total: setupSteps.length,
     title: t(`setup.${step}.title`),
   });
+  const fields: Record<SetupStep, () => ReactNode> = {
+    region: () => (
+      <RegionStep
+        settings={settings.data}
+        detect={!state.handled.includes('region')}
+        {...props}
+      />
+    ),
+    payday: () => <PaydayStep settings={settings.data} {...props} />,
+    spending: () => accountsStep('on'),
+    savings: () => accountsStep('off'),
+    bills: () => (
+      <BillsStep
+        bills={bills.data.bills}
+        accounts={accounts.data.accounts}
+        locale={settings.data.locale}
+        onAnnounce={added}
+        {...props}
+      />
+    ),
+  };
+  const accountsStep = (group: 'on' | 'off') => (
+    <AccountsStep
+      // A new account starts in the currency chosen in the first step.
+      key={settings.data.defaultCurrency}
+      group={group}
+      accounts={accounts.data.accounts}
+      settings={settings.data}
+      today={today.data.today}
+      onAnnounce={added}
+      {...props}
+    />
+  );
 
   return (
-    <Stack>
-      <Tile title={stepTitle} subtitle={t('setup.title')} primary>
+    <Stack className="min-h-full">
+      <Tile title={t('setup.title')} primary>
         <div
-          key={step}
           ref={stepBody}
           role="group"
           tabIndex={-1}
-          aria-label={stepTitle}
-          className="flex flex-col gap-3 pt-3 outline-none"
+          aria-label={stepName}
+          className={cn(columnClass, 'gap-4 outline-none')}
         >
-          <p className="max-w-prose font-ui text-small text-text-muted">
-            {t(`setup.${step}.intro`)}
-          </p>
+          <div>
+            <Progress done={number} />
+            <p className="mt-1 text-text-muted">{stepName}</p>
+          </div>
+          <div>
+            <h2 className="text-big">{t(`setup.${step}.question`)}</h2>
+            <p className="mt-1 font-ui text-text-muted">
+              {t(`setup.${step}.intro`)}
+            </p>
+          </div>
           <p aria-live="polite" className="sr-only">
             {announcement}
           </p>
-          {step === 'region' ? (
-            <RegionStep
-              settings={settings.data}
-              detect={!state.handled.includes('region')}
-              {...props}
-            />
-          ) : step === 'payday' ? (
-            <PaydayStep settings={settings.data} {...props} />
-          ) : step === 'spending' || step === 'savings' ? (
-            <AccountsStep
-              key={step}
-              group={step === 'spending' ? 'on' : 'off'}
-              accounts={accounts.data.accounts}
-              settings={settings.data}
-              today={today.data.today}
-              onAnnounce={setAnnouncement}
-              {...props}
-            />
-          ) : (
-            <BillsStep
-              bills={bills.data.bills}
-              accounts={accounts.data.accounts}
-              locale={settings.data.locale}
-              onAnnounce={setAnnouncement}
-              {...props}
-            />
-          )}
+          {setupSteps
+            .filter((each) => each === step || visited.includes(each))
+            .map((each) => (
+              <div key={each} hidden={each !== step}>
+                {fields[each]()}
+              </div>
+            ))}
           <FormMessage
             message={save.isError ? errorMessage(save.error) : null}
           />
-          {before === null ? null : (
-            <div>
-              <BracketButton
-                isDisabled={save.isPending}
-                onPress={() => {
-                  setAnnouncement('');
-                  save.reset();
-                  setViewing(before);
-                }}
-              >
-                {t('setup.back')}
-              </BracketButton>
-            </div>
-          )}
         </div>
-      </Tile>
-      <Tile title={t('setup.skipRest')}>
-        <div className="flex flex-col items-start gap-1 pt-2">
-          {step === 'region' ? (
-            <p className="max-w-prose font-ui text-small text-text-muted">
-              {t('setup.importHint')}
-            </p>
-          ) : null}
-          <BracketButton
+        <div className="-mx-pad border-t-2 px-pad pt-2">
+          <Button
+            kind="bare"
+            className="px-0 [--h-hit:calc(var(--u)*5)]"
             isDisabled={save.isPending}
             aria-describedby="setup-skip-rest-hint"
             onPress={() => {
@@ -288,12 +344,12 @@ export function SetupScreen() {
             }}
           >
             {t('setup.skipRest')}
-          </BracketButton>
+          </Button>
           <p
             id="setup-skip-rest-hint"
-            className="max-w-prose font-ui text-small text-text-muted"
+            className="max-w-prose font-ui text-text-muted"
           >
-            {t('setup.skipRestHint')}
+            {t(step === 'region' ? 'setup.importHint' : 'setup.skipRestHint')}
           </p>
         </div>
       </Tile>

@@ -446,9 +446,8 @@ SOFTWARE.
 - Licence: Apache License 2.0, copyright 2019 Adobe,
   <https://www.apache.org/licenses/LICENSE-2.0>
 
-### Geist and Geist Mono
+### Geist Mono
 
-- Use: the bundled typefaces, via `@fontsource-variable/geist` and
-  `@fontsource-variable/geist-mono`
+- Use: the bundled typeface, via `@fontsource-variable/geist-mono`
 - Source: <https://github.com/vercel/geist-font>
 - Licence: SIL Open Font License 1.1

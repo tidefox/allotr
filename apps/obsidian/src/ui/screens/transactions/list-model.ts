@@ -1,9 +1,11 @@
-import type {
-  AccountView,
-  CategoryView,
-  Money,
-  TransactionListView,
-  TransactionView,
+import {
+  daysBetween,
+  type AccountView,
+  type CategoryView,
+  type LocalDate,
+  type Money,
+  type TransactionListView,
+  type TransactionView,
 } from '@allotr/shared';
 import { rowTitle } from '@/features/ledger/format';
 import { formatTerminalDay } from '@/features/today/format';
@@ -14,6 +16,7 @@ import { formatMoney, formatSigned } from '@/lib/format-money';
 import { t } from '@/messages/t';
 import { linkRoleOf } from './detail/withdrawal-link-model.ts';
 import { isDateSort, type Group, type Sort } from './search-params.ts';
+import { charsOf } from '@/lib/chars';
 
 type EntryTotals = TransactionListView['totals'];
 type ListEntry = TransactionListView['transactions'][number];
@@ -30,8 +33,8 @@ export interface TxRow {
   payee: string;
   /** `Parent › Category`, "Split: …", or null. */
   category: string | null;
-  /** The parent (shown muted) and the category's own name; null for a split. */
-  categoryParts: { parent: string | null; name: string } | null;
+  /** The same in few characters for the list: `Cafés`, or `Cafés +2`. */
+  categoryShort: string | null;
   /** One account, or `from → to` for a transfer. */
   account: string;
   /** Signed from the user's side; unsigned for a transfer. */
@@ -54,27 +57,29 @@ export interface TxSection {
   total: string | null;
   /** The sign of a day's net, which colours its figure; null for none. */
   totalTone: 'positive' | 'negative' | null;
-  /** Set on the user's own today, whose day header says so. */
-  today?: boolean;
-  /** A day's date without the `· today` mark; same as `title` otherwise. */
+  /** `today` or `yesterday`, which a day header says before its date. */
+  relative?: 'today' | 'yesterday' | null;
+  /** A day's date alone; `title` also says that it is today or yesterday. */
   heading?: string | null;
   rows: TxRow[];
 }
 
-/** One category's parent and own name; null for none or a split. */
-export function entryCategoryParts(
+/**
+ * A row's category in a narrow column: its own name, without the parent the
+ * detail shows, and for a split the first name and how many more there are.
+ */
+export function entryCategoryShort(
   entry: TransactionView,
   categories: readonly CategoryView[],
-): { parent: string | null; name: string } | null {
-  const ids = entryCategoryIds(entry);
-  const [id] = ids;
-  if (ids.length !== 1 || id === undefined) return null;
-  const byId = new Map(categories.map((c) => [c.id, c]));
-  const category = byId.get(id);
-  if (category === undefined) return null;
-  const parent =
-    category.parentId === null ? undefined : byId.get(category.parentId);
-  return { parent: parent?.name ?? null, name: category.name };
+): string | null {
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const [first, ...rest] = entryCategoryIds(entry).flatMap(
+    (id) => names.get(id) ?? [],
+  );
+  if (first === undefined) return null;
+  return rest.length === 0
+    ? first
+    : t('entries.splitShort', { name: first, count: rest.length });
 }
 
 /** `Parent › Category` for one category; a split lists its names. */
@@ -120,8 +125,8 @@ export function txRows(
         row.kind === 'reversal' ? rowTitle(row) : (row.note ?? rowTitle(row)),
       category:
         source === undefined ? null : entryCategoryLabel(source, categories),
-      categoryParts:
-        source === undefined ? null : entryCategoryParts(source, categories),
+      categoryShort:
+        source === undefined ? null : entryCategoryShort(source, categories),
       account: row.accounts.join(' → '),
       amount: row.amount,
       bill: entry?.billId == null ? null : (entry.billName ?? null),
@@ -142,7 +147,28 @@ export interface SummaryPart {
   label: string;
   value: string;
   valueFirst?: boolean;
-  tone?: 'positive';
+  /** The currency of a figure; figures of one currency read as one line. */
+  currency?: string;
+}
+
+/** `34 entries`, `spent $12.00`. */
+export function summaryText(part: SummaryPart): string {
+  return part.valueFirst === true
+    ? `${part.value} ${part.label}`
+    : `${part.label} ${part.value}`;
+}
+
+/** The parts of each currency, one line each. */
+export function summaryLines(
+  parts: readonly SummaryPart[],
+): (readonly SummaryPart[])[] {
+  const lines = new Map<string, SummaryPart[]>();
+  for (const part of parts) {
+    const line = lines.get(part.currency ?? '');
+    if (line === undefined) lines.set(part.currency ?? '', [part]);
+    else line.push(part);
+  }
+  return [...lines.values()];
 }
 
 /** Spent, income and net, one block per currency, from the server. */
@@ -152,17 +178,19 @@ export function totalsParts(totals: EntryTotals): SummaryPart[] {
     return [
       {
         key: `spent-${currency}`,
+        currency,
         label: t('transactions.list.spent'),
         value: formatMoney(block.spent),
       },
       {
         key: `income-${currency}`,
+        currency,
         label: t('transactions.list.income'),
         value: formatMoney(block.income),
-        tone: 'positive' as const,
       },
       {
         key: `net-${currency}`,
+        currency,
         label: t('transactions.list.net'),
         value: formatSigned(block.net),
       },
@@ -180,6 +208,29 @@ export function summaryParts(totals: EntryTotals): SummaryPart[] {
     },
     ...totalsParts(totals),
   ];
+}
+
+/** `today` or `yesterday` by the user's own calendar, else null. */
+export function relativeDay(
+  day: LocalDate,
+  today: LocalDate | undefined,
+): 'today' | 'yesterday' | null {
+  if (today === undefined) return null;
+  const ago = daysBetween(day, today);
+  return ago === 0 ? 'today' : ago === 1 ? 'yesterday' : null;
+}
+
+/** `fri oct 09`, with the year when it is not this one. */
+export function entryDay(
+  day: LocalDate,
+  today: LocalDate | undefined,
+  locale: string,
+): string {
+  const label = formatTerminalDay(day, locale);
+  const year = day.slice(0, 4);
+  return today === undefined || year === today.slice(0, 4)
+    ? label
+    : `${label} ${year}`;
 }
 
 const UNCATEGORISED = '__none__';
@@ -202,6 +253,15 @@ export function groupTotal(totals: EntryTotals): string | null {
   return income.length > 0 ? income.join(' · ') : null;
 }
 
+/** The characters of the widest amount, so amounts share one column. */
+export function amountWidth(rows: readonly TxRow[]): number {
+  return rows.reduce((widest, { amount, moves }) => {
+    if (amount === null) return widest;
+    const text = moves ? `↔ ${formatMoney(amount)}` : formatSigned(amount);
+    return Math.max(widest, charsOf(text).length);
+  }, 0);
+}
+
 export function sections(input: {
   transactions: readonly ListEntry[];
   accounts: readonly AccountView[];
@@ -213,7 +273,7 @@ export function sections(input: {
   /** Every loaded page's day nets. */
   dayTotals: TransactionListView['dayTotals'];
   /** The user's today, to mark its day header. */
-  today?: string | undefined;
+  today?: LocalDate | undefined;
   locale: string;
 }): TxSection[] {
   const { transactions, accounts, categories, group, sort, locale } = input;
@@ -233,16 +293,17 @@ export function sections(input: {
         return;
       }
       const dayNet = net.get(day);
-      const label = formatTerminalDay(day as never, locale);
+      const label = entryDay(day as LocalDate, input.today, locale);
+      const relative = relativeDay(day as LocalDate, input.today);
       days.push({
         key: day,
         title:
-          day === input.today
-            ? t('transactions.list.today', { day: label })
-            : label,
+          relative === null
+            ? label
+            : t(`transactions.list.${relative}`, { day: label }),
         total: dayNet === undefined ? null : formatSigned(dayNet),
         totalTone: dayNet === undefined ? null : signTone(dayNet.amountMinor),
-        today: day === input.today,
+        relative,
         heading: label,
         rows: [row],
       });

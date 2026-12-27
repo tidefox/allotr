@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { money, type Money, type TransactionView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
   emptyPerson,
@@ -11,9 +11,12 @@ import {
 } from '@/features/ious/draft';
 import { entryQueryKeys } from '@/lib/ledger';
 import { convertToIou, iouQueryKeys } from '@/lib/ious';
+import { formatMoney } from '@/lib/format-money';
+import { postEntryNotices } from '@/lib/entry-notices';
 import { describeProblem } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
+import { FormActions, formClass } from './fields.tsx';
 import { PeopleEditor } from './people-editor.tsx';
 
 const locale = 'en';
@@ -55,6 +58,7 @@ export function IouSheet({
     onSuccess: (converted) => {
       for (const queryKey of [...entryQueryKeys, ...iouQueryKeys])
         void queryClient.invalidateQueries({ queryKey });
+      postEntryNotices(converted.transaction.id, converted.notices);
       onSaved(converted.transaction.id);
     },
   });
@@ -85,9 +89,11 @@ export function IouSheet({
       title={t('transactionDetail.iou.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
-          {t('transactionDetail.iou.intro')}
+      <form onSubmit={submit} noValidate className={formClass}>
+        <p className="font-ui text-text-muted">
+          {t('transactionDetail.iou.intro', {
+            amount: bill === null ? '' : formatMoney(bill, 'symbol', locale),
+          })}
         </p>
         <PeopleEditor
           people={people}
@@ -98,23 +104,24 @@ export function IouSheet({
           onChange={change}
         />
         {save.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {describeProblem(save.error).message}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
+        <FormActions>
+          <Button onPress={onClose}>
             {t('transactionDetail.edit.cancel')}
-          </BracketButton>
-          <PrimaryButton
+          </Button>
+          <Button
+            kind="primary"
             type="submit"
             isDisabled={bill === null || save.isPending}
           >
             {save.isPending
               ? t('transactionDetail.iou.saving')
               : t('transactionDetail.iou.save')}
-          </PrimaryButton>
-        </div>
+          </Button>
+        </FormActions>
       </form>
     </Sheet>
   );

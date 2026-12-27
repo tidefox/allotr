@@ -178,6 +178,20 @@ describe('cached roles', () => {
     expect(readCachedRoles(storage)).toEqual({ dark: mine.resolved.roles });
   });
 
+  it('reads colours cached before primary-hover existed', () => {
+    const before = Object.fromEntries(
+      Object.entries(mine.resolved.roles).filter(
+        ([role]) => role !== 'primary-hover',
+      ),
+    );
+    const storage = memory({
+      [THEME_ROLES_KEY]: JSON.stringify({ dark: before }),
+    });
+    expect(readCachedRoles(storage)).toEqual({
+      dark: { ...before, 'primary-hover': before.primary },
+    });
+  });
+
   it('removes the key when every slot is on its default, and the v1 cache', () => {
     const storage = memory({
       [THEME_ROLES_KEY]: '{}',

@@ -1,14 +1,12 @@
 import { accentSchema } from '@allotr/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import { useEmbed } from './embed.tsx';
 
-// Preferences kept on this device only (the configurable-defaults rule):
-// motion, haptics, celebrations, density and key hints. public/theme-init.js applies
-// the motion and density attributes before first paint from the same
-// keys: change both together. Every storage access may throw (private
-// browsing, blocked storage), so each is guarded and falls back to the
-// default.
+// Preferences kept on this device only (the configurable-defaults rule).
+// Some are painted as attributes on each view's root: src/plugin/mount.tsx
+// does it before the first paint, and `paintPrefs` keeps every open view up
+// to date after that. Every storage access may throw (private browsing,
+// blocked storage), so each is guarded and falls back to the default.
 
 export const DEVICE_PREFS = {
   motion: {
@@ -31,6 +29,12 @@ export const DEVICE_PREFS = {
     schema: z.enum(['comfortable', 'compact']),
     fallback: 'compact',
   },
+  // The size of one cube in px at the usual root size (docs/ui.md §2.3).
+  cube: {
+    key: 'allotr.cube',
+    schema: z.enum(['7', '8', '9']),
+    fallback: '8',
+  },
   accent: {
     key: 'allotr.accent',
     schema: accentSchema,
@@ -48,6 +52,12 @@ export const DEVICE_PREFS = {
     schema: z.enum(['auto', 'open', 'folded']),
     fallback: 'auto',
   },
+  // The dashboard's "this cycle": a column a day, or the running total.
+  cycleView: {
+    key: 'allotr.cycle-view',
+    schema: z.enum(['day', 'total']),
+    fallback: 'day',
+  },
 } as const;
 
 export type DevicePref = keyof typeof DEVICE_PREFS;
@@ -58,7 +68,8 @@ export type MotionPref = DevicePrefValue<'motion'>;
 /** How much motion the app actually uses. */
 export type Motion = 'full' | 'reduced' | 'off';
 
-function storage(): Storage | undefined {
+/** Undefined where storage is blocked. */
+export function deviceStorage(): Storage | undefined {
   try {
     return window.localStorage;
   } catch {
@@ -68,7 +79,7 @@ function storage(): Storage | undefined {
 
 export function readPref<P extends DevicePref>(
   pref: P,
-  from: Pick<Storage, 'getItem'> | undefined = storage(),
+  from: Pick<Storage, 'getItem'> | undefined = deviceStorage(),
 ): DevicePrefValue<P> {
   const { key, schema, fallback } = DEVICE_PREFS[pref];
   try {
@@ -82,7 +93,7 @@ export function readPref<P extends DevicePref>(
 export function writePref<P extends DevicePref>(
   pref: P,
   value: DevicePrefValue<P>,
-  to: Pick<Storage, 'setItem' | 'removeItem'> | undefined = storage(),
+  to: Pick<Storage, 'setItem' | 'removeItem'> | undefined = deviceStorage(),
 ): void {
   const { key, fallback } = DEVICE_PREFS[pref];
   try {
@@ -102,22 +113,78 @@ export function effectiveMotion(
   return pref;
 }
 
-/** `data-motion`, `data-density` and `data-hints` on <html>; absent for the defaults. */
+export type PaintedPrefs = Readonly<{
+  [P in 'motion' | 'density' | 'cube' | 'hints']: DevicePrefValue<P>;
+}>;
+
+/** The preferences as attributes on a view's root; absent for the defaults. */
 export function applyPrefs(
   doc: Readonly<{ documentElement: { dataset: DOMStringMap } }>,
-  prefs: Readonly<{
-    motion: MotionPref;
-    density: DevicePrefValue<'density'>;
-    hints?: DevicePrefValue<'hints'>;
-  }>,
+  { motion, density, cube, hints }: PaintedPrefs,
 ): void {
-  const root = doc.documentElement;
-  if (prefs.motion === 'system') delete root.dataset.motion;
-  else root.dataset.motion = prefs.motion;
-  if (prefs.density === 'compact') delete root.dataset.density;
-  else root.dataset.density = prefs.density;
-  if (prefs.hints === 'off') root.dataset.hints = 'off';
-  else delete root.dataset.hints;
+  const { dataset } = doc.documentElement;
+  if (motion === 'system') delete dataset.motion;
+  else dataset.motion = motion;
+  if (density === 'compact') delete dataset.density;
+  else dataset.density = density;
+  if (cube === '8') delete dataset.cube;
+  else dataset.cube = cube;
+  if (hints === 'on') delete dataset.hints;
+  else dataset.hints = hints;
+}
+
+// Every open view shares one set of choices. Painters run before readers, so
+// a component that measures itself after a change sees the new sizes.
+const painters = new Set<() => void>();
+const readers = new Set<() => void>();
+/** Choices storage did not take: they last for this page. */
+const unsaved = new Map<DevicePref, string>();
+
+/** The choice in effect. */
+export function currentPref<P extends DevicePref>(pref: P): DevicePrefValue<P> {
+  return (
+    (unsaved.get(pref) as DevicePrefValue<P> | undefined) ?? readPref(pref)
+  );
+}
+
+export function currentPaintedPrefs(): PaintedPrefs {
+  return {
+    motion: currentPref('motion'),
+    density: currentPref('density'),
+    cube: currentPref('cube'),
+    hints: currentPref('hints'),
+  };
+}
+
+/** Stores a choice, then repaints and re-renders every open view. */
+export function setPref<P extends DevicePref>(
+  pref: P,
+  value: DevicePrefValue<P>,
+): void {
+  unsaved.delete(pref);
+  writePref(pref, value);
+  if (readPref(pref) !== value) unsaved.set(pref, value);
+  for (const paint of painters) paint();
+  for (const read of readers) read();
+}
+
+/** Keeps a view's root painted; returns how to stop. */
+export function paintPrefs(doc: Parameters<typeof applyPrefs>[0]): () => void {
+  const paint = () => {
+    applyPrefs(doc, currentPaintedPrefs());
+  };
+  paint();
+  painters.add(paint);
+  return () => {
+    painters.delete(paint);
+  };
+}
+
+function subscribe(onChange: () => void): () => void {
+  readers.add(onChange);
+  return () => {
+    readers.delete(onChange);
+  };
 }
 
 const reducedQuery = '(prefers-reduced-motion: reduce)';
@@ -134,24 +201,13 @@ function prefersReducedMotion(): boolean {
 export function useDevicePref<P extends DevicePref>(
   pref: P,
 ): [DevicePrefValue<P>, (value: DevicePrefValue<P>) => void] {
-  const embed = useEmbed();
-  const [value, setValue] = useState(() => readPref(pref));
-  function set(next: DevicePrefValue<P>) {
-    writePref(pref, next);
-    setValue(next);
-    applyPrefs(embed.themeTarget ?? document, {
-      motion: pref === 'motion' ? (next as MotionPref) : readPref('motion'),
-      density:
-        pref === 'density'
-          ? (next as DevicePrefValue<'density'>)
-          : readPref('density'),
-      hints:
-        pref === 'hints'
-          ? (next as DevicePrefValue<'hints'>)
-          : readPref('hints'),
-    });
-  }
-  return [value, set];
+  const value = useSyncExternalStore(subscribe, () => currentPref(pref));
+  return [
+    value,
+    (next) => {
+      setPref(pref, next);
+    },
+  ];
 }
 
 /** The motion the app uses now, following the device while on System. */

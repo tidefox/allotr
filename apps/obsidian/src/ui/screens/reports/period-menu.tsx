@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { addDays, daysBetween, type LocalDate } from '@allotr/shared';
+import { Toolbar } from '@/components/layout';
 import { MenuButton, MenuRadioItem } from '@/components/menu';
 import { formatTerminalDate } from '@/features/today/format';
 import { cyclesQuery } from '@/lib/ledger';
@@ -78,7 +79,7 @@ export function PeriodToolbar() {
       ? null
       : periodText(period, cycles.data.cycles, today);
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-r border-b bg-chrome px-3 py-1.5 text-title text-text-muted">
+    <Toolbar>
       <MenuButton
         label={t('reportsShell.period.label')}
         value={t(`reportsShell.period.${period}`)}
@@ -102,6 +103,6 @@ export function PeriodToolbar() {
         ))}
       </MenuButton>
       {text === null ? null : <span>{text}</span>}
-    </div>
+    </Toolbar>
   );
 }

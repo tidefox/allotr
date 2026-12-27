@@ -19,10 +19,8 @@ import {
 import { z } from 'zod';
 
 // The theme mode, and the resolved role colours of any slot not on its
-// default theme, are cached in localStorage so public/theme-init.js can
-// apply them before first paint; the account's copy wins once signed in.
-// That script repeats the keys and the resolution rule: change both
-// together.
+// default theme, are cached in localStorage so src/plugin/mount.tsx can paint
+// them before the ledger is open; the ledger's copy wins once it is.
 
 export const THEME_MODE_KEY = 'allotr.theme-mode';
 export const THEME_ROLES_KEY = 'allotr.theme-roles';
@@ -78,9 +76,18 @@ const roleColorsSchema = z.strictObject(
     typeof hexColorSchema
   >,
 );
+// Colours cached before `primary-hover` existed still paint the chosen
+// theme until the account loads; the role then follows `primary`.
+const cachedColorsSchema = z.preprocess(
+  (value) =>
+    typeof value === 'object' && value !== null && 'primary' in value
+      ? { 'primary-hover': value.primary, ...value }
+      : value,
+  roleColorsSchema,
+);
 const slotRolesSchema = z.object({
-  light: roleColorsSchema.optional(),
-  dark: roleColorsSchema.optional(),
+  light: cachedColorsSchema.optional(),
+  dark: cachedColorsSchema.optional(),
 });
 
 /**

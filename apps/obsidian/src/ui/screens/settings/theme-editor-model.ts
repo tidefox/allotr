@@ -80,11 +80,14 @@ export function blockedReason(
   return check.resolved === null ? 'palette' : 'contrast';
 }
 
+export type RoleRatio = Readonly<{
+  surface: Role;
+  ratio: number;
+  pass: boolean;
+}>;
+
 /** The contrast a role must reach on each surface; none for surfaces and decoration. */
-export function roleRatios(
-  role: Role,
-  resolved: ResolvedTheme,
-): { surface: Role; ratio: number; pass: boolean }[] {
+export function roleRatios(role: Role, resolved: ResolvedTheme): RoleRatio[] {
   const spec = ROLE_SPECS[role];
   if (spec.kind === 'surface' || spec.kind === 'decorative') return [];
   const need = CONTRAST_MINIMUM[spec.kind];
@@ -98,4 +101,15 @@ export function roleRatios(
 export function isContentRole(role: Role): boolean {
   const kind = ROLE_SPECS[role].kind;
   return kind !== 'surface' && kind !== 'decorative';
+}
+
+/** What a role's row always shows, every failure or else the lowest ratio. */
+export function contrastSummary(ratios: readonly RoleRatio[]): {
+  shown: RoleRatio[];
+  rest: RoleRatio[];
+} {
+  const sorted = [...ratios].sort((a, b) => a.ratio - b.ratio);
+  const failing = sorted.filter(({ pass }) => !pass);
+  const shown = failing.length > 0 ? failing : sorted.slice(0, 1);
+  return { shown, rest: sorted.filter((ratio) => !shown.includes(ratio)) };
 }

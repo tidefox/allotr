@@ -7,6 +7,7 @@ import {
   fitColor,
   resolveTheme,
   type ResolvedTheme,
+  type ThemeInput,
 } from './resolve.ts';
 import { ROLE_SPECS, ROLES, type Role } from './roles.ts';
 import { fixtureDawn, fixtureDusk } from './testing.ts';
@@ -176,6 +177,45 @@ describe('on-primary', () => {
       relativeLuminance(fit?.from ?? ''),
     );
     expect(theme.failures).toEqual([]);
+  });
+});
+
+describe('primary-hover', () => {
+  const hover = (roles: ThemeInput['roles']) =>
+    resolveTheme({ scheme: 'light', palette: fixtureDawn, roles });
+
+  it('is the primary as resolved until a theme sets it', () => {
+    for (const theme of [
+      dawn,
+      dusk,
+      hover({ primary: { slot: 'blue' } }),
+      // Too faint as written, so primary is fitted; the hover fill matches.
+      hover({ primary: { slot: 'pink' } }),
+    ]) {
+      expect(theme.roles['primary-hover']).toBe(theme.roles.primary);
+      expect(theme.fitted['primary-hover']).toBeUndefined();
+      expect(theme.failures).toEqual([]);
+    }
+  });
+
+  it('is fitted to the text it carries and moves nothing else', () => {
+    const theme = hover({ 'primary-hover': { slot: 'yellow' } });
+    expect(theme.fitted['primary-hover']?.deltaL).toBeGreaterThan(0);
+    expect(
+      contrastRatio(theme.roles['on-primary'], theme.roles['primary-hover']),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(theme.failures).toEqual([]);
+    expect({
+      ...theme.roles,
+      'primary-hover': dawn.roles['primary-hover'],
+    }).toEqual(dawn.roles);
+  });
+
+  it('is refused when fitting is off and the text is unreadable', () => {
+    const theme = hover({ 'primary-hover': { slot: 'base', fit: 'off' } });
+    expect(theme.failures).toMatchObject([
+      { role: 'primary-hover', reason: 'contrast', surface: 'on-primary' },
+    ]);
   });
 });
 

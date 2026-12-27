@@ -53,9 +53,6 @@ await page.evaluate(async () => {
     currency: 'USD',
     openingBalance: { amountMinor: 250000, currency: 'USD' },
   });
-  // With the two default pools, more than fit on one row.
-  for (const name of ['Travel', 'Home', 'Gifts', 'Studies'])
-    await send('POST', '/v1/pools', { name, kind: 'savings' });
   window.harness.clickRibbon();
 });
 await page.getByText('left today').first().waitFor();
@@ -86,6 +83,21 @@ const problems = () =>
     return [...swipes, ...cut];
   });
 
+/** Adds pools to the two that every ledger starts with. */
+const addPools = (names) =>
+  page.evaluate(async (list) => {
+    const runtime = await window.plugin.getRuntime();
+    for (const name of list)
+      await runtime.fetch('/v1/pools', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-allotr-client': 'web',
+        },
+        body: JSON.stringify({ name, kind: 'savings' }),
+      });
+    await runtime.shared.queryClient.invalidateQueries();
+  }, names);
 const pools = () =>
   page.locator('[data-slot=summary] ul').evaluate((el) => {
     const boxes = [...el.querySelectorAll('a')].map((a) =>
@@ -94,6 +106,13 @@ const pools = () =>
     return {
       shown: getComputedStyle(el).display !== 'none',
       count: boxes.length,
+      rows: new Set(boxes.map((b) => Math.round(b.top))).size,
+      // Amounts end the link; none may be cut or leave its cell.
+      whole: [...el.querySelectorAll('a')].every((a) => {
+        const amount = a.lastElementChild.getBoundingClientRect();
+        const cell = a.getBoundingClientRect();
+        return amount.left >= cell.left && amount.right <= cell.right + 0.5;
+      }),
       inside: boxes.every((b) => b.left >= 0 && b.right <= window.innerWidth),
     };
   });
@@ -146,13 +165,41 @@ check(
   structure.tiles.join(' · '),
 );
 
+// Up to four pools share one row, down to 360 px (docs/ui.md §2.4).
+for (const [count, names] of [
+  [2, []],
+  [3, ['Travel']],
+  [4, ['Home']],
+]) {
+  await addPools(names);
+  await page
+    .locator(`[data-slot=summary] ul > li:nth-child(${count})`)
+    .waitFor();
+  for (const width of [402, 360]) {
+    await page.setViewportSize({ width, height: 874 });
+    await page.waitForTimeout(150);
+    const row = await pools();
+    check(
+      `${width} px: ${count} pools share one row and no amount is cut`,
+      row.count === count && row.rows === 1 && row.whole && row.inside,
+      JSON.stringify(row),
+    );
+  }
+}
+// More than four wrap.
+await addPools(['Gifts', 'Studies']);
+await page.locator('[data-slot=summary] ul > li:nth-child(6)').waitFor();
+
 for (const width of [402, 360]) {
   await page.setViewportSize({ width, height: 874 });
   await open('dashboard');
   const onDashboard = await pools();
   check(
     `${width} px: every pool is in view on the Dashboard`,
-    onDashboard.shown && onDashboard.count === 6 && onDashboard.inside,
+    onDashboard.shown &&
+      onDashboard.count === 6 &&
+      onDashboard.whole &&
+      onDashboard.inside,
     JSON.stringify(onDashboard),
   );
   const found = (await problems()).map((p) => `dashboard ${p}`);
@@ -174,10 +221,58 @@ for (const width of [402, 360]) {
   );
 }
 
+// --- the largest cube on the narrowest phone
+const setCube = async (size) => {
+  await open('settings', 'app');
+  await page
+    .getByLabel('Cube size')
+    .getByText(String(size), { exact: true })
+    .first()
+    .tap();
+  await page.waitForTimeout(200);
+};
+await page.setViewportSize({ width: 360, height: 874 });
+await setCube(9);
+const cramped = [];
+for (const [screen, subs] of Object.entries(tabs)) {
+  await open(screen, subs[0]);
+  cramped.push(...(await problems()).map((p) => `${screen} ${p}`));
+}
+check(
+  '360 px, cube 9: every sub-tab name is whole',
+  cramped.length === 0,
+  cramped.join('; '),
+);
+await setCube(8);
+
+// --- a screen starts at the top, whatever the one before was scrolled to
+await page.setViewportSize({ width: 360, height: 640 });
+const content = page.locator('#content > div > .scroll');
+const scrolled = () => content.evaluate((el) => Math.round(el.scrollTop));
+await open('settings', 'categories');
+await content.evaluate((el) => {
+  el.scrollTop = el.scrollHeight;
+});
+const before = await scrolled();
+await open('settings', 'app');
+await page.waitForTimeout(200);
+const onSubTab = await scrolled();
+await content.evaluate((el) => {
+  el.scrollTop = el.scrollHeight;
+});
+await open('reports');
+await page.waitForTimeout(200);
+check(
+  'a new sub-tab and a new screen start at the top',
+  before > 0 && onSubTab === 0 && (await scrolled()) === 0,
+  `${before} px before, then ${onSubTab} and ${await scrolled()}`,
+);
+await page.setViewportSize({ width: 402, height: 874 });
+
 // --- cover order has no tab on a phone: Budgets links to it and stays selected
 await open('budget', 'budgets');
 await page.locator('main a[href$="/budget/cover-order"]').tap();
-await page.getByText('what happens next').waitFor();
+await page.getByText('try it', { exact: true }).waitFor();
 check(
   'cover order opens from Budgets, which stays selected',
   (await page
@@ -212,6 +307,66 @@ check(
 await page.getByRole('button', { name: 'Close' }).first().tap();
 await page.getByRole('dialog').waitFor({ state: 'detached' });
 
+// --- the log panel is there at once and stays above the on-screen keyboard
+// React Aria hides a modal for up to 0.6 s on a touch device while it waits
+// for the keyboard that an input's focus brings up. Ours has to show at once.
+await page.getByRole('button', { name: 'Log an entry' }).tap();
+const logPanel = page.getByRole('dialog', { name: 'Log an entry' });
+await logPanel.waitFor({ state: 'attached' });
+const hiddenFor = await logPanel.evaluate(async (dialog) => {
+  const started = performance.now();
+  const seen = () => {
+    for (let el = dialog; el !== null; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (
+        style.opacity === '0' ||
+        style.visibility === 'hidden' ||
+        style.clipPath !== 'none' ||
+        (style.maskImage !== 'none' && style.maskImage !== '')
+      )
+        return false;
+    }
+    return true;
+  };
+  while (!seen() && performance.now() - started < 2000)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  return Math.round(performance.now() - started);
+});
+check('the log panel shows at once', hiddenFor < 100, `${hiddenFor} ms`);
+const KEYBOARD = 320;
+const keyboard = (px) =>
+  page.evaluate((covered) => {
+    const viewport = window.visualViewport;
+    Object.defineProperty(viewport, 'height', {
+      configurable: true,
+      get: () => window.innerHeight - covered,
+    });
+    viewport.dispatchEvent(new Event('resize'));
+  }, px);
+await keyboard(KEYBOARD);
+await page.waitForTimeout(400);
+const above = await logPanel.evaluate((dialog, covered) => {
+  const box = dialog.getBoundingClientRect();
+  const amount = dialog.querySelector('input').getBoundingClientRect();
+  const button = dialog
+    .querySelector('button[type=submit]')
+    .getBoundingClientRect();
+  const line = window.innerHeight - covered;
+  return {
+    fits: box.bottom <= line + 1 && box.top > 0,
+    amount: amount.top >= box.top && amount.bottom <= line,
+    button: button.height > 0 && button.bottom <= line + 1,
+  };
+}, KEYBOARD);
+check(
+  'the log panel stays above the keyboard, with its amount and button',
+  above.fits && above.amount && above.button,
+  JSON.stringify(above),
+);
+await keyboard(0);
+await logPanel.getByRole('button', { name: 'Close' }).tap();
+await logPanel.waitFor({ state: 'detached' });
+
 // --- a sheet dropped while open plays its exit inside the app, not on the page
 await page.evaluate(() => {
   window.strays = 0;
@@ -221,8 +376,8 @@ await page.evaluate(() => {
         if (node.classList?.contains('sheet-overlay')) window.strays++;
   }).observe(document.body, { childList: true });
 });
-await page.getByRole('button', { name: /^new$/i }).tap();
-await page.getByRole('menuitem', { name: 'Payday', exact: true }).tap();
+await page.getByRole('button', { name: 'Commands' }).tap();
+await page.getByRole('option', { name: 'plan the paycheck' }).tap();
 await page.getByRole('dialog', { name: /payday/i }).waitFor();
 await page.waitForTimeout(500);
 const payday = await sheet(/payday/i);

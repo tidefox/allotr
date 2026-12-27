@@ -5,24 +5,16 @@ import { useCallback, useMemo, useState } from 'react';
 import type { AccountView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Split, Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { Stats, type Stat } from '@/components/stats';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { worthDays } from '@/features/net-worth/model';
-import { formatTerminalDate } from '@/features/today/format';
-import {
-  IconAddLine,
-  IconBankCardLine,
-  IconBankLine,
-  IconCheckLine,
-  IconLineChartLine,
-  IconSafe2Line,
-} from '@/generated/icons';
+import { IconAddLine } from '@/generated/icons';
 import { poolsQuery } from '@/lib/budgets';
-import { useAutoSelectFirst } from '@/lib/auto-select';
+import { useAutoSelectFirst, WIDE_FROM } from '@/lib/auto-select';
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, todayQuery } from '@/lib/ledger';
 import { netWorthQuery } from '@/lib/plan';
@@ -68,7 +60,9 @@ export function AccountsScreen() {
   const { sub } = useParams({ strict: false });
   const raw = useSearch({ strict: false });
   const selected = validateAccountsSearch(raw).account;
-  const wide = useFrameWidth() >= 1000;
+  const width = useFrameWidth();
+  const wide = width >= WIDE_FROM;
+  const phone = width < 600;
   const filter = filterOf(sub);
 
   const accounts = useQuery(accountsQuery);
@@ -167,7 +161,6 @@ export function AccountsScreen() {
     return [
       {
         label: t('accountsScreen.stats.netWorth'),
-        icon: IconLineChartLine,
         figure:
           worth.data === undefined ? (
             '…'
@@ -191,11 +184,9 @@ export function AccountsScreen() {
               )}
             </>
           ),
-        tone: 'primary',
       },
       {
         label: t('accountsScreen.stats.savings'),
-        icon: IconSafe2Line,
         figure: (
           <Amount amount={accounts.data.totals.off.amount} locale={locale} />
         ),
@@ -204,7 +195,6 @@ export function AccountsScreen() {
       },
       {
         label: t('accountsScreen.stats.credit'),
-        icon: IconBankCardLine,
         // Signed as the server sends it: negative while money is owed.
         figure:
           owed.amount.amountMinor === 0 ? (
@@ -212,9 +202,7 @@ export function AccountsScreen() {
           ) : (
             <Amount amount={owed.amount} locale={locale} />
           ),
-        ...(owed.amount.amountMinor < 0
-          ? { figureTone: 'negative' as const }
-          : {}),
+        ...(owed.amount.amountMinor < 0 ? { tone: 'negative' as const } : {}),
         sub:
           owed.missingRates.length > 0
             ? t('accountsScreen.stats.creditMissing', {
@@ -225,7 +213,6 @@ export function AccountsScreen() {
               : creditTotals === null
                 ? t('accountsScreen.stats.creditSub', { count: credit })
                 : t('accountsScreen.stats.creditSubLimit', {
-                    count: credit,
                     limit: formatMoney(creditTotals.limit, 'symbol', locale),
                   }),
         ...(creditTotals === null
@@ -245,13 +232,12 @@ export function AccountsScreen() {
       },
       {
         label: t('accountsScreen.stats.reconcile'),
-        icon: IconCheckLine,
-        // On a phone only when an account needs a look, on a row of its own.
-        phone: looks.length === 0 ? 'hide' : 'wide',
+        // A phone says it beside the list's title instead.
+        phone: 'hide',
         figure: (
           <>
             {looks.length}{' '}
-            <span className="text-[0.6em] font-normal text-text-muted">
+            <span className="font-normal text-text-muted">
               {looks.length === 0
                 ? t('accountsScreen.stats.reconcileNone')
                 : t('accountsScreen.stats.reconcileLooks', {
@@ -263,12 +249,7 @@ export function AccountsScreen() {
         sub:
           firstLook === undefined
             ? t('accountsScreen.stats.reconcileNoneSub')
-            : firstLook.lastReconciledOn === null
-              ? t('accountsScreen.stats.reconcileNever', { name: lookName })
-              : t('accountsScreen.stats.reconcileSince', {
-                  name: lookName,
-                  date: formatTerminalDate(firstLook.lastReconciledOn, locale),
-                }),
+            : lookName,
       },
     ];
   }, [accounts.data, worth.data, wholeCycle, creditTotals]);
@@ -286,19 +267,16 @@ export function AccountsScreen() {
   let body;
   if (failed) {
     body = (
-      <div
-        role="alert"
-        className="flex items-center gap-2 px-3 py-2 text-small"
-      >
+      <div role="alert" className="flex items-center gap-2 px-pad py-2">
         <span className="text-negative">{t('accountsScreen.failed')}</span>
-        <BracketButton
+        <Button
           onPress={() => {
             void accounts.refetch();
             void pools.refetch();
           }}
         >
           {t('accountsScreen.retry')}
-        </BracketButton>
+        </Button>
       </div>
     );
   } else if (groups === undefined) {
@@ -317,9 +295,6 @@ export function AccountsScreen() {
         selectedId={selected}
         onSelect={select}
         onAction={act}
-        onAdd={() => {
-          setAdding(true);
-        }}
       />
     );
   }
@@ -332,25 +307,32 @@ export function AccountsScreen() {
     list === undefined || pools.data === undefined
       ? undefined
       : ledgerCounts(list, pools.data.pools);
-  const selectedName = list?.find((a) => a.id === selected)?.name;
+  const looks = list === undefined ? 0 : needsReconcile(list).length;
+  const subtitle =
+    counts === undefined
+      ? undefined
+      : phone
+        ? [
+            String(counts.accounts),
+            ...(looks === 0
+              ? []
+              : [t('accountsScreen.list.toReconcile', { count: looks })]),
+          ].join(' · ')
+        : `${t('accountsScreen.list.accounts', { count: counts.accounts })} ${t('accountsScreen.list.inPools', { count: counts.pools })}`;
 
   return (
     <>
-      <div className="flex min-h-full flex-col wide:h-full wide:min-h-0 [&>:last-child]:flex-1">
+      <div className="flex min-h-full flex-col gap-1 wide:h-full wide:min-h-0 [&>:last-child]:flex-1">
         {stats === undefined ? null : <Stats stats={stats} />}
         <Split
           fill
           list={
             <Tile
               title={t('accountsScreen.list.title')}
-              icon={IconBankLine}
-              subtitle={
-                counts === undefined
-                  ? undefined
-                  : `${t('accountsScreen.list.accounts', { count: counts.accounts })} ${t('accountsScreen.list.inPools', { count: counts.pools })}`
-              }
+              subtitle={subtitle}
+              primary
               actions={
-                <BracketButton
+                <Button
                   icon={IconAddLine}
                   aria-label={t('accountsScreen.add.name')}
                   onPress={() => {
@@ -358,7 +340,7 @@ export function AccountsScreen() {
                   }}
                 >
                   {t('accountsScreen.add.action')}
-                </BracketButton>
+                </Button>
               }
               className="min-h-full wide:min-h-0 wide:flex-1"
               bodyClassName="px-0 pb-0"
@@ -372,7 +354,6 @@ export function AccountsScreen() {
               ? (detail(false) ?? (
                   <Tile
                     title={t('accountsScreen.detail.title')}
-                    icon={IconBankLine}
                     className="h-full wide:min-h-0 wide:flex-1"
                   >
                     <EmptyState
@@ -391,7 +372,7 @@ export function AccountsScreen() {
           onOpenChange={(isOpen) => {
             if (!isOpen) select(undefined);
           }}
-          title={selectedName ?? t('accountsScreen.detail.title')}
+          title={t('accountsScreen.detail.title')}
           closeLabel={t('accountsScreen.detail.close')}
         >
           {detail(true)}

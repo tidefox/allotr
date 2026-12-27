@@ -1,9 +1,10 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { contrastRatio } from './color.ts';
 import type { Palette } from './palette.ts';
 import { resolveTheme } from './resolve.ts';
 import type { Role, RoleEntry } from './roles.ts';
-import { arbitraryPalette } from './testing.ts';
+import { arbitraryPalette, hexArb } from './testing.ts';
 import type { ThemeScheme } from './tokens.ts';
 
 const SCHEMES: readonly ThemeScheme[] = ['light', 'dark'];
@@ -15,6 +16,35 @@ describe.each(SCHEMES)('resolveTheme properties (%s)', (scheme) => {
     await fc.assert(
       fc.property(palettes, (palette) => {
         expect(resolveTheme({ scheme, palette }).failures).toEqual([]);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it('keeps text readable on any hover fill, and moves only that role', async () => {
+    await fc.assert(
+      fc.property(palettes, hexArb, (palette, hex) => {
+        const next: Palette = {
+          ...palette,
+          accents: { ...palette.accents, 'any-hover': hex },
+        };
+        const plain = resolveTheme({ scheme, palette: next });
+        const theme = resolveTheme({
+          scheme,
+          palette: next,
+          roles: { 'primary-hover': { slot: 'any-hover' } },
+        });
+        expect(theme.failures).toEqual([]);
+        expect(
+          contrastRatio(
+            theme.roles['on-primary'],
+            theme.roles['primary-hover'],
+          ),
+        ).toBeGreaterThanOrEqual(4.5);
+        expect({
+          ...theme.roles,
+          'primary-hover': plain.roles['primary-hover'],
+        }).toEqual(plain.roles);
       }),
       { numRuns: 300 },
     );

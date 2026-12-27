@@ -8,12 +8,7 @@ import {
   type PaletteTheme,
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  creditedThemes,
-  slotOptions,
-  themeFileName,
-  themeFileText,
-} from './app-model.ts';
+import { creditedThemes, themeFileName, themeFileText } from './app-model.ts';
 
 const shippedDark = PALETTE_THEMES.find(
   (theme) => theme.id === DEFAULT_PALETTE_THEME_ID.dark,
@@ -31,35 +26,27 @@ function ownTheme(id: string, name: string): PaletteTheme {
   });
 }
 
-describe('slotOptions', () => {
-  it('lists the scheme only, shipped first and the own ones marked', () => {
-    const mine = ownTheme('c1', 'Tidepool');
-    const options = slotOptions('dark', [mine]);
-    expect(options.at(-1)).toEqual({
-      id: 'c1',
-      name: 'Tidepool',
-      custom: true,
-    });
-    expect(options.slice(0, -1).every((option) => !option.custom)).toBe(true);
-    expect(options.length).toBeGreaterThan(1);
-    expect(slotOptions('light', [mine]).some((o) => o.custom)).toBe(false);
-  });
-});
-
 describe('creditedThemes', () => {
+  const credited = {
+    ...DEFAULT_APPEARANCE,
+    light: 'catppuccin-latte',
+    dark: 'catppuccin-mocha',
+  };
+
   it('lists the credited themes in use', () => {
-    const ids = creditedThemes(DEFAULT_APPEARANCE, []).map((theme) => theme.id);
-    expect(ids).toEqual([
-      DEFAULT_PALETTE_THEME_ID.light,
-      DEFAULT_PALETTE_THEME_ID.dark,
-    ]);
+    const ids = creditedThemes(credited, []).map((theme) => theme.id);
+    expect(ids).toEqual(['catppuccin-latte', 'catppuccin-mocha']);
+  });
+
+  it('has none for the default themes, which are our own', () => {
+    expect(creditedThemes(DEFAULT_APPEARANCE, [])).toEqual([]);
   });
 
   it('leaves out an own theme, which has no credit', () => {
     const mine = ownTheme('c1', 'Tidepool');
-    const appearance = { ...DEFAULT_APPEARANCE, dark: 'c1' };
+    const appearance = { ...credited, dark: 'c1' };
     expect(creditedThemes(appearance, [mine]).map((theme) => theme.id)).toEqual(
-      [DEFAULT_PALETTE_THEME_ID.light],
+      ['catppuccin-latte'],
     );
   });
 });

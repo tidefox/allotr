@@ -1,26 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
-import {
-  Button,
-  Input,
-  Label,
-  Link,
-  Text,
-  TextField as AriaTextField,
-} from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import type { UpdateLedgerSettingsBody } from '@allotr/shared';
-import {
-  BracketButton,
-  Brackets,
-  PrimaryButton,
-  SettingRowFace,
-  Tag,
-  bracketClass,
-  settingRowClass,
-} from '@/components/buttons';
+import { Button, SettingRowFace, settingRowClass } from '@/components/buttons';
 import { MenuButton, MenuRadioItem, MenuSection } from '@/components/menu';
-import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
 import { Sheet } from '@/components/sheet';
 import { budgetQueryKeys } from '@/lib/budgets';
 import { ledgerSettingsQuery } from '@/lib/ledger';
@@ -33,58 +16,50 @@ import {
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 
-// The pieces the settings tabs are built from (docs/ui.md §6): every value
-// row is a `label · value` control that opens a menu (choices) or a sheet
-// (typed values). Nothing here is a native input styled as a control.
+// The pieces the settings tabs are built from (docs/ui.md §6). A tab is two
+// panes side by side from 1000 px and one above the other below. A value row
+// is itself the control: it opens a menu (choices) or a sheet (typed values).
 
-// Pieces the account and data tabs share (docs/ui.md §6, Settings): a value
-// row with its control on the right, a confirm sheet for destructive actions,
-// a secret text field and a download link in the bracket style.
+/** The two panes of a settings tab. The second fills the height left. */
+export function Panes({ children }: { children: [ReactNode, ReactNode] }) {
+  return (
+    <div className="grid min-h-full grid-cols-1 gap-1 wide:grid-cols-2 narrow:grid-rows-[auto_1fr]">
+      {children}
+    </div>
+  );
+}
 
-const settingColumns: readonly RowColumn[] = [
-  { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
-  { width: '1.125rem' },
-];
+/** A group of rows in a pane; a 2 px `chrome` line splits it from the last. */
+export function RowGroup({ children }: { children: ReactNode }) {
+  return (
+    <div className="border-t-2 py-1 first:border-t-0 first:pt-0">
+      {children}
+    </div>
+  );
+}
 
 /**
- * One kv line (`r` with `minmax(0,1fr) auto 18px`): a muted label, then the
- * value or a control on the right. The hint is kept for assistive
- * technology and as a tooltip; the locked design shows one line per row.
+ * A setting whose control is always in view: the label, what it does in
+ * muted text, and the control on the right, or below when there is no room.
  */
 export function SettingRow({
   label,
   hint,
-  value,
-  control,
+  children,
 }: {
-  label: ReactNode;
-  hint?: string | undefined;
-  /** The current value, in the interface font. */
-  value?: ReactNode;
-  control?: ReactNode;
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div title={hint} className="max-w-[45rem]">
-      <Row
-        columns={settingColumns}
-        cells={[
-          <span key="label" className="text-text-muted">
-            {label}
-            {hint === undefined ? null : (
-              <span className="sr-only"> {hint}</span>
-            )}
-          </span>,
-          <span
-            key="value"
-            className="flex items-center justify-end gap-2 font-ui"
-          >
-            {value}
-            {control}
-          </span>,
-          <span key="end" />,
-        ]}
-      />
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 px-pad py-1 [--h-hit:calc(var(--u)*4)]">
+      <div className={cn('min-w-0', hint !== undefined && 'flex-1 basis-60')}>
+        <p>{label}</p>
+        {hint === undefined ? null : (
+          <p className="font-ui text-text-muted">{hint}</p>
+        )}
+      </div>
+      <div className="ml-auto flex max-w-full items-center">{children}</div>
     </div>
   );
 }
@@ -103,7 +78,7 @@ export function Notice({
     <p
       {...(role === undefined ? {} : { role })}
       className={cn(
-        'px-3 py-2 font-ui text-small',
+        'px-pad py-2 font-ui',
         tone === 'negative' ? 'text-negative' : 'text-text-muted',
       )}
     >
@@ -116,36 +91,9 @@ export function Notice({
 export function FailureLine({ error }: { error: unknown }) {
   if (error === null || error === undefined) return null;
   return (
-    <p role="alert" className="text-small text-negative">
+    <p role="alert" className="text-negative">
       {errorMessage(error)}
     </p>
-  );
-}
-
-/** A download link styled like a `[bracket]` button. */
-export function BracketLink({
-  href,
-  label,
-  accessibleName,
-  download = false,
-}: {
-  href: string;
-  label: string;
-  /** A fuller name when several links share the same visible label. */
-  accessibleName?: string;
-  download?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      {...(accessibleName === undefined
-        ? {}
-        : { 'aria-label': accessibleName })}
-      {...(download ? { download: true } : {})}
-      className={bracketClass}
-    >
-      <Brackets>{label}</Brackets>
-    </Link>
   );
 }
 
@@ -211,34 +159,13 @@ export function FormRow({
   onOpen: () => void;
 }) {
   return (
-    <Button aria-haspopup="dialog" onPress={onOpen} className={settingRowClass}>
+    <AriaButton
+      aria-haspopup="dialog"
+      onPress={onOpen}
+      className={settingRowClass}
+    >
       <SettingRowFace label={label} value={value} />
-    </Button>
-  );
-}
-
-/** A row for a setting that is planned (ADR 0029): no control, tagged. */
-export function PlannedRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid min-h-row w-full max-w-[45rem] grid-cols-[minmax(0,1fr)_auto_1.125rem] items-center gap-x-2.5 border-b px-3">
-      <span className="min-w-0 truncate text-text-muted">
-        {label}
-        <PlannedTag />
-      </span>
-      <span className="min-w-0 truncate font-ui whitespace-nowrap text-text-muted">
-        {value}
-      </span>
-      <span aria-hidden="true" />
-    </div>
-  );
-}
-
-/** The mockup's `planned` tag (`tagp`): a small warning-toned outline. */
-export function PlannedTag() {
-  return (
-    <Tag tone="warning" className="ml-1.5 align-[1px]">
-      {t('settingsShell.planned')}
-    </Tag>
+    </AriaButton>
   );
 }
 
@@ -253,7 +180,7 @@ export function Note({
   return (
     <p
       className={cn(
-        'px-3 py-2 font-ui text-small',
+        'px-pad py-2 font-ui',
         tone === 'warning' ? 'text-text' : 'text-text-muted',
       )}
     >
@@ -266,7 +193,7 @@ export function Note({
 export function SaveError({ error }: { error: unknown }) {
   if (error === null || error === undefined) return null;
   return (
-    <p role="alert" className="px-3 py-2 text-small text-negative">
+    <p role="alert" className="px-pad py-2 text-negative">
       {describeProblem(error).message}
     </p>
   );
@@ -275,13 +202,11 @@ export function SaveError({ error }: { error: unknown }) {
 /** A tile body for a failed read, with a retry. */
 export function Failed({ retry }: { retry: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-2 px-3 py-2 text-small">
+    <div role="alert" className="flex items-center gap-2 px-pad py-2">
       <span className="text-negative">
         {t('settingsMoney.common.loadFailed')}
       </span>
-      <BracketButton onPress={retry}>
-        {t('settingsMoney.common.retry')}
-      </BracketButton>
+      <Button onPress={retry}>{t('settingsMoney.common.retry')}</Button>
     </div>
   );
 }
@@ -338,21 +263,23 @@ export function EditSheet({
       title={title}
       closeLabel={t('settingsMoney.common.close')}
     >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3 p-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
         {children}
         {error === undefined || error === null ? null : (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {describeProblem(error).message}
           </p>
         )}
         <div className="flex items-center justify-end gap-2">
           {extra}
-          <BracketButton onPress={onClose}>
-            {t('settingsMoney.common.cancel')}
-          </BracketButton>
-          <PrimaryButton type="submit" isDisabled={pending}>
+          <Button onPress={onClose}>{t('settingsMoney.common.cancel')}</Button>
+          <Button kind="primary" type="submit" isDisabled={pending}>
             {pending ? t('settingsMoney.common.saving') : submitLabel}
-          </PrimaryButton>
+          </Button>
         </div>
       </form>
     </Sheet>

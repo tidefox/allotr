@@ -1,13 +1,11 @@
+import { ButtonLink } from '@/components/button-link';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { SkeletonTile } from '@/components/bars';
-import { Brackets, bracketClass } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { ChartLegend } from '@/charts/chart';
-import { IconPieChart2Line } from '@/generated/icons';
 import { budgetsQuery } from '@/lib/budgets';
 import { categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
@@ -67,20 +65,29 @@ export function BudgetsTile() {
   return (
     <Tile
       title={title}
-      icon={IconPieChart2Line}
       subtitle={t(
         compact || !roomy
           ? 'dashboardTiles.budgets.subtitleCompact'
           : 'dashboardTiles.budgets.subtitle',
       )}
       actions={
-        <Link
-          to="/budget/$sub"
-          params={{ sub: 'budgets' }}
-          className={bracketClass}
-        >
-          <Brackets>{t('dashboardTiles.budgets.all')}</Brackets>
-        </Link>
+        <>
+          {pace === null ? null : (
+            <ChartLegend
+              className="mt-0 pt-0"
+              items={[
+                {
+                  label: t('dashboardTiles.budgets.pace'),
+                  mark: 'tick',
+                  color: 'bg-primary',
+                },
+              ]}
+            />
+          )}
+          <ButtonLink to="/budget/$sub" params={{ sub: 'budgets' }}>
+            {t('dashboardTiles.budgets.all')}
+          </ButtonLink>
+        </>
       }
       bodyClassName="px-0"
     >
@@ -108,28 +115,15 @@ export function BudgetsTile() {
                   : 'dashboardTiles.budgets.collapse',
                 { name: row.name },
               )}
-              setAsideLabel={t('dashboardTiles.budgets.setAside')}
-              barLabel={t('dashboardTiles.budgets.barLabel', {
-                name: row.name,
-              })}
-              className="border-b-0"
+              setAsideLabel={roomy ? t('dashboardTiles.budgets.setAside') : ''}
+              barLabel={t(
+                row.setAside
+                  ? 'dashboardTiles.budgets.barLabelSetAside'
+                  : 'dashboardTiles.budgets.barLabel',
+                { name: row.name },
+              )}
             />
           ))}
-          {pace === null ? null : (
-            <ChartLegend
-              className="px-3 pb-2 pt-1"
-              items={[
-                {
-                  label: t('dashboardTiles.budgets.pace', {
-                    day: pace.day,
-                    length: pace.length,
-                  }),
-                  mark: 'tick',
-                  color: 'bg-text',
-                },
-              ]}
-            />
-          )}
         </div>
       )}
     </Tile>

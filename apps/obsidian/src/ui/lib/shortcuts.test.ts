@@ -30,7 +30,10 @@ describe('shortcutAction', () => {
     ['5', { type: 'destination', index: 4 }],
     ['[', { type: 'sub-tab', step: -1 }],
     [']', { type: 'sub-tab', step: 1 }],
+    ['n', { type: 'log' }],
+    ['N', { type: 'log' }],
     ['/', { type: 'command-line' }],
+    [':', { type: 'palette' }],
     [',', { type: 'settings' }],
     ['f', { type: 'filter' }],
     ['F', { type: 'filter' }],
@@ -40,12 +43,12 @@ describe('shortcutAction', () => {
     expect(shortcutAction(press({ key, target: null }), true)).toEqual(action);
   });
 
-  it.each(['0', '6', 'n', 'N', 'k', 'a', 'Enter', ' '])('ignores %s', (key) => {
+  it.each(['0', '6', 'k', 'a', 'Enter', ' '])('ignores %s', (key) => {
     expect(shortcutAction(press({ key }), true)).toBeNull();
   });
 
   it('does nothing when shortcuts are off', () => {
-    for (const key of ['1', '/', 'Escape'])
+    for (const key of ['1', 'n', ':', '/', 'Escape'])
       expect(shortcutAction(press({ key }), false)).toBeNull();
   });
 

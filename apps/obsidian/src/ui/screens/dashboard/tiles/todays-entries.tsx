@@ -1,15 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
+import { addDays, type LocalDate } from '@allotr/shared';
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
 import { Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
-import {
-  IconFileList3Line,
-  IconMoneyDollarCircleLine,
-} from '@/generated/icons';
+import { formatTerminalDay } from '@/features/today/format';
+import { IconMoneyDollarCircleLine } from '@/generated/icons';
+import { call } from '@/lib/api';
 import { seriesNumber } from '@/lib/category-style';
+import { endpoints } from '@/lib/endpoints';
 import { formatMoney } from '@/lib/format-money';
 import {
   accountsQuery,
@@ -19,25 +21,56 @@ import {
 } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import { TileFailed } from './tile-failed.tsx';
-import { dashboardEntries, entryAmountKind } from './todays-entries-model.ts';
+import {
+  byDay,
+  dashboardEntries,
+  entryAmountKind,
+  type DashboardEntry,
+} from './todays-entries-model.ts';
 
 const locale = 'en';
+/** Entries of the days before, enough to fill a tall pane. */
+const EARLIER = 30;
 
 const columns: readonly RowColumn[] = [
   { width: '5ch' },
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
+  { width: 'max-content' },
 ];
 
-// Today's entries (docs/ui.md §6): time, icon, payee with its category,
-// amount; the title bar counts them and shows the server's spent today.
-export function TodaysEntriesTile() {
+/** Under ['transactions'], so any new entry refreshes it. */
+function earlierQuery(today: LocalDate | undefined, enabled: boolean) {
+  const to = today === undefined ? undefined : addDays(today, -1);
+  return queryOptions({
+    queryKey: ['transactions', { to, limit: EARLIER }],
+    queryFn:
+      to === undefined || !enabled
+        ? skipToken
+        : () => call(endpoints.transactions, { query: { to, limit: EARLIER } }),
+  });
+}
+
+/**
+ * Today's entries (docs/ui.md §6): time, icon, payee with its category,
+ * amount; the title bar counts them and shows the server's spent today. With
+ * a height of its own the pane goes on with the days before.
+ */
+export function TodaysEntriesTile({
+  fill = false,
+}: {
+  /** Take the height that is left, list earlier days and scroll inside. */
+  fill?: boolean;
+}) {
+  const navigate = useNavigate();
   const today = useQuery(todayQuery);
   const entries = useQuery(entriesOnQuery(today.data?.today));
+  // Only an addition: the tile works without.
+  const earlier = useQuery(earlierQuery(today.data?.today, fill));
   const accounts = useQuery(accountsQuery);
   const categories = useQuery(categoriesQuery);
   const title = t('dashboardTiles.todaysEntries.title');
+  const room = fill ? { scroll: title, className: 'min-h-26 flex-1' } : {};
 
   if (
     today.isError ||
@@ -46,7 +79,7 @@ export function TodaysEntriesTile() {
     categories.isError
   ) {
     return (
-      <Tile title={title}>
+      <Tile title={title} {...room}>
         <TileFailed
           retry={() => {
             void today.refetch();
@@ -59,6 +92,7 @@ export function TodaysEntriesTile() {
     );
   }
   if (
+    today.data === undefined ||
     entries.data === undefined ||
     accounts.data === undefined ||
     categories.data === undefined
@@ -66,79 +100,112 @@ export function TodaysEntriesTile() {
     return <SkeletonTile />;
   }
 
-  const rows = dashboardEntries(
-    entries.data.transactions,
-    accounts.data.accounts,
-    categories.data.categories,
+  const read = (transactions: typeof entries.data.transactions) =>
+    dashboardEntries(
+      transactions,
+      accounts.data.accounts,
+      categories.data.categories,
+    );
+  const rows = read(entries.data.transactions);
+  const before = fill ? byDay(read(earlier.data?.transactions ?? [])) : [];
+  const yesterday = addDays(today.data.today, -1);
+  const line = (row: DashboardEntry) => (
+    <EntryLine
+      key={row.id}
+      row={row}
+      onOpen={() => {
+        void navigate({ to: '/transactions', search: { entry: row.id } });
+      }}
+    />
   );
 
   return (
     <Tile
       title={title}
-      icon={IconFileList3Line}
       subtitle={
-        rows.length === 0 || today.data === undefined
+        rows.length === 0
           ? undefined
           : t('dashboardTiles.todaysEntries.subtitle', {
               count: rows.length,
               spent: formatMoney(today.data.spentToday, 'symbol', locale),
             })
       }
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
+      {...room}
     >
-      {rows.length === 0 ? (
+      {rows.length > 0 ? (
+        rows.map(line)
+      ) : before.length > 0 ? (
+        <p className="px-pad text-text-muted">
+          {t('dashboardTiles.todaysEntries.empty')}
+        </p>
+      ) : (
         <EmptyState
           title={t('dashboardTiles.todaysEntries.empty')}
           hint={t('dashboardTiles.todaysEntries.emptyHint')}
         />
-      ) : (
-        <div>
-          {rows.map((row) => {
-            const colour =
-              row.style === null ? undefined : seriesNumber(row.style.colour);
-            return (
-              <Row
-                key={row.id}
-                columns={columns}
-                cells={[
-                  <span key="time" className="num text-text-muted">
-                    {row.time ?? t('dashboardTiles.todaysEntries.noTime')}
-                  </span>,
-                  row.style?.icon == null ? (
-                    <IconMoneyDollarCircleLine
-                      key="icon"
-                      className="size-4 text-text-muted"
-                    />
-                  ) : (
-                    <CategoryIcon
-                      key="icon"
-                      name={row.style.icon}
-                      {...(colour === undefined ? {} : { color: colour })}
-                    />
-                  ),
-                  <span key="payee" className="font-sans">
-                    {row.payee}
-                    {row.category === null ? null : (
-                      <span className="text-small text-text-muted">
-                        {' · '}
-                        {row.category}
-                      </span>
-                    )}
-                  </span>,
-                  row.amount === null ? null : (
-                    <Amount
-                      key="amount"
-                      amount={row.amount}
-                      kind={entryAmountKind(row)}
-                      locale={locale}
-                    />
-                  ),
-                ]}
-              />
-            );
-          })}
-        </div>
       )}
+      {before.map(({ day, entries: list }) => (
+        <section key={day} aria-label={formatTerminalDay(day, locale)}>
+          <h3 className="mt-1 border-t-2 px-pad text-text-muted">
+            {day === yesterday
+              ? t('dashboardTiles.todaysEntries.yesterday')
+              : formatTerminalDay(day, locale)}
+          </h3>
+          {list.map(line)}
+        </section>
+      ))}
     </Tile>
+  );
+}
+
+function EntryLine({
+  row,
+  onOpen,
+}: {
+  row: DashboardEntry;
+  onOpen: () => void;
+}) {
+  const colour =
+    row.style === null ? undefined : seriesNumber(row.style.colour);
+  return (
+    <Row
+      columns={columns}
+      onPress={onOpen}
+      cells={[
+        <span key="time" className="text-text-muted">
+          {row.time ?? t('dashboardTiles.todaysEntries.noTime')}
+        </span>,
+        row.style?.icon == null ? (
+          <IconMoneyDollarCircleLine
+            key="icon"
+            className="size-4 text-text-muted"
+          />
+        ) : (
+          <CategoryIcon
+            key="icon"
+            name={row.style.icon}
+            {...(colour === undefined ? {} : { color: colour })}
+          />
+        ),
+        <span key="payee">
+          {row.payee}
+          {row.category === null ? null : (
+            <span className="text-text-muted">
+              {' · '}
+              {row.category}
+            </span>
+          )}
+        </span>,
+        row.amount === null ? null : (
+          <Amount
+            key="amount"
+            amount={row.amount}
+            kind={entryAmountKind(row)}
+            locale={locale}
+          />
+        ),
+      ]}
+    />
   );
 }

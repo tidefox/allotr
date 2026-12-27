@@ -1,13 +1,6 @@
-import {
-  areaPath,
-  extent,
-  fmt,
-  linePath,
-  linearScale,
-  type Point,
-} from './math.ts';
+import { extent, linePath, linearScale, type Point } from './math.ts';
 
-// Geometry for Chart, Sparkline and Columns: values from the server become
+// Geometry for Chart and Sparkline: values from the server become
 // percentages of the plot. Only positions are computed here, never money.
 
 export type Domain = readonly [number, number];
@@ -35,41 +28,60 @@ export function toPlot(point: Point, x: Domain, y: Domain): Point {
   return { x: toPercent(point.x, x, 'x'), y: toPercent(point.y, y, 'y') };
 }
 
-export type LineGeometry = Readonly<{
-  line: string;
-  area: string;
-  /** The last point by x, in plot space, for the end marker. */
-  end: Point | undefined;
-}>;
-
-export function lineGeometry(
+/** The smoothed line through the points, as path data in plot space. */
+export function plotLine(
   points: readonly Point[],
   x: Domain,
   y: Domain,
-): LineGeometry {
-  const plot = points.map((p) => toPlot(p, x, y));
-  const sorted = [...plot].sort((a, b) => a.x - b.x);
-  return {
-    line: linePath(plot),
-    area: areaPath(plot, 100),
-    end: sorted[sorted.length - 1],
-  };
+): string {
+  return linePath(points.map((p) => toPlot(p, x, y)));
 }
 
 /** A range around a line at one x, in the caller's units. */
 export type BandPoint = Readonly<{ x: number; low: number; high: number }>;
 
+/** One place along x that can be read. */
+export type Reading = Readonly<{
+  x: number;
+  /** What reading it says: the place, then every series that has a value. */
+  text: string;
+  /** The values there, one per series that has one. */
+  marks: readonly Point[];
+}>;
+
 /**
- * A filled range: along the highs, back along the lows. Highs past the top
- * of the plot are held at its edge, so a wide range never rescales the axis.
+ * Every place a chart can be read, from left to right. Series that share an x
+ * are read together, in the order given; `title` names the place, so their
+ * labels need not repeat it.
  */
-export function bandPath(band: readonly BandPoint[], x: Domain, y: Domain) {
-  if (band.length < 2) return '';
-  const at = (bx: number, by: number) => {
-    const p = toPlot({ x: bx, y: by }, x, y);
-    return `${fmt(p.x)} ${fmt(Math.max(0, p.y))}`;
-  };
-  const upper = band.map((b) => at(b.x, b.high));
-  const lower = band.toReversed().map((b) => at(b.x, b.low));
-  return `M${[...upper, ...lower].join('L')}Z`;
+export function readingsOf(
+  series: readonly Readonly<{
+    points: readonly Point[];
+    hoverLabels?: readonly string[];
+  }>[],
+  title?: (x: number) => string | undefined,
+): Reading[] {
+  const places = new Map<number, { texts: string[]; marks: Point[] }>();
+  for (const s of series) {
+    const seen = new Set<number>();
+    s.points.forEach((point, index) => {
+      const text = s.hoverLabels?.[index];
+      if (text === undefined || seen.has(point.x)) return;
+      seen.add(point.x);
+      const place = places.get(point.x) ?? { texts: [], marks: [] };
+      places.set(point.x, place);
+      place.texts.push(text);
+      place.marks.push(point);
+    });
+  }
+  return [...places]
+    .sort(([a], [b]) => a - b)
+    .map(([x, { texts, marks }]) => {
+      const name = title?.(x);
+      return {
+        x,
+        marks,
+        text: (name === undefined ? texts : [name, ...texts]).join(' · '),
+      };
+    });
 }

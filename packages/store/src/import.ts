@@ -1,4 +1,11 @@
-import { accountId, balanceOf, budgetSwitch, writeOff } from '@allotr/core';
+import {
+  accountId,
+  balanceOf,
+  budgetSwitch,
+  writeOff,
+  transactionId,
+  type TransactionId,
+} from '@allotr/core';
 import type {
   Bundle,
   BundleTransaction,
@@ -180,6 +187,7 @@ async function recordWriteOff(
   id: string,
   tagIds: readonly string[],
   now: Date,
+  placeAfter: TransactionId | undefined,
 ): Promise<string> {
   const chart = await ensureSystemAccounts(
     db,
@@ -201,7 +209,15 @@ async function recordWriteOff(
     newEntry(now, entry.occurredOn, entry.note, entry.time),
     { accountId: accountId(id), balance: entry.balance },
   );
-  await storeTransaction(db, userId, transaction, tagIds, null, 'import');
+  await storeTransaction(
+    db,
+    userId,
+    transaction,
+    tagIds,
+    null,
+    'import',
+    placeAfter,
+  );
   return transaction.id;
 }
 
@@ -422,12 +438,18 @@ export async function importBundle(
     // IOU refs to the IOUs they stand for, as the entries are recorded.
     const iouIds = new Map<string, string>();
     let ious = 0;
+    // The last entry recorded on each day. The next one of that day goes
+    // right after it, so the file's order holds: placed by its time alone, a
+    // timed entry would jump ahead of an untimed one (ADR 0025).
+    const lastOfDay = new Map<LocalDate, TransactionId>();
     for (const [index, entry] of bundle.transactions.entries()) {
       const tags = [
         ...new Set(
           (entry.tags ?? []).map((name) => lookup(tagIds, nameKey(name))),
         ),
       ];
+      const placeAfter = lastOfDay.get(entry.occurredOn);
+      const place = { time: entry.time, placeAfter };
       const id = await at(`/transactions/${String(index)}`, async () => {
         if (entry.kind === 'iou') {
           const created = await createIouIn(
@@ -456,6 +478,7 @@ export async function importBundle(
             null,
             'import',
             now,
+            place,
           );
           entry.people.forEach((p, i) => {
             const made = created.ious[i];
@@ -484,6 +507,7 @@ export async function importBundle(
               },
               'import',
               now,
+              place,
             )
           ).id;
         }
@@ -499,6 +523,7 @@ export async function importBundle(
             },
             'import',
             now,
+            place,
           );
         }
         return entry.kind === 'write_off'
@@ -509,6 +534,7 @@ export async function importBundle(
               account(entry.account),
               tags,
               now,
+              placeAfter,
             )
           : recordTransaction(
               trx,
@@ -516,8 +542,10 @@ export async function importBundle(
               toBody(entry, account, category, tags),
               'import',
               now,
+              placeAfter,
             );
       });
+      lastOfDay.set(entry.occurredOn, transactionId(id));
       if (entry.ref !== undefined) refs.set(entry.ref, id);
     }
 

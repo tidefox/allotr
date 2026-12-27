@@ -7,7 +7,7 @@ import {
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import {
-  daysBetween,
+  goalSpan,
   goalChart,
   toGoalBody,
   whereChoices,
@@ -156,7 +156,6 @@ describe('goalChart', () => {
 
   it('places today and the target date', () => {
     const chart = goalChart(goal(), today, 'en');
-    expect(daysBetween(today, localDate('2026-12-01'))).toBe(52);
     expect(chart?.points).toEqual([
       { x: 0, y: 25000 },
       { x: 52, y: 100000 },
@@ -175,5 +174,28 @@ describe('goalChart', () => {
       'en',
     );
     expect(chart?.points[1]?.x).toBe(1);
+  });
+});
+
+describe('goalSpan', () => {
+  const width = { third: 2, half: 3, full: 6 } as const;
+
+  /** Whether tiles of these widths fill every row they start. */
+  const fills = (widths: readonly number[], row: number) =>
+    widths.reduce((at, w) => (at + w > row ? NaN : (at + w) % row), 0) === 0;
+
+  it('leaves no empty cell, whatever the number of goals', () => {
+    for (let count = 1; count <= 25; count++) {
+      const spans = Array.from({ length: count }, (_, i) => goalSpan(count, i));
+      const two = spans.map((s) => (s.two === 'full' ? 2 : 1));
+      const three = spans.map((s) => width[s.three]);
+      expect(fills(two, 2), `${String(count)} in two`).toBe(true);
+      expect(fills(three, 6), `${String(count)} in three`).toBe(true);
+    }
+  });
+  it('puts four goals two by two', () => {
+    expect([0, 1, 2, 3].map((i) => goalSpan(4, i).three)).toEqual(
+      Array(4).fill('half'),
+    );
   });
 });

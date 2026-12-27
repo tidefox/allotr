@@ -1,41 +1,34 @@
+import { ButtonLink } from '@/components/button-link';
 import {
   useMutation,
   useQuery,
   useQueryClient,
   queryOptions,
 } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type {
   CategoryView,
+  LocalDate,
+  Money,
   TransactionDetailView,
   TransactionView,
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { SkeletonTile } from '@/components/bars';
-import {
-  BracketButton,
-  Brackets,
-  bracketClass,
-  Tag,
-} from '@/components/buttons';
-import { SectionTitle, Tile } from '@/components/layout';
+import { Bar, SkeletonTile } from '@/components/bars';
+import { Button, Tag } from '@/components/buttons';
+import { Fact, Facts, SectionHead } from '@/components/facts';
+import { Tile } from '@/components/layout';
+import { MenuButton, MenuItem, MenuSection } from '@/components/menu';
+import { PixelAmount } from '@/components/pixels';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
-import { CategoryIcon } from '@/components/states';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import {
   IconArrowDownLine,
+  IconArrowRightSLine,
   IconArrowUpLine,
-  IconDeleteBinLine,
-  IconFileList3Line,
-  IconGroupLine,
-  IconMoneyDollarCircleLine,
-  IconPencilLine,
-  IconRefreshLine,
-  IconScissorsCutLine,
-  IconSwapLine,
-  type IconProps,
+  IconMore2Line,
 } from '@/generated/icons';
+import { useEntryKeys } from '@/features/ledger/use-entry-keys';
 import { rateText } from '@/features/ledger/format';
 import { formatTerminalDate, formatTerminalDay } from '@/features/today/format';
 import { ledgerRows } from '@/features/ledger/rows';
@@ -47,7 +40,6 @@ import {
   postEntryNotices,
   useEntryNotices,
 } from '@/lib/entry-notices';
-import { seriesNumber } from '@/lib/category-style';
 import { endpoints } from '@/lib/endpoints';
 import {
   allAccountsQuery,
@@ -57,6 +49,7 @@ import {
   restoreTransaction,
   reverseTransaction,
   revertTransaction,
+  todayQuery,
 } from '@/lib/ledger';
 import { formatMoney } from '@/lib/format-money';
 import { cn } from '@/lib/utils';
@@ -68,12 +61,18 @@ import {
   type CoverLine,
   entryDetail,
   isCovered,
+  largestOf,
   type EntryDetailModel,
 } from './detail-model.ts';
 import { EditSheet } from './edit-sheet.tsx';
-import { WithdrawalLinksSection } from './withdrawal-links-section.tsx';
+import {
+  useWithdrawalLinks,
+  WithdrawalLinksSection,
+} from './withdrawal-links-section.tsx';
 import { IouSheet } from './iou-sheet.tsx';
+import { entryDay, relativeDay } from '../list-model.ts';
 import type { Move } from '../reorder-model.ts';
+import { barFraction } from '@/shell/summary-math';
 
 const locale = 'en';
 
@@ -104,8 +103,8 @@ export function EntryDetail({
   if (entry.isError || accounts.isError || categories.isError) {
     const failed = (
       <div role="alert" className="flex flex-col items-start gap-2 py-3">
-        <p className="text-small">{t('transactionDetail.failed')}</p>
-        <BracketButton
+        <p>{t('transactionDetail.failed')}</p>
+        <Button
           onPress={() => {
             void entry.refetch();
             void accounts.refetch();
@@ -113,14 +112,10 @@ export function EntryDetail({
           }}
         >
           {t('transactionDetail.retry')}
-        </BracketButton>
+        </Button>
       </div>
     );
-    return (
-      <DetailFrame bare={bare} icon={undefined}>
-        {failed}
-      </DetailFrame>
-    );
+    return <DetailFrame bare={bare}>{failed}</DetailFrame>;
   }
   if (
     entry.data === undefined ||
@@ -136,33 +131,32 @@ export function EntryDetail({
     categories.data.categories,
   );
   return (
-    <DetailFrame bare={bare} icon={IconFileList3Line}>
+    <DetailFrame bare={bare}>
       <DetailBody
         entry={entry.data}
         model={model}
         categories={categories.data.categories}
         onOpen={onOpen}
         order={order}
+        keys={!bare}
       />
     </DetailFrame>
   );
 }
 
-/** The `entry` tile (primary edge) beside the list, or a plain region in a sheet. */
+/** The `entry` tile beside the list, or a plain region in a sheet. */
 function DetailFrame({
   bare,
-  icon,
   children,
 }: {
   bare: boolean;
-  icon: ComponentType<IconProps> | undefined;
   children: ReactNode;
 }) {
   if (bare) {
     return (
       <section
         aria-label={t('transactionDetail.title')}
-        className="px-3 py-2.5"
+        className="px-pad py-2"
       >
         {children}
       </section>
@@ -171,8 +165,6 @@ function DetailFrame({
   return (
     <Tile
       title={t('transactionDetail.title')}
-      icon={icon}
-      primary
       className="h-full"
       scroll={t('transactionDetail.scroll')}
     >
@@ -197,8 +189,11 @@ function DetailBody({
   categories,
   onOpen,
   order,
+  keys,
 }: {
   order: DayOrder | undefined;
+  /** Beside the list: `e` and `x` act on the open entry. */
+  keys: boolean;
   entry: TransactionDetailView;
   model: EntryDetailModel;
   categories: readonly CategoryView[];
@@ -227,223 +222,150 @@ function DetailBody({
     },
   });
 
-  const style = row.style;
-  const colour = style === null ? undefined : seriesNumber(style.colour);
-  const icon =
-    style?.icon == null ? (
-      <IconMoneyDollarCircleLine
-        aria-hidden="true"
-        className="size-4 shrink-0 text-text-muted"
-      />
-    ) : (
-      <CategoryIcon
-        name={style.icon}
-        {...(colour === undefined ? {} : { color: colour })}
-      />
-    );
   const amountKind =
     row.moves || row.amount === null
       ? 'transfer'
       : row.amount.amountMinor < 0
         ? 'expense'
         : 'income';
-  const rate = rateText(entry);
+  const today = useQuery(todayQuery).data?.today;
   const editable = isEditable(entry);
-  const lines = entry.budget?.lines ?? [];
+  const links = useWithdrawalLinks(entry);
+  const edit = () => {
+    setSheet('edit');
+  };
+  const deleteEntry = () => {
+    if (!remove.isPending) remove.mutate();
+  };
+  useEntryKeys(
+    keys && sheet === null
+      ? {
+          ...(model.canEdit ? { e: edit } : {}),
+          ...(model.canDelete ? { x: deleteEntry } : {}),
+        }
+      : {},
+  );
 
   return (
     <>
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h3 className="flex min-w-0 items-center gap-2 font-sans font-semibold">
-          {icon}
-          <span className="truncate">
-            {model.payee ?? t('transactionDetail.noPayee')}
-          </span>
-          {model.deleted ? (
-            <Tag tone="negative">{t('transactionDetail.tags.deleted')}</Tag>
-          ) : null}
-          {model.edited ? (
-            <Tag>{t('transactionDetail.tags.edited')}</Tag>
-          ) : null}
-        </h3>
-        {row.amount === null ? null : (
-          <span className="shrink-0 text-[1.25rem]">
-            <Amount amount={row.amount} kind={amountKind} locale={locale} />
-          </span>
-        )}
-      </div>
+      {row.amount === null ? null : (
+        <PixelAmount
+          amount={row.amount}
+          signed={amountKind === 'income'}
+          locale={locale}
+          className={cn(
+            amountKind === 'expense' && 'text-negative',
+            amountKind === 'income' && 'text-positive',
+          )}
+        />
+      )}
+      <h3 className="mt-2 font-ui text-big wrap-anywhere">
+        {model.payee ?? row.title ?? t('transactionDetail.noPayee')}
+        {model.deleted ? (
+          <Tag tone="negative" className="ml-2 text-base">
+            {t('transactionDetail.tags.deleted')}
+          </Tag>
+        ) : null}
+        {model.edited || model.superseded ? (
+          <Tag className="ml-2 text-base">
+            {t(
+              `transactionDetail.tags.${model.superseded ? 'superseded' : 'edited'}`,
+            )}
+          </Tag>
+        ) : null}
+      </h3>
+      {remove.isSuccess && model.deleted ? (
+        <p role="status" className="text-text-muted">
+          {t('transactionDetail.deleted')}
+        </p>
+      ) : null}
 
       <DroppedLinks entryId={entry.id} />
 
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
-        <Field label={t('transactionDetail.fields.date')}>
-          {entry.occurredTime === null
-            ? formatTerminalDay(entry.occurredOn, locale)
-            : t('transactionDetail.fields.dateTime', {
-                date: formatTerminalDay(entry.occurredOn, locale),
-                time: entry.occurredTime.slice(0, 5),
-              })}
-        </Field>
-        <Field label={t('transactionDetail.fields.category')}>
-          {model.categoryPath === null ? (
-            t('transactionDetail.fields.noCategory')
-          ) : (
-            <span className="inline-flex max-w-full items-center gap-[5px] align-bottom">
-              {style?.icon == null ? null : icon}
-              <span className="truncate">{model.categoryPath}</span>
-            </span>
-          )}
-        </Field>
-        <Field
-          label={
-            model.accounts.length > 1
-              ? t('transactionDetail.fields.accounts')
-              : t('transactionDetail.fields.account')
-          }
-        >
-          {model.accounts.join(' → ')}
-        </Field>
-        {rate === null ? null : (
-          <Field label={t('transactionDetail.fields.rate')}>{rate}</Field>
-        )}
-        {entry.budget === null ? null : (
-          <>
-            {lines.map((line, index) => (
-              <Field
-                key={index}
-                label={index === 0 ? t('transactionDetail.budget.title') : ''}
-              >
-                {budgetText(line)}
-              </Field>
-            ))}
-            <Field label={t('transactionDetail.cover.title')} muted={!covered}>
-              {coverText(lines)}
-            </Field>
-          </>
-        )}
-        <Field label={t('transactionDetail.fields.source')} muted>
-          {t(`transactionDetail.sources.${entry.source}`)}
-        </Field>
-        <Field label={t('transactionDetail.history.title')} muted>
-          {historyText(entry)}
-        </Field>
-      </dl>
+      <EntryFacts entry={entry} model={model} today={today} />
 
-      <WithdrawalLinksSection entry={entry} onOpen={onOpen} />
-
-      <History entry={entry} onOpen={onOpen} onChanged={refresh} />
-
-      {model.payee === null || entry.kind !== 'expense' ? null : (
-        <SamePayee
-          payee={model.payee}
-          entryId={entry.id}
-          categories={categories}
-          onOpen={onOpen}
-        />
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t pt-2.5">
-        {model.canEdit ? (
-          <BracketButton
-            icon={IconPencilLine}
-            onPress={() => {
-              setSheet('edit');
-            }}
-          >
-            {t('transactionDetail.actions.edit')}
-          </BracketButton>
-        ) : null}
-        {model.canSplit ? (
-          <BracketButton
-            icon={IconScissorsCutLine}
-            onPress={() => {
-              setSheet('split');
-            }}
-          >
-            {t('transactionDetail.actions.split')}
-          </BracketButton>
-        ) : null}
-        {model.canIou ? (
-          <BracketButton
-            icon={IconGroupLine}
-            onPress={() => {
-              setSheet('iou');
-            }}
-          >
-            {t('transactionDetail.actions.iou')}
-          </BracketButton>
-        ) : null}
-        {model.canCover && covered ? (
-          <BracketButton
-            icon={IconSwapLine}
-            onPress={() => {
-              setSheet('cover');
-            }}
-          >
-            {t('transactionDetail.actions.cover')}
-          </BracketButton>
-        ) : null}
-        {order === undefined ? null : (
-          <>
-            <BracketButton
-              icon={IconArrowUpLine}
-              isDisabled={order.up === null || order.busy || order.blocked}
-              onPress={() => {
-                if (order.up !== null) order.onMove(order.up);
-              }}
-            >
-              {t('transactionDetail.order.up')}
-            </BracketButton>
-            <BracketButton
-              icon={IconArrowDownLine}
-              isDisabled={order.down === null || order.busy || order.blocked}
-              onPress={() => {
-                if (order.down !== null) order.onMove(order.down);
-              }}
-            >
-              {t('transactionDetail.order.down')}
-            </BracketButton>
-          </>
-        )}
-        {model.canDelete ? (
-          <BracketButton
-            tone="destructive"
-            icon={IconDeleteBinLine}
-            isDisabled={remove.isPending}
-            onPress={() => {
-              remove.mutate();
-            }}
-          >
-            {t('transactionDetail.actions.delete')}
-          </BracketButton>
-        ) : null}
+      <div className="flex flex-wrap items-center gap-1">
         {model.canRestore ? (
-          <BracketButton
-            icon={IconRefreshLine}
+          <Button
             isDisabled={restore.isPending}
             onPress={() => {
               restore.mutate();
             }}
           >
             {t('transactionDetail.actions.restore')}
-          </BracketButton>
+          </Button>
         ) : null}
-        {order?.blocked === true ? (
-          <p data-order-blocked className="w-full text-small text-text-muted">
-            {t('transactionDetail.order.blocked')}
-          </p>
+        {model.canEdit ? (
+          <Button {...(keys ? { hint: 'e' } : {})} onPress={edit}>
+            {t('transactionDetail.actions.edit')}
+          </Button>
         ) : null}
+        {model.canSplit ? (
+          <Button
+            onPress={() => {
+              setSheet('split');
+            }}
+          >
+            {t('transactionDetail.actions.split')}
+          </Button>
+        ) : null}
+        {model.canIou ? (
+          <Button
+            onPress={() => {
+              setSheet('iou');
+            }}
+          >
+            {t('transactionDetail.actions.iou')}
+          </Button>
+        ) : null}
+        {model.canCover && covered ? (
+          <Button
+            onPress={() => {
+              setSheet('cover');
+            }}
+          >
+            {t('transactionDetail.actions.cover')}
+          </Button>
+        ) : null}
+        {links.add === null ? null : (
+          <Button onPress={links.add}>
+            {t(`withdrawalLinks.${links.role}.action`)}
+          </Button>
+        )}
+        {/* Kept together, so the menu never wraps to a line of its own. */}
+        <span className="flex gap-1 empty:hidden">
+          {model.canDelete ? (
+            <Button
+              kind="danger"
+              {...(keys ? { hint: 'x' } : {})}
+              isDisabled={remove.isPending}
+              onPress={deleteEntry}
+            >
+              {t('transactionDetail.actions.delete')}
+            </Button>
+          ) : null}
+          {order === undefined ? null : <OrderMenu order={order} />}
+        </span>
       </div>
-      {remove.isSuccess && model.deleted ? (
-        <p role="status" className="pt-2 text-small text-text-muted">
-          {t('transactionDetail.deleted')}
-        </p>
-      ) : null}
       {remove.isError || restore.isError ? (
-        <p role="alert" className="pt-2 text-small text-negative">
+        <p role="alert" className="pt-2 text-negative">
           {t('transactionDetail.actionFailed')}
         </p>
       ) : null}
+
+      <WithdrawalLinksSection entry={entry} links={links} onOpen={onOpen} />
+
+      <History entry={entry} onOpen={onOpen} onChanged={refresh} />
+
+      {model.payee === null || entry.kind !== 'expense' ? null : (
+        <SamePayee
+          payee={model.payee}
+          entry={entry}
+          amount={row.amount}
+          categories={categories}
+          onOpen={onOpen}
+        />
+      )}
 
       {(sheet === 'edit' || sheet === 'split') && editable ? (
         <EditSheet
@@ -484,7 +406,7 @@ function DetailBody({
 }
 
 /**
- * What an edit or a revert could not carry to this entry: a withdrawal link
+ * What the change that made this entry could not carry to it: a withdrawal link
  * that no longer fits (ADR 0038). Said until dismissed.
  */
 function DroppedLinks({ entryId }: { entryId: string }) {
@@ -494,52 +416,141 @@ function DroppedLinks({ entryId }: { entryId: string }) {
     <div
       role="status"
       aria-label={t('withdrawalLinks.dropped.title')}
-      className="mb-2.5 flex flex-col gap-1 border border-warning px-2 py-1.5"
+      className="mt-2 flex flex-col gap-1 bg-chrome p-2"
     >
       {notices.map((notice, index) => (
-        <p key={index} className="text-small">
+        <p key={index} className="font-ui">
+          <Tag tone="warning"> </Tag>
           {notice.message}
         </p>
       ))}
-      <BracketButton
+      <Button
         className="self-start"
         onPress={() => {
           dismissEntryNotices(entryId);
         }}
       >
         {t('withdrawalLinks.dropped.dismiss')}
-      </BracketButton>
+      </Button>
     </div>
   );
 }
 
-/** A key-value row (`kv`): muted key, value right-aligned on one line. */
-function Field({
-  label,
-  muted = false,
-  children,
+/** When, what for, where from, and what it did to the budget. */
+function EntryFacts({
+  entry,
+  model,
+  today,
 }: {
-  label: string;
-  muted?: boolean;
-  children: ReactNode;
+  entry: TransactionDetailView;
+  model: EntryDetailModel;
+  today: LocalDate | undefined;
 }) {
+  const day = entryDay(entry.occurredOn, today, locale);
+  const relative = relativeDay(entry.occurredOn, today);
+  const rate = rateText(entry);
+  const lines = entry.budget?.lines ?? [];
+  const money = (amount: Money) => formatMoney(amount, 'symbol', locale);
   return (
-    <>
-      <dt className="text-text-muted">{label}</dt>
-      <dd
-        className={cn(
-          'min-w-0 truncate text-right font-sans',
-          muted && 'text-text-muted',
-        )}
+    <Facts>
+      <Fact label={t('transactionDetail.fields.date')}>
+        {relative === null ? day : t(`transactions.list.${relative}`, { day })}
+        {entry.occurredTime === null
+          ? null
+          : `, ${entry.occurredTime.slice(0, 5)}`}
+      </Fact>
+      {model.parts.map((part, index) => (
+        <Fact
+          key={index}
+          label={index === 0 ? t('transactionDetail.fields.category') : ''}
+        >
+          {part.amount === null
+            ? part.name
+            : `${part.name} · ${money(part.amount)}`}
+        </Fact>
+      ))}
+      {model.sides.map((side) => (
+        <Fact key={side.role} label={t(`transactionDetail.sides.${side.role}`)}>
+          {side.received === null
+            ? side.name
+            : `${side.name} · ${money(side.received)}`}
+        </Fact>
+      ))}
+      {rate === null ? null : (
+        <Fact label={t('transactionDetail.fields.rate')}>{rate}</Fact>
+      )}
+      {entry.funding === 'outside' ? (
+        <Fact label={t('transactionDetail.fields.paidWith')}>
+          {t('transactionDetail.outside')}
+        </Fact>
+      ) : null}
+      {entry.billName === null ? null : (
+        <Fact label={t('transactionDetail.fields.bill')}>{entry.billName}</Fact>
+      )}
+      {lines.map((line, index) => (
+        <Fact
+          key={index}
+          label={index === 0 ? t('transactionDetail.budget.title') : ''}
+        >
+          {budgetText(line)}
+        </Fact>
+      ))}
+      {coverLine(lines) === undefined ? null : (
+        <Fact label={t('transactionDetail.cover.title')}>
+          {coverText(lines)}
+        </Fact>
+      )}
+      {entry.source === 'web' ? null : (
+        // Typed in by hand is the ordinary case and goes without saying.
+        <Fact label={t('transactionDetail.fields.source')} muted>
+          {t(`transactionDetail.sources.${entry.source}`)}
+        </Fact>
+      )}
+    </Facts>
+  );
+}
+
+/** `⋮`: the entry's place in its day, for those who do not drag the row. */
+function OrderMenu({ order }: { order: DayOrder }) {
+  const item = (id: 'up' | 'down') => {
+    const move = order[id];
+    return (
+      <MenuItem
+        id={id}
+        label={t(`transactionDetail.order.${id}`)}
+        icon={id === 'up' ? IconArrowUpLine : IconArrowDownLine}
+        disabled={move === null || order.busy || order.blocked}
+        onAction={() => {
+          if (move !== null) order.onMove(move);
+        }}
+      />
+    );
+  };
+  return (
+    <MenuButton
+      variant="icon"
+      icon={IconMore2Line}
+      label={t('transactionDetail.order.group')}
+    >
+      <MenuSection
+        {...(order.blocked
+          ? { title: t('transactionDetail.order.blocked'), note: true }
+          : {})}
       >
-        {children}
-      </dd>
-    </>
+        {item('up')}
+        {item('down')}
+      </MenuSection>
+    </MenuButton>
   );
 }
 
 /** `Cafe budget · $12.00 left after`: the server's figure for one line. */
 function budgetText(line: CoverLine): string {
+  // What people owe of a shared bill is lent, not spent from a budget.
+  if (line.loan)
+    return t('transactionDetail.budget.loan', {
+      amount: formatMoney(line.amount, 'symbol', locale),
+    });
   const name = line.budgetName ?? t('transactionDetail.budget.none');
   if (line.leftAfter === null) return name;
   return t('transactionDetail.budget.line', {
@@ -550,7 +561,7 @@ function budgetText(line: CoverLine): string {
   });
 }
 
-/** Who paid past the budget, as the server split it; `none` when nobody. */
+/** Who paid past the budget, as the server split it. */
 function coverText(lines: readonly CoverLine[]): string {
   const parts = lines.filter(isCovered).flatMap((line) => [
     ...coverParts(line).map((c) =>
@@ -568,21 +579,7 @@ function coverText(lines: readonly CoverLine[]): string {
         ]),
     ...(line.overridden ? [t('transactionDetail.cover.chosen')] : []),
   ]);
-  return parts.length === 0
-    ? t('transactionDetail.cover.none')
-    : parts.join(' · ');
-}
-
-/** The history line: what edits, deletes and restores left. */
-function historyText(entry: TransactionView): string {
-  if (entry.reversedById !== null)
-    return t('transactionDetail.history.deletedSince');
-  if (entry.replacedById !== null)
-    return t('transactionDetail.history.replaced');
-  if (entry.replacesId !== null) return t('transactionDetail.history.earlier');
-  if (entry.restoredById !== null)
-    return t('transactionDetail.history.restoredAs');
-  return t('transactionDetail.history.none');
+  return parts.join(' · ');
 }
 
 function CoverSheetLoader({
@@ -628,15 +625,12 @@ function History({
   return (
     <section
       aria-label={t('transactionDetail.history.title')}
-      className="-mx-3 flex flex-col"
+      className="-mx-pad flex flex-col"
     >
-      <div className="px-3">
-        <SectionTitle>{t('transactionDetail.history.title')}</SectionTitle>
-      </div>
+      <SectionHead title={t('transactionDetail.history.title')} />
       {entry.replacedById === null ? null : (
         <LinkRow
-          label={t('transactionDetail.tags.edited')}
-          open={t('transactionDetail.history.open')}
+          label={t('transactionDetail.history.newer')}
           onPress={() => {
             onOpen(entry.replacedById ?? '');
           }}
@@ -645,7 +639,6 @@ function History({
       {entry.reversedById === null ? null : (
         <LinkRow
           label={t('transactionDetail.history.deletedBy')}
-          open={t('transactionDetail.history.open')}
           onPress={() => {
             onOpen(entry.reversedById ?? '');
           }}
@@ -654,7 +647,6 @@ function History({
       {entry.restoredById === null ? null : (
         <LinkRow
           label={t('transactionDetail.history.restoredAs')}
-          open={t('transactionDetail.history.open')}
           onPress={() => {
             onOpen(entry.restoredById ?? '');
           }}
@@ -673,22 +665,29 @@ function History({
   );
 }
 
-function LinkRow({
-  label,
-  open,
-  onPress,
-}: {
-  label: string;
-  open: string;
-  onPress: () => void;
-}) {
+function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <div className="flex items-center gap-2 border-b px-3">
-      <span className="min-w-0 flex-1 truncate font-sans">{label}</span>
-      <BracketButton onPress={onPress}>{open}</BracketButton>
-    </div>
+    <Row
+      columns={linkColumns}
+      onPress={onPress}
+      cells={[
+        <span key="label" className="font-ui">
+          {label}
+        </span>,
+        <IconArrowRightSLine
+          key="go"
+          aria-hidden="true"
+          className="block size-4 text-text-muted"
+        />,
+      ]}
+    />
   );
 }
+
+const linkColumns: readonly RowColumn[] = [
+  { width: 'minmax(0, 1fr)' },
+  { width: 'calc(var(--u) * 2)' },
+];
 
 const versionColumns: readonly RowColumn[] = [
   { width: 'minmax(0, 1fr)' },
@@ -738,7 +737,7 @@ function Version({
       <Row
         columns={versionColumns}
         cells={[
-          <span key="when" className="font-sans">
+          <span key="when" className="font-ui">
             {t('transactionDetail.history.version', { n })} ·{' '}
             {formatTerminalDay(version.data.occurredOn, locale)}
           </span>,
@@ -751,7 +750,7 @@ function Version({
             />
           ),
           current ? (
-            <BracketButton
+            <Button
               key="revert"
               isDisabled={revert.isPending}
               onPress={() => {
@@ -759,7 +758,7 @@ function Version({
               }}
             >
               {t('transactionDetail.history.revert')}
-            </BracketButton>
+            </Button>
           ) : null,
         ]}
       />
@@ -776,7 +775,7 @@ function Version({
   );
 }
 
-const SAME_PAYEE_SHOWN = 3;
+const SAME_PAYEE_SHOWN = 4;
 
 // Other entries from the payee: the report's own match (`payee` with
 // `type=expense` and `undone=hide`), newest first, no period.
@@ -798,17 +797,21 @@ function samePayeeQuery(payee: string) {
 const payeeColumns: readonly RowColumn[] = [
   { width: '7ch' },
   { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
+  { width: amountTrack(9) },
 ];
 
+/** What was spent there before, each with a bar against the largest. */
 function SamePayee({
   payee,
-  entryId,
+  entry,
+  amount,
   categories,
   onOpen,
 }: {
   payee: string;
-  entryId: string;
+  entry: TransactionView;
+  /** The open entry's own amount, which the bars compare with too. */
+  amount: Money | null;
   categories: readonly CategoryView[];
   onOpen: (id: string) => void;
 }) {
@@ -816,58 +819,61 @@ function SamePayee({
   const accounts = useQuery(allAccountsQuery);
   if (others.data === undefined || accounts.data === undefined) return null;
   const rows = ledgerRows(
-    others.data.transactions.filter((e) => e.id !== entryId),
+    others.data.transactions.filter((e) => e.id !== entry.id),
     accounts.data.accounts,
     categories,
   ).slice(0, SAME_PAYEE_SHOWN);
+  if (rows.length === 0)
+    return (
+      <p className="mt-2 text-text-muted">
+        {t('transactionDetail.payee.empty')}
+      </p>
+    );
+  const largest = largestOf(amount, rows);
+  const title = t('transactionDetail.payee.title', { name: payee });
   return (
-    <section
-      aria-label={t('transactionDetail.payee.title')}
-      className="-mx-3 flex flex-col [&>:last-child]:border-b-0"
-    >
-      <div className="flex items-center justify-between gap-2 px-3">
-        <SectionTitle>{t('transactionDetail.payee.title')}</SectionTitle>
-        {rows.length === 0 ? null : (
-          <Link
-            to="/transactions"
-            search={{ payee, type: 'expense', period: 'all' }}
-            className={cn(bracketClass, 'mt-2')}
-          >
-            <Brackets>{t('transactionDetail.payee.all')}</Brackets>
-          </Link>
-        )}
-      </div>
-      {rows.length === 0 ? (
-        <p className="flex min-h-row items-center px-3 text-text-muted">
-          {t('transactionDetail.payee.empty')}
-        </p>
-      ) : (
-        rows.map((other) => (
-          <Row
-            key={other.id}
-            columns={payeeColumns}
-            onPress={() => {
-              onOpen(other.id);
-            }}
-            cells={[
-              <span key="day" className="text-text-muted">
-                {formatTerminalDate(other.occurredOn, locale)}
-              </span>,
-              <span key="account" className="font-sans text-text-muted">
-                {other.accounts.join(' → ')}
-              </span>,
-              other.amount === null ? null : (
-                <Amount
-                  key="amount"
-                  amount={other.amount}
-                  kind="expense"
-                  locale={locale}
+    <section aria-label={title} className="-mx-pad flex flex-col">
+      <SectionHead title={title}>
+        <ButtonLink
+          to="/transactions"
+          search={{ payee, type: 'expense', period: 'all' }}
+          kind="bare"
+        >
+          {t('transactionDetail.payee.all')}
+        </ButtonLink>
+      </SectionHead>
+      {rows.map((other) => (
+        <Row
+          key={other.id}
+          columns={payeeColumns}
+          onPress={() => {
+            onOpen(other.id);
+          }}
+          cells={[
+            <span key="day" className="text-text-muted">
+              {formatTerminalDate(other.occurredOn, locale)}
+            </span>,
+            other.amount === null ||
+            other.amount.currency !== amount?.currency ? null : (
+              // The amount is written beside it, so the bar is not read out.
+              <div key="bar" aria-hidden="true">
+                <Bar
+                  value={barFraction(
+                    Math.abs(other.amount.amountMinor),
+                    largest,
+                  )}
+                  label=""
                 />
-              ),
-            ]}
-          />
-        ))
-      )}
+              </div>
+            ),
+            other.amount === null ? null : (
+              <span key="amount" className="block text-right">
+                <Amount amount={other.amount} locale={locale} />
+              </span>
+            ),
+          ]}
+        />
+      ))}
     </section>
   );
 }

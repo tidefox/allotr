@@ -1,0 +1,461 @@
+[
+  {
+    "input": "-5 FOOD @MAIN",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: FOOD", "account: @MAIN"]
+    }
+  },
+  {
+    "input": "-5 trans",
+    "why": "a unique beginning",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Transport (prefix)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: trans"]
+    }
+  },
+  {
+    "input": "-5 tra",
+    "why": "the beginning of two",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5"],
+      "problems": [
+        {
+          "code": "ambiguous-category",
+          "text": "tra",
+          "suggestion": "Transport",
+          "candidates": ["Transport", "Travel"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 out",
+    "why": "a last word",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Eating out (last-word)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: out"]
+    }
+  },
+  {
+    "input": "-5 home",
+    "why": "a full name that also begins another",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Home",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: home"]
+    }
+  },
+  {
+    "input": "-5 home o",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Home office (prefix)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: home o"]
+    }
+  },
+  {
+    "input": "-5 eating-out @daily-card",
+    "why": "hyphens for spaces",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Daily Card",
+      "category": "Eating out",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: eating-out", "account: @daily-card"]
+    }
+  },
+  {
+    "input": "-5 food @w",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Wallet (prefix)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "account: @w"]
+    }
+  },
+  {
+    "input": "-5 food @wallet",
+    "why": "a full name beats a last word",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Wallet",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "account: @wallet"]
+    }
+  },
+  {
+    "input": "-5 food #late nights",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "tags": ["Late nights"],
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "tag: #late nights"]
+    }
+  },
+  {
+    "input": "-5 food #late",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "tags": ["Late nights (prefix)"],
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food", "tag: #late"]
+    }
+  },
+  {
+    "input": "-12.50 fod",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "12.50 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -12.50"],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "fod",
+          "suggestion": "Food",
+          "candidates": ["Food"]
+        }
+      ],
+      "unknown": ["fod"]
+    }
+  },
+  {
+    "input": "-5 grocreies",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5"],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "grocreies",
+          "suggestion": "Groceries",
+          "candidates": ["Groceries"]
+        }
+      ],
+      "unknown": ["grocreies"]
+    }
+  },
+  {
+    "input": "-5 lunch",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5"],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "lunch"
+        }
+      ],
+      "unknown": ["lunch"]
+    }
+  },
+  {
+    "input": "-5 bean street bakery @card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Daily Card (last-word)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "account: @card"],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "bean street bakery"
+        }
+      ],
+      "unknown": ["bean street bakery"]
+    }
+  },
+  {
+    "input": "-5 travel mug",
+    "why": "a name and more words",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Travel",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: travel"],
+      "problems": [
+        {
+          "code": "unexpected-word",
+          "text": "mug"
+        }
+      ],
+      "unknown": ["mug"]
+    }
+  },
+  {
+    "input": "-5 trav mug",
+    "why": "a shortened name stands alone",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5"],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "trav mug"
+        }
+      ],
+      "unknown": ["trav mug"]
+    }
+  },
+  {
+    "input": "+30 food",
+    "why": "a category for spending",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "income",
+      "amount": "30.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "pieces": ["amount: +30"],
+      "problems": [
+        {
+          "code": "category-kind",
+          "text": "food"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-30 salary",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "30.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -30"],
+      "problems": [
+        {
+          "code": "category-kind",
+          "text": "salary"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-30 set aside",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "30.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -30"],
+      "problems": [
+        {
+          "code": "category-kind",
+          "text": "set aside"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food @crad",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "unknown-account",
+          "text": "@crad",
+          "suggestion": "@Daily Card",
+          "candidates": ["@Daily Card"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food @nope",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "unknown-account",
+          "text": "@nope"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 food #trp",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "category": "Food",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5", "category: food"],
+      "problems": [
+        {
+          "code": "unknown-tag",
+          "text": "#trp",
+          "suggestion": "#Trip",
+          "candidates": ["#Trip"]
+        }
+      ]
+    }
+  },
+  {
+    "input": "-5 ☕️",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "5.00 USD",
+      "account": "Main (default)",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -5"],
+      "problems": [
+        {
+          "code": "unknown-category",
+          "text": "☕️"
+        }
+      ],
+      "unknown": ["☕️"]
+    }
+  }
+]

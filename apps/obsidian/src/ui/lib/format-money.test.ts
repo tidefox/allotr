@@ -59,6 +59,16 @@ describe('formatMoneyShort', () => {
     expect(formatMoneyShort(money(200000000, 'USD'))).toBe('$2M');
     expect(formatMoneyShort(money(4200, 'USD'))).toBe('$42');
   });
+
+  it('never shows half a cent', () => {
+    expect(formatMoneyShort(money(80510, 'USD'))).toBe('$805');
+    expect(formatMoneyShort(money(-3720, 'USD'))).toBe('-$37');
+    expect(formatMoneyShort(money(250, 'USD'))).toBe('$2.50');
+    expect(formatMoneyShort(money(25, 'USD'))).toBe('$0.25');
+    expect(formatMoneyShort(money(500, 'JPY'))).toBe('¥500');
+    expect(formatMoneyShort(money(2500, 'KWD'))).toMatch(/2\.500$/);
+    expect(formatMoneyShort(money(99_960, 'USD'))).toBe('$1k');
+  });
 });
 
 describe('digits', () => {

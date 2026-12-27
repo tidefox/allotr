@@ -5,6 +5,7 @@ import {
   type Money,
 } from '@allotr/shared';
 import type { BandPoint } from '@/charts/chart-model';
+import { daySlots } from '@/charts/cube-plot';
 import type { Point } from '@/charts/math';
 import { todayRow } from '@/features/today/state';
 
@@ -34,7 +35,7 @@ export interface CycleView {
   spent: Money | null;
   /** The even-pace figure for today. */
   pace: Money | null;
-  /** Days where spending passed that day's allowance. */
+  /** Days that passed the even daily pace. */
   daysOver: number;
   /** 1-based day of the cycle, and how many days it has. */
   day: number;
@@ -78,13 +79,63 @@ export function coverUsedItems(
   );
 }
 
-export function daysOver(days: readonly CycleDayView[]): number {
-  return days.filter(
-    (day) =>
-      day.spent !== null &&
-      day.allowance !== null &&
-      day.spent.amountMinor > day.allowance.amountMinor,
-  ).length;
+/**
+ * The even pace of one day: the server's figure for the end of the first one,
+ * and null without days. An even pace is the same every day.
+ */
+export function dailyPace(days: readonly CycleDayView[]): Money | null {
+  return days[0]?.pace ?? null;
+}
+
+/** Whether a day passed the even daily pace: the line it is drawn against. */
+export function isOver(
+  day: Pick<CycleDayView, 'spent'>,
+  pace: Money | null,
+): boolean {
+  if (day.spent === null || pace === null) return false;
+  return (
+    day.spent.amountMinor > 0 &&
+    day.spent.amountMinor > Math.max(0, pace.amountMinor)
+  );
+}
+
+/** Rows of a figure: its label and the figure under it. */
+export const FIGURE_ROWS = 6;
+/** Cubes between two figures in a row. */
+export const FIGURE_GAP = 4;
+
+/** How many rows of figures `width` cubes need. */
+export function figureRows(widths: readonly number[], width: number): number {
+  let rows = 1;
+  let used = 0;
+  for (const wide of widths) {
+    if (used > 0 && used + FIGURE_GAP + wide > width) {
+      rows += 1;
+      used = wide;
+    } else used += (used > 0 ? FIGURE_GAP : 0) + wide;
+  }
+  return widths.length === 0 ? 0 : rows;
+}
+
+/**
+ * Where the key figures stand, in cubes: 0 above the days, or the width to
+ * keep for them beside the days. The place that leaves a day the most cubes
+ * wins. `rows` is the plot's height with the figures beside it, and above it.
+ */
+export function figuresAside(
+  widths: readonly number[],
+  days: number,
+  width: number,
+  rows: Readonly<{ beside: number; above: number }>,
+): number {
+  const aside = Math.ceil(Math.max(0, ...widths)) + 1;
+  if (widths.length * FIGURE_ROWS > rows.beside || width - aside < days)
+    return 0;
+  const cubes = (room: number, high: number) =>
+    daySlots(days, room).wide * Math.max(0, high);
+  return cubes(width - aside, rows.beside) > cubes(width, rows.above)
+    ? aside
+    : 0;
 }
 
 export function cycleView(days: readonly CycleDayView[]): CycleView {
@@ -95,7 +146,7 @@ export function cycleView(days: readonly CycleDayView[]): CycleView {
   return {
     spent: row?.cumulativeSpent ?? null,
     pace: row?.pace ?? null,
-    daysOver: daysOver(days),
+    daysOver: days.filter((day) => isOver(day, dailyPace(days))).length,
     day: todayIndex + 1,
     length: days.length,
     spentPoints: days.flatMap((day, x) =>

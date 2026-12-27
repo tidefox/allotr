@@ -1,43 +1,46 @@
+import { amountTrack } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Button, Tag } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
+import { useFrameWidth } from '@/components/use-frame-width';
+import { ChartLegend } from '@/charts/chart';
 import { Columns } from '@/charts/columns';
-import {
-  IconBarChartBoxLine,
-  IconHistoryLine,
-  IconSafe2Line,
-} from '@/generated/icons';
-import { cn } from '@/lib/utils';
-import { tabGridClass } from './summary-tab.tsx';
 import { cyclesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
+import { amountChars } from './amount-width.ts';
 import {
   cycleRows,
   recentCycles,
   savedColumns,
   spentColumns,
 } from './cycles-model.ts';
+import { charsOf } from '@/lib/chars';
 
 const locale = 'en';
 
-// Cycle, spent, saved, rate and a note; phones drop the note.
-const columns = [
-  { width: 'minmax(0,1fr)' },
-  { width: '11ch', at: { compact: '10ch' } },
-  { width: '10ch', at: { compact: '9ch' } },
-  { width: '5ch', at: { compact: '4ch' } },
-  { width: '6ch', from: 'medium' },
-] as const;
+// Cycle, spent, saved, rate and a note; phones drop the note. The amount
+// tracks take the longest amount of the table.
+const tableColumns = (spent: number, saved: number) =>
+  [
+    { width: 'minmax(0,1fr)' },
+    { width: amountTrack(spent) },
+    { width: amountTrack(saved) },
+    { width: amountTrack(7), at: { compact: amountTrack(6) } },
+    { width: '6ch', from: 'medium' },
+  ] as const;
+
+/** Cubes a phone's row spends on padding, gaps and the rate. */
+const PHONE_REST = 13;
 
 function Failed({ retry }: { retry: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-2 py-2 text-small">
+    <div role="alert" className="flex items-center gap-2 py-2">
       <span className="text-negative">{t('reportsPlan.loadFailed')}</span>
-      <BracketButton onPress={retry}>{t('reportsPlan.retry')}</BracketButton>
+      <Button onPress={retry}>{t('reportsPlan.retry')}</Button>
     </div>
   );
 }
@@ -48,14 +51,12 @@ function Failed({ retry }: { retry: () => void }) {
 // no range.
 export function CyclesTab() {
   const cycles = useQuery(cyclesQuery);
+  const width = useFrameWidth();
   const list = cycles.data?.cycles;
   if (cycles.isError) {
     return (
       <Stack className="min-h-full">
-        <Tile
-          title={t('reportsPlan.cycles.table.title')}
-          icon={IconHistoryLine}
-        >
+        <Tile title={t('reportsPlan.cycles.table.title')}>
           <Failed
             retry={() => {
               void cycles.refetch();
@@ -68,7 +69,7 @@ export function CyclesTab() {
   if (list === undefined) {
     return (
       <Stack className="min-h-full">
-        <Grid columns={2} className={tabGridClass}>
+        <Grid columns={2}>
           <SkeletonTile />
           <SkeletonTile />
         </Grid>
@@ -79,10 +80,7 @@ export function CyclesTab() {
   if (list.length === 0) {
     return (
       <Stack className="min-h-full">
-        <Tile
-          title={t('reportsPlan.cycles.table.title')}
-          icon={IconHistoryLine}
-        >
+        <Tile title={t('reportsPlan.cycles.table.title')}>
           <EmptyState
             title={t('reportsPlan.cycles.emptyTitle')}
             hint={t('reportsPlan.cycles.emptyHint')}
@@ -91,14 +89,38 @@ export function CyclesTab() {
       </Stack>
     );
   }
+  const rows = cycleRows(list, locale);
+  const spent = amountChars(
+    list.map((c) => c.spending),
+    5,
+  );
+  const saved = amountChars(
+    list.map((c) => c.savingsNetChange),
+    5,
+  );
+  const columns = tableColumns(spent, saved);
+  // Where the dates would be cut, a cycle goes by the day it opened on.
+  const longest = Math.max(...rows.map((r) => charsOf(r.label).length));
+  const short = width < 600 && longest + spent + saved + PHONE_REST > width / 8;
   const recent = recentCycles(list);
   const closed = list.filter((c) => c.closedOn !== null).length;
+  const running =
+    closed === list.length ? null : (
+      <ChartLegend
+        items={[
+          {
+            label: t('reportsPlan.cycles.thisCycle'),
+            mark: 'line',
+            color: 'bg-primary',
+          },
+        ]}
+      />
+    );
   return (
     <Stack className="min-h-full">
-      <Grid columns={2} className={cn(tabGridClass, 'flex-none')}>
+      <Grid columns={2} className="flex-none">
         <Tile
           title={t('reportsPlan.cycles.spent.title')}
-          icon={IconBarChartBoxLine}
           bodyClassName="flex flex-col"
         >
           <Columns
@@ -106,10 +128,10 @@ export function CyclesTab() {
             label={t('reportsPlan.cycles.spent.summary')}
             data={spentColumns(recent, locale)}
           />
+          {running}
         </Tile>
         <Tile
           title={t('reportsPlan.cycles.saved.title')}
-          icon={IconSafe2Line}
           bodyClassName="flex flex-col"
         >
           <Columns
@@ -117,16 +139,16 @@ export function CyclesTab() {
             label={t('reportsPlan.cycles.saved.summary')}
             data={savedColumns(recent, locale)}
           />
+          {running}
         </Tile>
       </Grid>
       <Tile
         title={t('reportsPlan.cycles.table.title')}
-        icon={IconHistoryLine}
         subtitle={t('reportsPlan.cycles.closed', { count: closed })}
         bodyClassName="px-0 pb-0"
       >
         <Row
-          className="text-tiny text-text-muted [&>.row-grid]:min-h-6"
+          className="text-text-muted [&>.row-grid]:min-h-6"
           columns={columns}
           cells={[
             t('reportsPlan.cycles.table.cycle'),
@@ -142,13 +164,13 @@ export function CyclesTab() {
             null,
           ]}
         />
-        {cycleRows(list, locale).map((row) => (
+        {rows.map((row) => (
           <Row
             key={row.key}
             columns={columns}
             cells={[
               <span key="l" className="font-sans">
-                {row.label}
+                {short ? row.opened : row.label}
               </span>,
               <span key="s" className="block text-right">
                 <Amount amount={row.spent} />

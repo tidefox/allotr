@@ -196,3 +196,34 @@ describe('export and import', () => {
     }
   });
 });
+
+describe('accounts made at the same instant', () => {
+  const names = ['Till', 'Card', 'Purse', 'Bank', 'Jar', 'Atlas', 'Zebra'];
+  const listed = async (client: TestClient) =>
+    (
+      (await client.get('/v1/accounts')).body as { accounts: Account[] }
+    ).accounts
+      .map((a) => a.name)
+      .join();
+
+  it('list in the order they were added, also after a restore', async () => {
+    const source = await startWithTwoUsers({ now: () => now });
+    const restored = await startWithTwoUsers({ now: () => now });
+    try {
+      const imported = await source.alice.post('/v1/import', {
+        format: 'allotr.bundle',
+        version: 1,
+        accounts: names.map((name) => ({ name, currency: 'USD' })),
+      });
+      expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+      expect(await listed(source.alice)).toBe(names.join());
+
+      const backup = await source.alice.get('/v1/export?format=json');
+      await restored.alice.post('/v1/import', backup.body);
+      expect(await listed(restored.alice)).toBe(names.join());
+    } finally {
+      await source.close();
+      await restored.close();
+    }
+  });
+});

@@ -8,7 +8,8 @@ import {
 } from '@allotr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { RadioButton, RadioField, RadioGroup } from 'react-aria-components';
+import { Button } from '@/components/buttons';
 import {
   browserRegion,
   localeSample,
@@ -19,6 +20,7 @@ import {
   type AmountError,
 } from '@/features/settings/bill-draft';
 import { amountExample } from '@/features/quick-entry/draft';
+import { IconAddLine, IconCheckLine } from '@/generated/icons';
 import { useCurrencyOptions } from '@/lib/currency-options';
 import { formatMoney } from '@/lib/format-money';
 import { describeProblem } from '@/lib/problem';
@@ -29,6 +31,7 @@ import {
   invalidate,
   updateLedgerSettings,
 } from '@/lib/settings';
+import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import {
   ChoiceField,
@@ -51,31 +54,48 @@ export interface StepProps {
   busy: boolean;
   onNext: () => void;
   onSkip: () => void;
+  /** Left out on the first step. */
+  onBack: (() => void) | undefined;
 }
 
+/** Continue, then skip, and Back on the far side. */
 function Actions({
   busy,
   primary,
   onSkip,
+  onBack,
 }: {
   busy: boolean;
-  /** A submit button for the step's form, or a plain button. */
-  primary: { label: string; onPress?: () => void };
+  /** Left out, skipping is the only way on. No `onPress` submits the form. */
+  primary?:
+    { label: string; onPress?: () => void; quiet?: boolean } | undefined;
   onSkip?: (() => void) | undefined;
+  onBack: (() => void) | undefined;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <PrimaryButton
-        type={primary.onPress === undefined ? 'submit' : 'button'}
-        isDisabled={busy}
-        {...(primary.onPress === undefined ? {} : { onPress: primary.onPress })}
-      >
-        {busy ? t('setup.saving') : primary.label}
-      </PrimaryButton>
+    <div className="flex flex-wrap items-center gap-2 pt-2">
+      {primary === undefined ? null : (
+        <Button
+          kind={primary.quiet === true ? 'plain' : 'primary'}
+          className="px-4"
+          type={primary.onPress === undefined ? 'submit' : 'button'}
+          isDisabled={busy}
+          {...(primary.onPress === undefined
+            ? {}
+            : { onPress: primary.onPress })}
+        >
+          {busy ? t('setup.saving') : primary.label}
+        </Button>
+      )}
       {onSkip === undefined ? null : (
-        <BracketButton isDisabled={busy} onPress={onSkip}>
+        <Button className="px-3" isDisabled={busy} onPress={onSkip}>
           {t('setup.skip')}
-        </BracketButton>
+        </Button>
+      )}
+      {onBack === undefined ? null : (
+        <Button className="ml-auto px-3" isDisabled={busy} onPress={onBack}>
+          {t('setup.back')}
+        </Button>
       )}
     </div>
   );
@@ -96,6 +116,7 @@ export function RegionStep({
   busy,
   onNext,
   onSkip,
+  onBack,
   detect,
 }: StepProps & { settings: LedgerSettingsView; detect: boolean }) {
   // New users start at UTC and en-US; this device knows better. Coming
@@ -132,7 +153,7 @@ export function RegionStep({
   }
 
   return (
-    <form className="flex max-w-md flex-col gap-3" onSubmit={submit} noValidate>
+    <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
       <ChoiceField
         label={t('settings.ledger.currency')}
         value={currency}
@@ -144,9 +165,7 @@ export function RegionStep({
         }}
         error={problem?.fields.defaultCurrency}
       />
-      <p className="-mt-2 font-ui text-small text-text-muted">
-        {t('settings.ledger.currencyHint')}
-      </p>
+      <p className="mt-2 font-ui text-text-muted">{t('setup.region.device')}</p>
       <ChoiceField
         label={t('settings.ledger.timeZone')}
         value={timeZone}
@@ -167,7 +186,7 @@ export function RegionStep({
         }}
         error={problem?.fields.locale}
       />
-      <p className="-mt-2 font-ui text-small text-text-muted">
+      <p className="-mt-2 font-ui text-text-muted">
         {example === null
           ? t('settings.ledger.localeUnknown')
           : t('settings.ledger.localeSample', { sample: example })}
@@ -177,6 +196,7 @@ export function RegionStep({
         busy={busy || save.isPending}
         primary={{ label: t('setup.continue') }}
         onSkip={onSkip}
+        onBack={onBack}
       />
     </form>
   );
@@ -189,6 +209,7 @@ export function PaydayStep({
   busy,
   onNext,
   onSkip,
+  onBack,
 }: StepProps & { settings: LedgerSettingsView }) {
   const [rule, setRule] = useState<PaydayRule>(settings.paydayRule);
   const [day, setDay] = useState(settings.paydayDay);
@@ -209,24 +230,47 @@ export function PaydayStep({
   }
 
   return (
-    <form className="flex max-w-md flex-col gap-3" onSubmit={submit} noValidate>
-      <ChoiceField
-        label={t('settings.payday.rule')}
+    <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
+      <RadioGroup
+        aria-label={t('settings.payday.rule')}
         value={rule}
-        choices={paydayRules.map((r) => ({
-          id: r,
-          label: t(`settings.payday.rules.${r}`),
-        }))}
-        placeholder={t('settings.payday.rule')}
         onChange={(id) => {
           const next = paydayRules.find((r) => r === id);
           if (next !== undefined) setRule(next);
           reset();
         }}
-      />
-      <p className="-mt-2 font-ui text-small text-text-muted">
-        {t(`settings.payday.ruleHint.${rule}`)}
-      </p>
+        className="flex flex-col gap-1"
+      >
+        {paydayRules.map((id) => (
+          <RadioField key={id} value={id}>
+            <RadioButton className="press flex cursor-pointer gap-3 bg-card px-3 py-2 hover:bg-card-raised selected:bg-selection">
+              {({ isSelected }) => (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mt-1 size-4 shrink-0 border-2',
+                      isSelected
+                        ? 'border-primary bg-primary'
+                        : 'border-outline',
+                    )}
+                  />
+                  <span className="min-w-0">
+                    <span
+                      className={cn('block', isSelected && 'font-semibold')}
+                    >
+                      {t(`settings.payday.rules.${id}`)}
+                    </span>
+                    <span className="block font-ui text-text-muted">
+                      {t(`setup.payday.hints.${id}`)}
+                    </span>
+                  </span>
+                </>
+              )}
+            </RadioButton>
+          </RadioField>
+        ))}
+      </RadioGroup>
       {rule === 'last-working-day' ? null : (
         <>
           <ChoiceField
@@ -244,7 +288,7 @@ export function PaydayStep({
             }}
             error={problem?.fields.paydayDay}
           />
-          <p className="-mt-2 font-ui text-small text-text-muted">
+          <p className="-mt-2 font-ui text-text-muted">
             {t('settings.payday.dayHint')}
           </p>
         </>
@@ -254,6 +298,7 @@ export function PaydayStep({
         busy={busy || save.isPending}
         primary={{ label: t('setup.continue') }}
         onSkip={onSkip}
+        onBack={onBack}
       />
     </form>
   );
@@ -264,13 +309,14 @@ function AddedList({ items }: { items: readonly [string, ReactNode][] }) {
   if (items.length === 0) return null;
   return (
     <section aria-label={t('setup.added')}>
-      <h3 className="mb-1 text-small text-text-muted">{t('setup.added')}</h3>
-      <ul className="border-t">
+      <h3 className="text-text-muted">{t('setup.added')}</h3>
+      <ul>
         {items.map(([key, content]) => (
-          <li
-            key={key}
-            className="flex min-h-row items-center justify-between gap-3 border-b text-small"
-          >
+          <li key={key} className="flex min-h-row items-center gap-2">
+            <IconCheckLine
+              aria-hidden="true"
+              className="size-4 shrink-0 text-positive"
+            />
             {content}
           </li>
         ))}
@@ -279,29 +325,57 @@ function AddedList({ items }: { items: readonly [string, ReactNode][] }) {
   );
 }
 
-/**
- * Next without saving anything when nothing was added, so an empty step
- * reads as skipped.
- */
+/** Moves on: a step with nothing added yet reads as skipped. */
 function Next({
   busy,
   added,
-  last,
+  last = false,
   onNext,
   onSkip,
+  onBack,
 }: StepProps & { added: boolean; last?: boolean }) {
   return (
     <Actions
       busy={busy}
       primary={
-        added || last === true
+        added || last
           ? {
-              label: last === true ? t('setup.finish') : t('setup.continue'),
+              label: last ? t('setup.finish') : t('setup.continue'),
               onPress: onNext,
+              // Until something is added, adding is the step's main action.
+              quiet: !added,
             }
-          : { label: t('setup.skip'), onPress: onSkip }
+          : undefined
       }
+      onSkip={added || last ? undefined : onSkip}
+      onBack={onBack}
     />
+  );
+}
+
+/**
+ * The form of a step that can add several. After the first one it folds into
+ * a button, so what comes next is to continue.
+ */
+function AddMore({
+  label,
+  folded,
+  onOpen,
+  children,
+}: {
+  label: string;
+  folded: boolean;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  return folded ? (
+    <div>
+      <Button icon={IconAddLine} className="px-3" onPress={onOpen}>
+        {label}
+      </Button>
+    </div>
+  ) : (
+    children
   );
 }
 
@@ -313,6 +387,7 @@ export function AccountsStep({
   busy,
   onNext,
   onSkip,
+  onBack,
   onAnnounce,
 }: StepProps & {
   group: AccountView['budgetGroup'];
@@ -322,6 +397,7 @@ export function AccountsStep({
   onAnnounce: (message: string) => void;
 }) {
   const [creating, setCreating] = useState(false);
+  const [adding, setAdding] = useState(false);
   const mine = accounts.filter((a) => a.budgetGroup === group && !a.archived);
 
   return (
@@ -330,27 +406,40 @@ export function AccountsStep({
         items={mine.map((a) => [
           a.id,
           <>
-            <span className="min-w-0 truncate font-ui">{a.name}</span>
+            <span className="min-w-0 flex-1 truncate font-ui">{a.name}</span>
             <span className="num shrink-0">
               {formatMoney(a.balance, 'symbol', settings.locale)}
             </span>
           </>,
         ])}
       />
-      <CreateAccountForm
-        group={group}
-        settings={settings}
-        today={today}
-        onBusyChange={setCreating}
-        onCreated={(account) => {
-          onAnnounce(t('setup.announceAdded', { name: account.name }));
+      <AddMore
+        label={t('setup.addAccount')}
+        folded={mine.length > 0 && !adding}
+        onOpen={() => {
+          setAdding(true);
         }}
-      />
+      >
+        <div className="[&>form]:max-w-none">
+          <CreateAccountForm
+            group={group}
+            autoFocus={adding}
+            settings={settings}
+            today={today}
+            onBusyChange={setCreating}
+            onCreated={(account) => {
+              setAdding(false);
+              onAnnounce(t('setup.announceAdded', { name: account.name }));
+            }}
+          />
+        </div>
+      </AddMore>
       <Next
         busy={busy || creating}
         added={mine.length > 0}
         onNext={onNext}
         onSkip={onSkip}
+        onBack={onBack}
       />
     </div>
   );
@@ -378,11 +467,13 @@ function amountErrorText(
 function BillForm({
   accounts,
   locale,
+  autoFocus,
   onDone,
   onBusyChange,
 }: {
   accounts: readonly AccountView[];
   locale: string;
+  autoFocus: boolean;
   onDone: (name: string) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
@@ -436,7 +527,7 @@ function BillForm({
   }
 
   return (
-    <form className="flex max-w-md flex-col gap-3" onSubmit={submit} noValidate>
+    <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
       <TextField
         label={t('settings.bills.name')}
         value={name}
@@ -445,6 +536,7 @@ function BillForm({
           if (save.isError) save.reset();
         }}
         error={errors.name ?? problem?.fields.name}
+        autoFocus={autoFocus}
       />
       <ChoiceField
         label={t('settings.bills.account')}
@@ -475,9 +567,9 @@ function BillForm({
       />
       <FormMessage message={problem?.message ?? null} />
       <div>
-        <PrimaryButton type="submit" isDisabled={save.isPending}>
+        <Button kind="primary" type="submit" isDisabled={save.isPending}>
           {t('settings.bills.addSubmit')}
-        </PrimaryButton>
+        </Button>
       </div>
     </form>
   );
@@ -490,6 +582,7 @@ export function BillsStep({
   busy,
   onNext,
   onSkip,
+  onBack,
   onAnnounce,
 }: StepProps & {
   bills: readonly BillView[];
@@ -498,6 +591,7 @@ export function BillsStep({
   onAnnounce: (message: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
   const hasAccounts = accounts.some((a) => !a.archived);
 
   return (
@@ -506,7 +600,7 @@ export function BillsStep({
         items={bills.map((bill) => [
           bill.id,
           <>
-            <span className="min-w-0 truncate font-ui">{bill.name}</span>
+            <span className="min-w-0 flex-1 truncate font-ui">{bill.name}</span>
             <span className="num shrink-0">
               {formatMoney(bill.amount, 'symbol', locale)}
             </span>
@@ -514,18 +608,26 @@ export function BillsStep({
         ])}
       />
       {hasAccounts ? (
-        <BillForm
-          accounts={accounts}
-          locale={locale}
-          onBusyChange={setSaving}
-          onDone={(name) => {
-            onAnnounce(t('setup.announceAdded', { name }));
+        <AddMore
+          label={t('setup.addBill')}
+          folded={bills.length > 0 && !adding}
+          onOpen={() => {
+            setAdding(true);
           }}
-        />
+        >
+          <BillForm
+            accounts={accounts}
+            locale={locale}
+            autoFocus={adding}
+            onBusyChange={setSaving}
+            onDone={(name) => {
+              setAdding(false);
+              onAnnounce(t('setup.announceAdded', { name }));
+            }}
+          />
+        </AddMore>
       ) : (
-        <p className="font-ui text-small text-text-muted">
-          {t('setup.bills.noAccounts')}
-        </p>
+        <p className="font-ui text-text-muted">{t('setup.bills.noAccounts')}</p>
       )}
       <Next
         busy={busy || saving}
@@ -533,6 +635,7 @@ export function BillsStep({
         last
         onNext={onNext}
         onSkip={onSkip}
+        onBack={onBack}
       />
     </div>
   );

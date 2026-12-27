@@ -1,6 +1,6 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import type { AccountView, CategoryView } from '@allotr/shared';
-import { BracketButton } from '@/components/buttons';
+import { Button, ToggleGroup } from '@/components/buttons';
 import {
   addLine,
   amountExample,
@@ -17,15 +17,17 @@ import {
   type DraftField,
   type QuickEntryDraft,
 } from '@/features/quick-entry/draft';
+import { IconCloseLine } from '@/generated/icons';
 import { formatMoney } from '@/lib/format-money';
+import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { accountChoicesFor, categoryChoicesFor } from './choices.ts';
-import { ChoiceField, FormRow, TextField } from './fields.tsx';
+import { ChoiceField, FormRow, lineClass, TextField } from './fields.tsx';
 
 /**
- * The fields of an entry form: amount, accounts, category or split lines,
- * note, date and time. The edit sheet and the + new forms share it; the
- * caller owns the draft, the errors and the buttons.
+ * The fields of an entry being edited: amount, accounts, category or split
+ * lines, note, date and time. The caller owns the draft, the errors and the
+ * buttons. New entries are logged in the log panel.
  */
 export function EntryFields({
   draft,
@@ -77,6 +79,21 @@ export function EntryFields({
   const remainder = isSplit(draft) ? splitRemainder(draft, context) : null;
   const lineCurrency = splitCurrency(draft, accounts);
 
+  const transfer = draft.kind === 'transfer';
+
+  const accountField = (
+    <ChoiceField
+      label={transfer ? t('quickEntry.fromAccount') : t('quickEntry.account')}
+      value={draft.accountId}
+      choices={accountChoices}
+      placeholder={t('transactionDetail.edit.chooseAccount')}
+      onChange={(accountId) => {
+        patch({ accountId });
+      }}
+      error={errorText('accountId')}
+    />
+  );
+
   return (
     <>
       <TextField
@@ -88,46 +105,8 @@ export function EntryFields({
         error={errorText('amount', account?.currency)}
         inputMode="decimal"
         autoFocus={autoFocus}
+        inputClassName="h-10 text-big"
       />
-      <FormRow>
-        <ChoiceField
-          label={
-            draft.kind === 'transfer'
-              ? t('quickEntry.fromAccount')
-              : t('quickEntry.account')
-          }
-          value={draft.accountId}
-          choices={accountChoices}
-          placeholder={t('transactionDetail.edit.chooseAccount')}
-          onChange={(accountId) => {
-            patch({ accountId });
-          }}
-          error={errorText('accountId')}
-        />
-        {draft.kind === 'transfer' ? (
-          <ChoiceField
-            label={t('quickEntry.toAccount')}
-            value={draft.toAccountId}
-            choices={accountChoices}
-            placeholder={t('transactionDetail.edit.chooseAccount')}
-            onChange={(toAccountId) => {
-              patch({ toAccountId });
-            }}
-            error={errorText('toAccountId')}
-          />
-        ) : null}
-      </FormRow>
-      {crossCurrency ? (
-        <TextField
-          label={t('quickEntry.receivedIn', { currency: toAccount.currency })}
-          value={draft.received}
-          onChange={(received) => {
-            patch({ received });
-          }}
-          error={errorText('received', toAccount.currency)}
-          inputMode="decimal"
-        />
-      ) : null}
       {draft.foreignCurrency === '' ? null : (
         <TextField
           label={t('quickEntry.priceIn', { currency: draft.foreignCurrency })}
@@ -139,16 +118,48 @@ export function EntryFields({
           inputMode="decimal"
         />
       )}
+      <TextField
+        label={t('transactionDetail.edit.payee')}
+        value={draft.note}
+        onChange={(note) => {
+          patch({ note });
+        }}
+      />
+      {transfer ? accountField : null}
+      {transfer ? (
+        <ChoiceField
+          label={t('quickEntry.toAccount')}
+          value={draft.toAccountId}
+          choices={accountChoices}
+          placeholder={t('transactionDetail.edit.chooseAccount')}
+          onChange={(toAccountId) => {
+            patch({ toAccountId });
+          }}
+          error={errorText('toAccountId')}
+        />
+      ) : null}
+      {crossCurrency ? (
+        <TextField
+          label={t('quickEntry.receivedIn', { currency: toAccount.currency })}
+          value={draft.received}
+          onChange={(received) => {
+            patch({ received });
+          }}
+          error={errorText('received', toAccount.currency)}
+          inputMode="decimal"
+        />
+      ) : null}
 
       {isSplit(draft) ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-small text-text-muted">
+        <fieldset className="flex flex-col gap-1">
+          <legend className="pb-1 text-text-muted">
             {t('quickEntry.split.legend')}
           </legend>
           {draft.lines.map((line, index) => (
-            <FormRow key={index}>
+            <div key={index} className={lineClass}>
               <ChoiceField
                 label={t('quickEntry.split.category', { n: index + 1 })}
+                labelHidden
                 value={line.categoryId}
                 choices={categoryChoices}
                 placeholder={t('quickEntry.chooseCategory')}
@@ -159,118 +170,79 @@ export function EntryFields({
               />
               <TextField
                 label={t('quickEntry.split.amount', { n: index + 1 })}
+                labelHidden
                 value={line.amount}
                 onChange={(amount) => {
                   setDraft((d) => updateLine(d, index, { amount }));
                 }}
                 error={errorText(lineField(index, 'amount'), lineCurrency)}
                 inputMode="decimal"
+                inputClassName="text-right"
               />
               {draft.lines.length > 2 ? (
-                <BracketButton
-                  tone="destructive"
+                <Button
+                  icon={IconCloseLine}
                   aria-label={t('quickEntry.split.remove', { n: index + 1 })}
+                  className="size-field"
                   onPress={() => {
                     setDraft((d) => removeLine(d, index));
                   }}
-                >
-                  −
-                </BracketButton>
+                />
               ) : null}
-            </FormRow>
+            </div>
           ))}
-          <p
-            role="status"
-            className={
-              errors.lines === undefined
-                ? 'text-small text-text-muted'
-                : 'text-small text-negative'
-            }
-          >
-            {errors.lines === undefined
-              ? remainderText(remainder, locale)
-              : draftErrorText(errors.lines, example(lineCurrency))}
-          </p>
-          <div className="flex gap-2">
-            <BracketButton
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
               onPress={() => {
                 setDraft(addLine);
               }}
             >
               {t('quickEntry.split.add')}
-            </BracketButton>
-            <BracketButton
+            </Button>
+            <Button
               onPress={() => {
                 setDraft(endSplit);
               }}
             >
               {t('quickEntry.split.end')}
-            </BracketButton>
+            </Button>
+            <p
+              role="status"
+              className={cn(
+                'ml-auto',
+                errors.lines === undefined
+                  ? 'text-text-muted'
+                  : 'text-negative',
+              )}
+            >
+              {errors.lines === undefined
+                ? remainderText(remainder, locale)
+                : draftErrorText(errors.lines, example(lineCurrency))}
+            </p>
           </div>
         </fieldset>
       ) : (
-        <>
-          <ChoiceField
-            label={
-              draft.kind === 'transfer'
-                ? t('quickEntry.categoryOptional')
-                : t('quickEntry.category')
-            }
-            value={draft.categoryId}
-            choices={categoryChoices}
-            placeholder={
-              draft.kind === 'transfer'
-                ? t('quickEntry.noCategory')
-                : t('quickEntry.chooseCategory')
-            }
-            onChange={(categoryId) => {
-              patch({ categoryId });
-            }}
-            error={errorText('categoryId')}
-          />
-          {draft.kind === 'transfer' || withPeople ? null : (
-            <div>
-              <BracketButton
-                onPress={() => {
-                  setDraft(startSplit);
-                }}
-              >
-                {t('quickEntry.split.start')}
-              </BracketButton>
-            </div>
-          )}
-        </>
+        <ChoiceField
+          label={
+            transfer
+              ? t('quickEntry.categoryOptional')
+              : t('quickEntry.category')
+          }
+          value={draft.categoryId}
+          choices={categoryChoices}
+          placeholder={
+            transfer
+              ? t('quickEntry.noCategory')
+              : t('quickEntry.chooseCategory')
+          }
+          onChange={(categoryId) => {
+            patch({ categoryId });
+          }}
+          error={errorText('categoryId')}
+        />
       )}
+      {transfer ? null : accountField}
 
-      {draft.kind === 'expense' ? (
-        <>
-          <ChoiceField
-            label={t('quickEntry.funding.label')}
-            value={draft.funding}
-            choices={[
-              { id: 'own', label: t('quickEntry.funding.own') },
-              { id: 'outside', label: t('quickEntry.funding.outside') },
-            ]}
-            placeholder={t('quickEntry.funding.own')}
-            onChange={(funding) => {
-              patch({ funding: funding === 'outside' ? 'outside' : 'own' });
-            }}
-          />
-          {draft.funding === 'outside' ? (
-            <p className="text-small text-text-muted">
-              {t('quickEntry.funding.outsideHint')}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-
-      <TextField
-        label={t('transactionDetail.edit.payee')}
-        value={draft.note}
-        onChange={(note) => {
-          patch({ note });
-        }}
-      />
       <FormRow>
         <TextField
           label={t('quickEntry.date')}
@@ -293,6 +265,41 @@ export function EntryFields({
           />
         )}
       </FormRow>
+
+      {transfer ? null : (
+        <div className="flex flex-wrap items-center gap-1 empty:hidden">
+          {isSplit(draft) || withPeople ? null : (
+            <Button
+              onPress={() => {
+                setDraft(startSplit);
+              }}
+            >
+              {t('quickEntry.split.start')}
+            </Button>
+          )}
+          {draft.kind === 'expense' ? (
+            <ToggleGroup
+              label={t('quickEntry.funding.label')}
+              value={draft.funding}
+              options={[
+                { id: 'own' as const, label: t('quickEntry.funding.own') },
+                {
+                  id: 'outside' as const,
+                  label: t('quickEntry.funding.outside'),
+                },
+              ]}
+              onChange={(funding) => {
+                patch({ funding });
+              }}
+            />
+          ) : null}
+        </div>
+      )}
+      {draft.funding === 'outside' && draft.kind === 'expense' ? (
+        <p className="-mt-1 font-ui text-text-muted">
+          {t('quickEntry.funding.outsideHint')}
+        </p>
+      ) : null}
     </>
   );
 }

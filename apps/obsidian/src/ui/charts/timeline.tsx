@@ -1,7 +1,12 @@
+import { useRef } from 'react';
+import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
+import { CubeField } from './cube-field.tsx';
+import { apart, columnOf, fitLabels } from './cube-plot.ts';
 import { timelineLanes } from './math.ts';
+import { charsOf } from '@/lib/chars';
 
-// The cycle-day axis (docs/ui.md §4). Positions are fractions of the axis;
+// The cycle-day axis (docs/ui.md §4), one row of cubes. Positions are days;
 // nothing here derives money. Marks carry the colour; labels use `text` or
 // muted only.
 
@@ -44,11 +49,6 @@ export function tickDays(days: number, step = 7): number[] {
   return ticks;
 }
 
-function pos(day: number, days: number): number {
-  const span = Math.max(1, days - 1);
-  return Math.min(1, Math.max(0, day / span)) * 100;
-}
-
 /** Labels on the first and last day grow inwards so they stay in the tile. */
 export function anchorOf(day: number, days: number): 'start' | 'mid' | 'end' {
   if (day <= 0) return 'start';
@@ -56,20 +56,16 @@ export function anchorOf(day: number, days: number): 'start' | 'mid' | 'end' {
   return 'mid';
 }
 
-// The column's edge (start, end) or centre (mid) sits on the day.
-const COLUMN = {
-  start: 'items-start',
-  mid: '-translate-x-1/2 items-center',
-  end: '-translate-x-full items-end',
-} as const;
+// Rows of the band, in cubes from the axis: a mark sits against the axis, and
+// its label on one of four lines further out, nearest first and above and
+// below in turn. Labels with no room are counted in a neighbour's `+n`; the
+// summary and the list under the axis still name every bill. A phone has the
+// marks only.
+const MARK = { up: -1, down: 1 } as const;
+const LINES = [-3, 2, -5, 4] as const;
 
-// The locked design's four lanes (`up`, `dn`, `up2`, `dn2`) around the axis
-// at 42 px in a 96 px band: labels above sit over their mark, labels below
-// under it.
-const LANE = {
-  up: ['bottom-14', 'bottom-[4.5rem]'],
-  down: ['top-12', 'top-[3.875rem]'],
-} as const;
+const textOf = (e: TimelineEvent) =>
+  e.detail === undefined ? e.label : `${e.label} ${e.detail}`;
 
 export function Timeline({
   days,
@@ -90,77 +86,137 @@ export function Timeline({
         `${e.label}${e.detail === undefined ? '' : ` ${e.detail}`}${e.paid === true ? ' (paid)' : ''} ${dayLabel(e.day)}`,
     )
     .join(', ')}`;
+  const ref = useRef<HTMLDivElement>(null);
+  const { width, size } = useCubes(ref);
+  const last = Math.max(0, days - 1);
+  const column = (day: number) => columnOf(day, [0, last], width);
+  // A whole cube, in the middle of which the labels stand.
+  const at = (day: number, by = 0) =>
+    `calc(var(--u) * ${String(column(day) + by)})`;
+  const row = (rows: number) =>
+    `calc(var(--axis) + var(--u) * ${String(rows)})`;
+  const placed = lanes.flatMap((lane) => {
+    const event = byId.get(lane.id);
+    if (event === undefined) return [];
+    return [{ event, side: lane.side, level: lane.level }];
+  });
+  // One cube is one character. A text on the first or last day grows inwards,
+  // any other is centred on its day.
+  const startOf = (day: number, length: number) => {
+    const anchor = anchorOf(day, days);
+    if (anchor === 'start') return column(day);
+    if (anchor === 'end') return column(day) + 1 - length;
+    return Math.round(column(day) + 0.5 - length / 2);
+  };
+  // Dates that would touch are left out; the ends of the cycle stay.
+  const dates = tickDays(days).map((day) => {
+    const text = dayLabel(day);
+    const length = charsOf(text).length;
+    return { day, text, length, left: startOf(day, length) };
+  });
+  const dated = apart(
+    dates.map((d) => d.left),
+    dates.map((d) => d.length),
+    width,
+    [0, dates.length - 1, ...dates.keys()],
+  );
+  const labels = fitLabels(
+    placed.map(({ event, side, level }) => {
+      const length = charsOf(textOf(event)).length;
+      return {
+        left: startOf(event.day, length),
+        length,
+        lane: level * 2 + (side === 'up' ? 0 : 1),
+        keep: event.kind === 'payday',
+      };
+    }),
+    LINES.length,
+    width,
+  );
   return (
     <div
       role="img"
       aria-label={summary}
-      className={cn('relative mx-1 mt-1.5 mb-0.5 h-24', className)}
+      className={cn(
+        'relative h-31 [--axis:calc(var(--u)*5)] compact:h-13 compact:[--axis:calc(var(--u)*1)]',
+        className,
+      )}
     >
-      {/* Axis and elapsed fill */}
-      <div className="absolute inset-x-0 top-[2.625rem] h-px bg-outline" />
+      {/* The axis: days gone, today, days ahead. */}
       <div
-        className="absolute top-[2.5625rem] left-0 h-[3px] bg-primary"
-        style={{ width: `${String(pos(today, days))}%` }}
-      />
-      {/* Ticks, and their dates along the bottom */}
-      {tickDays(days).map((day) => (
-        <div key={day}>
+        ref={ref}
+        className="absolute inset-x-0 h-2"
+        style={{ top: 'var(--axis)' }}
+      >
+        <CubeField
+          columns={width}
+          rows={1}
+          size={size}
+          field={false}
+          layers={[
+            {
+              id: 'ahead',
+              fill: 'var(--card-raised)',
+              blocks: [[0, 0, width, 1]],
+            },
+            {
+              id: 'gone',
+              fill: 'var(--text)',
+              blocks: [[0, 0, column(today), 1]],
+            },
+            {
+              id: 'today',
+              fill: 'var(--primary)',
+              blocks: [[column(today), 0, 1, 1]],
+            },
+          ]}
+        />
+      </div>
+      {dates.map((date, index) =>
+        dated.has(index) ? (
           <div
-            className="absolute top-[2.4375rem] h-[7px] w-px bg-outline"
-            style={{ left: `${String(pos(day, days))}%` }}
-          />
-          <div
-            className={cn(
-              'num absolute bottom-0 flex text-[0.625rem] whitespace-nowrap text-text-muted',
-              COLUMN[anchorOf(day, days)],
-            )}
-            style={{ left: `${String(pos(day, days))}%` }}
+            key={date.day}
+            className="absolute bottom-0 whitespace-nowrap text-text-muted"
+            style={{ left: `calc(var(--u) * ${String(date.left)})` }}
           >
-            {dayLabel(day)}
+            {date.text}
           </div>
-        </div>
+        ) : null,
+      )}
+      {placed.map(({ event, side }) => (
+        <span
+          key={event.id}
+          aria-hidden="true"
+          className={cn(
+            'absolute size-2 bg-clip-content pr-px pb-px',
+            event.kind === 'payday'
+              ? 'bg-positive'
+              : event.paid === true
+                ? 'bg-outline'
+                : 'bg-warning',
+          )}
+          style={{ left: at(event.day), top: row(MARK[side]) }}
+        />
       ))}
-      {/* Events */}
-      {lanes.map((lane) => {
-        const event = byId.get(lane.id);
+      {labels.map(({ index, lane, left, more }) => {
+        const event = placed[index]?.event;
         if (event === undefined) return null;
-        const muted = event.kind === 'bill' && event.paid === true;
-        const up = lane.side === 'up';
-        const anchor = anchorOf(event.day, days);
         return (
-          <div
-            key={lane.id}
-            className={cn(
-              'absolute flex flex-col text-[0.625rem] leading-[1.2] whitespace-nowrap text-text-muted',
-              COLUMN[anchor],
-              LANE[lane.side][lane.level],
-            )}
-            style={{ left: `${String(pos(event.day, days))}%` }}
+          <span
+            key={event.id}
+            data-slot="timeline-label"
+            aria-hidden="true"
+            className="absolute leading-[calc(var(--u)*2)] whitespace-nowrap text-text-muted compact:hidden"
+            style={{
+              left: `calc(var(--u) * ${String(left)})`,
+              top: row(LINES[lane] ?? LINES[0]),
+            }}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'block size-[7px]',
-                up ? 'order-2 mt-0.5' : 'mb-0.5',
-                event.kind === 'payday'
-                  ? 'bg-positive'
-                  : muted
-                    ? 'bg-outline'
-                    : 'bg-warning',
-              )}
-            />
-            <span className="num compact:hidden">
-              {event.label}
-              {event.detail === undefined ? null : ` ${event.detail}`}
-            </span>
-          </div>
+            {textOf(event)}
+            {more === 0 ? null : ` +${String(more)}`}
+          </span>
         );
       })}
-      {/* Today */}
-      <div
-        className="absolute top-8 h-[1.375rem] w-0.5 bg-text"
-        style={{ left: `${String(pos(today, days))}%` }}
-      />
     </div>
   );
 }

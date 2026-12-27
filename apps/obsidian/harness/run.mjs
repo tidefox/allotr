@@ -83,11 +83,6 @@ async function scenario(
     const wrapper = sr.querySelector('.ar');
     const frame = sr.querySelector('.frame');
     const cs = frame && getComputedStyle(frame);
-    const seam = [...sr.querySelectorAll('*')].find(
-      (e) =>
-        getComputedStyle(e).borderTopWidth !== '0px' &&
-        getComputedStyle(e).borderTopStyle === 'solid',
-    );
     return {
       hasShadow: Boolean(sr),
       wrapperTheme: wrapper?.dataset.theme,
@@ -95,7 +90,7 @@ async function scenario(
       rootStyleAttr: document.documentElement.getAttribute('style'),
       bg: wrapper && getComputedStyle(wrapper).backgroundColor,
       fontSize: wrapper && getComputedStyle(wrapper).fontSize,
-      seamFound: Boolean(seam),
+      cube: cs?.getPropertyValue('--u'),
       containerType: cs && cs.containerType,
       fontOk: document.fonts.check('12px "Allotr Geist Mono Variable"'),
       fontFaces: [...document.fonts]
@@ -117,11 +112,12 @@ async function scenario(
     facts.wrapperTheme === 'light',
     facts.wrapperTheme,
   );
-  c('borders resolve (@property hoisted)', facts.seamFound);
-  // The body text size (--fs-base, 13 px), not the 16 px root size.
+  // A registered property reads in px; an unregistered one as written.
+  c('the cube resolves (@property hoisted)', facts.cube === '8px', facts.cube);
+  // The body text size (--fs-base, a cube ÷ 0.6), not the 16 px root size.
   c(
     'wrapper text size is the body size',
-    facts.fontSize === '13px',
+    parseFloat(facts.fontSize).toFixed(1) === '13.3',
     facts.fontSize,
   );
   c(
@@ -134,6 +130,8 @@ async function scenario(
 
   // --- first run: setup through the UI, then an account
   await page.getByRole('button', { name: 'Continue' }).click();
+  // The step before stays in the page, hidden, so wait for the next question.
+  await page.getByRole('button', { name: /Payday each month/ }).waitFor();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Everyday');
   await page.getByRole('textbox', { name: /Opening balance/ }).fill('2500');
@@ -160,15 +158,10 @@ async function scenario(
         const nav = document.querySelector('.mobile-navbar');
         const navRect = nav.getBoundingClientRect();
         const targets = {
-          '+ new':
-            sr.querySelector(
-              'button[aria-label="new" i], button[aria-label="New" i]',
-            ) ??
-            [...sr.querySelectorAll('button')].find((b) =>
-              /^\+?\s*new$/i.test(
-                (b.getAttribute('aria-label') ?? b.textContent).trim(),
-              ),
-            ),
+          '+ log': sr.querySelector('button[aria-label="Log an entry"]'),
+          'commands button': sr.querySelector(
+            '[data-slot="command"] button[aria-label="Commands"]',
+          ),
           'command line': sr.querySelector('input[aria-label="Command line"]'),
           ...Object.fromEntries(
             [...sr.querySelectorAll('nav[data-slot="nav"] a')].map((a) => [
@@ -219,8 +212,8 @@ async function scenario(
         !g.targets[n].outerIsHost,
     );
     c(
-      'phone: + new, command line and all five tabs sit above the navbar and hit-test to themselves',
-      names.length >= 7 && bad.length === 0,
+      'phone: + log, commands, command line and all five tabs sit above the navbar and hit-test to themselves',
+      names.length >= 8 && bad.length === 0,
       `navTop=${g.navTop} inset=${g.inset} bad=${bad.join(',')} ${JSON.stringify(g.targets)}`,
     );
     c(
@@ -291,7 +284,7 @@ async function scenario(
   }
 
   // --- a menu opens inside the shadow root
-  await page.getByRole('button', { name: /^new$/i }).click();
+  await page.getByRole('button', { name: 'Account to log into' }).click();
   await page.getByRole('menu').waitFor();
   const menuWhere = await page.evaluate(() => ({
     inShadow: Boolean(
@@ -347,30 +340,114 @@ async function scenario(
     `leaked=${leaked} value=${typed}`,
   );
   await input.fill('');
-  // An expense through the + new form (the command line is not wired up yet).
-  await page.getByRole('button', { name: /^new$/i }).click();
-  await page.getByRole('menuitem', { name: 'Expense' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Expense' });
+  // The line is read as it is typed, and Enter never logs one it cannot read.
+  await input.pressSequentially('8.40 lunch', { delay: 10 });
+  await page.getByText('8.40 needs a sign').waitFor();
+  await input.press('Enter');
+  await page.waitForTimeout(300);
+  c(
+    'Enter leaves a line that cannot be logged where it is',
+    (await input.inputValue()) === '8.40 lunch' &&
+      (await leftToday(page)) === before,
+  );
+  await input.fill('');
+  // An expense through the log panel: the amount takes typing at once and
+  // letters go on to the payee.
+  await page.getByRole('button', { name: 'Log an entry' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Log an entry' });
   await dialog.waitFor();
-  await dialog.getByRole('textbox', { name: /Amount/ }).fill('12.50');
-  await dialog
-    .getByRole('button', { name: /Category/ })
-    .first()
-    .click();
-  await page.getByRole('menuitemradio').first().click();
-  await page.getByRole('menu').waitFor({ state: 'detached' });
-  await dialog.getByRole('button', { name: /^Save$/ }).click();
+  await page.keyboard.type('12.50Corner cafe');
+  c(
+    'the log panel takes the amount, then the payee',
+    (await dialog.getByRole('textbox', { name: /Amount/ }).inputValue()) ===
+      '12.50' &&
+      (await dialog.getByRole('combobox').inputValue()) === 'Corner cafe',
+  );
+  await page.keyboard.press('Enter');
+  await dialog.getByRole('alert').getByText('Choose a category.').waitFor();
+  await dialog.locator('[data-tray=category] button').first().press('Enter');
+  await dialog.getByRole('button', { name: /^Category: / }).waitFor();
+  await page.keyboard.press('Enter');
   await dialog.waitFor({ state: 'hidden' });
   await page.waitForTimeout(1200);
-  const after = await leftToday(page);
+  let after = await leftToday(page);
   c(
     'adding an entry changes "left today"',
     after !== null && after !== before,
     `${before} -> ${after}`,
   );
   await shot('04-after-entry');
+  // Entries one after the other, as fast as keys can be sent: the next one is
+  // typed while the panel before it is saved and slides out.
+  const amounts = () =>
+    page.evaluate(async () => {
+      const runtime = await window.plugin.getRuntime();
+      const response = await runtime.fetch('/v1/transactions?limit=3');
+      const { transactions } = await response.json();
+      return transactions.map(
+        (t) => `${t.note} ${t.postings[0].amount.amountMinor}`,
+      );
+    });
+  await page.getByRole('button', { name: 'Log an entry' }).click();
+  await dialog.waitFor();
+  for (const [index, amount] of ['1.25', '2.25', '3.25'].entries()) {
+    if (index > 0) await page.keyboard.press('n');
+    await page.keyboard.type(`${amount}Corner cafe`);
+    await page.keyboard.press('Control+Enter');
+  }
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  const made = await amounts();
+  c(
+    'no key is lost between entries logged one after the other',
+    made.map((entry) => entry.replace('-', '')).join() ===
+      'Corner cafe 325,Corner cafe 225,Corner cafe 125',
+    made.join(', '),
+  );
+
+  // One refused while the next is typed waits, also after that one is logged.
+  await page.evaluate(async () => {
+    const { app } = await window.plugin.getRuntime();
+    const real = app.fetch;
+    app.fetch = (request) => {
+      if (
+        request.method !== 'POST' ||
+        new URL(request.url).pathname !== '/v1/transactions'
+      )
+        return real.call(app, request);
+      app.fetch = real;
+      return new Response(JSON.stringify({ title: 'No', status: 422 }), {
+        status: 422,
+        headers: { 'content-type': 'application/problem+json' },
+      });
+    };
+  });
+  await page.getByRole('button', { name: 'Log an entry' }).click();
+  await dialog.waitFor();
+  await page.keyboard.type('4.25Corner cafe');
+  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('n');
+  await page.keyboard.type('5.25Corner cafe');
+  // Long enough for the refusal: it finds the second one open, and waits.
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  const [second] = await amounts();
+  await page.getByRole('button', { name: 'open it' }).click();
+  await dialog.waitFor();
+  await page.keyboard.press('Control+Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  const [again] = await amounts();
+  c(
+    'an entry refused while the next is typed is kept and can be logged',
+    second === 'Corner cafe -525' && again === 'Corner cafe -425',
+    `${second}, ${again}`,
+  );
+  after = await leftToday(page);
   // Unmodified keys outside inputs do not leak; Ctrl/Cmd chords still do.
-  await page.getByRole('button', { name: /^new$/i }).focus();
+  await page.getByRole('button', { name: 'Log an entry' }).focus();
   await page.evaluate(() => {
     window.harness.state.hotkeyHits.length = 0;
   });

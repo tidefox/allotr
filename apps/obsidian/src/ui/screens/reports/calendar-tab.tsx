@@ -5,23 +5,26 @@ import { ToggleButton } from 'react-aria-components';
 import { localDate, type LocalDate } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton } from '@/components/buttons';
-import { Split, Stack, Tile } from '@/components/layout';
+import { Button } from '@/components/buttons';
+import { Split, Stack, Tile, Toolbar } from '@/components/layout';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
 import { CategoryIcon } from '@/components/states';
 import { CalendarGrid } from '@/charts/calendar-grid';
 import { monthRange, shiftMonth } from '@/features/calendar/model';
-import { formatDay, formatLongDay } from '@/features/today/format';
+import {
+  formatDay,
+  formatLongDay,
+  formatTerminalDay,
+} from '@/features/today/format';
 import {
   IconArrowLeftSLine,
   IconArrowRightSLine,
   IconBillLine,
-  IconCalendar2Line,
-  IconCalendarCheckLine,
   IconHandCoinLine,
   IconMoneyDollarCircleLine,
   IconTableLine,
+  IconWallet3Line,
 } from '@/generated/icons';
 import { seriesNumber } from '@/lib/category-style';
 import {
@@ -53,10 +56,10 @@ const NONE = localDate('2000-01-01');
 
 // The layer switch (`tog`): two bordered segments, each its own toggle.
 const layerClass =
-  'press inline-flex min-h-hit items-center px-2.5 py-0.5 text-title text-text-muted not-first:border-l not-first:border-outline selected:bg-primary selected:text-on-primary';
+  'inline-flex h-hit items-center bg-card px-2 text-text hover:bg-card-raised selected:bg-primary selected:font-semibold selected:text-on-primary';
 
 const columns: readonly RowColumn[] = [
-  { width: '1.125rem' },
+  { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];
@@ -143,16 +146,16 @@ export function CalendarTab() {
           showDue={showDue}
           setShowDue={setShowDue}
         />
-        <Tile title={t('reportsCalendar.title')} icon={IconCalendar2Line}>
-          <div role="alert" className="flex items-center gap-2 py-2 text-small">
+        <Tile title={t('reportsCalendar.title')}>
+          <div role="alert" className="flex items-center gap-2 py-2">
             <span className="text-negative">{t('reportsCalendar.failed')}</span>
-            <BracketButton
+            <Button
               onPress={() => {
                 void calendar.refetch();
               }}
             >
               {t('reportsCalendar.retry')}
-            </BracketButton>
+            </Button>
           </div>
         </Tile>
       </Stack>
@@ -208,29 +211,27 @@ export function CalendarTab() {
       />
       <Split
         even
-        className="border-t-0 border-l-0"
         list={
           <Tile
             title={formatMonth(month, locale).toLocaleLowerCase(locale)}
-            icon={IconCalendar2Line}
             className="h-full"
             actions={
               <>
-                <BracketButton
+                <Button
                   icon={IconArrowLeftSLine}
                   aria-label={t('reportsCalendar.month.previous')}
                   onPress={() => {
                     step(-1);
                   }}
                 />
-                <BracketButton
+                <Button
                   icon={IconArrowRightSLine}
                   aria-label={t('reportsCalendar.month.next')}
                   onPress={() => {
                     step(1);
                   }}
                 />
-                <BracketButton
+                <Button
                   icon={IconTableLine}
                   aria-pressed={asTable}
                   onPress={() => {
@@ -240,7 +241,7 @@ export function CalendarTab() {
                   {asTable
                     ? t('reportsCalendar.grid')
                     : t('reportsCalendar.table')}
-                </BracketButton>
+                </Button>
               </>
             }
           >
@@ -262,6 +263,12 @@ export function CalendarTab() {
                 due: t('reportsCalendar.headers.due'),
               }}
               dateLabel={(date) => formatLongDay(date, locale)}
+              tableDate={(date) => formatTerminalDay(date, locale)}
+              billNames={billNames}
+              paydayText={{
+                long: t('reportsCalendar.day.payday'),
+                short: t('reportsCalendar.day.paydayShort'),
+              }}
               markNames={{
                 b: t('reportsCalendar.marks.b'),
                 i: t('reportsCalendar.marks.i'),
@@ -278,12 +285,11 @@ export function CalendarTab() {
           ) : (
             <Tile
               title={formatDay(picked, locale).toLocaleLowerCase(locale)}
-              icon={IconCalendarCheckLine}
               className="h-full"
               bodyClassName="px-0 pb-0"
             >
               {rows.length === 0 && items.length === 0 ? (
-                <div className="flex min-h-row items-center px-3 text-text-muted">
+                <div className="flex min-h-row items-center px-pad text-text-muted">
                   {t('reportsCalendar.day.nothing')}
                 </div>
               ) : (
@@ -393,11 +399,11 @@ function LayerBar({
   setShowDue: (on: boolean) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-r border-b bg-chrome px-3 py-1.5 text-title text-text-muted">
+    <Toolbar>
       <span
         role="group"
         aria-label={t('reportsCalendar.layers.label')}
-        className="inline-flex border border-outline"
+        className="inline-flex gap-1"
       >
         <ToggleButton
           isSelected={showHeat}
@@ -414,7 +420,27 @@ function LayerBar({
           {t('reportsCalendar.layers.due')}
         </ToggleButton>
       </span>
-      <span>{t('reportsCalendar.layers.legend')}</span>
-    </div>
+      {showDue ? <Legend /> : null}
+      <span>{t('reportsCalendar.layers.note')}</span>
+    </Toolbar>
+  );
+}
+
+/** The icons the cells mark their days with, in words. */
+function Legend() {
+  const marks = [
+    { icon: IconBillLine, name: t('reportsCalendar.marks.b') },
+    { icon: IconHandCoinLine, name: t('reportsCalendar.marks.i') },
+    { icon: IconWallet3Line, name: t('reportsCalendar.marks.o') },
+  ];
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {marks.map(({ icon: Icon, name }) => (
+        <span key={name} className="inline-flex items-center gap-1">
+          <Icon className="size-3.5" />
+          {name}
+        </span>
+      ))}
+    </span>
   );
 }

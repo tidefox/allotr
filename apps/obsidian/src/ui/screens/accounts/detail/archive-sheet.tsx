@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { AccountView } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
+import { Mark } from '../account-list.tsx';
 import { Sheet } from '@/components/sheet';
 import {
   archiveWarning,
@@ -17,7 +18,11 @@ import {
   type Settle,
 } from '@/lib/ledger';
 import { t } from '@/messages/t';
-import { ChoiceField } from '@/screens/transactions/detail/fields.tsx';
+import {
+  ChoiceField,
+  FormActions,
+  formClass,
+} from '@/screens/transactions/detail/fields.tsx';
 
 const locale = 'en';
 type Method = 'transfer' | 'write_off';
@@ -83,8 +88,8 @@ export function ArchiveSheet({
       title={t('accounts.archiveFlow.title', { name: account.name })}
       closeLabel={t('accounts.close')}
     >
-      <div className="flex flex-col gap-3 p-3">
-        <p className="font-sans text-small text-text-muted">
+      <div className={formClass}>
+        <p className="font-ui text-text-muted">
           {held
             ? t('accounts.archiveFlow.balance', { amount })
             : t('accounts.archiveFlow.empty')}
@@ -112,7 +117,7 @@ export function ArchiveSheet({
               }}
             />
             {targets.length === 0 ? (
-              <p className="text-small text-text-muted">
+              <p className="text-text-muted">
                 {t('accounts.archiveFlow.noTargets', {
                   currency: account.currency,
                 })}
@@ -127,7 +132,7 @@ export function ArchiveSheet({
                 onChange={setTarget}
               />
             ) : (
-              <p className="font-sans text-small text-text-muted">
+              <p className="font-ui text-text-muted">
                 {t('accounts.archiveFlow.writeOffHint', { amount })}
               </p>
             )}
@@ -141,15 +146,14 @@ export function ArchiveSheet({
         ) : null}
 
         {archive.isError ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t('accountDetail.archiveSheet.failed')}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
-          <BracketButton onPress={onClose}>
-            {t('accounts.cancel')}
-          </BracketButton>
-          <PrimaryButton
+        <FormActions>
+          <Button onPress={onClose}>{t('accounts.cancel')}</Button>
+          <Button
+            kind="primary"
             isDisabled={archive.isPending || blocked}
             onPress={() => {
               archive.mutate();
@@ -162,8 +166,8 @@ export function ArchiveSheet({
                 : method === 'transfer'
                   ? t('accounts.archiveFlow.confirmTransfer')
                   : t('accounts.archiveFlow.confirmWriteOff')}
-          </PrimaryButton>
-        </div>
+          </Button>
+        </FormActions>
       </div>
     </Sheet>
   );
@@ -185,13 +189,13 @@ function Impact({
     formatMoney(m, 'symbol', locale);
   if (loading)
     return (
-      <p role="status" className="text-small text-text-muted">
+      <p role="status" className="text-text-muted">
         {t('accounts.archiveFlow.impact.loading')}
       </p>
     );
   if (failed)
     return (
-      <p role="alert" className="text-small text-negative">
+      <p role="alert" className="text-negative">
         {t('accounts.archiveFlow.impact.failed')}
       </p>
     );
@@ -208,11 +212,10 @@ function Impact({
           })
         : t('accounts.archiveFlow.impact.transfer', { drop });
   return (
-    <div
-      role="status"
-      className="flex flex-col gap-1 border-l-[3px] border-l-warning pl-2 text-small"
-    >
-      <p className="font-sans">{text}</p>
+    <div role="status" className="-mx-pad flex flex-col bg-chrome px-pad py-1">
+      <p className="font-ui">
+        <Mark tone="warning" /> {text}
+      </p>
       <p className="num text-text-muted">
         {t('accounts.archiveFlow.leftToday')} {money(warning.before)}{' '}
         {t('accounts.archiveFlow.becomes')} {money(warning.after)}

@@ -1,24 +1,34 @@
-import type { CalendarDayView, LocalDate } from '@allotr/shared';
-import { formatMoney } from '@/lib/format-money';
+import type { CalendarDayView, LocalDate, Money } from '@allotr/shared';
+import { useRef } from 'react';
+import { Bar } from '@/components/bars';
+import { clampFraction } from '@/components/cubes';
+import { useCubes } from '@/components/use-cubes';
+import {
+  IconBillLine,
+  IconHandCoinLine,
+  IconWallet3Line,
+} from '@/generated/icons';
+import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import type { CurrencyDisplay } from '@/lib/format-money';
 import { cn } from '@/lib/utils';
 import { leadingBlanks, type MonthRange } from '@/features/calendar/model';
+import { charsOf } from '@/lib/chars';
 
-// A month grid (docs/ui.md §4). Spent amounts, heat and marks are the
-// server's; the grid only places them. Every day has a text label and the
-// whole month has a table view. The heat fills the cell (at most 55 %
-// `negative` into `canvas`) and the text sits straight on it, except on warmer days.
+// A month grid (docs/ui.md §4): a well per day with what it cost as a bar of
+// cubes. The amounts and marks are the server's; the grid only places them.
+// Every day has a text label and the whole month has a table view.
 
-/** Share of `negative` mixed into `canvas` for a heat level 0..4: 0–55 %. */
-export function heatPercent(heat: number | null): number {
-  if (heat === null) return 0;
-  const level = Math.min(4, Math.max(0, Math.round(heat)));
-  return (level * 55) / 4;
-}
-
-/** An opaque heat fill (a colour mix, never transparency). */
-export function heatBackground(heat: number | null): string {
-  return `color-mix(in srgb, var(--negative) ${String(heatPercent(heat))}%, var(--canvas))`;
+/**
+ * How much of its bar a day fills: its cost against the busiest day's, a
+ * ratio of two server figures. Null for a day without a bar, still ahead.
+ */
+export function dayShare(
+  spent: Money | null,
+  days: readonly CalendarDayView[],
+): number | null {
+  if (spent === null) return null;
+  const peak = Math.max(0, ...days.map((d) => d.spent?.amountMinor ?? 0));
+  return peak === 0 ? 0 : clampFraction(spent.amountMinor / peak);
 }
 
 /** The marks for a day: b bill, i IOU, $ payday, o outside-funded spending. */
@@ -51,6 +61,12 @@ export type CalendarGridProps = Readonly<{
   headers: Readonly<{ date: string; spent: string; due: string }>;
   /** Label for a day: its date, long form. */
   dateLabel: (date: LocalDate) => string;
+  /** The date in the table, short enough to stay on one line. */
+  tableDate: (date: LocalDate) => string;
+  /** The names of the bills, by id; a cell shows them where there is room. */
+  billNames: ReadonlyMap<string, string>;
+  /** What a payday's cell says, in full and on a phone. */
+  paydayText: Readonly<{ long: string; short: string }>;
   /** Label for the marks, e.g. { b: "bill", i: "IOU", $: "payday" }. */
   markNames: Readonly<Record<string, string>>;
   mode?: CurrencyDisplay;
@@ -70,6 +86,53 @@ function dayLabel(
   return parts.join(', ');
 }
 
+type MarkItem = Readonly<{
+  key: string;
+  icon: typeof IconBillLine;
+  name: string;
+  tone: string;
+  iconTone?: string;
+}>;
+
+/** What a day's cell lists under its bar: bills, IOUs and outside money. */
+function markItems(
+  day: CalendarDayView,
+  today: LocalDate,
+  billNames: ReadonlyMap<string, string>,
+  markNames: Readonly<Record<string, string>>,
+): MarkItem[] {
+  const outside = day.outsideSpent?.amountMinor ?? 0;
+  return [
+    ...day.bills.map((bill) => ({
+      key: `bill-${bill.billId}`,
+      icon: IconBillLine,
+      name: billNames.get(bill.billId) ?? markNames.b ?? '',
+      tone: bill.paid
+        ? 'text-text-muted'
+        : day.date < today
+          ? 'text-negative'
+          : 'text-warning',
+    })),
+    ...day.ious.map((iou) => ({
+      key: `iou-${iou.iouId}`,
+      icon: IconHandCoinLine,
+      name: iou.person,
+      tone: 'text-text',
+      iconTone: 'text-series-2',
+    })),
+    ...(outside > 0
+      ? [
+          {
+            key: 'outside',
+            icon: IconWallet3Line,
+            name: markNames.o ?? '',
+            tone: 'text-text-muted',
+          },
+        ]
+      : []),
+  ];
+}
+
 export function CalendarGrid(props: CalendarGridProps) {
   const {
     month,
@@ -86,41 +149,47 @@ export function CalendarGrid(props: CalendarGridProps) {
     mode = 'symbol',
     locale,
     className,
+    billNames,
+    paydayText,
+    tableDate,
   } = props;
   const blanks = leadingBlanks(month.from);
-  // Pad the last week so the seam colour never shows as a block.
-  const trailing = (7 - ((blanks + days.length) % 7)) % 7;
+  const room = useRef<HTMLDivElement>(null);
+  const { width } = useCubes(room);
+  // A cell holds the day, a cube of air and the longest amount, or no amount
+  // is shown at all: one is never cut.
+  const amounts = days.map((d) =>
+    d.spent === null || d.spent.amountMinor <= 0
+      ? ''
+      : formatMoneyShort(d.spent, locale),
+  );
+  const fits =
+    Math.floor((width - 3) / 7) - 1 >=
+    3 + Math.max(0, ...amounts.map((a) => charsOf(a).length));
   return (
-    <div className={cn('min-w-0', className)}>
+    <div ref={room} className={cn('min-w-0', className)}>
       {view === 'grid' ? (
         <div
           role="group"
           aria-label={month.month}
-          className="grid grid-cols-7 border-t border-l"
+          className="grid grid-cols-7 gap-1"
         >
           {weekdays.map((name) => (
-            <div
-              key={name}
-              className="border-r border-b bg-chrome px-1.5 py-0.5 text-tiny text-text-muted"
-            >
+            <div key={name} className="truncate text-text-muted">
               {name}
             </div>
           ))}
           {Array.from({ length: blanks }, (_, i) => (
-            <div
-              key={`blank-${String(i)}`}
-              aria-hidden="true"
-              className="border-r border-b bg-canvas"
-            />
+            <div key={`blank-${String(i)}`} aria-hidden="true" />
           ))}
-          {days.map((day) => {
-            const marks = showDue ? dayMarks(day) : [];
+          {days.map((day, index) => {
+            const items = showDue
+              ? markItems(day, today, billNames, markNames)
+              : [];
+            const payday = showDue && day.payday;
             const isToday = day.date === today;
             const isPicked = day.date === picked;
-            // Warmer days would miss AA for text straight on the fill,
-            // so their text sits on a canvas chip.
-            const hot = showHeat && heatPercent(day.heat) >= 20;
-            const chip = hot ? 'bg-canvas px-0.5' : '';
+            const share = showHeat ? dayShare(day.spent, days) : null;
             return (
               <button
                 key={day.date}
@@ -131,91 +200,84 @@ export function CalendarGrid(props: CalendarGridProps) {
                   onPick?.(day.date);
                 }}
                 className={cn(
-                  'flex aspect-[1.25] max-h-[6.25rem] min-w-0 flex-col justify-between border-r border-b px-[5px] py-[3px] text-left text-tiny compact:aspect-[0.9]',
-                  isToday && 'outline-2 -outline-offset-2 outline-primary',
-                  isPicked && 'shadow-[inset_0_0_0_2px_var(--text)]',
+                  'flex min-h-23 min-w-0 flex-col px-1 pb-1 text-left compact:min-h-18 compact:px-0.5',
+                  isPicked ? 'bg-selection' : 'press bg-chrome',
                 )}
-                style={{
-                  backgroundColor: showHeat
-                    ? heatBackground(day.heat)
-                    : 'var(--canvas)',
-                }}
               >
-                <span className={cn('num self-start text-text', chip)}>
-                  {Number(day.date.slice(8))}
+                <span
+                  aria-hidden="true"
+                  className="flex w-full items-center justify-between gap-1"
+                >
+                  <span className={cn(isToday && 'font-semibold text-primary')}>
+                    {Number(day.date.slice(8))}
+                  </span>
+                  {fits && share !== null ? (
+                    <span className="whitespace-nowrap text-text-muted">
+                      {amounts[index]}
+                    </span>
+                  ) : null}
+                </span>
+                <span aria-hidden="true" className="block h-2 w-full">
+                  {share === null ? null : <Bar value={share} label="" />}
                 </span>
                 <span
                   aria-hidden="true"
-                  className="flex gap-[3px] text-[0.625rem] leading-none"
+                  className="mt-1 flex w-full min-w-0 flex-col compact:flex-row compact:flex-wrap compact:gap-x-0.5"
                 >
-                  {marks.map((mark) => (
+                  {payday ? (
+                    <span className="text-positive">
+                      <span className="compact:hidden">{paydayText.long}</span>
+                      <span className="hidden compact:inline">
+                        {paydayText.short}
+                      </span>
+                    </span>
+                  ) : null}
+                  {items.map(({ key, icon: Icon, name, tone, iconTone }) => (
                     <span
-                      key={mark}
-                      className={cn(
-                        'px-0.5 py-px text-canvas',
-                        mark === '$'
-                          ? 'bg-positive'
-                          : mark === 'i'
-                            ? 'bg-series-2'
-                            : mark === 'o'
-                              ? 'bg-text-muted'
-                              : 'bg-warning',
-                      )}
+                      key={key}
+                      title={name}
+                      className={cn('flex min-w-0 items-center gap-1', tone)}
                     >
-                      {mark}
+                      <Icon className={cn('size-3.5 shrink-0', iconTone)} />
+                      <span className="truncate compact:hidden">{name}</span>
                     </span>
                   ))}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'num min-h-[1em] max-w-full self-start truncate text-text compact:text-[0.625rem]',
-                    chip,
-                  )}
-                >
-                  {showHeat && day.spent !== null && day.spent.amountMinor > 0
-                    ? formatMoney(day.spent, mode, locale)
-                    : ''}
                 </span>
               </button>
             );
           })}
-          {Array.from({ length: trailing }, (_, i) => (
-            <div
-              key={`trail-${String(i)}`}
-              aria-hidden="true"
-              className="border-r border-b bg-canvas"
-            />
-          ))}
         </div>
       ) : (
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{month.month}</caption>
           <thead>
-            <tr className="bg-chrome text-tiny text-text-muted">
-              <th scope="col" className="px-3 py-1 font-normal">
+            <tr className="text-text-muted">
+              <th scope="col" className="px-pad py-1 font-normal">
                 {headers.date}
               </th>
-              <th scope="col" className="px-3 py-1 text-right font-normal">
+              <th scope="col" className="px-pad py-1 text-right font-normal">
                 {headers.spent}
               </th>
-              <th scope="col" className="px-3 py-1 font-normal">
+              <th scope="col" className="px-pad py-1 font-normal">
                 {headers.due}
               </th>
             </tr>
           </thead>
           <tbody>
             {days.map((day) => (
-              <tr key={day.date} className="border-t border-outline-variant">
-                <th scope="row" className="num px-3 py-1 font-normal text-text">
-                  {props.dateLabel(day.date)}
+              <tr key={day.date}>
+                <th
+                  scope="row"
+                  className="num px-pad py-1 font-normal text-text"
+                >
+                  {tableDate(day.date)}
                 </th>
-                <td className="num px-3 py-1 text-right text-text">
+                <td className="num px-pad py-1 text-right text-text">
                   {day.spent === null
                     ? ''
                     : formatMoney(day.spent, mode, locale)}
                 </td>
-                <td className="px-3 py-1 text-text-muted">
+                <td className="px-pad py-1 text-text-muted">
                   {dayMarks(day)
                     .map((mark) => markNames[mark] ?? mark)
                     .join(', ')}

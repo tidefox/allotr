@@ -72,6 +72,16 @@ export interface RuntimeOptions {
   log?: (message: string) => void;
 }
 
+/**
+ * Whether a request may change the ledger, so the vault's copy is saved after
+ * it. The previews are asked with a body while an entry is typed; they only
+ * read, and saving for them would touch the file on every pause.
+ */
+function writes(method: string, path: string): boolean {
+  if (method === 'GET' || method === 'HEAD') return false;
+  return !(method === 'POST' && path.endsWith('/cover-preview'));
+}
+
 export class Runtime {
   readonly timings: Timings = {};
   readonly sqlite: Database;
@@ -164,7 +174,7 @@ export class Runtime {
         else this.timings.warmTodayMs = ms;
       }
       this.inflight--;
-      if (method !== 'GET' && method !== 'HEAD') this.markDirty();
+      if (writes(method, url.pathname)) this.markDirty();
     }
   };
 

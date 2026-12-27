@@ -1,5 +1,7 @@
 // The Obsidian community-plugin rules, with type information, for the plugin
-// shell. The UI and API are linted by the root config, with its stricter rules.
+// shell. The UI, API and scripts are linted by the root config, with its
+// stricter rules, through `pnpm run lint:app` at the repository root: ESLint
+// takes the config nearest to a file, so that run names the root one.
 // Run `node manifest.mjs` first (`pnpm lint` does).
 import { defineConfig, globalIgnores } from 'eslint/config';
 import obsidianmd from 'eslint-plugin-obsidianmd';

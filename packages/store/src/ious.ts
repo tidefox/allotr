@@ -20,6 +20,8 @@ import {
   type LedgerView,
   type SystemRole,
   type Transaction,
+  type TransactionId,
+  transactionId,
 } from '@allotr/core';
 import {
   localDate,
@@ -28,12 +30,14 @@ import {
   type ConvertToIouBody,
   type CoverPreviewView,
   type CreateIouBody,
+  type EntryNotice,
   type IouListView,
   type IouView,
   type RepaymentBody,
   type TransactionView,
   type UpdateIouBody,
   type WriteOffBody,
+  type LocalTime,
 } from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
@@ -48,6 +52,7 @@ import {
   resolveCategory,
   storeTransaction,
 } from './transactions.ts';
+import { carryWithdrawalLinks } from './withdrawal-links.ts';
 import { iouLinks } from './iou-links.ts';
 import {
   ensureSystemAccounts,
@@ -251,11 +256,21 @@ function checkCurrency(body: CreateIouBody, currency: string): void {
 
 type Built = Readonly<{ transaction: Transaction; tagIds: string[] }>;
 
+/**
+ * What an IOU entry takes from elsewhere: the time and the place of the
+ * expense it replaces, or what an import's file says.
+ */
+export type EntryPlace = Readonly<{
+  time?: LocalTime | null | undefined;
+  placeAfter?: TransactionId | undefined;
+}>;
+
 async function buildCreate(
   db: Db,
   userId: string,
   body: CreateIouBody,
   now: Date,
+  time: LocalTime | null,
 ): Promise<Built> {
   const loaded = await loadView(db, userId);
   const account = userAccountOf(loaded.view.chart, body.accountId);
@@ -279,6 +294,7 @@ async function buildCreate(
     now,
     body.occurredOn ?? (await userToday(db, userId, now)),
     body.note,
+    time,
   );
   const owed = body.people.map((p) => p.amount);
   if (body.direction === 'owed-by-me') {
@@ -364,6 +380,7 @@ export async function createIouIn(
   idempotencyKey: string | null,
   source: IouSource,
   now: Date,
+  place: EntryPlace = {},
 ): Promise<{ id: string; ious: string[]; replayed: boolean }> {
   if (idempotencyKey !== null) {
     const earlier = await byIdempotencyKey(trx, userId, idempotencyKey);
@@ -375,7 +392,13 @@ export async function createIouIn(
       };
     }
   }
-  const { transaction, tagIds } = await buildCreate(trx, userId, body, now);
+  const { transaction, tagIds } = await buildCreate(
+    trx,
+    userId,
+    body,
+    now,
+    place.time ?? null,
+  );
   await storeTransaction(
     trx,
     userId,
@@ -383,6 +406,7 @@ export async function createIouIn(
     tagIds,
     idempotencyKey,
     source,
+    place.placeAfter,
   );
   const ious = await insertIous(trx, userId, body, transaction, now);
   return { id: transaction.id, ious, replayed: false };
@@ -432,6 +456,7 @@ export async function convertToIou(
   reversal: TransactionView;
   transaction: TransactionView;
   ious: IouView[];
+  notices: EntryNotice[];
   replayed: boolean;
 }> {
   const done = await db.transaction().execute(async (trx) => {
@@ -450,6 +475,7 @@ export async function convertToIou(
           reversalId: original.reversedById,
           id: earlier.id,
           ious: await iousOfOrigin(trx, userId, earlier.id),
+          notices: [],
           replayed: true,
         };
       }
@@ -515,14 +541,25 @@ export async function convertToIou(
       key,
       'api',
       now,
+      // The new entry keeps the time and the place in the day (ADR 0025).
+      { time: original.occurredTime, placeAfter: transactionId(id) },
     );
     await recordReplacement(trx, userId, id, created.id, reversalId, now);
-    return { reversalId, ...created };
+    // The new entry replaces the expense, so its links follow (ADR 0038).
+    const notices = await carryWithdrawalLinks(
+      trx,
+      userId,
+      id,
+      created.id,
+      now,
+    );
+    return { reversalId, notices, ...created };
   });
   return {
     reversal: await getTransaction(db, userId, done.reversalId),
     transaction: await getTransaction(db, userId, done.id),
     ious: await viewsOf(db, userId, done.ious, now),
+    notices: done.notices,
     replayed: done.replayed,
   };
 }
@@ -633,6 +670,7 @@ export async function recordRepaymentIn(
   body: RepaymentBody,
   source: IouSource,
   now: Date,
+  place: EntryPlace = {},
 ): Promise<{ id: string; ious: string[] }> {
   const { view } = await loadView(trx, userId);
   const account = userAccountOf(view.chart, body.accountId);
@@ -722,12 +760,21 @@ export async function recordRepaymentIn(
     ],
   );
   const tagIds = await checkTags(trx, userId, body.tagIds ?? []);
-  const transaction = repayment(chart, newEntry(now, date, body.note), {
+  const entry = newEntry(now, date, body.note, place.time);
+  const transaction = repayment(chart, entry, {
     accountId: account,
     direction,
     amount: money(total, currency),
   });
-  await storeTransaction(trx, userId, transaction, tagIds, null, source);
+  await storeTransaction(
+    trx,
+    userId,
+    transaction,
+    tagIds,
+    null,
+    source,
+    place.placeAfter,
+  );
   if (extra > 0 && body.surplusCategoryId !== undefined) {
     // The surplus is its own entry: a plain income or expense, so undoing the
     // repayment leaves it, and it can be deleted like any entry.
@@ -793,6 +840,7 @@ export async function writeOffIouIn(
   body: WriteOffBody,
   source: IouSource,
   now: Date,
+  place: EntryPlace = {},
 ): Promise<string> {
   const { view } = await loadView(trx, userId);
   const date = body.occurredOn ?? (await userToday(trx, userId, now));
@@ -834,10 +882,18 @@ export async function writeOffIouIn(
   );
   const transaction = writeOffReceivable(
     chart,
-    newEntry(now, date, body.note),
+    newEntry(now, date, body.note, place.time),
     { amount: remainder, categoryId: categoryId(category) },
   );
-  await storeTransaction(trx, userId, transaction, [], null, source);
+  await storeTransaction(
+    trx,
+    userId,
+    transaction,
+    [],
+    null,
+    source,
+    place.placeAfter,
+  );
   await trx
     .insertInto('iou_settlements')
     .values({

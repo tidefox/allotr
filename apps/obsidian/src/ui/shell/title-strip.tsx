@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
+import { Button as AriaButton } from 'react-aria-components';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { formatTerminalDay } from '@/features/today/format';
 import { todayQuery } from '@/lib/ledger';
@@ -14,6 +15,7 @@ import {
   type SubTabScreen,
 } from '../nav-items.ts';
 import { IconSettings3Line } from '@/generated/icons';
+import { openPalette } from './command/store.ts';
 import { screenIcons } from './icons.ts';
 import { SubTabs } from './sub-tabs.tsx';
 import { isoWeek } from './summary-math.ts';
@@ -68,12 +70,20 @@ const label = {
   settings: 'nav.settings',
 } as const satisfies Record<ScreenKey, Parameters<typeof t>[0]>;
 
+/** A page that belongs to a sub-tab without having one, as that sub-tab's. */
+export function tabPathOf(pathname: string): string {
+  return pathname.startsWith(`${settingsItem.to}/themes/`)
+    ? subTabPath('settings', 'app')
+    : pathname;
+}
+
 // The title strip (docs/ui.md §3): the screen's icon and name, then its
 // sub-tabs as route links (selected = filled `primary`) or, on the
 // dashboard, the day's context line. A screen's own controls (search,
 // period, filter) mount into `#strip-controls` through `StripControls`. On
 // phones the name is hidden and a gear opens Settings; beside sub-tabs the icon
 // goes too, so that every tab fits (the tab bar already says which screen it is).
+// From 600 px it ends with the button of the command palette; a phone has `›`.
 export function TitleStrip() {
   const { pathname } = useLocation();
   const screen = screenOf(pathname);
@@ -82,18 +92,15 @@ export function TitleStrip() {
   return (
     <div
       data-slot="strip"
-      className="col-start-1 row-start-2 flex h-strip min-w-0 items-stretch border-b bg-chrome medium:col-start-2"
+      className="col-start-1 row-start-2 flex h-strip min-w-0 items-stretch gap-1 medium:col-start-2"
     >
       <div
         className={cn(
-          'flex min-w-0 shrink items-center gap-[7px] border-r px-3 font-semibold',
+          'flex min-w-0 shrink items-center gap-2 bg-canvas px-pad font-semibold',
           hasSubTabs(screen) && 'compact:sr-only',
         )}
       >
-        <Icon
-          aria-hidden="true"
-          className="size-[1.15em] shrink-0 text-primary"
-        />
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
         <h1 className="truncate compact:sr-only">{t(label[screen])}</h1>
       </div>
       {hasSubTabs(screen) ? (
@@ -105,7 +112,7 @@ export function TitleStrip() {
               label: t(`shell.tabs.${sub}`),
               to,
               active:
-                pathname === to ||
+                tabPathOf(pathname) === to ||
                 (compact && foldedInto[pathname] === to) ||
                 (screen === 'accounts' &&
                   sub === 'all' &&
@@ -114,37 +121,46 @@ export function TitleStrip() {
           })}
         />
       ) : screen === 'dashboard' ? (
-        <StripContext />
+        <StripContext compact={compact} />
       ) : null}
       <div
         id="strip-controls"
         className={cn(
-          'ml-auto flex min-w-0 items-stretch',
+          'flex min-w-0 items-stretch gap-1 empty:hidden',
           // With no sub-tabs or context line, a screen's controls (search)
           // take the room left after the name.
           !hasSubTabs(screen) && screen !== 'dashboard' && 'flex-1 justify-end',
         )}
       />
+      <AriaButton
+        aria-label={t('shell.palette.open')}
+        aria-haspopup="dialog"
+        onPress={openPalette}
+        className="press flex shrink-0 items-center gap-2 bg-canvas px-pad text-text-muted hover:text-text compact:hidden"
+      >
+        <span className="narrow:hidden">{t('shell.palette.button')}</span>
+        <span aria-hidden="true">[:]</span>
+      </AriaButton>
       <Link
         to={settingsItem.to}
         aria-label={t('nav.settings')}
-        className="press flex min-w-10 items-center justify-center border-l px-3 text-text-muted hover:text-text medium:hidden"
+        className="press flex min-w-8 items-center justify-center bg-canvas medium:hidden"
       >
-        <IconSettings3Line className="size-[1.15em]" />
+        <IconSettings3Line className="size-4" />
       </Link>
     </div>
   );
 }
 
-/** "fri oct 09 · week 41 · payday fri oct 23", counted from dates. */
-function StripContext() {
+/** "fri oct 09 · week 41 · payday fri oct 23", counted from dates; no week on a phone. */
+function StripContext({ compact }: { compact: boolean }) {
   const today = useQuery({ ...todayQuery }).data;
   return (
-    <p className="flex min-w-0 flex-1 items-center px-3 text-text-muted">
+    <p className="flex min-w-0 flex-1 items-center bg-canvas px-pad text-text-muted">
       <span className="truncate">
         {today === undefined
           ? null
-          : t('shell.strip.context', {
+          : t(compact ? 'shell.strip.contextShort' : 'shell.strip.context', {
               date: formatTerminalDay(today.today, locale),
               week: isoWeek(today.today),
               payday: formatTerminalDay(today.cycleEnd, locale),

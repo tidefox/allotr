@@ -7,11 +7,11 @@ import {
   type TodayView,
 } from '@allotr/shared';
 import { SkeletonTile } from '@/components/bars';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
-import { Grid, Stack, Tile } from '@/components/layout';
+import { Button } from '@/components/buttons';
+import { Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
-import { IconAddLine, IconCoinsLine } from '@/generated/icons';
+import { IconAddLine } from '@/generated/icons';
 import { formatDay } from '@/features/today/format';
 import { localeSample, timeZoneOptions } from '@/features/settings/region.ts';
 import { useCurrencyOptions } from '@/lib/currency-options';
@@ -42,7 +42,8 @@ import {
   Failed,
   FormRow,
   Note,
-  PlannedRow,
+  Panes,
+  RowGroup,
   SaveError,
   useSaveSettings,
   useSheet,
@@ -51,40 +52,42 @@ import {
 const locale = 'en';
 
 // Settings, money (docs/ui.md §6): the default currency and region, the
-// payday rule, the budget period and daily number, and exchange rates. The
-// currency display mode is planned (ADR 0029) and only noted here. Figures
+// payday rule, the budget period and daily number, and exchange rates. Figures
 // come from the server; nothing is computed in the browser.
 export function MoneyTab() {
   const settings = useQuery(ledgerSettingsQuery);
   const today = useQuery(todayQuery);
   const rates = useQuery(ratesQuery);
   if (settings.data === undefined) {
-    return settings.isError ? (
-      <Grid>
-        <Tile title={t('settingsMoney.title')} icon={IconCoinsLine}>
-          <Failed
-            retry={() => {
-              void settings.refetch();
-            }}
-          />
-        </Tile>
-      </Grid>
-    ) : (
-      <Grid>
-        <SkeletonTile rows={4} />
-        <SkeletonTile rows={4} />
+    return (
+      <Panes>
+        {settings.isError ? (
+          <Tile title={t('settingsMoney.title')}>
+            <Failed
+              retry={() => {
+                void settings.refetch();
+              }}
+            />
+          </Tile>
+        ) : (
+          <SkeletonTile rows={10} />
+        )}
         <SkeletonTile rows={3} />
-      </Grid>
+      </Panes>
     );
   }
   return (
-    <Stack className="min-h-full">
-      <Tile title={t('settingsMoney.title')} icon={IconCoinsLine}>
-        <div className="-mx-3 -mb-2.5 flex flex-col">
+    <Panes>
+      <Tile title={t('settingsMoney.title')} primary bodyClassName="px-0 pb-0">
+        <RowGroup>
           <RegionRows settings={settings.data} />
+        </RowGroup>
+        <RowGroup>
           <PaydayRows settings={settings.data} />
+        </RowGroup>
+        <RowGroup>
           <PlanRows settings={settings.data} />
-        </div>
+        </RowGroup>
       </Tile>
       <RatesTile
         settings={settings.data}
@@ -95,7 +98,7 @@ export function MoneyTab() {
           void rates.refetch();
         }}
       />
-    </Stack>
+    </Panes>
   );
 }
 
@@ -115,10 +118,6 @@ function RegionRows({ settings }: { settings: LedgerSettingsView }) {
           if (defaultCurrency !== settings.defaultCurrency)
             save.mutate({ defaultCurrency });
         }}
-      />
-      <PlannedRow
-        label={t('settingsMoney.region.display')}
-        value={t('settingsMoney.region.displayValue')}
       />
       <FormRow
         label={t('settingsMoney.region.locale')}
@@ -178,7 +177,7 @@ function LocaleSheet({
         }}
         autoFocus
       />
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {sample === null
           ? t('settingsMoney.region.localeUnknown')
           : t('settingsMoney.region.localeSample', { sample })}
@@ -260,15 +259,15 @@ function OverrideSheet({
       error={save.error}
       extra={
         settings.paydayOverride === null ? null : (
-          <BracketButton
-            tone="destructive"
+          <Button
+            kind="danger"
             isDisabled={save.isPending}
             onPress={() => {
               save.mutate({ paydayOverride: null }, { onSuccess: onClose });
             }}
           >
             {t('settingsMoney.payday.overrideClear')}
-          </BracketButton>
+          </Button>
         )
       }
       onSubmit={() => {
@@ -293,7 +292,7 @@ function OverrideSheet({
         error={invalid ? t('settingsMoney.payday.overrideInvalid') : undefined}
         autoFocus
       />
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsMoney.payday.overrideHint')}
       </p>
     </EditSheet>
@@ -372,7 +371,7 @@ function PlanRows({ settings }: { settings: LedgerSettingsView }) {
 
 const rateColumns = [
   { width: 'minmax(0,1fr)' },
-  { width: '9rem', from: 'medium' },
+  { width: 'auto', from: 'medium' },
   { width: 'auto' },
 ] as const;
 
@@ -394,20 +393,16 @@ function RatesTile({
   return (
     <Tile
       title={t('settingsMoney.rates.title')}
-      subtitle={t('settingsMoney.rates.subtitle', {
-        currency: settings.defaultCurrency,
-      })}
-      span={2}
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
       actions={
-        <PrimaryButton
+        <Button
           icon={IconAddLine}
           onPress={() => {
             open(true);
           }}
         >
           {t('settingsMoney.rates.add')}
-        </PrimaryButton>
+        </Button>
       }
     >
       {missing.length === 0 ? null : (
@@ -421,7 +416,7 @@ function RatesTile({
       {failed ? (
         <Failed retry={retry} />
       ) : rates === undefined ? (
-        <p role="status" className="px-3 py-2 text-small text-text-muted">
+        <p role="status" className="px-pad py-2 text-text-muted">
           {t('settingsMoney.common.loading')}
         </p>
       ) : rates.length === 0 ? (
@@ -431,11 +426,18 @@ function RatesTile({
           hint={t('settingsMoney.rates.noneHint')}
         />
       ) : (
-        <div role="list" aria-label={t('settingsMoney.rates.listLabel')}>
-          {rates.map((rate) => (
-            <RateRow key={rate.id} rate={rate} />
-          ))}
-        </div>
+        <>
+          <div role="list" aria-label={t('settingsMoney.rates.listLabel')}>
+            {rates.map((rate) => (
+              <RateRow key={rate.id} rate={rate} />
+            ))}
+          </div>
+          <Note>
+            {t('settingsMoney.rates.subtitle', {
+              currency: settings.defaultCurrency,
+            })}
+          </Note>
+        </>
       )}
       {adding === null ? null : (
         <RateSheet
@@ -473,9 +475,10 @@ function RateRow({ rate }: { rate: ExchangeRateView }) {
               ? ` · ${t('settingsMoney.rates.implied')}`
               : ''}
           </span>,
-          <BracketButton
+          <Button
             key="x"
-            tone="destructive"
+            kind="bare"
+            className="pr-0 text-negative"
             isDisabled={remove.isPending}
             aria-label={t('settingsMoney.rates.deleteLabel', { label, day })}
             onPress={() => {
@@ -483,11 +486,11 @@ function RateRow({ rate }: { rate: ExchangeRateView }) {
             }}
           >
             {t('settingsMoney.rates.delete')}
-          </BracketButton>,
+          </Button>,
         ]}
       />
       {remove.isError ? (
-        <p role="alert" className="px-3 py-1 text-small text-negative">
+        <p role="alert" className="px-pad py-1 text-negative">
           {errorMessage(remove.error)}
         </p>
       ) : null}
@@ -590,7 +593,7 @@ function RateSheet({
           changed();
         }}
       />
-      <p className="font-ui text-small text-text-muted">
+      <p className="font-ui text-text-muted">
         {t('settingsMoney.rates.asOfHint')}
       </p>
     </EditSheet>

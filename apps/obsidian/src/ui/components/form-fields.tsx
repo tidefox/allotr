@@ -6,9 +6,14 @@ import {
   type Selection,
 } from 'react-aria-components';
 import { MenuButton, MenuRadioItem } from '@/components/menu';
+import { cn } from '@/lib/utils';
 
 // The two controls the detail sheets share: a text field with its label and
 // error, and a choice that opens an in-app menu (never a native select).
+
+/** The well of a one-line input, also for one with its own layout. */
+export const fieldClass =
+  'field h-field w-full min-w-0 px-2 text-text placeholder:text-text-muted';
 
 export function TextField({
   label,
@@ -18,8 +23,13 @@ export function TextField({
   placeholder,
   inputMode,
   autoFocus,
+  labelHidden = false,
+  inputClassName,
 }: {
   label: string;
+  /** Leaves the label to assistive technology, where a heading says it. */
+  labelHidden?: boolean;
+  inputClassName?: string;
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
@@ -33,16 +43,18 @@ export function TextField({
       onChange={onChange}
       isInvalid={error !== undefined}
       {...(autoFocus === true ? { autoFocus: true } : {})}
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col"
     >
-      <Label className="text-small text-text-muted">{label}</Label>
+      <Label className={cn('text-text-muted', labelHidden && 'sr-only')}>
+        {label}
+      </Label>
       <Input
         {...(placeholder === undefined ? {} : { placeholder })}
         {...(inputMode === undefined ? {} : { inputMode })}
-        className="h-8 w-full min-w-0 border border-outline bg-canvas px-2 text-small text-text aria-[invalid=true]:border-negative"
+        className={cn(fieldClass, inputClassName)}
       />
       {error === undefined ? null : (
-        <Text slot="errorMessage" className="text-small text-negative">
+        <Text slot="errorMessage" className="text-negative">
           {error}
         </Text>
       )}
@@ -60,8 +72,11 @@ export function ChoiceField({
   placeholder,
   onChange,
   error,
+  labelHidden = false,
 }: {
   label: string;
+  /** Leaves the label to assistive technology, where a heading says it. */
+  labelHidden?: boolean;
   value: string;
   choices: readonly Choice[];
   placeholder: string;
@@ -73,6 +88,7 @@ export function ChoiceField({
     <div className="flex flex-col gap-1">
       <MenuButton
         label={label}
+        labelHidden={labelHidden}
         value={chosen?.label ?? placeholder}
         selectionMode="single"
         selectedKeys={new Set(value === '' ? [] : [value])}
@@ -80,14 +96,14 @@ export function ChoiceField({
           const [first] = keys === 'all' ? [] : [...keys];
           if (first !== undefined) onChange(String(first));
         }}
-        className="w-full"
+        className="h-field w-full"
       >
         {choices.map((choice) => (
           <MenuRadioItem key={choice.id} id={choice.id} label={choice.label} />
         ))}
       </MenuButton>
       {error === undefined ? null : (
-        <p role="alert" className="text-small text-negative">
+        <p role="alert" className="text-negative">
           {error}
         </p>
       )}

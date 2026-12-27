@@ -290,3 +290,181 @@ describe('export and import', () => {
     expect(text).toContain(',12:30\r\n');
   });
 });
+
+// ADR 0025 decision 8: a recorded time is shown and kept whatever the
+// setting. Every way of replacing an entry, with the setting off.
+describe('replacing a timed entry while entry times are off', () => {
+  type Edited = { replacement: Entry; reversal: Entry };
+
+  // Times are only recorded while the setting is on.
+  /** One entry per time, so the answer has one for each. */
+  async function timed<const T extends readonly (string | null)[]>(
+    day: string,
+    entries: T,
+  ): Promise<{ [K in keyof T]: Entry }> {
+    await setEntryTimes('optional');
+    const made = [];
+    for (const [i, time] of entries.entries()) {
+      made.push(
+        await spend(day, 100 + i, time === null ? {} : { occurredTime: time }),
+      );
+    }
+    await setEntryTimes('off');
+    return made as { [K in keyof T]: Entry };
+  }
+
+  function body(day: string, extra: Record<string, unknown> = {}) {
+    return {
+      kind: 'expense',
+      accountId: card,
+      amount: { amountMinor: 100, currency: 'USD' },
+      categoryId: groceries,
+      occurredOn: day,
+      ...extra,
+    };
+  }
+
+  async function edit(id: string, payload: object): Promise<Edited> {
+    const response = await h.alice.post(`/v1/transactions/${id}/edit`, payload);
+    expect(response.status).toBe(201);
+    return response.body as Edited;
+  }
+
+  // The day's standing entries, oldest first.
+  async function standing(day: string): Promise<[string, string | null][]> {
+    const response = await h.alice.get(
+      `/v1/transactions?from=${day}&to=${day}&undone=hide&limit=50`,
+    );
+    return (response.body as Page).transactions
+      .map((t): [string, string | null] => [t.id, t.occurredTime])
+      .reverse();
+  }
+
+  it('keeps the time and the place when only the note changes', async () => {
+    const day = '2026-08-01';
+    const [a, b, c] = await timed(day, ['08:00', '12:35', null]);
+    const { replacement, reversal } = await edit(
+      b.id,
+      body(day, { note: 'x' }),
+    );
+    expect(replacement).toMatchObject({
+      occurredOn: day,
+      occurredTime: '12:35',
+      note: 'x',
+    });
+    expect(reversal.occurredTime).toBe('12:35');
+    expect(await standing(day)).toEqual([
+      [a.id, '08:00'],
+      [replacement.id, '12:35'],
+      [c.id, null],
+    ]);
+  });
+
+  it('ignores a time the request sends', async () => {
+    const day = '2026-08-02';
+    const [a, b] = await timed(day, ['12:35', null]);
+    const changed = await edit(a.id, body(day, { occurredTime: '23:00' }));
+    expect(changed.replacement.occurredTime).toBe('12:35');
+    // An entry without a time does not gain one.
+    const untimed = await edit(b.id, body(day, { occurredTime: '23:00' }));
+    expect(untimed.replacement.occurredTime).toBeNull();
+  });
+
+  it('keeps the time of an entry split into lines', async () => {
+    const day = '2026-08-03';
+    const [a] = await timed(day, ['12:35']);
+    const dining = await categoryId(h.alice, 'Eating out');
+    const { replacement } = await edit(
+      a.id,
+      body(day, {
+        categoryId: undefined,
+        lines: [
+          {
+            categoryId: groceries,
+            amount: { amountMinor: 60, currency: 'USD' },
+          },
+          {
+            categoryId: dining,
+            amount: { amountMinor: 40, currency: 'USD' },
+          },
+        ],
+      }),
+    );
+    expect(replacement.occurredTime).toBe('12:35');
+  });
+
+  it('keeps the time on another day, in time order there', async () => {
+    const [early, late] = await timed('2026-08-05', ['09:00', '18:00']);
+    const [moving] = await timed('2026-08-04', ['12:35']);
+    const { replacement } = await edit(moving.id, body('2026-08-05'));
+    expect(await standing('2026-08-05')).toEqual([
+      [early.id, '09:00'],
+      [replacement.id, '12:35'],
+      [late.id, '18:00'],
+    ]);
+  });
+
+  it('keeps the time and the place when shared with people', async () => {
+    const day = '2026-08-06';
+    const [a, b, c] = await timed(day, [null, '12:35', null]);
+    const response = await h.alice.post(`/v1/ious/from/${b.id}`, {
+      people: [{ person: 'Sam', amount: { amountMinor: 50, currency: 'USD' } }],
+    });
+    expect(response.status).toBe(201);
+    const { transaction, reversal } = response.body as {
+      transaction: Entry;
+      reversal: Entry;
+    };
+    expect(transaction.occurredTime).toBe('12:35');
+    expect(reversal.occurredTime).toBe('12:35');
+    expect(await standing(day)).toEqual([
+      [a.id, null],
+      [transaction.id, '12:35'],
+      [c.id, null],
+    ]);
+  });
+
+  it('keeps the place of an untimed entry shared with people', async () => {
+    const day = '2026-08-07';
+    const [a, b] = await timed(day, [null, null]);
+    const response = await h.alice.post(`/v1/ious/from/${a.id}`, {
+      people: [{ person: 'Sam', amount: { amountMinor: 50, currency: 'USD' } }],
+    });
+    const { transaction } = response.body as { transaction: Entry };
+    expect(await standing(day)).toEqual([
+      [transaction.id, null],
+      [b.id, null],
+    ]);
+  });
+
+  it('keeps the time through delete, restore and going back a version', async () => {
+    const day = '2026-08-08';
+    const [a] = await timed(day, ['12:35']);
+    const { replacement } = await edit(a.id, body(day, { note: 'new' }));
+    const back = await h.alice.post(`/v1/transactions/${a.id}/revert`);
+    expect(back.status).toBe(201);
+    const reverted = (back.body as Edited).replacement;
+    expect(reverted.id).not.toBe(replacement.id);
+    expect(reverted.occurredTime).toBe('12:35');
+    const undone = await h.alice.post(
+      `/v1/transactions/${reverted.id}/reverse`,
+      {},
+    );
+    expect((undone.body as Entry).occurredTime).toBe('12:35');
+    const restored = await h.alice.post(
+      `/v1/transactions/${reverted.id}/restore`,
+    );
+    expect((restored.body as Entry).occurredTime).toBe('12:35');
+  });
+
+  it('lets the request change or remove the time when the setting is on', async () => {
+    const day = '2026-08-09';
+    const [a] = await timed(day, ['12:35']);
+    await setEntryTimes('optional');
+    const changed = await edit(a.id, body(day, { occurredTime: '13:00' }));
+    expect(changed.replacement.occurredTime).toBe('13:00');
+    const removed = await edit(changed.replacement.id, body(day));
+    expect(removed.replacement.occurredTime).toBeNull();
+    await setEntryTimes('off');
+  });
+});

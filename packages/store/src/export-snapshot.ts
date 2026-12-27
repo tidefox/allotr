@@ -189,8 +189,8 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
       ])
       .where('user_id', '=', userId)
       .orderBy('created_at')
-      .orderBy(sql`lower(name)`)
-      .orderBy('id')
+      // As the accounts are listed, so a restore keeps their order.
+      .orderBy(sql`rowid`)
       .execute(),
     db
       .selectFrom('categories')

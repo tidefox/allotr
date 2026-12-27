@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { ApiError, call } from '@/lib/api';
 import { endpoints } from '@/lib/endpoints';
+import { saveSetup, setupQuery } from '@/lib/setup';
 import { t } from '@/messages/t';
 import { importedCounts, kilobytes, parseImportFile } from './import-model.ts';
 import { FailureLine, SettingRow } from './setting-parts.tsx';
@@ -26,6 +27,9 @@ function ImportSheet({
     mutationFn: (value: unknown) =>
       call(endpoints.importBundle, { body: value }),
     onSuccess: async () => {
+      // An imported ledger is set up: setup must not ask again.
+      const setup = await queryClient.query(setupQuery);
+      if (!setup.finished) await saveSetup({ ...setup, finished: true });
       // Everything the ledger shows may have changed.
       await queryClient.invalidateQueries();
     },
@@ -43,25 +47,19 @@ function ImportSheet({
       title={run.isSuccess ? t('settingsData.import.doneTitle') : title}
       closeLabel={t('quickEntry.close')}
     >
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-3 px-pad py-3">
         {picked.kind === 'refused' ? (
-          <p role="alert" className="text-small text-negative">
+          <p role="alert" className="text-negative">
             {t(`settingsData.import.${picked.reason}`)}
           </p>
         ) : run.isSuccess ? (
           <>
-            <p className="font-ui text-small text-text-muted">
+            <p className="font-ui text-text-muted">
               {t('settingsData.import.doneBody', { name: picked.name })}
             </p>
-            <ul
-              aria-label={t('settingsData.import.doneTitle')}
-              className="text-small"
-            >
+            <ul aria-label={t('settingsData.import.doneTitle')}>
               {importedCounts(run.data).map(({ key, count }) => (
-                <li
-                  key={key}
-                  className="flex justify-between gap-3 border-b py-1"
-                >
+                <li key={key} className="flex justify-between gap-3 py-1">
                   <span>{t(`settingsData.import.counts.${key}`)}</span>
                   <span>{count}</span>
                 </li>
@@ -70,15 +68,15 @@ function ImportSheet({
           </>
         ) : (
           <>
-            <p className="font-ui text-small text-text-muted">
+            <p className="font-ui text-text-muted">
               {t('settingsData.import.sheetBody')}
             </p>
-            <p className="text-small">
+            <p>
               {t('settingsData.import.size', { kb: kilobytes(picked.bytes) })}
             </p>
             <FailureLine error={run.error} />
             {problems.length === 0 ? null : (
-              <div className="text-small">
+              <div>
                 <p className="text-text-muted">
                   {t('settingsData.import.problems')}
                 </p>
@@ -96,10 +94,9 @@ function ImportSheet({
         <div className="flex items-center justify-end gap-2">
           {picked.kind === 'file' && !run.isSuccess ? (
             <>
-              <BracketButton onPress={onClose}>
-                {t('settingsData.cancel')}
-              </BracketButton>
-              <PrimaryButton
+              <Button onPress={onClose}>{t('settingsData.cancel')}</Button>
+              <Button
+                kind="primary"
                 isDisabled={run.isPending}
                 onPress={() => {
                   run.mutate(picked.value);
@@ -108,12 +105,12 @@ function ImportSheet({
                 {run.isPending
                   ? t('settingsData.import.working')
                   : t('settingsData.import.submit')}
-              </PrimaryButton>
+              </Button>
             </>
           ) : (
-            <PrimaryButton onPress={onClose}>
+            <Button kind="primary" onPress={onClose}>
               {t('settingsData.import.done')}
-            </PrimaryButton>
+            </Button>
           )}
         </div>
       </div>
@@ -156,22 +153,21 @@ export function ImportTile() {
     <Tile
       title={t('settingsData.import.title')}
       subtitle={t('settingsData.import.subtitle')}
-      bodyClassName="px-0 pb-0"
+      bodyClassName="px-0"
     >
       <SettingRow
         label={t('settingsData.import.row')}
         hint={t('settingsData.import.rowHint')}
-        control={
-          <FileTrigger
-            acceptedFileTypes={['application/json', '.json']}
-            onSelect={choose}
-          >
-            <BracketButton isDisabled={reading}>
-              {t('settingsData.import.choose')}
-            </BracketButton>
-          </FileTrigger>
-        }
-      />
+      >
+        <FileTrigger
+          acceptedFileTypes={['application/json', '.json']}
+          onSelect={choose}
+        >
+          <Button isDisabled={reading}>
+            {t('settingsData.import.choose')}
+          </Button>
+        </FileTrigger>
+      </SettingRow>
       {picked === null ? null : (
         <ImportSheet
           picked={picked}

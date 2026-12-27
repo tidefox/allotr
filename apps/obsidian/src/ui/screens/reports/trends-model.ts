@@ -60,6 +60,8 @@ export function tickIndexes(count: number, max = 6): number[] {
 
 export interface TrendLines {
   series: ChartSeries[];
+  /** The name of each place along x. */
+  periods: string[];
   /**
    * The largest category when it dwarfs the rest (more than twice the
    * next one's highest): it would flatten every other line, so it stays out
@@ -104,6 +106,11 @@ export function trendLines(
           ? undefined
           : styles.get(group.categoryId)?.colour) ?? NO_CATEGORY_COLOUR,
       points: group.points.map((p, x) => ({ x, y: p.amountMinor })),
+      hoverLabels: group.points.map(
+        (p) =>
+          // A wrapped reading keeps a name with its amount.
+          `${nameOf(group.categoryId, names)}\u00a0${formatMoney(p, 'symbol', locale)}`,
+      ),
       ...(end === undefined
         ? {}
         : { endLabel: formatMoney(end, 'symbol', locale) }),
@@ -117,6 +124,7 @@ export function trendLines(
     leftOutGroup === undefined ? undefined : lastPoint(leftOutGroup);
   return {
     series: lines,
+    periods: labels,
     leftOut:
       leftOutGroup === undefined || leftOutLast === undefined
         ? null
@@ -232,10 +240,11 @@ export interface TotalsChart {
   rows: string[][];
 }
 
-/** Total spent per period; the selected (last) period in a second colour. */
+/** Total spent per period; a `running` last period is `primary`. */
 export function totalsColumns(
   series: CategorySeriesView,
   locale: string,
+  running = false,
 ): TotalsChart {
   const labels = periodLabels(series, locale);
   const peak = series.totals.reduce(
@@ -249,7 +258,7 @@ export function totalsColumns(
       fraction: fractionOf(total.amountMinor, peak),
       valueLabel: formatMoneyShort(total, locale),
       xLabel: labels[i] ?? '',
-      color: i === last ? ('series-4' as const) : ('primary' as const),
+      color: running && i === last ? ('primary' as const) : ('text' as const),
     })),
     rows: series.totals.map((total, i) => [
       labels[i] ?? '',

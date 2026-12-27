@@ -51,7 +51,7 @@ describe('billsView', () => {
     paidOn: paidOn === null ? null : localDate(paidOn),
   });
 
-  it('splits due dates into upcoming and paid and picks the next one', () => {
+  it('splits due dates into upcoming and paid, the earliest first', () => {
     const view = billsView(
       today([
         due('rent', '2026-10-05', '2026-10-04'),
@@ -63,8 +63,6 @@ describe('billsView', () => {
     );
     expect(view.upcoming.map((i) => i.billId)).toEqual(['power', 'phone']);
     expect(view.paid.map((i) => i.billId)).toEqual(['rent']);
-    expect(view.next?.billId).toBe('power');
-    expect(view.paid[0]?.reserve).toBeNull();
   });
 
   it('places events on cycle days with payday last', () => {
@@ -74,8 +72,6 @@ describe('billsView', () => {
       labels,
     );
     expect(view.timeline.days).toBe(31);
-    // The subtitle counts the cycle as the dashboard does: payday is not in it.
-    expect(view.cycleLength).toBe(30);
     expect(view.timeline.today).toBe(9);
     expect(view.timeline.events.map((e) => [e.kind, e.day])).toEqual([
       ['bill', 4],
@@ -83,18 +79,18 @@ describe('billsView', () => {
     ]);
   });
 
-  it('sizes the set-aside bar from the bill reserve and lists the rest as later', () => {
+  it('lists a bill with no due date as later, and one not active as paused', () => {
     const view = billsView(
       today([due('rent', '2026-10-05', null)]),
       [
-        bill({ id: 'rent', reserve: usd(2500) }),
+        bill({ id: 'rent' }),
         bill({ id: 'gym' }),
         bill({ id: 'old', active: false }),
       ],
       labels,
     );
-    expect(view.upcoming[0]?.fraction).toBe(0.25);
     expect(view.later.map((b) => b.id)).toEqual(['gym']);
+    expect(view.paused.map((b) => b.id)).toEqual(['old']);
   });
 
   it('keeps a due date whose bill is gone, with an empty name', () => {

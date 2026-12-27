@@ -1,3 +1,4 @@
+import * as fc from 'fast-check';
 import { localDate, money } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -5,7 +6,9 @@ import {
   cycleDays,
   isoWeek,
   yesterdayChange,
-  phonePools,
+  phonePoolRows,
+  phonePoolsStack,
+  poolGrid,
 } from './summary-math.ts';
 
 describe('barFraction', () => {
@@ -75,15 +78,65 @@ describe('yesterdayChange', () => {
   });
 });
 
-describe('phonePools', () => {
-  it('keeps up to four pools on one row', () => {
-    expect(phonePools(1)).toEqual({ columns: 1, blanks: 0 });
-    expect(phonePools(4)).toEqual({ columns: 4, blanks: 0 });
+describe('phonePoolRows', () => {
+  it('pairs short amounts and gives the rest a row', () => {
+    const [short, long] = ['$1,045.20', '$1,235,888.40'];
+    expect(phonePoolRows([short, short])).toEqual([false, false]);
+    expect(phonePoolRows([short, short, short])).toEqual([false, false, true]);
+    expect(phonePoolRows([long, short, short])).toEqual([true, false, false]);
+    expect(phonePoolRows([short, long, short])).toEqual([true, true, true]);
+    expect(phonePoolRows([])).toEqual([]);
+  });
+});
+
+describe('phonePoolsStack', () => {
+  const pools = (count: number, amount = '$1,045.20') =>
+    Array.from({ length: count }, () => amount);
+
+  it.each([360 / 8, Math.floor(390 / 8), Math.floor(430 / 8)])(
+    'puts three or four pools in one row %d cubes wide',
+    (width) => {
+      expect(phonePoolsStack(pools(3), width)).toBe(true);
+      expect(phonePoolsStack(pools(4), width)).toBe(true);
+    },
+  );
+  it('leaves one or two pools on a line, and lets five wrap', () => {
+    for (const count of [0, 1, 2, 5, 6])
+      expect(phonePoolsStack(pools(count), 48)).toBe(false);
+  });
+  it('wraps rather than cut an amount', () => {
+    expect(phonePoolsStack(pools(3, '$1,235,888.40'), 48)).toBe(true);
+    expect(phonePoolsStack(pools(4, '$1,235,888.40'), 48)).toBe(false);
+    expect(phonePoolsStack(['$5.00', '$5.00', '$123,235,888.40'], 48)).toBe(
+      false,
+    );
+  });
+});
+
+describe('poolGrid', () => {
+  it.each([
+    [0, 30, { rows: 1, columns: 1, shown: 0 }],
+    [2, 30, { rows: 2, columns: 1, shown: 2 }],
+    [4, 50, { rows: 2, columns: 2, shown: 4 }],
+    [6, 50, { rows: 3, columns: 2, shown: 6 }],
+    [4, 30, { rows: 3, columns: 1, shown: 2 }],
+    [9, 50, { rows: 3, columns: 2, shown: 5 }],
+  ])('%i pools in %i cubes', (count, width, grid) => {
+    expect(poolGrid(count, width)).toEqual(grid);
   });
 
-  it('wraps more, and completes the last row', () => {
-    expect(phonePools(5)).toEqual({ columns: 3, blanks: 1 });
-    expect(phonePools(8)).toEqual({ columns: 4, blanks: 0 });
-    expect(phonePools(9)).toEqual({ columns: 3, blanks: 0 });
+  it('leaves a cell for the link to the rest', async () => {
+    await fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 40 }),
+        fc.integer({ min: 0, max: 200 }),
+        (count, width) => {
+          const { rows, columns, shown } = poolGrid(count, width);
+          const used = shown === count ? shown : shown + 1;
+          expect(used).toBeLessThanOrEqual(rows * columns);
+          expect(shown).toBeLessThanOrEqual(count);
+        },
+      ),
+    );
   });
 });

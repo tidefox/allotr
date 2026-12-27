@@ -5,21 +5,149 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { cn } from '@/lib/utils';
 import {
+  dragTo,
   overflows,
-  scrollTopFromThumb,
-  thumbOffset,
-  thumbSize,
+  thumbCubes,
+  type Thumb,
 } from './overlay-scrollbar-math.ts';
+import { cubeSize } from './use-cubes.ts';
 
-type Metrics = { viewport: number; content: number; top: number };
+type Metrics = Readonly<{
+  viewport: number;
+  content: number;
+  top: number;
+  cube: number;
+}>;
+
+/** How long the bar stays after the pane stops moving, on touch. */
+const MOVING_MS = 900;
 
 /**
- * A scroll area with the native bar hidden and a thin thumb drawn over the
- * right edge (docs/ui.md §3). It takes no width, so content never reflows.
- * The scroll element stays focusable so the keyboard scrolls it.
+ * The bar of a scrolling element (docs/ui.md §3): a see-through column of
+ * cubes over its right edge, drawn only when there is more to see. It moves
+ * in whole cubes, can be dragged, and a click on the track scrolls a page.
+ * Its parent must be positioned and as tall as the element. Most panes want
+ * `OverlayScrollbar`, which brings both; a menu, which has to scroll itself,
+ * takes this one.
+ */
+export function ScrollCubes({
+  // Named as a ref, so the hook rules know that `current` may change.
+  of: scrollerRef,
+}: {
+  of: RefObject<HTMLElement | null>;
+}) {
+  const drag = useRef<{ y: number; top: number; thumb: Thumb } | null>(null);
+  const [{ viewport, content, top, cube }, setMetrics] = useState<Metrics>({
+    viewport: 0,
+    content: 0,
+    top: 0,
+    cube: 8,
+  });
+  const [dragging, setDragging] = useState(false);
+  const [moving, setMoving] = useState(false);
+
+  const measure = useCallback(() => {
+    const el = scrollerRef.current;
+    if (el === null) return;
+    setMetrics({
+      viewport: el.clientHeight,
+      content: el.scrollHeight,
+      top: el.scrollTop,
+      cube: cubeSize(el),
+    });
+  }, [scrollerRef]);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (el === null) return;
+    let timer = 0;
+    const onScroll = () => {
+      measure();
+      setMoving(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setMoving(false);
+      }, MOVING_MS);
+    };
+    const sizes = new ResizeObserver(measure);
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(el);
+      for (const child of el.children) sizes.observe(child);
+      measure();
+    };
+    watch();
+    // A screen or a menu item that arrives later changes the height too.
+    const children = new MutationObserver(watch);
+    children.observe(el, { childList: true });
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      sizes.disconnect();
+      children.disconnect();
+      el.removeEventListener('scroll', onScroll);
+    };
+  }, [scrollerRef, measure]);
+
+  if (!overflows(viewport, content)) return null;
+  const thumb = thumbCubes(viewport, content, top, cube);
+
+  const onThumbDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { y: event.clientY, top, thumb };
+    setDragging(true);
+  };
+  const onThumbMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (drag.current === null || el === null) return;
+    const { y, top: from, thumb: held } = drag.current;
+    const moved = event.clientY - y;
+    el.scrollTop = dragTo(viewport, content, held, cube, from, moved);
+  };
+  const onThumbUp = () => {
+    drag.current = null;
+    setDragging(false);
+  };
+  // Clicking the track scrolls a page towards the click.
+  const onTrackDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (el === null || event.target !== event.currentTarget) return;
+    event.preventDefault();
+    const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
+    el.scrollBy({ top: y < thumb.offset * cube ? -viewport : viewport });
+  };
+
+  return (
+    <div
+      aria-hidden="true"
+      data-moving={moving || dragging || undefined}
+      onPointerDown={onTrackDown}
+      className="cube-bar"
+    >
+      <div
+        data-dragging={dragging || undefined}
+        onPointerDown={onThumbDown}
+        onPointerMove={onThumbMove}
+        onPointerUp={onThumbUp}
+        onPointerCancel={onThumbUp}
+        style={{
+          top: `calc(var(--u) * ${String(thumb.offset)})`,
+          height: `calc(var(--u) * ${String(thumb.size)})`,
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * A scroll area with the native bar hidden and `ScrollCubes` over the right
+ * edge. The bar takes no width, so content never reflows. The scroll element
+ * stays focusable so the keyboard scrolls it.
  */
 export function OverlayScrollbar({
   label,
@@ -32,99 +160,18 @@ export function OverlayScrollbar({
   children: ReactNode;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ startY: number; startOffset: number } | null>(null);
-  const [metrics, setMetrics] = useState<Metrics>({
-    viewport: 0,
-    content: 0,
-    top: 0,
-  });
-  const [dragging, setDragging] = useState(false);
-
-  const measure = useCallback(() => {
-    const el = scroller.current;
-    if (el === null) return;
-    setMetrics({
-      viewport: el.clientHeight,
-      content: el.scrollHeight,
-      top: el.scrollTop,
-    });
-  }, []);
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (el === null) return;
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    for (const child of el.children) observer.observe(child);
-    return () => {
-      observer.disconnect();
-    };
-  }, [measure]);
-
-  const { viewport, content, top } = metrics;
-  const visible = overflows(viewport, content);
-  const size = thumbSize(viewport, content);
-  const offset = thumbOffset(viewport, content, top);
-
-  const onThumbDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { startY: event.clientY, startOffset: offset };
-    setDragging(true);
-  };
-  const onThumbMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const el = scroller.current;
-    if (drag.current === null || el === null) return;
-    const next = drag.current.startOffset + event.clientY - drag.current.startY;
-    el.scrollTop = scrollTopFromThumb(viewport, content, next);
-  };
-  const onThumbUp = () => {
-    drag.current = null;
-    setDragging(false);
-  };
-  // Clicking the track scrolls a page towards the click.
-  const onTrackDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const el = scroller.current;
-    if (el === null || event.target !== event.currentTarget) return;
-    const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
-    el.scrollBy({ top: y < offset ? -viewport : viewport });
-  };
-
   return (
-    <div className={cn('relative min-h-0', className)}>
+    <div className={cn('relative flex min-h-0 flex-col', className)}>
       <div
         ref={scroller}
         role="region"
         aria-label={label}
         tabIndex={0}
-        onScroll={measure}
-        className="scroll size-full"
+        className="scroll min-h-0 flex-1"
       >
         {children}
       </div>
-      {visible ? (
-        <div
-          aria-hidden="true"
-          onPointerDown={onTrackDown}
-          className="group absolute inset-y-0 right-0 w-2"
-        >
-          <div
-            onPointerDown={onThumbDown}
-            onPointerMove={onThumbMove}
-            onPointerUp={onThumbUp}
-            onPointerCancel={onThumbUp}
-            style={{
-              height: size,
-              transform: `translateY(${String(offset)}px)`,
-            }}
-            className={cn(
-              'absolute right-0 bg-outline',
-              dragging ? 'w-[7px]' : 'w-1 group-hover:w-[7px]',
-            )}
-          />
-        </div>
-      ) : null}
+      <ScrollCubes of={scroller} />
     </div>
   );
 }

@@ -1,18 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
-import type {
-  AccountView,
-  BillView,
-  CategoryView,
-  CreateBillBody,
+import { useState } from 'react';
+import {
+  formatMoneyInput,
+  type AccountView,
+  type BillView,
+  type CategoryView,
+  type CreateBillBody,
+  type LocalDate,
 } from '@allotr/shared';
-import { formatMoneyInput } from '@allotr/shared';
-import { BracketButton, PrimaryButton } from '@/components/buttons';
+import { Button } from '@/components/buttons';
+import { ChoiceField, TextField } from '@/components/form-fields';
 import { Sheet } from '@/components/sheet';
 import { amountExample } from '@/features/quick-entry/draft';
 import { useCurrencyOptions } from '@/lib/currency-options';
-import { accountsQuery, categoriesQuery } from '@/lib/ledger';
-import { describeProblem } from '@/lib/problem';
+import { accountsQuery, categoriesQuery, todayQuery } from '@/lib/ledger';
+import { errorMessage } from '@/lib/problem';
 import {
   billQueryKeys,
   createBill,
@@ -25,23 +27,27 @@ import {
   categoryChoicesFor,
 } from '@/screens/transactions/detail/choices.ts';
 import {
-  ChoiceField,
-  FormRow,
-  TextField,
-} from '@/screens/transactions/detail/fields.tsx';
-import {
   defaultBillAccount,
   DUE_DAYS,
   toBillBody,
   type BillDraft,
   type BillErrors,
 } from './bill-form-model.ts';
+import {
+  BesideField,
+  FieldPair,
+  More,
+  SegmentField,
+  SheetForm,
+  SheetStatus,
+} from './form-parts.tsx';
 
 const locale = 'en';
 
 /**
- * Creates a bill (`+ new › Bill`, the Bills tab's `[+ bill]`), or edits
- * `bill` when given.
+ * Adds a bill (the palette's `new bill`, the Bills tab's `+ bill`), or edits
+ * `bill`: its name, how much and which day; where it is paid from and the
+ * rest behind `more`.
  */
 export function BillSheet({
   bill,
@@ -52,24 +58,28 @@ export function BillSheet({
 }) {
   const accounts = useQuery(accountsQuery).data?.accounts;
   const categories = useQuery(categoriesQuery).data?.categories;
+  const today = useQuery(todayQuery);
   return (
     <Sheet
       isOpen
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={bill ? t('billForm.editTitle') : t('billForm.title')}
-      closeLabel={t('shell.command.close')}
+      title={
+        bill
+          ? t('billForm.editTitle', { name: bill.name })
+          : t('billForm.title')
+      }
+      closeLabel={t('budgetForms.close')}
     >
-      {accounts === undefined || categories === undefined ? (
-        <p role="status" className="px-3 py-4 text-small text-text-muted">
-          {t('billForm.loading')}
-        </p>
+      {accounts === undefined || categories === undefined || today.isPending ? (
+        <SheetStatus>{t('budgetForms.loading')}</SheetStatus>
       ) : (
         <BillForm
           bill={bill}
           accounts={accounts}
           categories={categories}
+          today={today.data?.today}
           onClose={onClose}
         />
       )}
@@ -104,49 +114,71 @@ function errorText(
   }
 }
 
+function firstDraft(
+  bill: BillView | undefined,
+  accounts: readonly AccountView[],
+  today: LocalDate | undefined,
+): BillDraft {
+  if (bill === undefined)
+    return {
+      name: '',
+      accountId: defaultBillAccount(accounts),
+      amount: '',
+      // Most bills are added on the day one arrives.
+      dueDay: today === undefined ? 1 : Number(today.slice(8, 10)),
+      categoryId: '',
+      priceCurrency: '',
+      price: '',
+      active: true,
+    };
+  return {
+    name: bill.name,
+    accountId: bill.accountId,
+    amount: formatMoneyInput(bill.amount, locale),
+    dueDay: bill.dueDay,
+    categoryId: bill.categoryId ?? '',
+    priceCurrency: bill.price?.currency ?? '',
+    price: bill.price ? formatMoneyInput(bill.price, locale) : '',
+    active: bill.active,
+  };
+}
+
 function BillForm({
   bill,
   accounts,
   categories,
+  today,
   onClose,
 }: {
   bill: BillView | undefined;
   accounts: readonly AccountView[];
   categories: readonly CategoryView[];
+  today: LocalDate | undefined;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<BillDraft>(
-    bill
-      ? {
-          name: bill.name,
-          accountId: bill.accountId,
-          amount: formatMoneyInput(bill.amount, locale),
-          dueDay: bill.dueDay,
-          categoryId: bill.categoryId ?? '',
-          priceCurrency: bill.price?.currency ?? '',
-          price: bill.price ? formatMoneyInput(bill.price, locale) : '',
-          active: bill.active,
-        }
-      : {
-          name: '',
-          accountId: defaultBillAccount(accounts),
-          amount: '',
-          dueDay: 1,
-          categoryId: '',
-          priceCurrency: '',
-          price: '',
-          active: true,
-        },
-  );
+  const [draft, setDraft] = useState(() => firstDraft(bill, accounts, today));
   const [errors, setErrors] = useState<BillErrors>({});
+  const [more, setMore] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  /** A changed field drops its error; the rest stay. */
   const patch = (next: Partial<BillDraft>) => {
     setDraft((d) => ({ ...d, ...next }));
+    setErrors((now) =>
+      Object.fromEntries(
+        Object.entries(now).filter(([field]) => !(field in next)),
+      ),
+    );
   };
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const currencyOptions = useCurrencyOptions(locale);
-  const currency =
-    accounts.find((a) => a.id === draft.accountId)?.currency ?? '';
+  const account = accounts.find((a) => a.id === draft.accountId);
+  const currency = account?.currency ?? '';
+  const categoryChoices = categoryChoicesFor(categories, 'expense');
+  const finish = () => {
+    for (const queryKey of billQueryKeys)
+      void queryClient.invalidateQueries({ queryKey });
+    onClose();
+  };
   const save = useMutation({
     mutationFn: (body: CreateBillBody) =>
       bill
@@ -157,49 +189,71 @@ function BillForm({
             active: draft.active,
           })
         : createBill(body),
-    onSuccess: () => {
-      for (const queryKey of billQueryKeys)
-        void queryClient.invalidateQueries({ queryKey });
-      onClose();
-    },
+    onSuccess: finish,
   });
-
   const remove = useMutation({
     mutationFn: () => deleteBill(bill?.id ?? ''),
-    onSuccess: () => {
-      for (const queryKey of billQueryKeys)
-        void queryClient.invalidateQueries({ queryKey });
-      onClose();
-    },
+    onSuccess: finish,
   });
 
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    if (save.isPending) return;
+  if (bill !== undefined && confirmDelete)
+    return (
+      <SheetForm
+        onSubmit={() => {
+          remove.mutate();
+        }}
+        onClose={() => {
+          setConfirmDelete(false);
+        }}
+        closeText={t('billForm.keep')}
+        pending={remove.isPending}
+        pendingLabel={t('billForm.deleting')}
+        error={remove.isError ? errorMessage(remove.error) : null}
+        submitLabel={t('billForm.deleteAction')}
+      >
+        <p className="font-ui">
+          {t('billForm.deleteTitle', { name: bill.name })}{' '}
+          <span className="text-text-muted">{t('billForm.deleteBody')}</span>
+        </p>
+      </SheetForm>
+    );
+
+  const submit = () => {
     const result = toBillBody(draft, accounts, locale);
     if (!result.ok) {
       setErrors(result.errors);
+      if (result.errors.accountId ?? result.errors.price) setMore(true);
       return;
     }
     setErrors({});
     save.mutate(result.body);
   };
 
-  const dayChoices = DUE_DAYS.map((day) => ({
-    id: String(day),
-    label: t('billForm.dueDayValue', { day }),
-  }));
-
   return (
-    <form
+    <SheetForm
+      label={
+        bill
+          ? t('billForm.editTitle', { name: bill.name })
+          : t('billForm.title')
+      }
       onSubmit={submit}
-      noValidate
-      aria-label={bill ? t('billForm.editTitle') : t('billForm.title')}
-      className="flex flex-col gap-3 p-3"
+      onClose={onClose}
+      pending={save.isPending}
+      error={save.isError ? errorMessage(save.error) : null}
+      submitLabel={bill ? t('billForm.saveEdit') : t('billForm.save')}
+      aside={
+        bill === undefined ? null : (
+          <Button
+            kind="danger"
+            onPress={() => {
+              setConfirmDelete(true);
+            }}
+          >
+            {t('billForm.delete')}
+          </Button>
+        )
+      }
     >
-      <p className="font-sans text-small text-text-muted">
-        {t('billForm.intro')}
-      </p>
       <TextField
         label={t('settings.bills.name')}
         value={draft.name}
@@ -209,17 +263,7 @@ function BillForm({
         error={errorText(errors, 'name', currency)}
         autoFocus
       />
-      <ChoiceField
-        label={t('settings.bills.account')}
-        value={draft.accountId}
-        choices={accountChoicesFor(accounts, [])}
-        placeholder={t('settings.bills.chooseAccount')}
-        onChange={(accountId) => {
-          patch({ accountId });
-        }}
-        error={errorText(errors, 'accountId', currency)}
-      />
-      <FormRow>
+      <FieldPair>
         <TextField
           label={t('settings.bills.amountIn', { currency })}
           value={draft.amount}
@@ -229,117 +273,99 @@ function BillForm({
           }}
           error={errorText(errors, 'amount', currency)}
         />
-        <ChoiceField
-          label={t('settings.bills.dueDay')}
-          value={String(draft.dueDay)}
-          choices={dayChoices}
-          placeholder=""
-          onChange={(day) => {
-            patch({ dueDay: Number(day) });
-          }}
-        />
-      </FormRow>
-      <ChoiceField
-        label={t('billForm.category')}
-        value={draft.categoryId}
-        choices={categoryChoicesFor(categories, 'expense')}
-        placeholder={t('billForm.noCategory')}
-        onChange={(categoryId) => {
-          patch({ categoryId });
-        }}
-      />
-      <ChoiceField
-        label={t('billForm.priceCurrency')}
-        value={draft.priceCurrency === '' ? 'none' : draft.priceCurrency}
-        choices={[
-          { id: 'none', label: t('billForm.noPrice') },
-          ...currencyOptions.map((o) => ({ id: o.code, label: o.label })),
-        ]}
-        placeholder={t('billForm.noPrice')}
-        onChange={(priceCurrency) => {
-          patch({
-            priceCurrency: priceCurrency === 'none' ? '' : priceCurrency,
-          });
-        }}
-      />
-      {draft.priceCurrency === '' ? null : (
-        <TextField
-          label={t('billForm.priceIn', { currency: draft.priceCurrency })}
-          value={draft.price}
-          inputMode="decimal"
-          onChange={(price) => {
-            patch({ price });
-          }}
-          error={errorText(errors, 'price', draft.priceCurrency)}
-        />
-      )}
-      {bill ? (
-        <ChoiceField
-          label={t('billForm.status')}
-          value={draft.active ? 'on' : 'off'}
-          choices={[
-            { id: 'on', label: t('billForm.active') },
-            { id: 'off', label: t('billForm.paused') },
-          ]}
-          placeholder=""
-          onChange={(status) => {
-            patch({ active: status === 'on' });
-          }}
-        />
-      ) : null}
-      {save.isError || remove.isError ? (
-        <p role="alert" className="text-small text-negative">
-          {describeProblem(save.error ?? remove.error).message}
-        </p>
-      ) : null}
-      {confirmDelete ? (
-        <div className="flex flex-col gap-2 border border-negative p-2">
-          <p className="font-sans text-small">
-            {t('billForm.deleteTitle', { name: bill?.name ?? '' })}{' '}
-            <span className="text-text-muted">{t('billForm.deleteBody')}</span>
-          </p>
-          <div className="flex items-center justify-end gap-2">
-            <BracketButton
-              onPress={() => {
-                setConfirmDelete(false);
-              }}
-            >
-              {t('transactionDetail.edit.cancel')}
-            </BracketButton>
-            <PrimaryButton
-              isDisabled={remove.isPending}
-              onPress={() => {
-                remove.mutate();
-              }}
-            >
-              {remove.isPending
-                ? t('billForm.deleting')
-                : t('billForm.deleteAction')}
-            </PrimaryButton>
-          </div>
-        </div>
-      ) : null}
-      <div className="flex items-center justify-end gap-2">
-        {bill && !confirmDelete ? (
-          <BracketButton
-            onPress={() => {
-              setConfirmDelete(true);
+        <BesideField>
+          <ChoiceField
+            label={t('billForm.dueDay')}
+            value={String(draft.dueDay)}
+            choices={DUE_DAYS.map((day) => ({
+              id: String(day),
+              label: t('billForm.dueDayValue', { day }),
+            }))}
+            placeholder=""
+            onChange={(day) => {
+              patch({ dueDay: Number(day) });
             }}
-          >
-            {t('billForm.delete')}
-          </BracketButton>
-        ) : null}
-        <BracketButton onPress={onClose}>
-          {t('transactionDetail.edit.cancel')}
-        </BracketButton>
-        <PrimaryButton type="submit" isDisabled={save.isPending}>
-          {save.isPending
-            ? t('billForm.saving')
-            : bill
-              ? t('billForm.saveEdit')
-              : t('billForm.save')}
-        </PrimaryButton>
-      </div>
-    </form>
+          />
+        </BesideField>
+      </FieldPair>
+      {draft.dueDay > 28 ? (
+        <p className="font-ui text-text-muted">{t('billForm.shortMonths')}</p>
+      ) : null}
+      <More
+        open={more}
+        onToggle={() => {
+          setMore(!more);
+        }}
+        summary={[
+          account?.name ?? t('settings.bills.chooseAccount'),
+          categoryChoices.find((c) => c.id === draft.categoryId)?.label ??
+            t('billForm.noCategory'),
+          draft.priceCurrency === ''
+            ? ''
+            : t('billForm.priceSummary', { currency: draft.priceCurrency }),
+          draft.active ? '' : t('billForm.paused'),
+        ]}
+      >
+        <ChoiceField
+          label={t('settings.bills.account')}
+          value={draft.accountId}
+          choices={accountChoicesFor(accounts, [draft.accountId])}
+          placeholder={t('settings.bills.chooseAccount')}
+          onChange={(accountId) => {
+            patch({ accountId });
+          }}
+          error={errorText(errors, 'accountId', currency)}
+        />
+        <ChoiceField
+          label={t('billForm.category')}
+          value={draft.categoryId === '' ? 'none' : draft.categoryId}
+          choices={[
+            { id: 'none', label: t('billForm.noCategory') },
+            ...categoryChoices,
+          ]}
+          placeholder={t('billForm.noCategory')}
+          onChange={(id) => {
+            patch({ categoryId: id === 'none' ? '' : id });
+          }}
+        />
+        <ChoiceField
+          label={t('billForm.priceCurrency')}
+          value={draft.priceCurrency === '' ? 'none' : draft.priceCurrency}
+          choices={[
+            { id: 'none', label: t('billForm.noPrice') },
+            ...currencyOptions.map((o) => ({ id: o.code, label: o.label })),
+          ]}
+          placeholder={t('billForm.noPrice')}
+          onChange={(id) => {
+            patch({ priceCurrency: id === 'none' ? '' : id, price: '' });
+          }}
+        />
+        {draft.priceCurrency === '' ? null : (
+          <TextField
+            label={t('billForm.priceIn', { currency: draft.priceCurrency })}
+            value={draft.price}
+            inputMode="decimal"
+            onChange={(price) => {
+              patch({ price });
+            }}
+            error={errorText(errors, 'price', draft.priceCurrency)}
+          />
+        )}
+        {bill === undefined ? null : (
+          <SegmentField
+            label={t('billForm.status')}
+            value={draft.active ? 'on' : 'off'}
+            options={[
+              { id: 'on', label: t('billForm.active') },
+              { id: 'off', label: t('billForm.paused') },
+            ]}
+            hint={draft.active ? undefined : t('billForm.pausedHint')}
+            onChange={(id) => {
+              patch({ active: id === 'on' });
+            }}
+          />
+        )}
+      </More>
+    </SheetForm>
   );
 }

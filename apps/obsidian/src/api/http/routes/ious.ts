@@ -96,7 +96,7 @@ const convertRoute = createRoute({
   tags,
   summary: 'Split a logged expense with people',
   description:
-    "Turns a logged expense into a split bill, or a loan when people owe all of it. The expense is undone and replaced by one entry with the same account, amount, date, note and tags: each person's line is receivable and the rest is the user's own share, an expense in `categoryId` (the expense's category by default). Only a live expense in one category, in the account's currency and tied to no IOU, can be turned. With an `Idempotency-Key` header, repeating a request returns what the key first created (200).",
+    "Turns a logged expense into a split bill, or a loan when people owe all of it. The expense is undone and replaced by one entry with the same account, amount, date, note and tags: each person's line is receivable and the rest is the user's own share, an expense in `categoryId` (the expense's category by default). Only a live expense in one category, in the account's currency and tied to no IOU, can be turned. Its withdrawal links move to the new entry while they still fit it; `notices` names the ones dropped. With an `Idempotency-Key` header, repeating a request returns what the key first created (200).",
   request: {
     headers: idempotencyHeaderSchema,
     params: idParamSchema,

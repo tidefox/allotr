@@ -1,46 +1,107 @@
-import { useEffect, useRef } from 'react';
+import { replaceEqualDeep } from '@tanstack/react-query';
 import {
-  Button,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+} from 'react';
+import {
+  Button as AriaButton,
   GridList,
   GridListItem,
   useDragAndDrop,
 } from 'react-aria-components';
 import { Amount, type AmountKind } from '@/components/amount';
-import { BracketButton, Chip, Tag } from '@/components/buttons';
-import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { Button, Chip, Tag } from '@/components/buttons';
+import { Toolbar } from '@/components/layout';
+import { Row, type RowProps } from '@/components/row';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
+import { useFrameWidth } from '@/components/use-frame-width';
 import { IconFilter3Line, IconMoneyDollarCircleLine } from '@/generated/icons';
-import { useRevealSelected } from '@/lib/auto-select';
+import { useRevealSelected, WIDE_FROM } from '@/lib/auto-select';
 import { seriesNumber } from '@/lib/category-style';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import type { FilterChip } from './filter-model.ts';
-import type { SummaryPart, TxRow, TxSection } from './list-model.ts';
+import {
+  amountWidth,
+  summaryLines,
+  summaryText,
+  type SummaryPart,
+  type TxRow,
+  type TxSection,
+} from './list-model.ts';
 import { dropMove, type Move } from './reorder-model.ts';
 
-// The mockup's row: time, icon, payee, category, account, amount. Time and
-// category go below 600 px, the account below 1000 px.
-const columns: readonly RowColumn[] = [
-  { width: '5ch', from: 'medium' },
-  { width: '1.125rem' },
-  { width: 'minmax(0, 1fr)' },
-  { width: '18ch', at: { medium: '16ch' }, from: 'medium' },
-  { width: '18ch', from: 'wide' },
-  { width: '13ch', at: { compact: 'auto' } },
-];
+/** The frame width from which names get the wider columns. */
+const ROOMY_FROM = 1400;
+
+const ICON = 'calc(var(--u) * 2)';
+
+/**
+ * A row's columns: time, icon, payee, category, account, amount. Time and
+ * category go below 600 px, the account below 1000 px, and the payee gives
+ * way before anything else. The amount column is as wide as the widest amount
+ * of the list, so every column lines up from row to row.
+ */
+function rowColumns(amount: number, roomy: boolean) {
+  const names = roomy ? '16ch' : '13ch';
+  const money = amountTrack(Math.max(9, amount));
+  const lead: readonly RowColumn[] = [
+    { width: '5ch', from: 'medium' },
+    { width: ICON },
+    { width: 'minmax(0, 1fr)' },
+  ];
+  return {
+    entry: [
+      ...lead,
+      { width: names, at: { medium: '22ch' }, from: 'medium' },
+      { width: names, from: 'wide' },
+      { width: money, at: { compact: 'auto' } },
+    ],
+    // Money moved between accounts has no category: the two accounts take
+    // both columns.
+    move: [
+      ...lead,
+      {
+        width: `calc(${names} * 2 + var(--u))`,
+        at: { medium: '22ch' },
+        from: 'medium',
+      },
+      { width: money, at: { compact: 'auto' } },
+    ],
+  } satisfies Record<string, readonly RowColumn[]>;
+}
+type Columns = ReturnType<typeof rowColumns>;
 
 function kindOf(row: TxRow): AmountKind {
   if (row.moves) return 'transfer';
   return (row.amount?.amountMinor ?? 0) < 0 ? 'expense' : 'income';
 }
 
-function rowCells(row: TxRow) {
+/** An entry with no category of its own, between two accounts. */
+const isMove = (row: TxRow) => row.moves && row.categoryShort === null;
+
+function EntryCells({
+  row,
+  selected,
+  columns,
+  ...rest
+}: {
+  row: TxRow;
+  selected: boolean;
+  columns: Columns;
+} & Pick<RowProps, 'onPress' | 'className'>) {
   const colour =
     row.style === null ? undefined : seriesNumber(row.style.colour);
-  return [
-    <span key="time" className="num text-text-muted">
-      {row.time ?? t('transactions.list.noTime')}
+  const move = isMove(row);
+  const aside = move ? row.account : row.categoryShort;
+  const cells = [
+    <span key="time" className="text-text-muted">
+      {row.time}
     </span>,
     row.style?.icon == null ? (
       <IconMoneyDollarCircleLine
@@ -52,17 +113,18 @@ function rowCells(row: TxRow) {
       <CategoryIcon
         key="icon"
         name={row.style.icon}
+        className="block"
         {...(colour === undefined ? {} : { color: colour })}
       />
     ),
-    <span key="payee" className="flex min-w-0 items-center gap-1.5">
-      <span className="truncate font-sans">
+    <span key="payee" className="flex min-w-0 items-center gap-2">
+      <span className="min-w-0 truncate font-ui" title={row.payee}>
         <span data-name="">{row.payee}</span>
-        {row.category === null ? null : (
+        {aside === null || aside === row.payee ? null : (
           // The category column is gone on a phone: keep it as a muted tail.
           <span className="hidden text-text-muted compact:inline">
-            {' · '}
-            {row.category}
+            {' '}
+            {aside}
           </span>
         )}
       </span>
@@ -73,48 +135,62 @@ function rowCells(row: TxRow) {
         <Tag className="shrink-0">{t(`withdrawalLinks.tag.${row.link}`)}</Tag>
       )}
     </span>,
-    <span key="category" className="font-sans text-text-muted">
-      {row.categoryParts === null ? (
-        (row.category ?? '')
-      ) : (
-        <>
-          {row.categoryParts.parent === null ? null : (
-            <span>{row.categoryParts.parent} › </span>
-          )}
-          {row.categoryParts.name}
-        </>
-      )}
+    <span
+      key="aside"
+      className="font-ui text-text-muted"
+      title={(move ? row.account : row.category) ?? undefined}
+    >
+      {aside}
     </span>,
-    <span key="account" className="font-sans text-text-muted">
-      {row.account}
-    </span>,
+    ...(move
+      ? []
+      : [
+          <span
+            key="account"
+            className="font-ui text-text-muted"
+            title={row.account}
+          >
+            {row.account}
+          </span>,
+        ]),
     row.amount === null ? null : (
       <span key="amount" className="block text-right">
         <Amount amount={row.amount} kind={kindOf(row)} />
       </span>
     ),
   ];
+  return (
+    <Row
+      {...rest}
+      columns={move ? columns.move : columns.entry}
+      selected={selected}
+      cells={cells}
+    />
+  );
 }
 
 function EntryRow({
   row,
   selected,
+  columns,
   onSelect,
 }: {
   row: TxRow;
   selected: boolean;
+  columns: Columns;
   onSelect: (id: string) => void;
 }) {
   return (
-    <Row
-      className="cv-row scroll-mt-10"
-      columns={columns}
-      selected={selected}
-      onPress={() => {
-        onSelect(row.id);
-      }}
-      cells={rowCells(row)}
-    />
+    <div className="cv-row scroll-mt-10" data-entry={row.id}>
+      <EntryCells
+        row={row}
+        columns={columns}
+        selected={selected}
+        onPress={() => {
+          onSelect(row.id);
+        }}
+      />
+    </div>
   );
 }
 
@@ -127,6 +203,7 @@ function EntryRow({
 function MovableDay({
   label,
   rows,
+  columns,
   selectedId,
   busy,
   onSelect,
@@ -134,6 +211,7 @@ function MovableDay({
 }: {
   label: string;
   rows: readonly TxRow[];
+  columns: Columns;
   selectedId: string | undefined;
   busy: boolean;
   onSelect: (id: string) => void;
@@ -159,6 +237,8 @@ function MovableDay({
       dragAndDropHooks={dragAndDropHooks}
       selectionMode="single"
       disallowEmptySelection
+      // Letters are keys of the screen (`e` edits), not a search by name.
+      disallowTypeAhead
       selectedKeys={selectedId === undefined ? [] : [selectedId]}
       onSelectionChange={(keys) => {
         const [first] = keys === 'all' ? [] : [...keys];
@@ -170,19 +250,20 @@ function MovableDay({
           key={row.id}
           id={row.id}
           textValue={row.payee}
+          data-entry={row.id}
           className="press relative block scroll-mt-10 cursor-pointer outline-none data-[dragging]:bg-card data-[drop-target]:bg-card"
         >
-          <Button
+          <AriaButton
             slot="drag"
-            className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0 focus-visible:right-0 focus-visible:z-10 focus-visible:bg-chrome focus-visible:px-2 focus-visible:text-small focus-visible:text-primary"
+            className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0 focus-visible:right-0 focus-visible:z-10 focus-visible:bg-chrome focus-visible:px-2 focus-visible:text-primary"
           >
             ⠿
-          </Button>
-          <Row
+          </AriaButton>
+          <EntryCells
             className="cv-row"
+            row={row}
             columns={columns}
             selected={row.id === selectedId}
-            cells={rowCells(row)}
           />
         </GridListItem>
       ))}
@@ -202,11 +283,7 @@ export function ChipBar({
 }) {
   if (chips.length === 0) return null;
   return (
-    <div
-      role="group"
-      aria-label={t('transactions.list.chips')}
-      className="flex flex-wrap items-center gap-1.5 border-r border-b bg-chrome px-3 py-1.5 text-small text-text-muted"
-    >
+    <Toolbar role="group" aria-label={t('transactions.list.chips')}>
       <IconFilter3Line aria-hidden="true" className="size-4 shrink-0" />
       {chips.map((chip) => (
         <Chip
@@ -219,10 +296,8 @@ export function ChipBar({
           }}
         />
       ))}
-      <BracketButton onPress={onClear}>
-        {t('transactions.list.clear')}
-      </BracketButton>
-    </div>
+      <Button onPress={onClear}>{t('transactions.list.clear')}</Button>
+    </Toolbar>
   );
 }
 
@@ -235,12 +310,138 @@ function chipKind(key: string): string | undefined {
   return undefined;
 }
 
+interface SectionProps {
+  section: TxSection;
+  columns: Columns;
+  selectedId: string | undefined;
+  movable: boolean;
+  busy: boolean;
+  onSelect: (id: string) => void;
+  onMove: (move: Move) => void;
+}
+
+/**
+ * One day or category. A long list has hundreds of them, so one draws again
+ * only when something in it changed, not with every selection or page.
+ */
+const Section = memo(function Section({
+  section,
+  columns,
+  selectedId,
+  movable,
+  busy,
+  onSelect,
+  onMove,
+}: SectionProps) {
+  return (
+    <section aria-label={section.title ?? t('transactions.list.title')}>
+      {section.title === null ? null : (
+        // A thin `chrome` line keeps a day apart from the one before. The
+        // header covers the pane's edge as it sticks, so it draws its own.
+        <h3 className="edge sticky top-0 z-[1] flex h-7 items-center gap-2 border-t-2 bg-canvas px-pad text-text-muted">
+          <span className="min-w-0 flex-1 truncate">
+            {section.relative == null ? null : (
+              <>
+                <b className="font-semibold text-text">
+                  {t(`transactions.list.relative.${section.relative}`)}
+                </b>{' '}
+              </>
+            )}
+            <span
+              className={cn(
+                section.relative == null && 'font-semibold text-text',
+              )}
+            >
+              {section.heading ?? section.title}
+            </span>
+          </span>
+          {section.total === null ? null : (
+            <span className="shrink-0">{section.total}</span>
+          )}
+        </h3>
+      )}
+      {movable ? (
+        <MovableDay
+          label={t('transactions.reorder.day', {
+            day: section.title ?? '',
+          })}
+          rows={section.rows}
+          columns={columns}
+          selectedId={selectedId}
+          busy={busy}
+          onSelect={onSelect}
+          onMove={onMove}
+        />
+      ) : (
+        section.rows.map((row) => (
+          <EntryRow
+            key={row.id}
+            row={row}
+            columns={columns}
+            selected={row.id === selectedId}
+            onSelect={onSelect}
+          />
+        ))
+      )}
+    </section>
+  );
+}, sameSection);
+
+function shallowEqual<T extends object>(a: T, b: T): boolean {
+  return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
+}
+
+function sameSection(
+  { section: before, ...propsBefore }: SectionProps,
+  { section: after, ...propsAfter }: SectionProps,
+): boolean {
+  return (
+    shallowEqual(propsBefore, propsAfter) &&
+    // Each page builds the rows anew, so they are compared by what they say.
+    replaceEqualDeep(before, after) === before
+  );
+}
+
+const STEPS: Readonly<Record<string, (at: number, last: number) => number>> = {
+  ArrowDown: (at) => at + 1,
+  ArrowUp: (at) => at - 1,
+  Home: () => 0,
+  End: (_, last) => last,
+};
+
+/**
+ * ↑ ↓ Home and End over the whole list, whatever the days in between. A day
+ * is a list of its own for moving entries, and would stop at its last row.
+ */
+function moveFocus(
+  event: KeyboardEvent<HTMLElement>,
+  onArrive: (id: string) => void,
+) {
+  const step = STEPS[event.key];
+  if (step === undefined || event.ctrlKey || event.metaKey || event.altKey)
+    return;
+  const from = event.target as HTMLElement;
+  // Only a row itself: its drag key has arrows of its own.
+  if (!from.matches('[data-entry], [data-entry] > button')) return;
+  const rows = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>('[data-entry]'),
+  ];
+  const at = rows.findIndex((row) => row.contains(from));
+  const next = rows[step(at, rows.length - 1)];
+  event.preventDefault();
+  event.stopPropagation();
+  if (next === undefined || next.dataset['entry'] === undefined) return;
+  (next.querySelector<HTMLElement>(':scope > button') ?? next).focus();
+  onArrive(next.dataset['entry']);
+}
+
 export function EntryList({
   summary,
   sections,
   selectedId,
   filtered,
   onSelect,
+  onClear,
   hasMore,
   loadingMore,
   onLoadMore,
@@ -248,11 +449,14 @@ export function EntryList({
   moving,
   onMove,
 }: {
+  /** The figures, when the title line has no room for them. */
   summary: readonly SummaryPart[];
   sections: readonly TxSection[];
   selectedId: string | undefined;
   filtered: boolean;
-  onSelect: (id: string) => void;
+  /** `replace` when the keyboard passes by, so Back skips those entries. */
+  onSelect: (id: string, replace?: boolean) => void;
+  onClear: () => void;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
@@ -263,6 +467,24 @@ export function EntryList({
 }) {
   const sentinel = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  const width = useFrameWidth();
+  const widest = useMemo(
+    () => sections.reduce((n, { rows }) => Math.max(n, amountWidth(rows)), 0),
+    [sections],
+  );
+  const roomy = width >= ROOMY_FROM;
+  const columns = useMemo(() => rowColumns(widest, roomy), [widest, roomy]);
+  // The same two functions for every section and every draw.
+  const latest = useRef({ onSelect, onMove });
+  useEffect(() => {
+    latest.current = { onSelect, onMove };
+  });
+  const selectRow = useCallback((id: string) => {
+    latest.current.onSelect(id);
+  }, []);
+  const moveRow = useCallback((move: Move) => {
+    latest.current.onMove(move);
+  }, []);
   useRevealSelected(root, selectedId);
   useEffect(() => {
     const el = sentinel.current;
@@ -277,110 +499,76 @@ export function EntryList({
     };
   }, [hasMore, onLoadMore, sections]);
 
-  const empty = sections.every((s) => s.rows.length === 0);
+  if (sections.every((s) => s.rows.length === 0))
+    return (
+      <EmptyState
+        title={t(
+          filtered
+            ? 'transactions.list.emptyFiltered'
+            : 'transactions.list.empty',
+        )}
+        hint={t(
+          filtered
+            ? 'transactions.list.emptyFilteredHint'
+            : 'transactions.list.emptyHint',
+        )}
+        action={
+          filtered ? (
+            <Button onPress={onClear}>{t('transactions.list.clear')}</Button>
+          ) : undefined
+        }
+      />
+    );
   return (
-    <div ref={root}>
+    <div
+      ref={root}
+      onKeyDownCapture={(event) => {
+        moveFocus(event, (id) => {
+          // Below 1000 px a selection opens a sheet, so there it waits for ⏎.
+          if (width >= WIDE_FROM) onSelect(id, true);
+        });
+      }}
+    >
       {summary.length === 0 ? null : (
-        <p className="flex flex-wrap gap-x-[1.125rem] gap-y-1 px-3 pt-0.5 pb-1.5 text-small text-text-muted">
-          {summary.map((part) => {
-            const value = (
-              <b
-                className={cn(
-                  'num font-semibold',
-                  part.tone === 'positive' ? 'text-positive' : 'text-text',
-                )}
-              >
-                {part.value}
-              </b>
-            );
-            return (
-              <span key={part.key}>
-                {part.valueFirst ? (
-                  <>
-                    {value} {part.label}
-                  </>
-                ) : (
-                  <>
-                    {part.label} {value}
-                  </>
-                )}
-              </span>
-            );
-          })}
-        </p>
+        <div className="px-pad pb-1 text-text-muted">
+          {summaryLines(summary).map((line) => (
+            <p
+              key={line[0]?.key}
+              className="flex flex-wrap gap-x-4 compact:gap-x-2"
+            >
+              {line.map((part) => (
+                <span key={part.key}>{summaryText(part)}</span>
+              ))}
+            </p>
+          ))}
+        </div>
       )}
-      {empty ? (
-        <EmptyState
-          title={t(
-            filtered
-              ? 'transactions.list.emptyFiltered'
-              : 'transactions.list.empty',
-          )}
-          hint={t(
-            filtered
-              ? 'transactions.list.emptyFilteredHint'
-              : 'transactions.list.emptyHint',
-          )}
+      {sections.map((section) => (
+        <Section
+          key={section.key}
+          section={section}
+          columns={columns}
+          // Only the open entry's own section draws again as it changes.
+          selectedId={
+            section.rows.some((row) => row.id === selectedId)
+              ? selectedId
+              : undefined
+          }
+          movable={movable.has(section.key)}
+          busy={moving}
+          onSelect={selectRow}
+          onMove={moveRow}
         />
-      ) : (
-        sections.map((section) => (
-          <section
-            key={section.key}
-            aria-label={section.title ?? t('transactions.list.title')}
-            // Seams run between rows only: a group's last row has none.
-            className="[&>:last-child]:border-b-0 [&_[role=row]:last-child>:last-child]:border-b-0"
-          >
-            {section.title === null ? null : (
-              <h3 // A `chrome` band, so a day reads apart from its rows.
-                className="sticky top-0 z-[1] flex items-center gap-2 border-b border-outline bg-chrome px-3 py-1.5 text-small text-text-muted"
-              >
-                <span className="min-w-0 flex-1 truncate font-semibold text-text">
-                  {section.heading ?? section.title}
-                  {section.today === true ? (
-                    <span className="font-normal text-primary">
-                      {' · '}
-                      {t('transactions.list.todayMark')}
-                    </span>
-                  ) : null}
-                </span>
-                {section.total === null ? null : (
-                  <span className="num shrink-0">{section.total}</span>
-                )}
-              </h3>
-            )}
-            {movable.has(section.key) ? (
-              <MovableDay
-                label={t('transactions.reorder.day', {
-                  day: section.title ?? '',
-                })}
-                rows={section.rows}
-                selectedId={selectedId}
-                busy={moving}
-                onSelect={onSelect}
-                onMove={onMove}
-              />
-            ) : (
-              section.rows.map((row) => (
-                <EntryRow
-                  key={row.id}
-                  row={row}
-                  selected={row.id === selectedId}
-                  onSelect={onSelect}
-                />
-              ))
-            )}
-          </section>
-        ))
-      )}
+      ))}
       {hasMore ? (
-        <div ref={sentinel} className="border-b px-3 py-1">
-          <BracketButton isDisabled={loadingMore} onPress={onLoadMore}>
+        <div ref={sentinel} className="border-t-2 px-pad py-1">
+          <Button isDisabled={loadingMore} onPress={onLoadMore}>
             {t(
               loadingMore
                 ? 'transactions.list.loadingMore'
                 : 'transactions.list.more',
             )}
-          </BracketButton>
+          </Button>
         </div>
       ) : null}
     </div>

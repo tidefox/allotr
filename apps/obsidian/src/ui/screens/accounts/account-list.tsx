@@ -1,23 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
 import type { AccountView, Money } from '@allotr/shared';
 import { Amount } from '@/components/amount';
-import { Bar, seriesBg, seriesText } from '@/components/bars';
-import { BracketButton, Tag } from '@/components/buttons';
+import { Bar, seriesText } from '@/components/bars';
 import { Glyph } from '@/components/glyph';
 import { MenuButton, MenuItem } from '@/components/menu';
-import { TreeRow } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { Row } from '@/components/row';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { Sparkline } from '@/charts/sparkline';
 import type { ChartColor } from '@/charts/chart';
 import { formatTerminalDate } from '@/features/today/format';
 import {
-  IconAddLine,
+  IconArrowDownSLine,
+  IconArrowRightSLine,
   IconBankCardLine,
-  IconCheckLine,
-  IconStackLine,
   IconMore2Line,
-  IconSafe2Line,
   IconWallet3Line,
   type IconProps,
 } from '@/generated/icons';
@@ -33,31 +36,60 @@ import {
   NO_POOL_GROUP,
   type AccountGroup,
 } from './accounts-model.ts';
+import { charsOf } from '@/lib/chars';
 
 const locale = 'en';
 
 export type RowAction =
   'reconcile' | 'transfer' | 'rename' | 'move' | 'archive';
 
-// The mockup's tree row: icon and name (one button, so the whole name
-// selects), a sparkline or the pool's cycle bar from 600 px, the reconciled
-// date from 1000 px, the balance and a `[+]` or `[⋮]` action. The tree's 24 px lead
-// column comes from TreeRow.
-const columns: readonly RowColumn[] = [
-  {
-    width: 'minmax(0, 1fr)',
-    at: { wide: 'minmax(calc(1.75rem + 12ch), 1fr)' },
-  },
-  {
-    width: 'minmax(3.125rem, 6.875rem)',
-    at: { wide: 'minmax(3.75rem, 10rem)' },
-    from: 'medium',
-  },
-  { width: '13ch', from: 'wide' },
-  { width: '12ch' },
-  // The mockup's 26 px track lets `[+]` overflow it; auto fits it instead.
-  { width: 'auto' },
-];
+/**
+ * Name, balance line, last reconciled date (from 1000 px), balance and menu;
+ * a group's header uses the same columns. The balance column is as wide as
+ * the widest balance of the list, so every column lines up.
+ */
+function rowColumns(balance: number, header = false): readonly RowColumn[] {
+  return [
+    {
+      width: 'minmax(0, 1fr)',
+      at: { medium: 'minmax(22ch, 1fr)', wide: 'minmax(22ch, 1fr)' },
+    },
+    {
+      width: 'minmax(0, 8ch)',
+      at: { medium: 'minmax(0, 1fr)', wide: 'minmax(0, 1fr)' },
+      // A phone gives a group's own words the room of its bar.
+      ...(header ? { from: 'medium' as const } : {}),
+    },
+    { width: '12ch', from: 'wide' },
+    { width: amountTrack(Math.max(9, balance) + 1) },
+    { width: 'calc(var(--u) * 3)' },
+  ];
+}
+
+/** The characters of the widest balance shown. */
+function balanceWidth(groups: readonly AccountGroup[]): number {
+  const shown = groups.flatMap((group) => [
+    ...(group.balance === null ? [] : [group.balance]),
+    ...group.accounts.map((account) => account.balance),
+  ]);
+  return shown.reduce(
+    (n, m) => Math.max(n, charsOf(formatMoney(m, 'symbol', locale)).length),
+    0,
+  );
+}
+
+/** One cube that says how things stand: it counts today, or needs a look. */
+export function Mark({ tone }: { tone: 'positive' | 'warning' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-block size-2 shrink-0',
+        tone === 'positive' ? 'bg-positive' : 'bg-warning',
+      )}
+    />
+  );
+}
 
 /** True once the element has been on screen; history loads only then. */
 function useSeen<T extends HTMLElement>() {
@@ -101,14 +133,12 @@ function Trend({
   const points =
     history.data === undefined ? [] : sparkPoints(history.data.points);
   return (
-    <div ref={ref} className="min-h-[1.2rem]">
+    <div ref={ref} className="min-h-6">
       {points.length < 2 ? null : (
         <Sparkline
           points={points}
           color={color}
           label={t('accountsScreen.list.sparkline', { name: account.name })}
-          // The mockup's 200 × 24 line, as wide as the column.
-          className="aspect-[25/3] h-auto"
         />
       )}
     </div>
@@ -120,7 +150,7 @@ function Balance({ amount }: { amount: Money }) {
   return (
     <span
       className={cn(
-        'block text-right font-medium',
+        'block text-right',
         amount.amountMinor < 0 && 'text-negative',
       )}
     >
@@ -160,22 +190,21 @@ export function AccountIcon({
 function AccountRow({
   account,
   color,
-  last,
+  columns,
   selected,
   onSelect,
   onAction,
 }: {
   account: AccountView;
   color: AccountGroup['color'];
-  last: boolean;
+  columns: readonly RowColumn[];
   selected: boolean;
   onSelect: (id: string) => void;
   onAction: (action: RowAction, account: AccountView) => void;
 }) {
+  const colour = account.colour ?? color;
   return (
-    <TreeRow
-      role={last ? 'last-child' : 'child'}
-      label={account.name}
+    <Row
       selected={selected}
       onRowClick={() => {
         onSelect(account.id);
@@ -190,49 +219,52 @@ function AccountRow({
           onClick={() => {
             onSelect(account.id);
           }}
-          className="flex h-full min-h-hit w-full min-w-0 items-center gap-2.5 text-left"
+          className="flex h-full min-h-hit w-full min-w-0 items-center gap-2 text-left"
         >
           <AccountIcon
             account={account}
             className={cn(
               'size-4 shrink-0',
-              account.colour === null
+              colour === null
                 ? 'text-text-muted'
-                : seriesText[account.colour],
+                : colour === 'negative'
+                  ? 'text-negative'
+                  : seriesText[colour],
             )}
           />
-          <span data-name="" className="min-w-0 truncate font-sans">
+          <span data-name="" className="min-w-0 truncate font-ui">
             {account.name}
           </span>
+          {account.reconcileDue ? (
+            <>
+              <Mark tone="warning" />
+              <span className="sr-only">
+                {t('accountsScreen.list.reconcileDue')}
+              </span>
+            </>
+          ) : null}
         </button>,
         <Trend
           key="trend"
           account={account}
-          color={lineColour(account.balance, account.colour ?? color)}
+          color={lineColour(account.balance, colour)}
         />,
-        <span
-          key="date"
-          className="flex min-w-0 items-center gap-1 font-sans text-text-muted"
-        >
+        <span key="date" className="block text-right text-text-muted">
           {account.lastReconciledOn === null ? (
-            // Never reconciled: a muted tag that says so, not a bare "not yet".
-            <Tag>{t('accountsScreen.list.notReconciled')}</Tag>
+            t('accountsScreen.list.notReconciled')
           ) : (
             <>
-              <IconCheckLine aria-hidden="true" className="size-4 shrink-0" />
               <span className="sr-only">
-                {t('accountsScreen.list.reconciled')}
+                {t('accountsScreen.list.reconciled')}{' '}
               </span>
-              <span className="truncate">
-                {formatTerminalDate(account.lastReconciledOn, locale)}
-              </span>
+              {formatTerminalDate(account.lastReconciledOn, locale)}
             </>
           )}
         </span>,
         <Balance key="balance" amount={account.balance} />,
         <MenuButton
           key="menu"
-          variant="bracket"
+          variant="icon"
           icon={IconMore2Line}
           label={t('accountsScreen.list.actionsOf', { name: account.name })}
           title={account.name}
@@ -284,36 +316,7 @@ function groupName(group: AccountGroup): string {
   return group.name ?? '';
 }
 
-/** A group's icon (the pool's own, else its kind's) in its colour. */
-function GroupIcon({ group }: { group: AccountGroup }) {
-  const color = group.color;
-  const className = cn(
-    'size-4 shrink-0',
-    color === null
-      ? 'text-text-muted'
-      : color === 'negative'
-        ? 'text-negative'
-        : seriesText[color],
-  );
-  const fallback =
-    group.kind === 'credit'
-      ? IconBankCardLine
-      : group.poolKind === 'spending'
-        ? IconWallet3Line
-        : group.poolKind === 'savings'
-          ? IconSafe2Line
-          : IconStackLine;
-  return (
-    <Glyph
-      icon={group.icon}
-      fallback={fallback}
-      aria-hidden="true"
-      className={className}
-    />
-  );
-}
-
-/** `● daily`, `off-budget` or `owed` after a group's name. */
+/** `counts toward today`, `off-budget` or `owed` after a group's name. */
 function GroupNote({ group }: { group: AccountGroup }) {
   if (group.kind === 'credit')
     return (
@@ -328,13 +331,67 @@ function GroupNote({ group }: { group: AccountGroup }) {
   if (group.counts)
     return (
       <>
-        <span aria-hidden="true" className="text-positive">
-          ●
-        </span>{' '}
-        {t('accountsScreen.list.daily')}
+        <Mark tone="positive" /> {t('accountsScreen.list.daily')}
       </>
     );
   return <>{t('accountsScreen.list.offBudget')}</>;
+}
+
+/** One line per group: what it is, its total, and the fold. */
+function GroupHeader({
+  group,
+  columns,
+  open,
+  onToggle,
+}: {
+  group: AccountGroup;
+  columns: readonly RowColumn[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const name = groupName(group);
+  const Fold = open ? IconArrowDownSLine : IconArrowRightSLine;
+  return (
+    <div
+      className="press relative cursor-pointer"
+      // The whole line folds for a pointer; the keyboard has the button.
+      onClick={onToggle}
+    >
+      <Row
+        columns={columns}
+        cells={[
+          <button
+            key="name"
+            type="button"
+            aria-label={t('accountsScreen.list.fold', { name })}
+            aria-expanded={open}
+            className="block min-h-hit w-full truncate text-left font-ui"
+          >
+            <b className="font-semibold">{name}</b>{' '}
+            <span className="text-text-muted">
+              <GroupNote group={group} />
+            </span>
+          </button>,
+          group.cycleFraction === null ? null : (
+            <Bar
+              key="bar"
+              value={group.cycleFraction}
+              label={t('accountsScreen.list.cycleLeft', { name })}
+            />
+          ),
+          null,
+          group.balance === null ? null : (
+            <Balance key="balance" amount={group.balance} />
+          ),
+          <Fold
+            key="fold"
+            aria-hidden="true"
+            className="mx-auto block size-4 text-text-muted"
+          />,
+        ]}
+      />
+    </div>
+  );
 }
 
 /** Pools, then credit, each folding over its accounts. */
@@ -343,16 +400,18 @@ export function AccountList({
   selectedId,
   onSelect,
   onAction,
-  onAdd,
 }: {
   groups: readonly AccountGroup[];
   selectedId: string | undefined;
   onSelect: (id: string) => void;
   onAction: (action: RowAction, account: AccountView) => void;
-  onAdd: () => void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const root = useRef<HTMLDivElement>(null);
+  const [columns, headerColumns] = useMemo(() => {
+    const balance = balanceWidth(groups);
+    return [rowColumns(balance), rowColumns(balance, true)];
+  }, [groups]);
   useRevealSelected(root, selectedId);
   const toggle = (id: string) => {
     setFolded((prev) => {
@@ -366,72 +425,35 @@ export function AccountList({
     <div ref={root}>
       {groups.map((group) => {
         const open = !folded.has(group.id);
-        const name = groupName(group);
-        const color = group.color;
         return (
-          <div key={group.id}>
-            <TreeRow
-              role="parent"
-              expanded={open}
+          // A thin `chrome` line keeps a group apart from the one before.
+          <section
+            key={group.id}
+            aria-label={groupName(group)}
+            className="border-t-2"
+          >
+            <GroupHeader
+              group={group}
+              columns={headerColumns}
+              open={open}
               onToggle={() => {
                 toggle(group.id);
               }}
-              label={t('accountsScreen.list.fold', { name })}
-              tall
-              // The whole header row is semibold (`.r.parent`).
-              className="font-semibold"
-              columns={columns}
-              cells={[
-                <span
-                  key="name"
-                  className="flex min-w-0 items-center gap-2.5 font-sans"
-                >
-                  <GroupIcon group={group} />
-                  <span className="min-w-0 truncate">
-                    {name}{' '}
-                    <span className="font-normal text-text-muted">
-                      <GroupNote group={group} />
-                    </span>
-                  </span>
-                </span>,
-                group.cycleFraction === null ? null : (
-                  <Bar
-                    key="bar"
-                    value={group.cycleFraction}
-                    label={t('accountsScreen.list.cycleLeft', { name })}
-                    {...(color === null || color === 'negative'
-                      ? {}
-                      : { fillClassName: seriesBg[color] })}
-                  />
-                ),
-                null,
-                group.balance === null ? null : (
-                  <Balance key="balance" amount={group.balance} />
-                ),
-                <BracketButton
-                  key="add"
-                  icon={IconAddLine}
-                  aria-label={t('accountsScreen.list.addTo')}
-                  onPress={onAdd}
-                >
-                  {null}
-                </BracketButton>,
-              ]}
             />
             {open
-              ? group.accounts.map((account, index) => (
+              ? group.accounts.map((account) => (
                   <AccountRow
                     key={account.id}
                     account={account}
-                    color={color}
-                    last={index === group.accounts.length - 1}
+                    color={group.color}
+                    columns={columns}
                     selected={account.id === selectedId}
                     onSelect={onSelect}
                     onAction={onAction}
                   />
                 ))
               : null}
-          </div>
+          </section>
         );
       })}
     </div>

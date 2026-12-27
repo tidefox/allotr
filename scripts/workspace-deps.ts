@@ -1,9 +1,11 @@
-// Dependency direction: apps/* → store → core → shared (AGENTS.md "Layout").
+// Dependency direction: apps/* → store → core → shared, with parser beside
+// store and core: it only reads shared (docs/architecture.md "Components").
 // Apps may use any package but never another app; packages only use the
 // packages listed below them.
 const allowedPackageDeps: Readonly<Record<string, readonly string[]>> = {
   '@allotr/shared': [],
   '@allotr/core': ['@allotr/shared'],
+  '@allotr/parser': ['@allotr/shared'],
   '@allotr/store': ['@allotr/core', '@allotr/shared'],
 };
 

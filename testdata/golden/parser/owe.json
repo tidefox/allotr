@@ -1,0 +1,583 @@
+[
+  {
+    "input": "-60 dinner owe:alex 30",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:alex",
+        "person-amount: 30"
+      ]
+    }
+  },
+  {
+    "input": "-90 dinner @card 28/08 #trip owe:alex 30 owe:sam 20 // birthday",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "90.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        },
+        {
+          "name": "Sam Lee",
+          "known": true,
+          "amount": "20.00 USD"
+        }
+      ],
+      "ownShare": "40.00 USD",
+      "date": "2026-08-28",
+      "tags": ["Trip"],
+      "note": "birthday",
+      "funding": "own",
+      "pieces": [
+        "amount: -90",
+        "category: dinner",
+        "account: @card",
+        "date: 28/08",
+        "tag: #trip",
+        "person: owe:alex",
+        "person-amount: 30",
+        "person: owe:sam",
+        "person-amount: 20",
+        "note: // birthday"
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:mia 20",
+    "why": "a new name is fine",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "mia",
+          "known": false,
+          "amount": "20.00 USD"
+        }
+      ],
+      "ownShare": "40.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:mia",
+        "person-amount: 20"
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:pri 20",
+    "why": "a shortened name is a new person, with a suggestion",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "pri",
+          "known": false,
+          "suggestion": "Priya",
+          "amount": "20.00 USD"
+        }
+      ],
+      "ownShare": "40.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:pri",
+        "person-amount: 20"
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:sam lee 20",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Sam Lee",
+          "known": true,
+          "amount": "20.00 USD"
+        }
+      ],
+      "ownShare": "40.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:sam lee",
+        "person-amount: 20"
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:alex 60",
+    "why": "nothing is left for the user: a loan",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "60.00 USD"
+        }
+      ],
+      "ownShare": "0.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:alex",
+        "person-amount: 60"
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner 19:30 owe:alex 30",
+    "why": "a split bill keeps no time",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "time: 19:30",
+        "person: owe:alex",
+        "person-amount: 30"
+      ],
+      "notices": ["time-not-kept"]
+    }
+  },
+  {
+    "input": "-60 dinner owe:",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "known": false
+        }
+      ],
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -60", "category: dinner"],
+      "missing": ["person", "person-amount"]
+    }
+  },
+  {
+    "input": "-60 dinner owe:alex",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true
+        }
+      ],
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -60", "category: dinner", "person: owe:alex"],
+      "missing": ["person-amount"]
+    }
+  },
+  {
+    "input": "-60 dinner owe: 30",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "incomplete",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "known": false,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": ["amount: -60", "category: dinner", "person-amount: 30"],
+      "missing": ["person"]
+    }
+  },
+  {
+    "input": "-60 dinner owe:alex 70",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "70.00 USD"
+        }
+      ],
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:alex",
+        "person-amount: 70"
+      ],
+      "problems": [
+        {
+          "code": "owed-exceeds-total",
+          "text": "70"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:alex -30",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:alex",
+        "person-amount: -30"
+      ],
+      "problems": [
+        {
+          "code": "sign-not-allowed",
+          "text": "-30",
+          "suggestion": "30"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:alex 20 owe:ALEX 10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "20.00 USD"
+        },
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "10.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:alex",
+        "person-amount: 20",
+        "person: owe:ALEX",
+        "person-amount: 10"
+      ],
+      "problems": [
+        {
+          "code": "repeated",
+          "text": "owe:ALEX"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner owe:alex 30 @card",
+    "why": "out of order: owe: comes last",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Daily Card (last-word)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "person: owe:alex",
+        "person-amount: 30",
+        "account: @card"
+      ],
+      "problems": [
+        {
+          "code": "out-of-order",
+          "text": "@card"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 dinner !outside owe:alex 30",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "outside",
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "funding: !outside",
+        "person: owe:alex",
+        "person-amount: 30"
+      ],
+      "problems": [
+        {
+          "code": "outside-not-allowed",
+          "text": "!outside",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "+60 other income owe:alex 30",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "income",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Other income",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "pieces": [
+        "amount: +60",
+        "category: other income",
+        "person: owe:alex",
+        "person-amount: 30"
+      ],
+      "problems": [
+        {
+          "code": "owe-not-allowed",
+          "text": "owe:alex 30",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 EUR dinner @card 66 owe:alex 30",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "66.00 USD",
+      "foreignAmount": "60.00 EUR",
+      "account": "Daily Card (last-word)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60 EUR",
+        "category: dinner",
+        "account: @card",
+        "charged-amount: 66",
+        "person: owe:alex",
+        "person-amount: 30"
+      ],
+      "problems": [
+        {
+          "code": "foreign-not-allowed",
+          "text": "-60 EUR"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-60 groceries 40 home 20 owe:alex 10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "split",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "lines": [
+        {
+          "category": "Groceries",
+          "amount": "40.00 USD"
+        },
+        {
+          "category": "Home",
+          "amount": "20.00 USD"
+        }
+      ],
+      "unassigned": "0.00 USD",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "10.00 USD"
+        }
+      ],
+      "ownShare": "50.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "pieces": [
+        "amount: -60",
+        "category: groceries",
+        "line-amount: 40",
+        "category: home",
+        "line-amount: 20",
+        "person: owe:alex",
+        "person-amount: 10"
+      ],
+      "problems": [
+        {
+          "code": "owe-not-allowed",
+          "text": "owe:alex 10",
+          "suggestion": ""
+        }
+      ]
+    }
+  }
+]

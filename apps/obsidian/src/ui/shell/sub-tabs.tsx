@@ -19,7 +19,7 @@ export function SubTabs({ items }: { items: readonly SubTabItem[] }) {
   return (
     <nav
       aria-label={t('shell.tabs.label')}
-      className="flex min-w-0 flex-1 items-stretch overflow-hidden"
+      className="flex min-w-0 flex-1 items-stretch overflow-hidden bg-canvas"
     >
       {items.map((item) => (
         <Link
@@ -27,10 +27,10 @@ export function SubTabs({ items }: { items: readonly SubTabItem[] }) {
           to={item.to}
           aria-current={item.active ? 'page' : undefined}
           className={cn(
-            'press flex min-w-0 items-center justify-center border-r px-2 whitespace-nowrap compact:flex-auto compact:px-1 wide:px-3',
+            'press flex min-w-0 items-center justify-center px-2 whitespace-nowrap compact:flex-auto compact:px-0.5 wide:px-3',
             item.active
-              ? 'bg-primary font-semibold text-on-primary hover:bg-primary'
-              : 'text-text-muted hover:text-text',
+              ? 'bg-primary font-semibold text-on-primary hover:bg-primary-hover'
+              : 'text-text',
           )}
         >
           <span className="truncate">{item.label}</span>

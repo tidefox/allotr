@@ -1,0 +1,92 @@
+[
+  {
+    "input": "lend:alex 50 @card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "lend",
+      "pieces": ["form: lend:"]
+    }
+  },
+  {
+    "input": "Borrow:sam 80",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "borrow",
+      "pieces": ["form: Borrow:"]
+    }
+  },
+  {
+    "input": "+30 from:alex @card",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "repay",
+      "pieces": ["form: from:"]
+    }
+  },
+  {
+    "input": "bal",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "balance",
+      "pieces": ["form: bal"]
+    }
+  },
+  {
+    "input": "bal card 65.18",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "balance",
+      "pieces": ["form: bal"]
+    }
+  },
+  {
+    "input": "payday 25/10",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "payday",
+      "pieces": ["form: payday"]
+    }
+  },
+  {
+    "input": "rate eur 1.09",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "rate",
+      "pieces": ["form: rate"]
+    }
+  },
+  {
+    "input": "undo",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "undo",
+      "pieces": ["form: undo"]
+    }
+  },
+  {
+    "input": "? food this cycle vs last",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "query",
+      "pieces": ["form: ?"]
+    }
+  },
+  {
+    "input": "?",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "unsupported",
+      "form": "query",
+      "pieces": ["form: ?"]
+    }
+  }
+]

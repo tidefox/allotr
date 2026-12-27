@@ -50,11 +50,8 @@ const fontCss = fontFaces
     }),
   )
   .join('\n')
-  .replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable')
-  .replaceAll('Geist Variable', 'Allotr Geist Variable');
-css = css
-  .replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable')
-  .replaceAll('Geist Variable', 'Allotr Geist Variable');
+  .replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable');
+css = css.replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable');
 
 // 3. @property rules are ignored in shadow roots: hoist them to document.head.
 const properties = [...css.matchAll(/@property\s+--[a-z0-9-]+\{[^}]*\}/g)].map(
