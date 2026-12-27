@@ -1,32 +1,24 @@
-import { ButtonLink } from '@/components/button-link';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   addDays,
-  money,
   type BudgetStatusView,
-  type BudgetView,
   type CategoryView,
 } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
 import { Button } from '@/components/buttons';
-import { Grid, SectionTitle, Stack, Tile } from '@/components/layout';
-import { MenuButton, MenuItem } from '@/components/menu';
+import { Split, Stack, Tile } from '@/components/layout';
+import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { Row } from '@/components/row';
-import { amountTrack, type RowColumn } from '@/components/row-columns';
-import { CategoryIcon, EmptyState } from '@/components/states';
+import type { RowColumn } from '@/components/row-columns';
+import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { ChartLegend } from '@/charts/chart';
-import {
-  IconAddLine,
-  IconCoinsLine,
-  IconMore2Line,
-  IconWallet3Line,
-} from '@/generated/icons';
-import { canDelete } from '@/features/budget/budget-draft';
+import { IconAddLine } from '@/generated/icons';
 import { formatTerminalDate } from '@/features/today/format';
-import { budgetsQuery, coversQuery } from '@/lib/budgets';
+import { budgetsQuery } from '@/lib/budgets';
+import { formatMoney } from '@/lib/format-money';
 import { categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import { CycleAllocationTile } from '../dashboard/tiles/cycle-allocation.tsx';
@@ -37,47 +29,34 @@ import {
 } from '../dashboard/tiles/budgets.ts';
 import { TileFailed } from '../dashboard/tiles/tile-failed.tsx';
 import { BudgetConfirmSheet } from './budget-confirm-sheet.tsx';
+import { BudgetDetail, type BudgetAction } from './budget-detail.tsx';
 import { BudgetLine } from './budget-line.tsx';
-import { BudgetSheet, type BudgetSheetMode } from './budget-sheet.tsx';
-import { freeCategories, subCandidates } from './budgets-model.ts';
-import { openBudgetSheet } from './sheets/store.ts';
+import { BudgetSheet } from './budget-sheet.tsx';
+import { budgetSections, freeCategories } from './budgets-model.ts';
+import { moneyTrack, textTrack } from './columns.ts';
+import { CoverTile } from './cover-tile.tsx';
+import { ListBreak } from './detail-parts.tsx';
 
 const locale = 'en';
 
-// Lead, icon, name, bar, spent, left, action. Phones drop the spent column
-// (left is the figure to act on) and narrow the bar.
-const columns: readonly RowColumn[] = [
-  { width: '1.5rem' },
-  { width: '1rem' },
-  { width: 'minmax(0, 1fr)' },
-  { width: 'minmax(3.75rem, 2.4fr)', at: { compact: 'minmax(2.25rem, 1fr)' } },
-  { width: amountTrack(9), from: 'medium' },
-  { width: amountTrack(9) },
-  { width: '8ch' },
-];
-
-// The server's totals under the tree: a label, then the figure under the
-// last money column (left, on every frame).
-const totalColumns: readonly RowColumn[] = [
-  { width: 'minmax(0, 1fr)' },
-  { width: amountTrack(9) },
-  { width: '8ch' },
-];
-
-type Open =
-  | Readonly<{ sheet: BudgetSheetMode }>
-  | Readonly<{ confirm: 'end' | 'delete'; budget: BudgetView }>;
-
-// Budgets (docs/ui.md §6): the cycle allocation, the budget tree and who
-// covered overspending this period. Every figure is the server's; the tree
-// only groups budgets under their parent category.
+// Budgets (docs/ui.md §6): the budget tree, the cycle allocation, one budget
+// and who covered overspending this period. Every figure is the server's; the
+// tree only groups budgets under their parent category.
 export function BudgetsTab() {
   const status = useQuery(budgetsQuery);
   const categories = useQuery(categoriesQuery);
-  const [open, setOpen] = useState<Open | null>(null);
-  // On a phone the budgets come first: the allocation alone would fill the
-  // first screen. From 600 px it leads, as the cycle's overview.
-  const compact = useFrameWidth() < 600;
+  const [action, setAction] = useState<BudgetAction | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const wide = useFrameWidth() >= 1000;
+  const data = status.data;
+  const cats = useMemo(
+    () => categories.data?.categories ?? [],
+    [categories.data],
+  );
+  const rows = useMemo(
+    () => (data === undefined ? [] : budgetRows(data, cats)),
+    [data, cats],
+  );
 
   if (status.isError) {
     return (
@@ -92,39 +71,101 @@ export function BudgetsTab() {
       </Stack>
     );
   }
-  if (status.data === undefined) {
+  if (data === undefined) {
     return (
-      <Grid className="min-h-full">
-        <SkeletonTile span="full" />
-        <SkeletonTile span={2} rows={5} />
-        <SkeletonTile rows={4} />
-      </Grid>
+      <Split
+        fill
+        list={<SkeletonTile rows={8} />}
+        detail={<SkeletonTile rows={4} />}
+      />
     );
   }
-  const data = status.data;
-  const cats = categories.data?.categories ?? [];
+  // Beside the list one budget is always open; a sheet opens on a tap.
+  const budgets = rows.filter((row) => row.budget !== null);
+  const open =
+    budgets.find((row) => row.id === picked) ?? (wide ? budgets[0] : undefined);
+  const close = () => {
+    setPicked(null);
+  };
+  const detail =
+    open?.budget == null ? null : (
+      <BudgetDetail
+        key={open.id}
+        row={open}
+        budget={open.budget}
+        data={data}
+        categories={cats}
+        pace={periodPace(data)?.fraction}
+        sheet={!wide}
+        onAction={(next) => {
+          if (!wide) close();
+          setAction(next);
+        }}
+        onClose={close}
+      />
+    );
+  const tree = (
+    <TreeTile
+      data={data}
+      rows={rows}
+      categories={cats}
+      selected={wide ? open?.id : undefined}
+      onSelect={setPicked}
+      onAction={setAction}
+    />
+  );
+  const cover = (
+    <CoverTile
+      data={data}
+      rows={rows}
+      className={detail === null ? '' : 'wide:max-h-1/2'}
+    />
+  );
   return (
     <>
-      <Grid className="min-h-full">
-        {compact ? null : <CycleAllocationTile />}
-        <TreeTile data={data} categories={cats} onOpen={setOpen} />
-        {compact ? <CycleAllocationTile /> : null}
-        <CoverTile data={data} categories={cats} />
-      </Grid>
-      {open === null ? null : 'sheet' in open ? (
+      {wide ? (
+        <Split
+          fill
+          list={
+            <OverlayScrollbar
+              label={t('budgetBudgets.detail.listScroll')}
+              className="flex-1"
+            >
+              <Stack className="min-h-full">
+                {tree}
+                <CycleAllocationTile />
+              </Stack>
+            </OverlayScrollbar>
+          }
+          detail={
+            <Stack className="h-full min-h-0">
+              {detail}
+              {cover}
+            </Stack>
+          }
+        />
+      ) : (
+        <Stack className="min-h-full">
+          {tree}
+          <CycleAllocationTile />
+          {cover}
+        </Stack>
+      )}
+      {wide ? null : detail}
+      {action === null ? null : 'sheet' in action ? (
         <BudgetSheet
-          mode={open.sheet}
+          mode={action.sheet}
           currency={data.available.currency}
           onClose={() => {
-            setOpen(null);
+            setAction(null);
           }}
         />
       ) : (
         <BudgetConfirmSheet
-          action={open.confirm}
-          budget={open.budget}
+          action={action.confirm}
+          budget={action.budget}
           onClose={() => {
-            setOpen(null);
+            setAction(null);
           }}
         />
       )}
@@ -142,60 +183,132 @@ function periodText(period: BudgetStatusView['period']): string {
 
 function TreeTile({
   data,
+  rows,
   categories,
-  onOpen,
+  selected,
+  onSelect,
+  onAction,
 }: {
   data: BudgetStatusView;
+  rows: readonly BudgetRow[];
   categories: readonly CategoryView[];
-  onOpen: (open: Open) => void;
+  selected: string | undefined;
+  onSelect: (id: string) => void;
+  onAction: (action: BudgetAction) => void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const rows = useMemo(() => budgetRows(data, categories), [data, categories]);
-  const shown = rows.filter(
-    (row) =>
-      (row.role !== 'child' && row.role !== 'last-child') ||
-      !folded.has(row.group),
-  );
+  const { daily, setAside } = budgetSections(rows);
   const pace = periodPace(data);
-  const toggle = (group: string) => {
-    setFolded((current) => {
-      const next = new Set(current);
-      if (!next.delete(group)) next.add(group);
-      return next;
-    });
+  const free = freeCategories(data.budgets, categories);
+  const money = (amount: BudgetRow['spent']) =>
+    formatMoney(amount, 'symbol', locale);
+  // What was carried in is not in `planned`, so `of` would mislead there.
+  const plannedOf = (row: BudgetRow) =>
+    row.budget?.carriedIn.amountMinor === 0 &&
+    row.budget.target.kind !== 'buffer'
+      ? row.budget.planned
+      : undefined;
+  const spentText = (row: BudgetRow) => {
+    const planned = plannedOf(row);
+    return planned === undefined
+      ? money(row.spent)
+      : `${money(row.spent)} ${t('budgetBudgets.tree.of')} ${money(planned)}`;
+  };
+  const lefts = moneyTrack([
+    ...rows.map((row) => row.left),
+    data.totals.left,
+    data.dailyLeft,
+    data.unbudgeted,
+    data.free,
+    data.held,
+  ]);
+  const showLead = rows.some((row) => row.role !== 'flat');
+  // Lead, icon, name, bar, spent, left. A phone drops spent: left is the
+  // figure to act on, and the detail has both.
+  const columns: readonly RowColumn[] = [
+    { width: '1.5rem' },
+    { width: '1rem' },
+    { width: 'minmax(0, 1.3fr)', at: { compact: 'minmax(0, 1.6fr)' } },
+    { width: 'minmax(4.5rem, 1fr)', at: { compact: 'minmax(3rem, 1fr)' } },
+    {
+      width: moneyTrack([...rows.map((row) => row.spent), data.totals.spent]),
+      from: 'medium',
+      at: { wide: textTrack(rows.map(spentText), 7) },
+    },
+    { width: lefts },
+  ];
+  const line = (row: BudgetRow, inSetAside: boolean): ReactNode => {
+    const { budget } = row;
+    if (
+      (row.role === 'child' || row.role === 'last-child') &&
+      folded.has(row.group)
+    )
+      return null;
+    // A header with no budget of its own opens a new one under it.
+    const subs =
+      budget === null && row.categoryId !== null
+        ? free.filter((c) => c.parentId === row.categoryId)
+        : [];
+    return (
+      <BudgetLine
+        key={row.id}
+        row={row}
+        pace={pace?.fraction}
+        expanded={!folded.has(row.group)}
+        onToggle={() => {
+          setFolded((current) => {
+            const next = new Set(current);
+            if (!next.delete(row.group)) next.add(row.group);
+            return next;
+          });
+        }}
+        foldLabel={t('budgetBudgets.tree.fold', { name: row.name })}
+        setAsideLabel={
+          inSetAside ? undefined : t('budgetBudgets.tree.setAside')
+        }
+        barLabel={t('budgetBudgets.tree.barLabel', { name: row.name })}
+        columns={columns}
+        showLead={showLead}
+        planned={plannedOf(row)}
+        selected={row.id === selected}
+        onSelect={
+          budget === null
+            ? undefined
+            : () => {
+                onSelect(row.id);
+              }
+        }
+        aside={
+          subs.length === 0 ? undefined : (
+            <Button
+              kind="bare"
+              icon={IconAddLine}
+              aria-label={t('budgetBudgets.tree.addSubOf', { name: row.name })}
+              onPress={() => {
+                onAction({ sheet: { kind: 'create', categories: subs } });
+              }}
+            />
+          )
+        }
+      />
+    );
   };
   return (
     <Tile
+      primary
       title={t('budgetBudgets.tree.title')}
-      subtitle={t('budgetBudgets.tree.subtitle', {
-        period: periodText(data.period),
-      })}
-      span={2}
+      subtitle={periodText(data.period)}
       bodyClassName="px-0"
       actions={
-        <>
-          <Button
-            icon={IconAddLine}
-            aria-label={t('budgetBudgets.tree.addLabel')}
-            onPress={() => {
-              onOpen({
-                sheet: {
-                  kind: 'create',
-                  categories: freeCategories(data.budgets, categories),
-                },
-              });
-            }}
-          >
-            {t('budgetBudgets.tree.add')}
-          </Button>
-          <Button
-            onPress={() => {
-              openBudgetSheet('payday');
-            }}
-          >
-            {t('budgetBudgets.tree.plan')}
-          </Button>
-        </>
+        <Button
+          icon={IconAddLine}
+          aria-label={t('budgetBudgets.tree.addLabel')}
+          onPress={() => {
+            onAction({ sheet: { kind: 'create', categories: free } });
+          }}
+        >
+          {t('budgetBudgets.tree.add')}
+        </Button>
       }
     >
       {rows.length === 0 ? (
@@ -205,30 +318,14 @@ function TreeTile({
         />
       ) : (
         <>
-          {shown.map((row) => (
-            <BudgetLine
-              key={row.id}
-              row={row}
-              pace={pace?.fraction}
-              expanded={!folded.has(row.group)}
-              onToggle={() => {
-                toggle(row.group);
-              }}
-              foldLabel={t('budgetBudgets.tree.fold', { name: row.name })}
-              setAsideLabel={t('budgetBudgets.tree.setAside')}
-              barLabel={t('budgetBudgets.tree.barLabel', { name: row.name })}
-              columns={columns}
-              action={
-                <RowAction
-                  row={row}
-                  data={data}
-                  categories={categories}
-                  onOpen={onOpen}
-                />
-              }
-            />
-          ))}
-          <Totals data={data} />
+          {daily.map((row) => line(row, false))}
+          {setAside.length === 0 ? null : (
+            <ListBreak title={t('budgetBudgets.tree.setAside')}>
+              <Amount amount={data.held} />
+            </ListBreak>
+          )}
+          {setAside.map((row) => line(row, true))}
+          <Totals data={data} lefts={lefts} />
           {pace === null ? null : (
             <ChartLegend
               className="px-pad"
@@ -239,7 +336,7 @@ function TreeTile({
                     length: pace.length,
                   }),
                   mark: 'tick',
-                  color: 'bg-text',
+                  color: 'bg-primary',
                 },
               ]}
             />
@@ -250,326 +347,37 @@ function TreeTile({
   );
 }
 
-/**
- * A parent header gets `[+ sub]`; a budget gets `[⋮]` (edit, add a
- * sub-budget, end, delete).
- */
-function RowAction({
-  row,
-  data,
-  categories,
-  onOpen,
-}: {
-  row: BudgetRow;
-  data: BudgetStatusView;
-  categories: readonly CategoryView[];
-  onOpen: (open: Open) => void;
-}): ReactNode {
-  const { budget } = row;
-  if (budget === null) {
-    // A header with no budget of its own: a new budget on one of its free
-    // subcategories.
-    const parentId = row.categoryId;
-    const free =
-      parentId === null
-        ? []
-        : freeCategories(data.budgets, categories).filter(
-            (c) => c.parentId === parentId,
-          );
-    if (free.length === 0) return null;
-    return (
-      <span className="flex justify-end">
-        <Button
-          icon={IconAddLine}
-          aria-label={t('budgetBudgets.tree.addSubOf', { name: row.name })}
-          onPress={() => {
-            onOpen({ sheet: { kind: 'create', categories: free } });
-          }}
-        >
-          {t('budgetBudgets.tree.addSub')}
-        </Button>
-      </span>
-    );
-  }
-  const subs = subCandidates(budget, data.budgets, categories);
-  return (
-    <span className="flex justify-end">
-      <RowMenu
-        budget={budget}
-        periodFrom={data.period.from}
-        onOpen={onOpen}
-        {...(subs.length === 0
-          ? {}
-          : {
-              addSub: () => {
-                onOpen({
-                  sheet: { kind: 'sub', parent: budget, categories: subs },
-                });
-              },
-            })}
-      />
-    </span>
-  );
-}
-
-function RowMenu({
-  budget,
-  periodFrom,
-  addSub,
-  onOpen,
-}: {
-  budget: BudgetView;
-  periodFrom: string;
-  addSub?: () => void;
-  onOpen: (open: Open) => void;
-}) {
-  const buffer = budget.target.kind === 'buffer';
-  return (
-    <MenuButton
-      variant="icon"
-      icon={IconMore2Line}
-      label={t('budgetBudgets.tree.actionsOf', { name: budget.name })}
-      title={budget.name}
-    >
-      <MenuItem
-        id="edit"
-        label={t('budgetBudgets.menu.edit')}
-        onAction={() => {
-          onOpen({ sheet: { kind: 'edit', budget } });
-        }}
-      />
-      {addSub === undefined ? null : (
-        <MenuItem
-          id="sub"
-          label={t('budgetBudgets.menu.addSub')}
-          onAction={addSub}
-        />
-      )}
-      {buffer ? null : (
-        <MenuItem
-          id="end"
-          label={t('budgetBudgets.menu.end')}
-          onAction={() => {
-            onOpen({ confirm: 'end', budget });
-          }}
-        />
-      )}
-      {canDelete(budget, periodFrom) ? (
-        <MenuItem
-          id="delete"
-          destructive
-          label={t('budgetBudgets.menu.delete')}
-          onAction={() => {
-            onOpen({ confirm: 'delete', budget });
-          }}
-        />
-      ) : null}
-    </MenuButton>
-  );
-}
-
 /** The server's own totals; the browser adds nothing up. */
-function Totals({ data }: { data: BudgetStatusView }) {
+function Totals({ data, lefts }: { data: BudgetStatusView; lefts: string }) {
   const lines = [
+    ['total', t('budgetBudgets.tree.total'), data.totals.left],
     ['daily', t('budgetBudgets.tree.totalDaily'), data.dailyLeft],
-    ['held', t('budgetBudgets.tree.totalHeld'), data.held],
     ['unbudgeted', t('budgetBudgets.tree.totalUnbudgeted'), data.unbudgeted],
     ['free', t('budgetBudgets.tree.totalFree'), data.free],
   ] as const;
   return (
-    <div className="border-t-2 text-text-muted">
-      <Row
-        columns={columns}
-        cells={[
-          null,
-          null,
-          <span key="l" className="font-sans">
-            {t('budgetBudgets.tree.total')}
-          </span>,
-          null,
-          <span key="s" className="block text-right">
-            <Amount amount={data.totals.spent} />
-          </span>,
-          <span key="a" className="block text-right">
-            <Amount amount={data.totals.left} />
-          </span>,
-          null,
-        ]}
-      />
+    <div className="mt-2 border-t-2 pt-1 text-text-muted">
       {lines.map(([id, label, amount]) => (
         <Row
           key={id}
-          columns={totalColumns}
+          columns={[{ width: 'minmax(0, 1fr)' }, { width: lefts }]}
+          className={id === 'total' ? 'text-text' : ''}
           cells={[
-            <span key="l" className="font-sans">
+            <span key="l" className="font-ui">
               {label}
+              {id === 'total' ? (
+                <span className="text-text-muted">
+                  {' '}
+                  {t('budgetBudgets.tree.totalSpent', {
+                    spent: formatMoney(data.totals.spent, 'symbol', locale),
+                  })}
+                </span>
+              ) : null}
             </span>,
-            <span key="a" className="block text-right">
-              <Amount amount={amount} />
-            </span>,
-            null,
+            <Amount key="a" amount={amount} className="block text-right" />,
           ]}
         />
       ))}
     </div>
-  );
-}
-
-const coverColumns: readonly RowColumn[] = [
-  { width: '1rem' },
-  { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
-];
-
-const nextColumns: readonly RowColumn[] = [
-  { width: '3ch' },
-  { width: '1rem' },
-  { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
-];
-
-type CoverLine = Readonly<{
-  key: string;
-  row: BudgetRow | undefined;
-  name: string;
-  source: string | null;
-  amount: ReturnType<typeof money>;
-}>;
-
-function CoverTile({
-  data,
-  categories,
-}: {
-  data: BudgetStatusView;
-  categories: readonly CategoryView[];
-}) {
-  const covers = useQuery(coversQuery);
-  const rows = useMemo(() => budgetRows(data, categories), [data, categories]);
-  const byBudget = new Map(
-    rows.flatMap((row) => (row.budget === null ? [] : [[row.budget.id, row]])),
-  );
-  const budgetById = new Map(data.budgets.map((b) => [b.id, b]));
-  // One line per source that covered an entry, and one for what nothing
-  // covered; amounts are the server's, shown as money going out.
-  const lines: CoverLine[] = (covers.data?.covers ?? []).flatMap((line) => {
-    const budget =
-      line.budgetId === null ? undefined : budgetById.get(line.budgetId);
-    const name =
-      budget?.name ??
-      (line.loan
-        ? t('budgetBudgets.cover.loan')
-        : t('budgetBudgets.cover.unbudgeted'));
-    const row =
-      line.budgetId === null ? undefined : byBudget.get(line.budgetId);
-    const taken = line.covers
-      .filter((c) => c.amount.amountMinor > 0)
-      .map((c, index): CoverLine => ({
-        key: `${line.entryId}-${String(index)}`,
-        row,
-        name,
-        source: c.name,
-        amount: money(-c.amount.amountMinor, c.amount.currency),
-      }));
-    return line.uncovered.amountMinor > 0
-      ? [
-          ...taken,
-          {
-            key: `${line.entryId}-uncovered`,
-            row,
-            name,
-            source: null,
-            amount: money(-line.uncovered.amountMinor, line.uncovered.currency),
-          },
-        ]
-      : taken;
-  });
-  const next = data.coverOrder.slice(0, 3);
-  return (
-    <Tile
-      title={t('budgetBudgets.cover.title')}
-      className="cols2:col-span-2 cols3:col-span-1"
-      bodyClassName="px-0"
-      actions={
-        <ButtonLink to="/budget/$sub" params={{ sub: 'cover-order' }}>
-          {t('budgetBudgets.cover.order')}
-        </ButtonLink>
-      }
-    >
-      {covers.isError ? (
-        <div className="px-pad">
-          <TileFailed
-            retry={() => {
-              void covers.refetch();
-            }}
-          />
-        </div>
-      ) : lines.length === 0 ? (
-        <p className="px-pad py-1.5 font-sans text-text-muted">
-          {t('budgetBudgets.cover.none')}
-        </p>
-      ) : (
-        lines.map((line) => (
-          <Row
-            key={line.key}
-            columns={coverColumns}
-            cells={[
-              line.row?.icon == null ? null : (
-                <CategoryIcon
-                  key="i"
-                  name={line.row.icon}
-                  color={line.row.colour}
-                />
-              ),
-              <span key="n" className="font-sans">
-                {line.source === null ? (
-                  t('budgetBudgets.cover.notCovered', { name: line.name })
-                ) : (
-                  <>
-                    {t('budgetBudgets.cover.over', { name: line.name })}
-                    <strong className="font-semibold">{line.source}</strong>
-                  </>
-                )}
-              </span>,
-              <Amount key="a" amount={line.amount} kind="expense" />,
-            ]}
-          />
-        ))
-      )}
-      {next.length === 0 ? null : (
-        <div className="px-pad">
-          <SectionTitle>{t('budgetBudgets.cover.nextTitle')}</SectionTitle>
-        </div>
-      )}
-      {next.map((item, index) => {
-        const budget = budgetById.get(item.id);
-        const row = byBudget.get(item.id);
-        const left = item.kind === 'free' ? data.free : budget?.left;
-        const Icon = item.kind === 'free' ? IconWallet3Line : IconCoinsLine;
-        return (
-          <Row
-            key={item.id}
-            columns={nextColumns}
-            cells={[
-              <span key="n" className="text-text-muted">
-                {t('budgetBudgets.cover.place', { n: index + 1 })}
-              </span>,
-              row?.icon == null ? (
-                <Icon key="i" className="size-4 text-text-muted" />
-              ) : (
-                <CategoryIcon key="i" name={row.icon} />
-              ),
-              <span key="m" className="font-sans">
-                {item.kind === 'free'
-                  ? t('budgetBudgets.order.free')
-                  : item.name}
-              </span>,
-              left === undefined ? null : (
-                <Amount key="a" amount={left} className="text-text-muted" />
-              ),
-            ]}
-          />
-        );
-      })}
-    </Tile>
   );
 }
