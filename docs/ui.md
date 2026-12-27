@@ -121,7 +121,9 @@ codes keep their usual case.
 ### 2.3 Scale and sizes
 
 One **cube** is `--u`, 0.5 rem (8 px at the usual root size, ADR 0031), and
-every size follows from it. Tailwind's spacing unit is half a cube, so `h-6`
+every size follows from it. **Cube size** (settings, app) makes it 7, 8 or
+9 px on this device: `data-cube` on the root sets `--u`, so the type, the
+panes and the overlays grow and shrink together. Tailwind's spacing unit is half a cube, so `h-6`
 is a line of text, `p-2` a cube and `gap-1` the gap between panes. Sizes that
 differ by frame have names:
 
@@ -145,7 +147,8 @@ A sheet takes the sizes of the app's frame, not of its own width. Typed
 fields are at least 16 px on touch, so iOS does not zoom.
 
 The rendered minimum interactive size must stay ≥ 24 × 24 CSS px (WCAG 2.2
-target size), which is one line of text.
+target size), which is one line of text. `h-row` and `h-hit` stop there when
+the cube is 7 px.
 
 ### 2.4 Breakpoints (container queries on the app frame)
 
@@ -589,36 +592,62 @@ from their design height (`--h`).
 | calendar | Toolbar: layer toggles (spending heat, bills & dues) and the mark legend · month grid (heat fill, `b` `i` `$` marks, value per day; `[‹] [›] [table]` in its title bar) beside the picked day's list, 1.6 : 1 from 1000 px                                                                                                                                                                                                                                                                                 |
 | cycles   | Spent and saved per cycle (columns, side by side from 720 px) · past cycles table (cycle, spent, saved in `positive`, rate)                                                                                                                                                                                                                                                                                                                                                                                |
 
+### Setup `/setup`
+
+What a new ledger opens with: one question per step, in one pane. A bar of
+cubes and `Step n of 5: …`, the question in `text-big`, one line on why, the
+controls, then `Continue`, `Skip this step` and, on the far side, `Back`.
+Controls are 5 cubes tall at every width.
+
+The steps are currency (with the time zone and language of the device below
+it), payday, spending accounts, savings and bills. The form for an account or
+a bill folds into `+ another …` once one is added, so what comes next is to
+continue. Each step is saved when it is left, a new step starts at its top,
+and going back keeps what was typed. The end is the first daily number in
+pixels. `Skip the rest of setup` stays at the foot, and an import finishes
+setup too.
+
 ### Settings `/settings/…`
 
-money (default currency, display mode **(planned, 0029)**, payday rule,
-budget period, daily number, exchange rates) · categories (a tree with fold,
-drag, `[+ sub]`, rename, icon & colour, move under, merge, archive) ·
-policies · app (palette, interface: density, fonts **(planned)**, motion, key
-hints; notifications: opt in to Web Push on this device, off until asked,
-with a test; tabs, top bar and layouts **(planned)**) · account (sign-in, two-factor,
-sessions, invites) · data (export, import, delete account).
+money (default currency, language, time zone, payday rule, budget period,
+daily number, exchange rates) · categories (a tree with fold, drag, `+ sub`,
+rename, icon & colour, move under, merge, archive) · policies · app
+(interface and palette) · data (export, import).
 
-Value rows are capped at 45rem so a value stays near its label on a wide
-screen. Every sub-tab opens with one full-width tile (`money`, `categories`,
-`policies`, `data`, `account`) of one-line value rows: a muted label, the
-value on the right and a faint `▾`. The whole row is the control and opens a
-menu (choices; the explanation is the menu's first line) or a form sheet. A
-setting that is planned shows a `planned` tag and no control. Tiles for the
-rest (exchange rates, tags, import, two-factor, sessions, instance, invites,
-delete account) are stacked below in the same row style. There are no inline
-native controls.
+Every sub-tab is two panes: side by side from 1000 px, one above the other
+below. The first holds the tab's own settings, the second what goes with them
+(exchange rates; the other kinds and the tags; tags; palettes; import). A
+2 px `chrome` line splits groups of rows inside a pane.
 
-`categories` is one tile: a short intro, then each kind's tree with the
-mockup's row (fold, icon, name with `N sub`, `budget $X` or `rolls up`,
-`[+ sub]`, `[⋮]`); income and transfer trees follow under their own heading
-with their own `[+ category]`. `app` is two columns: the palette list (a
-mode toggle, an accent picker, then a
-radio row and a swatch strip per palette, your own palettes with edit,
-download and delete, `[import]` and `[editor]` in the title) beside a stack of
-`tabs`, `top bar` and `layouts` tiles (planned, a one-line note) and
-`interface` (a `kv` list: density and motion as segmented toggles, key hints
-and shortcuts as checks), then notifications.
+A **value row** is one line: a muted label, the value on the right and a
+faint `▾`. The whole row is the control and opens a menu (choices; the
+explanation is the menu's first line) or a form sheet. A **control row**
+keeps its control in view, with an optional muted line on what it does; the
+control moves below the label when there is no room. There are no inline
+native controls. What is only planned (ADR 0029) is one muted line at the
+foot of `interface`, never a row.
+
+`categories` is the expense tree: fold, icon, name with `N sub`, `budget $X`
+or `rolls up`, `+ sub` and `⋮`, each in its own column. Income, transfers and
+tags are panes of their own beside it.
+
+`app` has `interface` (cube size, density and motion as toggles; key hints,
+shortcuts, vibration and celebrations as checks), all kept on this device,
+and `palette`: mode, accent, then the themes. The themes are listed by
+family, light flavours on the left and dark ones on the right, because each
+scheme has a slot of its own; the heading says which one is on screen. A row
+is a button: the theme's own `canvas` with a cube each of its main roles, and
+the flavour's name, with `selection`, a check mark and semibold when it is in
+use. Your own themes come first, with edit, download and delete. `import` and
+`editor` are in the title.
+
+The **theme editor** lists the palette and the roles, with the preview and the
+contrast verdict in view beside them from 1000 px and the save buttons at the
+foot. A role shows its lowest ratio, `✓ 4.53:1 on Raised card`, or every
+failure with what it needs; the rest folds behind `+3 ›`.
+
+`data` saves each export format as a file: through the share sheet on a
+phone, as a download elsewhere.
 
 The **accent** is a device preference: `theme` (the palette's own), one of
 the palette's eight hues as a swatch, or a typed `#rrggbb`. It moves
@@ -626,7 +655,7 @@ the palette's eight hues as a swatch, or a typed `#rrggbb`. It moves
 resolver fits contrast as for any palette. A palette that sets its own
 `primary` (Graphitefox, Catppuccin and the Allotr palettes) keeps it; the
 picker is then shown disabled with a note. The choice is cached with the role
-colours so `theme-init.js` paints it before first paint.
+colours, so the plugin paints it before first paint.
 
 ## 7. Category icon map
 
@@ -731,8 +760,8 @@ property tests:
 - Unit and property tests for the chart maths (scales, monotone paths never
   overshoot), the money formatter, and the column templates per breakpoint.
 - `pnpm --filter @allotr/obsidian shots` (after a build) takes pictures of
-  every screen and the main overlays of the built plugin, in four sizes, dark
+  every screen and the main overlays of the built plugin, in five sizes, dark
   and light, with a made-up ledger and a fixed clock; `--only`, `--size` and
-  `--scheme` narrow it. `openDemo` in `apps/obsidian/harness/demo.mjs` opens
+  `--scheme` narrow it, and `--cube 7` or `--cube 9` sets the cube size. `openDemo` in `apps/obsidian/harness/demo.mjs` opens
   the same page for a script that plays through a change.
 - Synthetic data only.
