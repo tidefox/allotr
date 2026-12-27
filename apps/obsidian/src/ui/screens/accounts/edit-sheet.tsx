@@ -15,7 +15,11 @@ import { call } from '@/lib/api';
 import { endpoints } from '@/lib/endpoints';
 import { reformatAmountInput } from '@/lib/amount-input';
 import { t } from '@/messages/t';
-import { TextField } from '../transactions/detail/fields.tsx';
+import {
+  TextField,
+  FormActions,
+  formClass,
+} from '../transactions/detail/fields.tsx';
 
 const locale = 'en';
 
@@ -77,11 +81,7 @@ export function EditSheet({
       title={t('accountsScreen.rename.title', { name: account.name })}
       closeLabel={t('quickEntry.close')}
     >
-      <form
-        onSubmit={submit}
-        noValidate
-        className="flex flex-col gap-3 px-pad py-3"
-      >
+      <form onSubmit={submit} noValidate className={formClass}>
         <TextField
           label={t('accountsScreen.rename.name')}
           value={draft.name}
@@ -99,7 +99,7 @@ export function EditSheet({
           }}
           error={errors.subtype === undefined ? undefined : t(errors.subtype)}
         />
-        <p className="-mt-2 font-sans text-text-muted">
+        <p className="-mt-2 font-ui text-text-muted">
           {t('accountsScreen.edit.subtypeHint')}
         </p>
         <ColourField
@@ -108,7 +108,7 @@ export function EditSheet({
             update({ colour });
           }}
         />
-        <p className="font-sans text-text-muted">
+        <p className="font-ui text-text-muted">
           {t('accountsScreen.edit.colourHint')}
         </p>
         <IconField
@@ -183,7 +183,7 @@ export function EditSheet({
                 }
               />
             </div>
-            <p className="-mt-2 font-sans text-text-muted">
+            <p className="-mt-2 font-ui text-text-muted">
               {t('accountsScreen.edit.creditHint')}
             </p>
           </>
@@ -193,14 +193,14 @@ export function EditSheet({
             {t('accountsScreen.rename.failed')}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
+        <FormActions>
           <Button onPress={onClose}>{t('accountsScreen.cancel')}</Button>
           <Button kind="primary" type="submit" isDisabled={save.isPending}>
             {save.isPending
               ? t('accountsScreen.rename.saving')
               : t('accountsScreen.rename.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Sheet>
   );

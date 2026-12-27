@@ -6,21 +6,17 @@ import type { AccountView, Money, PoolView } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { Bar, SkeletonTile, seriesText } from '@/components/bars';
 import { Button, Tag } from '@/components/buttons';
-import { SectionTitle, Tile } from '@/components/layout';
+import { Fact, Facts, SectionHead } from '@/components/facts';
+import { Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
+import { PixelAmount } from '@/components/pixels';
 import { Row } from '@/components/row';
-import type { RowColumn } from '@/components/row-columns';
+import { amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon } from '@/components/states';
 import { Chart } from '@/charts/chart';
 import { formatDay, formatTerminalDate } from '@/features/today/format';
 import { ledgerRows } from '@/features/ledger/rows';
-import {
-  IconArrowLeftRightLine,
-  IconCheckLine,
-  IconMoneyDollarCircleLine,
-  IconMore2Line,
-  IconPencilLine,
-} from '@/generated/icons';
+import { IconMoneyDollarCircleLine, IconMore2Line } from '@/generated/icons';
 import { call } from '@/lib/api';
 import { poolsQuery } from '@/lib/budgets';
 import { seriesNumber } from '@/lib/category-style';
@@ -34,7 +30,12 @@ import {
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { barFraction } from '@/shell/summary-math';
-import { AccountIcon, lineColour, type RowAction } from '../account-list.tsx';
+import {
+  AccountIcon,
+  lineColour,
+  Mark,
+  type RowAction,
+} from '../account-list.tsx';
 import { accountColour } from '../accounts-model.ts';
 import { historyChart } from './detail-model.ts';
 
@@ -45,9 +46,9 @@ const RECENT = 5;
 // The mockup's recent row: date, category icon, payee, amount.
 const recentColumns: readonly RowColumn[] = [
   { width: '7ch' },
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
+  { width: amountTrack(9) },
 ];
 
 function recentQuery(accountId: string) {
@@ -61,19 +62,17 @@ function recentQuery(accountId: string) {
   });
 }
 
-/** The `account` tile (primary edge) beside the list, or a plain region in a sheet. */
+/** The `account` tile beside the list, or a plain region in a sheet. */
 function DetailFrame({
   bare,
-  account,
   children,
 }: {
   bare: boolean;
-  account: AccountView | undefined;
   children: ReactNode;
 }) {
   if (bare) {
     return (
-      <section aria-label={t('accountDetail.title')} className="px-pad py-2.5">
+      <section aria-label={t('accountDetail.title')} className="px-pad py-2">
         {children}
       </section>
     );
@@ -81,12 +80,6 @@ function DetailFrame({
   return (
     <Tile
       title={t('accountDetail.title')}
-      subtitle={
-        account === undefined
-          ? undefined
-          : t(`accountDetail.kinds.${account.kind}`)
-      }
-      primary
       className="h-full"
       bodyClassName="flex flex-col"
       scroll={t('accountDetail.scroll')}
@@ -116,7 +109,7 @@ export function AccountDetail({
 
   if (accounts.isError) {
     return (
-      <DetailFrame bare={bare} account={undefined}>
+      <DetailFrame bare={bare}>
         <div role="alert" className="flex flex-col items-start gap-2 py-3">
           <p>{t('accountDetail.failed')}</p>
           <Button
@@ -134,7 +127,7 @@ export function AccountDetail({
   if (accounts.data === undefined) return <SkeletonTile />;
   if (account === undefined) {
     return (
-      <DetailFrame bare={bare} account={undefined}>
+      <DetailFrame bare={bare}>
         <p role="alert" className="py-3">
           {t('accountDetail.failed')}
         </p>
@@ -146,34 +139,35 @@ export function AccountDetail({
   const pool = list.find((p) => p.id === account.poolId);
   const colour = accountColour(account, list);
   return (
-    <DetailFrame bare={bare} account={account}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="flex min-w-0 items-center gap-2 self-center font-sans font-semibold">
-          <AccountIcon
-            account={account}
-            className={cn(
-              'size-4 shrink-0',
-              colour === null
-                ? 'text-text-muted'
-                : colour === 'negative'
-                  ? 'text-negative'
-                  : seriesText[colour],
-            )}
-          />
-          <span className="truncate">{account.name}</span>
-          {account.archived ? (
-            <Tag>{t('accountDetail.tags.archived')}</Tag>
-          ) : null}
-        </h3>
-        <span
+    <DetailFrame bare={bare}>
+      <h3 className="mb-1 flex items-start gap-2 font-ui text-big">
+        <AccountIcon
+          account={account}
           className={cn(
-            'shrink-0 text-big font-semibold',
-            account.balance.amountMinor < 0 && 'text-negative',
+            'mt-1 size-4 shrink-0',
+            colour === null
+              ? 'text-text-muted'
+              : colour === 'negative'
+                ? 'text-negative'
+                : seriesText[colour],
           )}
-        >
-          <Amount amount={account.balance} locale={locale} />
-        </span>
-      </div>
+        />
+        <span className="min-w-0 wrap-anywhere">{account.name}</span>
+        {account.archived ? (
+          <Tag className="mt-1 text-base">
+            {t('accountDetail.tags.archived')}
+          </Tag>
+        ) : null}
+      </h3>
+      <PixelAmount
+        amount={account.balance}
+        locale={locale}
+        // The comma hangs one cube below the figures.
+        className={cn(
+          'mb-4',
+          account.balance.amountMinor < 0 && 'text-negative',
+        )}
+      />
 
       {account.creditLimit === null ||
       account.creditAvailable === null ? null : (
@@ -183,60 +177,11 @@ export function AccountDetail({
         />
       )}
 
-      <History account={account} colour={colour} grow={!bare} />
-
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
-        <Field label={t('accountDetail.fields.pool')}>
-          {poolText(account, pool)}
-        </Field>
-        <Field label={t('accountDetail.fields.type')}>
-          {t('accountDetail.typeLine', {
-            kind: account.subtype ?? t(`accountDetail.kinds.${account.kind}`),
-            currency: account.currency,
-          })}
-        </Field>
-        {account.creditLimit === null ? null : (
-          <Field label={t('accountDetail.fields.limit')}>
-            <Amount amount={account.creditLimit} locale={locale} />
-          </Field>
-        )}
-        {account.minPayment === null ? null : (
-          <Field label={t('accountDetail.fields.minPayment')}>
-            <Amount amount={account.minPayment} locale={locale} />
-          </Field>
-        )}
-        {account.nextDueOn === null ? null : (
-          <Field label={t('accountDetail.fields.due')}>
-            {formatTerminalDate(account.nextDueOn, locale)}
-          </Field>
-        )}
-        <Field label={t('accountDetail.fields.reconciled')}>
-          {account.lastReconciledOn === null ? (
-            t('accounts.neverReconciled')
-          ) : (
-            <span className="inline-flex max-w-full items-center gap-[5px] align-bottom">
-              <IconCheckLine aria-hidden="true" className="size-4 shrink-0" />
-              <span className="truncate">
-                {t(
-                  account.reconcileDue
-                    ? 'accountDetail.reconciledDue'
-                    : 'accountDetail.reconciledUpToDate',
-                  {
-                    date: formatTerminalDate(account.lastReconciledOn, locale),
-                  },
-                )}
-              </span>
-            </span>
-          )}
-        </Field>
-      </dl>
-
-      <Recent accountId={account.id} />
+      <History account={account} colour={colour} />
 
       {account.archived ? null : (
-        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t-2 pt-2.5">
+        <div className="flex flex-wrap items-center gap-1">
           <Button
-            icon={IconCheckLine}
             onPress={() => {
               onAction('reconcile', account);
             }}
@@ -244,7 +189,6 @@ export function AccountDetail({
             {t('accountDetail.actions.reconcile')}
           </Button>
           <Button
-            icon={IconArrowLeftRightLine}
             onPress={() => {
               onAction('transfer', account);
             }}
@@ -252,7 +196,6 @@ export function AccountDetail({
             {t('accountDetail.actions.transfer')}
           </Button>
           <Button
-            icon={IconPencilLine}
             onPress={() => {
               onAction('rename', account);
             }}
@@ -282,6 +225,50 @@ export function AccountDetail({
           </MenuButton>
         </div>
       )}
+
+      <Facts>
+        <Fact label={t('accountDetail.fields.pool')}>
+          {poolText(account, pool)}
+        </Fact>
+        <Fact label={t('accountDetail.fields.type')}>
+          {t('accountDetail.typeLine', {
+            kind: account.subtype ?? t(`accountDetail.kinds.${account.kind}`),
+            currency: account.currency,
+          })}
+        </Fact>
+        {account.creditLimit === null ? null : (
+          <Fact label={t('accountDetail.fields.limit')}>
+            <Amount amount={account.creditLimit} locale={locale} />
+          </Fact>
+        )}
+        {account.minPayment === null ? null : (
+          <Fact label={t('accountDetail.fields.minPayment')}>
+            <Amount amount={account.minPayment} locale={locale} />
+          </Fact>
+        )}
+        {account.nextDueOn === null ? null : (
+          <Fact label={t('accountDetail.fields.due')}>
+            {formatTerminalDate(account.nextDueOn, locale)}
+          </Fact>
+        )}
+        <Fact label={t('accountDetail.fields.reconciled')}>
+          {account.lastReconciledOn === null ? (
+            t('accounts.neverReconciled')
+          ) : (
+            <>
+              {account.reconcileDue ? <Mark tone="warning" /> : null}{' '}
+              {t(
+                account.reconcileDue
+                  ? 'accountDetail.reconciledDue'
+                  : 'accountDetail.reconciledUpToDate',
+                { date: formatTerminalDate(account.lastReconciledOn, locale) },
+              )}
+            </>
+          )}
+        </Fact>
+      </Facts>
+
+      <Recent accountId={account.id} />
     </DetailFrame>
   );
 }
@@ -318,24 +305,12 @@ function poolText(account: AccountView, pool: PoolView | undefined): string {
   });
 }
 
-/** A key-value row (`kv`): muted key, value right-aligned on one line. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-text-muted">{label}</dt>
-      <dd className="min-w-0 truncate text-right font-sans">{children}</dd>
-    </>
-  );
-}
-
 function History({
   account,
   colour,
-  grow,
 }: {
   account: AccountView;
   colour: ReturnType<typeof accountColour>;
-  grow: boolean;
 }) {
   const history = useQuery(accountHistoryQuery(account.id, DAYS));
   const name = account.name;
@@ -357,9 +332,7 @@ function History({
     );
   const chart = historyChart(points, locale);
   return (
-    <div
-      className={cn('mt-2.5 mb-1.5', grow && 'flex min-h-0 flex-1 flex-col')}
-    >
+    <div className="my-2">
       <Chart
         label={t('accountDetail.history.summary', {
           name,
@@ -383,8 +356,7 @@ function History({
         ]}
         yTicks={chart.yTicks}
         xTicks={chart.xTicks}
-        height={110}
-        grow={grow}
+        height={72}
         className="px-0 py-0"
         table={{
           caption: t('accountDetail.history.caption'),
@@ -445,7 +417,7 @@ function Recent({ accountId }: { accountId: string }) {
             void navigate({ to: '/transactions', search: { entry: row.id } });
           }}
           cells={[
-            <span key="day" className="font-sans text-text-muted">
+            <span key="day" className="font-ui text-text-muted">
               {formatTerminalDate(row.occurredOn, locale)}
             </span>,
             row.style?.icon == null ? (
@@ -461,22 +433,23 @@ function Recent({ accountId }: { accountId: string }) {
                 {...(colour === undefined ? {} : { color: colour })}
               />
             ),
-            <span key="title" className="font-sans">
+            <span key="title" className="font-ui">
               {title}
             </span>,
             row.amount === null ? null : (
-              <Amount
-                key="amount"
-                amount={row.amount}
-                kind={
-                  row.moves
-                    ? 'transfer'
-                    : row.amount.amountMinor < 0
-                      ? 'expense'
-                      : 'income'
-                }
-                locale={locale}
-              />
+              <span key="amount" className="block text-right">
+                <Amount
+                  amount={row.amount}
+                  kind={
+                    row.moves
+                      ? 'transfer'
+                      : row.amount.amountMinor < 0
+                        ? 'expense'
+                        : 'income'
+                  }
+                  locale={locale}
+                />
+              </span>
             ),
           ]}
         />
@@ -487,19 +460,17 @@ function Recent({ accountId }: { accountId: string }) {
   return (
     <section
       aria-label={t('accountDetail.recent.title')}
-      className="-mx-pad flex flex-col [&>:last-child]:border-b-0"
+      className="-mx-pad flex flex-col"
     >
-      <div className="flex items-center justify-between gap-2 px-pad">
-        <SectionTitle>{t('accountDetail.recent.title')}</SectionTitle>
+      <SectionHead title={t('accountDetail.recent.title')}>
         <ButtonLink
           to="/transactions"
           search={{ accounts: [accountId], period: 'all' }}
           kind="bare"
-          className="mt-2"
         >
           {t('accountDetail.recent.all')}
         </ButtonLink>
-      </div>
+      </SectionHead>
       {body()}
     </section>
   );

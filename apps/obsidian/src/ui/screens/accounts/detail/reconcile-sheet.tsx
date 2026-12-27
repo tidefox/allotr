@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import type { AccountView, ReconcileResultView } from '@allotr/shared';
 import { Button } from '@/components/buttons';
+import { Fact, Facts } from '@/components/facts';
 import { Sheet } from '@/components/sheet';
 import {
   newReconcileDraft,
@@ -15,7 +16,11 @@ import { formatLongDay } from '@/features/ledger/format';
 import { formatMoney } from '@/lib/format-money';
 import { entryQueryKeys, reconcileAccount, todayQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
-import { TextField } from '@/screens/transactions/detail/fields.tsx';
+import {
+  FormActions,
+  formClass,
+  TextField,
+} from '@/screens/transactions/detail/fields.tsx';
 import { reconcileOutcome } from './detail-model.ts';
 
 const locale = 'en';
@@ -108,12 +113,8 @@ export function ReconcileSheet({
       closeLabel={t('accounts.close')}
     >
       {checked === undefined || outcome === undefined ? (
-        <form
-          onSubmit={submit}
-          noValidate
-          className="flex flex-col gap-3 px-pad py-3"
-        >
-          <p className="font-sans text-text-muted">
+        <form onSubmit={submit} noValidate className={formClass}>
+          <p className="font-ui text-text-muted">
             {mode === 'owed'
               ? t('accounts.reconcileFlow.owedIntro')
               : t('accounts.reconcileFlow.intro')}
@@ -155,7 +156,7 @@ export function ReconcileSheet({
               {t('accountDetail.reconcileSheet.failed')}
             </p>
           ) : null}
-          <div className="flex items-center justify-end gap-2">
+          <FormActions>
             <Button onPress={onClose}>{t('accounts.cancel')}</Button>
             <Button
               kind="primary"
@@ -166,35 +167,40 @@ export function ReconcileSheet({
                 ? t('accounts.reconcileFlow.checking')
                 : t('accounts.reconcileFlow.check')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       ) : (
-        <div className="flex flex-col gap-3 px-pad py-3">
+        <div className={formClass}>
           {outcome.kind === 'match' ? (
-            <p role="status" className="font-sans">
+            <p role="status" className="font-ui">
               {t('accounts.announce.reconciled', { name: account.name })}
             </p>
           ) : (
             <>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-                <dt className="text-text-muted">
-                  {mode === 'owed'
-                    ? t('accounts.reconcileFlow.ledgerOwed')
-                    : t('accounts.reconcileFlow.ledger')}
-                </dt>
-                <dd className="num">{fmt(outcome.ledger)}</dd>
-                <dt className="text-text-muted">
-                  {mode === 'owed'
-                    ? t('accounts.reconcileFlow.bankOwed')
-                    : t('accounts.reconcileFlow.bank')}
-                </dt>
-                <dd className="num">{fmt(outcome.bank)}</dd>
-                <dt className="text-text-muted">
-                  {t('accounts.reconcileFlow.difference')}
-                </dt>
-                <dd className="num">{fmt(outcome.amount)}</dd>
-              </dl>
-              <p role={adjusted ? undefined : 'status'} className="font-sans">
+              <Facts>
+                <Fact
+                  label={
+                    mode === 'owed'
+                      ? t('accounts.reconcileFlow.ledgerOwed')
+                      : t('accounts.reconcileFlow.ledger')
+                  }
+                >
+                  {fmt(outcome.ledger)}
+                </Fact>
+                <Fact
+                  label={
+                    mode === 'owed'
+                      ? t('accounts.reconcileFlow.bankOwed')
+                      : t('accounts.reconcileFlow.bank')
+                  }
+                >
+                  {fmt(outcome.bank)}
+                </Fact>
+                <Fact label={t('accounts.reconcileFlow.difference')}>
+                  {fmt(outcome.amount)}
+                </Fact>
+              </Facts>
+              <p role={adjusted ? undefined : 'status'} className="font-ui">
                 {adjusted
                   ? t('accounts.announce.adjusted', { name: account.name })
                   : t(`accounts.reconcileFlow.${outcome.says}`, {
@@ -204,7 +210,7 @@ export function ReconcileSheet({
               </p>
               {adjusted ? null : (
                 <>
-                  <p className="font-sans text-text-muted">
+                  <p className="font-ui text-text-muted">
                     {t(
                       outcome.adjust === 'expense'
                         ? 'accounts.reconcileFlow.adjustExpense'
@@ -228,7 +234,7 @@ export function ReconcileSheet({
               )}
             </>
           )}
-          <div className="flex items-center justify-end gap-2">
+          <FormActions>
             {outcome.kind === 'difference' && !adjusted ? (
               <>
                 <Button
@@ -256,7 +262,7 @@ export function ReconcileSheet({
                 {t('accounts.close')}
               </Button>
             )}
-          </div>
+          </FormActions>
         </div>
       )}
     </Sheet>

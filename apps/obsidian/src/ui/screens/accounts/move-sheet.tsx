@@ -5,7 +5,11 @@ import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { moveAccountToPool, poolQueryKeys } from '@/lib/budgets';
 import { t } from '@/messages/t';
-import { ChoiceField } from '../transactions/detail/fields.tsx';
+import {
+  ChoiceField,
+  FormActions,
+  formClass,
+} from '../transactions/detail/fields.tsx';
 import { movePools } from './accounts-model.ts';
 
 /**
@@ -57,12 +61,8 @@ export function MoveSheet({
       title={t('accountsScreen.move.title', { name: account.name })}
       closeLabel={t('quickEntry.close')}
     >
-      <form
-        onSubmit={submit}
-        noValidate
-        className="flex flex-col gap-3 px-pad py-3"
-      >
-        <p className="font-sans text-text-muted">
+      <form onSubmit={submit} noValidate className={formClass}>
+        <p className="font-ui text-text-muted">
           {targets.length === 0
             ? t('accountsScreen.move.noOther')
             : t('accountsScreen.move.intro')}
@@ -76,13 +76,13 @@ export function MoveSheet({
             onChange={setPoolId}
           />
         )}
-        {effect === null ? null : <p className="font-sans">{effect}</p>}
+        {effect === null ? null : <p className="font-ui">{effect}</p>}
         {move.isError ? (
           <p role="alert" className="text-negative">
             {t('accountsScreen.move.failed')}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
+        <FormActions>
           <Button onPress={onClose}>{t('accountsScreen.cancel')}</Button>
           <Button
             kind="primary"
@@ -93,7 +93,7 @@ export function MoveSheet({
               ? t('accountsScreen.move.saving')
               : t('accountsScreen.move.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Sheet>
   );

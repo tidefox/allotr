@@ -5,6 +5,7 @@ import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { ledgerSettingsQuery, todayQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
+import { formClass } from '../transactions/detail/fields.tsx';
 import { CreateAccountForm } from './create-account-form.tsx';
 
 /**
@@ -33,7 +34,7 @@ export function NewAccountSheet({
       title={t('accountsScreen.add.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <div className="flex flex-col gap-3 px-pad py-3">
+      <div className={formClass}>
         {settings.data !== undefined && today.data !== undefined ? (
           <CreateAccountForm
             settings={settings.data}

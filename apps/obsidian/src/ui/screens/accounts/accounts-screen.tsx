@@ -12,10 +12,9 @@ import { Stats, type Stat } from '@/components/stats';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { worthDays } from '@/features/net-worth/model';
-import { formatTerminalDate } from '@/features/today/format';
 import { IconAddLine } from '@/generated/icons';
 import { poolsQuery } from '@/lib/budgets';
-import { useAutoSelectFirst } from '@/lib/auto-select';
+import { useAutoSelectFirst, WIDE_FROM } from '@/lib/auto-select';
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, todayQuery } from '@/lib/ledger';
 import { netWorthQuery } from '@/lib/plan';
@@ -61,7 +60,9 @@ export function AccountsScreen() {
   const { sub } = useParams({ strict: false });
   const raw = useSearch({ strict: false });
   const selected = validateAccountsSearch(raw).account;
-  const wide = useFrameWidth() >= 1000;
+  const width = useFrameWidth();
+  const wide = width >= WIDE_FROM;
+  const phone = width < 600;
   const filter = filterOf(sub);
 
   const accounts = useQuery(accountsQuery);
@@ -212,7 +213,6 @@ export function AccountsScreen() {
               : creditTotals === null
                 ? t('accountsScreen.stats.creditSub', { count: credit })
                 : t('accountsScreen.stats.creditSubLimit', {
-                    count: credit,
                     limit: formatMoney(creditTotals.limit, 'symbol', locale),
                   }),
         ...(creditTotals === null
@@ -232,8 +232,8 @@ export function AccountsScreen() {
       },
       {
         label: t('accountsScreen.stats.reconcile'),
-        // On a phone only when an account needs a look, on a row of its own.
-        phone: looks.length === 0 ? 'hide' : 'wide',
+        // A phone says it beside the list's title instead.
+        phone: 'hide',
         figure: (
           <>
             {looks.length}{' '}
@@ -249,12 +249,7 @@ export function AccountsScreen() {
         sub:
           firstLook === undefined
             ? t('accountsScreen.stats.reconcileNoneSub')
-            : firstLook.lastReconciledOn === null
-              ? t('accountsScreen.stats.reconcileNever', { name: lookName })
-              : t('accountsScreen.stats.reconcileSince', {
-                  name: lookName,
-                  date: formatTerminalDate(firstLook.lastReconciledOn, locale),
-                }),
+            : lookName,
       },
     ];
   }, [accounts.data, worth.data, wholeCycle, creditTotals]);
@@ -300,9 +295,6 @@ export function AccountsScreen() {
         selectedId={selected}
         onSelect={select}
         onAction={act}
-        onAdd={() => {
-          setAdding(true);
-        }}
       />
     );
   }
@@ -315,7 +307,18 @@ export function AccountsScreen() {
     list === undefined || pools.data === undefined
       ? undefined
       : ledgerCounts(list, pools.data.pools);
-  const selectedName = list?.find((a) => a.id === selected)?.name;
+  const looks = list === undefined ? 0 : needsReconcile(list).length;
+  const subtitle =
+    counts === undefined
+      ? undefined
+      : phone
+        ? [
+            String(counts.accounts),
+            ...(looks === 0
+              ? []
+              : [t('accountsScreen.list.toReconcile', { count: looks })]),
+          ].join(' · ')
+        : `${t('accountsScreen.list.accounts', { count: counts.accounts })} ${t('accountsScreen.list.inPools', { count: counts.pools })}`;
 
   return (
     <>
@@ -326,11 +329,8 @@ export function AccountsScreen() {
           list={
             <Tile
               title={t('accountsScreen.list.title')}
-              subtitle={
-                counts === undefined
-                  ? undefined
-                  : `${t('accountsScreen.list.accounts', { count: counts.accounts })} ${t('accountsScreen.list.inPools', { count: counts.pools })}`
-              }
+              subtitle={subtitle}
+              primary
               actions={
                 <Button
                   icon={IconAddLine}
@@ -372,7 +372,7 @@ export function AccountsScreen() {
           onOpenChange={(isOpen) => {
             if (!isOpen) select(undefined);
           }}
-          title={selectedName ?? t('accountsScreen.detail.title')}
+          title={t('accountsScreen.detail.title')}
           closeLabel={t('accountsScreen.detail.close')}
         >
           {detail(true)}
