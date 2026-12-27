@@ -151,6 +151,8 @@ function RateTile() {
     <Tile
       title={t('reportsPlan.rate.title')}
       subtitle={t('reportsPlan.rate.subtitle')}
+      // The whole row where the budgets leave it alone on one.
+      className="cols2:col-span-2 cols3:col-span-1 cols4:col-span-2"
       bodyClassName="flex flex-col"
     >
       {cycles.isError ? (
@@ -180,7 +182,8 @@ function RateTile() {
                   label: t('reportsPlan.rate.inProgress', {
                     cycle: formatTerminalDate(open.openedOn, locale),
                   }),
-                  mark: 'none',
+                  mark: 'line',
+                  color: 'bg-primary',
                 },
               ]}
             />

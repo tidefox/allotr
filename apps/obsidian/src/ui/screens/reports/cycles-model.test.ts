@@ -103,6 +103,22 @@ describe('columns', () => {
   it('gives a loss no bar', () => {
     expect(savedColumns(list, 'en').map((c) => c.fraction)).toEqual([1, 0]);
   });
+  it('writes a label as money, in whole units from ten up', () => {
+    const labels = (minor: number, currency: string) =>
+      spentColumns(
+        [
+          {
+            openedOn: '2026-10-01',
+            closedOn: null,
+            spending: { amountMinor: minor, currency },
+          },
+        ] as unknown as CycleSummaryView[],
+        'en',
+      )[0]?.valueLabel;
+    expect(labels(80_510, 'USD')).toBe('$805');
+    expect(labels(12_345, 'JPY')).toBe('¥12.3k');
+    expect(labels(805_100, 'KWD')).toMatch(/^KWD\s805$/);
+  });
 });
 
 describe('cycleRows', () => {

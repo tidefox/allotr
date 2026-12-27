@@ -172,11 +172,11 @@ describe('totalsColumns', () => {
     expect(columns.map((c) => Math.round(c.fraction * 100))).toEqual([
       85, 100, 95,
     ]);
-    expect(columns.map((c) => c.color)).toEqual([
-      'primary',
-      'primary',
-      'series-4',
-    ]);
+    expect(columns.map((c) => c.color)).toEqual(['text', 'text', 'text']);
+    // Only a period still running stands out.
+    expect(
+      totalsColumns(series, 'en', true).columns.map((c) => c.color),
+    ).toEqual(['text', 'text', 'primary']);
     expect(rows[2]).toEqual(['oct 01', '$13.50']);
   });
 });

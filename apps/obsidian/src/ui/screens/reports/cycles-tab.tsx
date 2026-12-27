@@ -6,8 +6,8 @@ import { Button, Tag } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
 import { EmptyState } from '@/components/states';
+import { ChartLegend } from '@/charts/chart';
 import { Columns } from '@/charts/columns';
-import { cn } from '@/lib/utils';
 import { cyclesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import {
@@ -24,7 +24,7 @@ const columns = [
   { width: 'minmax(0,1fr)' },
   { width: amountTrack(11), at: { compact: amountTrack(10) } },
   { width: amountTrack(10), at: { compact: amountTrack(9) } },
-  { width: '5ch', at: { compact: '4ch' } },
+  { width: amountTrack(7) },
   { width: '6ch', from: 'medium' },
 ] as const;
 
@@ -82,6 +82,18 @@ export function CyclesTab() {
   }
   const recent = recentCycles(list);
   const closed = list.filter((c) => c.closedOn !== null).length;
+  const running =
+    closed === list.length ? null : (
+      <ChartLegend
+        items={[
+          {
+            label: t('reportsPlan.cycles.thisCycle'),
+            mark: 'line',
+            color: 'bg-primary',
+          },
+        ]}
+      />
+    );
   return (
     <Stack className="min-h-full">
       <Grid columns={2} className="flex-none">
@@ -94,6 +106,7 @@ export function CyclesTab() {
             label={t('reportsPlan.cycles.spent.summary')}
             data={spentColumns(recent, locale)}
           />
+          {running}
         </Tile>
         <Tile
           title={t('reportsPlan.cycles.saved.title')}
@@ -104,6 +117,7 @@ export function CyclesTab() {
             label={t('reportsPlan.cycles.saved.summary')}
             data={savedColumns(recent, locale)}
           />
+          {running}
         </Tile>
       </Grid>
       <Tile

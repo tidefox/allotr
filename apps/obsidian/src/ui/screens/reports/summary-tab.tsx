@@ -1,8 +1,8 @@
 import { amountTrack } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
-import { localDate, type Money } from '@allotr/shared';
+import { useMemo, useRef, useState } from 'react';
+import { localDate, money as moneyOf, type Money } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { formatMoney } from '@/lib/format-money';
 import { Bar, seriesBg, ShareBar, SkeletonTile } from '@/components/bars';
@@ -10,9 +10,14 @@ import { Button } from '@/components/buttons';
 import { Grid, Stack, Tile } from '@/components/layout';
 import { Row, TreeRow } from '@/components/row';
 import { CategoryIcon, EmptyState } from '@/components/states';
-import { Stats, type Stat } from '@/components/stats';
+import type { Stat } from '@/components/stats';
 import { ChartLegend } from '@/charts/chart';
-import { Columns } from '@/charts/columns';
+import { DayColumns } from '@/charts/day-columns';
+import { useCubes } from '@/components/use-cubes';
+import { useFrameWidth } from '@/components/use-frame-width';
+import { formatMoneyShort } from '@/lib/format-money';
+import { CycleFigures } from '../dashboard/tiles/cycle-figures.tsx';
+import { StatRows, type MeasuredStat } from './stat-rows.tsx';
 import { budgetsQuery } from '@/lib/budgets';
 import {
   calendarQuery,
@@ -26,6 +31,7 @@ import { periodPace } from '../dashboard/tiles/budgets.ts';
 import { seriesNumber } from '@/lib/category-style';
 import { t } from '@/messages/t';
 import { shareText } from '@/lib/share-text';
+import { cn } from '@/lib/utils';
 import { PeriodToolbar } from './period-menu.tsx';
 import type { ReportPeriod } from './reports-search.ts';
 import { reportPayeesQuery, reportCategoriesQuery } from './summary-queries.ts';
@@ -43,6 +49,7 @@ import {
   statFigures,
   visibleRows,
   type CategoryRow,
+  type DayFigure,
   type ReportParams,
 } from './summary-model.ts';
 import { useReportRange } from './use-report-range.ts';
@@ -61,6 +68,9 @@ const categoryColumns = [
   { width: amountTrack(10), from: 'medium' },
   { width: '5ch', at: { compact: '4ch' } },
 ] as const;
+
+// The whole row where the categories leave the payees alone on one.
+const payeeSpan = 'cols2:col-span-2 cols3:col-span-1 cols4:col-span-2';
 
 const payeeColumns = [
   { width: 'minmax(0,1fr)' },
@@ -145,15 +155,17 @@ function StatsRow({ params }: { params: ReportParams }) {
           }),
         };
   const money = (amount: Money) => <Amount amount={amount} locale={locale} />;
+  const text = (amount: Money) => formatMoney(amount, 'symbol', locale);
   // The open cycle's allocation and daily number; a closed period has none.
   const running = period === 'cycle' ? today.data : undefined;
   const rate = cycle?.savingsRate ?? null;
-  const stats: Stat[] = [
+  const stats: MeasuredStat[] = [
     {
       label: t('reportsSummary.stats.spent', {
         period: t(`reportsShell.period.${period}`),
       }),
       figure: money(figures.spent),
+      measure: text(figures.spent),
       ...(running === undefined
         ? {}
         : {
@@ -170,6 +182,7 @@ function StatsRow({ params }: { params: ReportParams }) {
     {
       label: t('reportsSummary.stats.income'),
       figure: money(figures.income),
+      measure: text(figures.income),
       tone: 'positive',
       ...missing,
     },
@@ -179,6 +192,7 @@ function StatsRow({ params }: { params: ReportParams }) {
           {
             label: t('reportsSummary.stats.otherInflows'),
             figure: money(figures.otherInflows),
+            measure: text(figures.otherInflows),
             sub: t('reportsSummary.stats.otherInflowsSub'),
             ...missing,
           },
@@ -189,6 +203,7 @@ function StatsRow({ params }: { params: ReportParams }) {
           {
             label: t('reportsSummary.stats.outside'),
             figure: money(figures.outside),
+            measure: text(figures.outside),
             sub: t('reportsSummary.stats.outsideSub'),
             ...missing,
           },
@@ -197,6 +212,7 @@ function StatsRow({ params }: { params: ReportParams }) {
       label: t('reportsSummary.stats.saved'),
       // A cycle carries the server's rate; a month has only the amount.
       figure: rate === null ? money(figures.saved) : formatRate(rate),
+      measure: rate === null ? text(figures.saved) : formatRate(rate),
       ...(rate === null
         ? {}
         : {
@@ -213,6 +229,7 @@ function StatsRow({ params }: { params: ReportParams }) {
     {
       label: t('reportsSummary.stats.average'),
       figure: money(figures.average),
+      measure: text(figures.average),
       ...(running === undefined
         ? {}
         : {
@@ -230,7 +247,7 @@ function StatsRow({ params }: { params: ReportParams }) {
       ...missing,
     },
   ];
-  return <Stats stats={stats} />;
+  return <StatRows stats={stats} />;
 }
 
 function CategoriesTile({ params }: { params: ReportParams }) {
@@ -239,6 +256,7 @@ function CategoriesTile({ params }: { params: ReportParams }) {
   const categories = useQuery(categoriesQuery);
   const budgets = useQuery(budgetsQuery);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const width = useFrameWidth();
   const rows = useMemo(
     () =>
       summary.data === undefined
@@ -295,7 +313,12 @@ function CategoriesTile({ params }: { params: ReportParams }) {
   return (
     <Tile
       title={t('reportsSummary.categories.title')}
-      subtitle={t('reportsSummary.categories.subtitle')}
+      // A phone drops the budget column.
+      subtitle={t(
+        width < 600
+          ? 'reportsSummary.categories.subtitlePhone'
+          : 'reportsSummary.categories.subtitle',
+      )}
       span={2}
       bodyClassName="px-0 pb-0"
       actions={
@@ -475,7 +498,7 @@ function PayeesTile({
   const payees = useQuery(reportPayeesQuery(params));
   if (payees.isError) {
     return (
-      <Tile title={t('reportsSummary.payees.title')}>
+      <Tile title={t('reportsSummary.payees.title')} className={payeeSpan}>
         <ReportFailed
           retry={() => {
             void payees.refetch();
@@ -490,7 +513,11 @@ function PayeesTile({
   );
   const several = sections.length > 1;
   return (
-    <Tile title={t('reportsSummary.payees.title')} bodyClassName="px-0 pb-0">
+    <Tile
+      title={t('reportsSummary.payees.title')}
+      className={payeeSpan}
+      bodyClassName="px-0 pb-0"
+    >
       {sections.length === 0 ? (
         <EmptyState
           title={t('reportsSummary.payees.emptyTitle')}
@@ -569,7 +596,7 @@ function PayeesTile({
 }
 
 function DaysTile({ params }: { params: ReportParams }) {
-  const { period, range } = useReportRange();
+  const { period, range, today } = useReportRange();
   const cycles = useQuery(cyclesQuery);
   const cycle = cycleOf(period, cycles.data?.cycles ?? []);
   const days = useQuery(cycleDaysQuery(cycle?.openedOn));
@@ -598,79 +625,123 @@ function DaysTile({ params }: { params: ReportParams }) {
         ? undefined
         : monthDayFigures(calendar.data);
   if (figures === undefined) return <SkeletonTile span="full" rows={3} />;
+  return (
+    <DaysChart
+      figures={figures}
+      byAllowance={params.period === 'cycle'}
+      today={today}
+    />
+  );
+}
+
+/** Cubes the figures take beside the plot, from this many cubes of width. */
+const ASIDE = 22;
+const ASIDE_FROM = 96;
+
+function DaysChart({
+  figures,
+  byAllowance,
+  today,
+}: {
+  figures: readonly DayFigure[];
+  /** A cycle's days have an allowance each, so they can be over it. */
+  byAllowance: boolean;
+  today: string | undefined;
+}) {
+  const room = useRef<HTMLDivElement>(null);
+  const { width } = useCubes(room);
   const chart = dayChart(figures, locale);
+  const aside = width >= ASIDE_FROM ? ASIDE : 0;
+  const currency = figures.find((f) => f.spent !== null)?.spent?.currency;
+  const empty = chart.spentCount === 0;
   return (
     <Tile
       title={t('reportsSummary.days.title')}
       subtitle={
-        chart.columns.length === 0
+        empty
           ? undefined
           : t(
-              params.period === 'cycle'
+              byAllowance
                 ? 'reportsSummary.days.subtitle'
                 : 'reportsSummary.days.subtitleMonth',
-              { count: chart.columns.length },
+              { count: chart.days.length },
             )
       }
       span="full"
       bodyClassName="flex flex-col"
     >
-      {chart.columns.length === 0 ? (
-        <EmptyState
-          title={t('reportsSummary.days.emptyTitle')}
-          hint={t('reportsSummary.days.emptyHint')}
-        />
-      ) : (
-        <>
-          <Columns
-            height={120}
-            data={chart.columns}
+      <div
+        ref={room}
+        className={cn(
+          'flex flex-1 flex-col',
+          !empty && (aside > 0 ? 'min-h-28' : 'min-h-40'),
+        )}
+      >
+        {empty ? (
+          <EmptyState
+            title={t('reportsSummary.days.emptyTitle')}
+            hint={t('reportsSummary.days.emptyHint')}
+          />
+        ) : (
+          <DayColumns
+            className="min-h-0 flex-1"
+            aside={aside}
+            days={chart.days}
+            today={figures.findIndex((f) => f.date === today)}
             label={
-              params.period === 'cycle'
+              byAllowance
                 ? t('reportsSummary.days.summary', { over: chart.overCount })
                 : t('reportsSummary.days.summaryPlain')
             }
-          />
-          {params.period === 'cycle' ? (
-            <ChartLegend
-              items={[
-                {
-                  label: t('reportsSummary.days.within'),
-                  mark: 'line',
-                  color: 'bg-primary',
-                },
-                {
-                  label: t('reportsSummary.days.overLabel'),
-                  mark: 'line',
-                  color: 'bg-negative',
-                },
-              ]}
-            />
-          ) : null}
-          {/* A table ignores its own size, so the wrapper hides it. */}
-          <div className="sr-only">
-            <table>
-              <caption>{t('reportsSummary.days.caption')}</caption>
-              <thead>
-                <tr>
-                  <th>{t('reportsSummary.days.day')}</th>
-                  <th>{t('reportsSummary.days.spent')}</th>
-                  <th>{t('reportsSummary.days.over')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {chart.rows.map((cells) => (
-                  <tr key={cells[0]}>
-                    {cells.map((cell, i) => (
-                      <td key={i}>{cell}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+            table={{
+              caption: t('reportsSummary.days.caption'),
+              headers: [
+                t('reportsSummary.days.day'),
+                t('reportsSummary.days.spent'),
+                t('reportsSummary.days.over'),
+              ],
+              rows: chart.rows,
+            }}
+          >
+            {(worth) => (
+              <CycleFigures
+                stacked={aside > 0}
+                className={aside > 0 ? 'min-w-0' : 'mb-2'}
+                figures={[
+                  ...(byAllowance
+                    ? [
+                        {
+                          id: 'over',
+                          label: t('reportsSummary.days.overFigure'),
+                          figure: String(chart.overCount),
+                          of: t('reportsSummary.days.overOf', {
+                            days: chart.spentCount,
+                          }),
+                          ...(chart.overCount > 0
+                            ? { tone: 'negative' as const }
+                            : {}),
+                        },
+                      ]
+                    : []),
+                  ...(worth === 0 || currency === undefined
+                    ? []
+                    : [
+                        {
+                          id: 'cube',
+                          label: t('reportsSummary.days.oneCube'),
+                          figure: formatMoneyShort(
+                            moneyOf(worth, currency),
+                            locale,
+                          ),
+                          cube: true,
+                        },
+                      ]),
+                ]}
+              />
+            )}
+          </DayColumns>
+        )}
+      </div>
     </Tile>
   );
 }

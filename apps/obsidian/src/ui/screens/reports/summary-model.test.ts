@@ -315,29 +315,21 @@ describe('dayChart', () => {
     ]);
     const chart = dayChart(figures, 'en');
     expect(chart.overCount).toBe(1);
-    expect(chart.columns.map((c) => c.id)).toEqual([
-      '2026-10-01',
-      '2026-10-02',
+    expect(chart.spentCount).toBe(2);
+    // The day ahead is drawn, without a value.
+    expect(chart.days.map((d) => d.value)).toEqual([500, 100, null]);
+    expect(chart.days.map((d) => d.over)).toEqual([true, false, false]);
+    expect(chart.days.map((d) => d.day)).toEqual([1, 2, 3]);
+    expect(chart.days.map((d) => d.reading)).toEqual([
+      'oct 01 · $5.00 · over',
+      'oct 02 · $1.00',
+      'oct 03 · still ahead',
     ]);
-    expect(chart.columns[0]?.color).toBe('negative');
-    expect(chart.columns[1]?.color).toBeUndefined();
-    expect(chart.columns[0]?.fraction).toBe(1);
-    expect(chart.columns[1]?.fraction).toBeCloseTo(0.2);
-    expect(chart.columns[1]?.xLabel).toBe('2');
     expect(chart.rows).toHaveLength(2);
   });
 
-  it('labels only the peak and over days when there are many', () => {
-    const days = Array.from({ length: 20 }, (_, i) =>
-      day(`2026-10-${String(i + 1).padStart(2, '0')}`, 100 + i, 10_000),
-    );
-    const chart = dayChart(cycleDayFigures(days), 'en');
-    expect(chart.columns.filter((c) => c.valueLabel !== '')).toHaveLength(1);
-    expect(chart.columns.at(-1)?.valueLabel).not.toBe('');
-  });
-
   it('draws nothing for no days', () => {
-    expect(dayChart([], 'en').columns).toEqual([]);
+    expect(dayChart([], 'en').days).toEqual([]);
   });
 });
 

@@ -232,10 +232,11 @@ export interface TotalsChart {
   rows: string[][];
 }
 
-/** Total spent per period; the selected (last) period in a second colour. */
+/** Total spent per period; a `running` last period is `primary`. */
 export function totalsColumns(
   series: CategorySeriesView,
   locale: string,
+  running = false,
 ): TotalsChart {
   const labels = periodLabels(series, locale);
   const peak = series.totals.reduce(
@@ -249,7 +250,7 @@ export function totalsColumns(
       fraction: fractionOf(total.amountMinor, peak),
       valueLabel: formatMoneyShort(total, locale),
       xLabel: labels[i] ?? '',
-      color: i === last ? ('series-4' as const) : ('primary' as const),
+      color: running && i === last ? ('primary' as const) : ('text' as const),
     })),
     rows: series.totals.map((total, i) => [
       labels[i] ?? '',
