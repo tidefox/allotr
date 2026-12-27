@@ -23,4 +23,4 @@ export function FormActions({ children }: { children: ReactNode }) {
 
 /** One line of a list of name and amount in a form, and its remove button. */
 export const lineClass =
-  'grid grid-cols-[minmax(0,1fr)_14ch_auto] items-start gap-1';
+  'flex items-start gap-1 [&>*]:shrink-0 [&>:first-child]:min-w-0 [&>:first-child]:flex-1 [&>:nth-child(2)]:w-[14ch]';

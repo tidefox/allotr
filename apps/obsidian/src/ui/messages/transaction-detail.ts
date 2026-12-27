@@ -31,6 +31,7 @@ export const transactionDetail = {
   budget: {
     title: 'budget',
     none: 'no budget',
+    loan: '{amount} owed to you',
     line: '{name} · {left}',
     leftAfter: '{left} left after',
   },
@@ -44,7 +45,7 @@ export const transactionDetail = {
     title: 'history',
     newer: 'the newer version',
     version: 'version {n}',
-    revert: 'go back to this',
+    revert: 'go back',
     deletedBy: 'the delete',
     restoredAs: 'brought back as',
   },

@@ -54,7 +54,7 @@ function rowColumns(balance: number, header = false): readonly RowColumn[] {
       at: { medium: 'minmax(22ch, 1fr)', wide: 'minmax(22ch, 1fr)' },
     },
     {
-      width: 'minmax(0, 10ch)',
+      width: 'minmax(0, 8ch)',
       at: { medium: 'minmax(0, 1fr)', wide: 'minmax(0, 1fr)' },
       // A phone gives a group's own words the room of its bar.
       ...(header ? { from: 'medium' as const } : {}),

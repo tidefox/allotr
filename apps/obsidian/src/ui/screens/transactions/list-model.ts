@@ -146,6 +146,8 @@ export interface SummaryPart {
   label: string;
   value: string;
   valueFirst?: boolean;
+  /** The currency of a figure; figures of one currency read as one line. */
+  currency?: string;
 }
 
 /** `34 entries`, `spent $12.00`. */
@@ -155,6 +157,19 @@ export function summaryText(part: SummaryPart): string {
     : `${part.label} ${part.value}`;
 }
 
+/** The parts of each currency, one line each. */
+export function summaryLines(
+  parts: readonly SummaryPart[],
+): (readonly SummaryPart[])[] {
+  const lines = new Map<string, SummaryPart[]>();
+  for (const part of parts) {
+    const line = lines.get(part.currency ?? '');
+    if (line === undefined) lines.set(part.currency ?? '', [part]);
+    else line.push(part);
+  }
+  return [...lines.values()];
+}
+
 /** Spent, income and net, one block per currency, from the server. */
 export function totalsParts(totals: EntryTotals): SummaryPart[] {
   return totals.byCurrency.flatMap((block) => {
@@ -162,16 +177,19 @@ export function totalsParts(totals: EntryTotals): SummaryPart[] {
     return [
       {
         key: `spent-${currency}`,
+        currency,
         label: t('transactions.list.spent'),
         value: formatMoney(block.spent),
       },
       {
         key: `income-${currency}`,
+        currency,
         label: t('transactions.list.income'),
         value: formatMoney(block.income),
       },
       {
         key: `net-${currency}`,
+        currency,
         label: t('transactions.list.net'),
         value: formatSigned(block.net),
       },

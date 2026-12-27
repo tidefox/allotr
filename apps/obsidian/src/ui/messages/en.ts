@@ -515,7 +515,7 @@ export const en = {
         'It leaves the list and cannot take new entries. Its entries stay in the ledger.',
       balance:
         'It still holds {amount}. Clear the balance first, then it is archived. Its entries stay in the ledger.',
-      how: 'Clear the balance by',
+      how: 'Clear it by',
       transfer: 'Transferring it to another account',
       transferTo: 'Transfer to',
       noTargets:

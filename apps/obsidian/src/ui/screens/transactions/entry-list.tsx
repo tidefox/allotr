@@ -20,6 +20,7 @@ import { t } from '@/messages/t';
 import type { FilterChip } from './filter-model.ts';
 import {
   amountWidth,
+  summaryLines,
   summaryText,
   type SummaryPart,
   type TxRow,
@@ -420,11 +421,18 @@ export function EntryList({
       }}
     >
       {summary.length === 0 ? null : (
-        <p className="flex flex-wrap gap-x-4 px-pad pb-1 compact:gap-x-2 text-text-muted">
-          {summary.map((part) => (
-            <span key={part.key}>{summaryText(part)}</span>
+        <div className="px-pad pb-1 text-text-muted">
+          {summaryLines(summary).map((line) => (
+            <p
+              key={line[0]?.key}
+              className="flex flex-wrap gap-x-4 compact:gap-x-2"
+            >
+              {line.map((part) => (
+                <span key={part.key}>{summaryText(part)}</span>
+              ))}
+            </p>
           ))}
-        </p>
+        </div>
       )}
       {sections.map((section) => (
         <section

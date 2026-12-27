@@ -13,6 +13,7 @@ import {
   groupTotal,
   sections,
   signTone,
+  summaryLines,
   summaryParts,
   txRows,
 } from './list-model.ts';
@@ -214,6 +215,24 @@ describe('amountWidth', () => {
     expect(
       amountWidth(rows.map((r) => ({ ...r, moves: true, amount: usd(1200) }))),
     ).toBe('↔ $12.00'.length);
+  });
+});
+
+describe('summaryLines', () => {
+  it('gives the figures of each currency a line of their own', () => {
+    const jpy = (minor: number) => money(minor, 'JPY');
+    const both = {
+      count: 2,
+      byCurrency: [
+        ...totals(450, 0, 1).byCurrency,
+        { spent: jpy(6300), income: jpy(0), net: jpy(-6300) },
+      ],
+    };
+    const lines = summaryLines(summaryParts(both).slice(1));
+    expect(lines.map((line) => line.map((part) => part.value))).toEqual([
+      ['$4.50', '$0.00', '−$4.50'],
+      ['¥6,300', '¥0', '−¥6,300'],
+    ]);
   });
 });
 

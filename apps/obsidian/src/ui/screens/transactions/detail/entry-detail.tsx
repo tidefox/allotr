@@ -546,6 +546,11 @@ function OrderMenu({ order }: { order: DayOrder }) {
 
 /** `Cafe budget · $12.00 left after`: the server's figure for one line. */
 function budgetText(line: CoverLine): string {
+  // What people owe of a shared bill is lent, not spent from a budget.
+  if (line.loan)
+    return t('transactionDetail.budget.loan', {
+      amount: formatMoney(line.amount, 'symbol', locale),
+    });
   const name = line.budgetName ?? t('transactionDetail.budget.none');
   if (line.leftAfter === null) return name;
   return t('transactionDetail.budget.line', {
