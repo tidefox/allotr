@@ -24,6 +24,7 @@ import {
   barFraction,
   cycleDays,
   phonePoolRows,
+  phonePoolsStack,
   poolGrid,
   yesterdayChange,
 } from './summary-math.ts';
@@ -142,8 +143,19 @@ const poolIcon: Record<PoolKind, ComponentType<IconProps>> = {
   savings: IconSafe2Line,
 };
 
-/** A pool: its name gives way, its balance never does. */
-function PoolCell({ row }: { row: PoolRow }) {
+/**
+ * A pool: its name gives way, its balance never does. `stacked` puts the name
+ * over the balance, and drops the icon where the name needs its room.
+ */
+function PoolCell({
+  row,
+  stacked = false,
+  icon = true,
+}: {
+  row: PoolRow;
+  stacked?: boolean;
+  icon?: boolean;
+}) {
   const Icon = glyph(row.icon, poolIcon[row.kind]);
   const amount = money(row.balance);
   return (
@@ -155,16 +167,31 @@ function PoolCell({ row }: { row: PoolRow }) {
         row.checked ? 'shell.summary.poolCounts' : 'shell.summary.pool',
         { name: row.name, amount },
       )}
-      className="press flex h-full min-w-0 items-center gap-2 bg-canvas px-pad"
+      className={cn(
+        'press flex h-full min-w-0 bg-canvas',
+        stacked
+          ? 'flex-col justify-center px-1.5'
+          : 'items-center gap-2 px-pad',
+      )}
     >
-      <Icon className={cn('size-4 shrink-0', seriesText[row.color])} />
-      <span className="min-w-0 truncate">{row.name}</span>
-      {row.checked ? (
-        <span aria-hidden="true" className="size-2 shrink-0 bg-positive" />
-      ) : null}
       <span
         className={cn(
-          'ml-auto shrink-0 whitespace-nowrap',
+          'flex min-w-0 items-center',
+          stacked && !icon ? 'gap-1' : 'gap-2',
+        )}
+      >
+        {icon ? (
+          <Icon className={cn('size-4 shrink-0', seriesText[row.color])} />
+        ) : null}
+        <span className="min-w-0 truncate">{row.name}</span>
+        {row.checked ? (
+          <span aria-hidden="true" className="size-2 shrink-0 bg-positive" />
+        ) : null}
+      </span>
+      <span
+        className={cn(
+          'shrink-0 whitespace-nowrap',
+          !stacked && 'ml-auto',
           !row.checked && 'text-text-muted',
         )}
       >
@@ -187,7 +214,10 @@ function Pools() {
   );
 }
 
-/** Two pools to a row, or one when its amount is long. */
+/**
+ * One row of up to four pools (docs/ui.md §2.4). More than four, or amounts
+ * too wide for that, take lines of two, or of one when an amount is long.
+ */
 function PhonePools({
   rows,
   hidden,
@@ -196,21 +226,35 @@ function PhonePools({
   /** Away from the Dashboard. */
   hidden: boolean;
 }) {
-  const whole = phonePoolRows(rows.map((row) => money(row.balance)));
+  const list = useRef<HTMLUListElement>(null);
+  const { width } = useCubes(list);
+  const amounts = rows.map((row) => money(row.balance));
+  const stacked = phonePoolsStack(amounts, width);
+  const whole = phonePoolRows(amounts);
   return (
     <ul
+      ref={list}
       aria-label={t('shell.summary.pools')}
       className={cn(
-        'min-w-0 basis-full grid-cols-2 gap-1',
+        'min-w-0 basis-full gap-1',
+        stacked ? 'auto-cols-fr grid-flow-col' : 'grid-cols-2',
         hidden ? 'hidden' : 'grid',
       )}
     >
       {rows.map((row, index) => (
         <li
           key={row.id}
-          className={cn('h-8 min-w-0', whole[index] === true && 'col-span-2')}
+          className={cn(
+            'min-w-0',
+            stacked ? 'h-14' : 'h-8',
+            !stacked && whole[index] === true && 'col-span-2',
+          )}
         >
-          <PoolCell row={row} />
+          <PoolCell
+            row={row}
+            stacked={stacked}
+            icon={!stacked || rows.length < 4}
+          />
         </li>
       ))}
     </ul>

@@ -135,7 +135,7 @@ differ by frame have names:
 | Command line (`h-cmd`)                       | 5             | 5                        |
 | Status line (`h-status`)                     | 3             | —                        |
 | Tab bar (`h-tab`)                            | —             | 6                        |
-| Summary bar (`h-topbar`)                     | 11            | 11, then 4 per pool row  |
+| Summary bar (`h-topbar`)                     | 11            | 11, then 7 for the pools (4 per line when they do not stack) |
 | Side padding of a pane (`px-pad`)            | 2             | 1.5                      |
 | Gap between panes (`gap-1`)                  | 0.5           | 0.5                      |
 | Bar, gauge                                   | 1             | 1                        |
@@ -168,7 +168,7 @@ holds it (`harness/phone.mjs`).
    does not take it over. Content that does not fit wraps, drops a column or
    ends in "…".
 3. **Summary bar:** left today and the on-budget total on every screen; the
-   pools row on the Dashboard only.
+   pools row on the Dashboard only, up to four pools in one row.
 4. **Title strip:** all of a screen's sub-tabs in view at once, down to 360 px.
    A screen has at most five on a phone; a sixth folds into the tab that links
    to it, as `cover order` does into `budgets`.
@@ -216,8 +216,10 @@ navigation and settings.
     `positive` cube if it counts toward the daily number, and balance, muted
     when it does not count. The name gives way, never the amount. From 600 px
     they share one pane, up to three rows high, with `+2 more` when not all
-    fit. Below 600 px they show on the Dashboard only, two to a row (one when
-    its amount is long).
+    fit. Below 600 px they show on the Dashboard only, up to four in one row:
+    one or two as a line each, three or four with the name over the amount.
+    More than four, or amounts too wide for that, wrap into lines of two (one
+    when its amount is long).
   - **Payday** (≥ 1000): days left (`14d`), the date and a bar of the days
     left; `payday overdue` when it has passed. Days are counted from dates.
 - **Title strip.**

@@ -53,9 +53,6 @@ await page.evaluate(async () => {
     currency: 'USD',
     openingBalance: { amountMinor: 250000, currency: 'USD' },
   });
-  // With the two default pools, more than fit on one row.
-  for (const name of ['Travel', 'Home', 'Gifts', 'Studies'])
-    await send('POST', '/v1/pools', { name, kind: 'savings' });
   window.harness.clickRibbon();
 });
 await page.getByText('left today').first().waitFor();
@@ -86,6 +83,21 @@ const problems = () =>
     return [...swipes, ...cut];
   });
 
+/** Adds pools to the two that every ledger starts with. */
+const addPools = (names) =>
+  page.evaluate(async (list) => {
+    const runtime = await window.plugin.getRuntime();
+    for (const name of list)
+      await runtime.fetch('/v1/pools', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-allotr-client': 'web',
+        },
+        body: JSON.stringify({ name, kind: 'savings' }),
+      });
+    await runtime.shared.queryClient.invalidateQueries();
+  }, names);
 const pools = () =>
   page.locator('[data-slot=summary] ul').evaluate((el) => {
     const boxes = [...el.querySelectorAll('a')].map((a) =>
@@ -94,6 +106,13 @@ const pools = () =>
     return {
       shown: getComputedStyle(el).display !== 'none',
       count: boxes.length,
+      rows: new Set(boxes.map((b) => Math.round(b.top))).size,
+      // Amounts end the link; none may be cut or leave its cell.
+      whole: [...el.querySelectorAll('a')].every((a) => {
+        const amount = a.lastElementChild.getBoundingClientRect();
+        const cell = a.getBoundingClientRect();
+        return amount.left >= cell.left && amount.right <= cell.right + 0.5;
+      }),
       inside: boxes.every((b) => b.left >= 0 && b.right <= window.innerWidth),
     };
   });
@@ -146,13 +165,41 @@ check(
   structure.tiles.join(' · '),
 );
 
+// Up to four pools share one row, down to 360 px (docs/ui.md §2.4).
+for (const [count, names] of [
+  [2, []],
+  [3, ['Travel']],
+  [4, ['Home']],
+]) {
+  await addPools(names);
+  await page
+    .locator(`[data-slot=summary] ul > li:nth-child(${count})`)
+    .waitFor();
+  for (const width of [402, 360]) {
+    await page.setViewportSize({ width, height: 874 });
+    await page.waitForTimeout(150);
+    const row = await pools();
+    check(
+      `${width} px: ${count} pools share one row and no amount is cut`,
+      row.count === count && row.rows === 1 && row.whole && row.inside,
+      JSON.stringify(row),
+    );
+  }
+}
+// More than four wrap.
+await addPools(['Gifts', 'Studies']);
+await page.locator('[data-slot=summary] ul > li:nth-child(6)').waitFor();
+
 for (const width of [402, 360]) {
   await page.setViewportSize({ width, height: 874 });
   await open('dashboard');
   const onDashboard = await pools();
   check(
     `${width} px: every pool is in view on the Dashboard`,
-    onDashboard.shown && onDashboard.count === 6 && onDashboard.inside,
+    onDashboard.shown &&
+      onDashboard.count === 6 &&
+      onDashboard.whole &&
+      onDashboard.inside,
     JSON.stringify(onDashboard),
   );
   const found = (await problems()).map((p) => `dashboard ${p}`);
