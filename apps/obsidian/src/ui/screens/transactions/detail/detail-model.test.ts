@@ -11,7 +11,9 @@ import {
   coverLine,
   coverParts,
   entryDetail,
+  entryParts,
   isCovered,
+  largestOf,
   type CoverLine,
 } from './detail-model.ts';
 
@@ -113,7 +115,8 @@ describe('entryDetail', () => {
     const model = entryDetail(entry({}), accounts, categories);
     expect(model).toMatchObject({
       payee: 'Corner cafe',
-      accounts: ['Everyday'],
+      parts: [{ name: 'Food › Cafe', amount: null }],
+      sides: [{ role: 'from', name: 'Everyday', received: null }],
       canEdit: true,
       canSplit: true,
       canIou: true,
@@ -164,7 +167,10 @@ describe('entryDetail', () => {
     expect(model.canSplit).toBe(false);
     expect(model.canIou).toBe(false);
     expect(model.canEdit).toBe(true);
-    expect(model.accounts).toEqual(['Everyday', 'Savings']);
+    expect(model.sides).toEqual([
+      { role: 'from', name: 'Everyday', received: null },
+      { role: 'to', name: 'Savings', received: null },
+    ]);
   });
 
   it('offers restore, not the rest, on a deleted entry', () => {
@@ -217,6 +223,65 @@ describe('entryDetail', () => {
       canDelete: false,
       canRestore: false,
     });
+  });
+});
+
+describe('entryParts', () => {
+  const lines = (sign: 1 | -1) =>
+    [
+      [200, 'c-fun'],
+      [250, 'c-cafe'],
+    ].map(([minor, categoryId]) => ({
+      accountId: 'x',
+      systemRole: 'expenses' as const,
+      amount: usd(sign * Number(minor)),
+      categoryId: String(categoryId),
+    }));
+  const own = (minor: number, currency = 'USD') => ({
+    accountId: 'a-everyday',
+    systemRole: null,
+    amount: money(minor, currency),
+    categoryId: null,
+  });
+
+  it('names each line of a split with its amount', () => {
+    const expected = [
+      { name: 'Fun', amount: usd(200) },
+      { name: 'Food › Cafe', amount: usd(250) },
+    ];
+    const spent = entry({
+      categoryId: null,
+      postings: [own(-450), ...lines(1)],
+    });
+    expect(entryParts(spent, categories)).toEqual(expected);
+    // An income books its lines the other way round; it reads the same.
+    const got = entry({
+      kind: 'income',
+      categoryId: null,
+      postings: [own(450), ...lines(-1)],
+    });
+    expect(entryParts(got, categories)).toEqual(expected);
+  });
+
+  it('gives the price when it was in another currency', () => {
+    const abroad = entry({ postings: [own(-400, 'EUR'), lines(1)[1]!] });
+    expect(entryParts(abroad, categories)).toEqual([
+      { name: 'Food › Cafe', amount: usd(250) },
+    ]);
+  });
+});
+
+describe('largestOf', () => {
+  it('compares only amounts in the currency of the open entry', () => {
+    const eur = money(-99900, 'EUR');
+    expect(
+      largestOf(usd(-450), [
+        { amount: usd(-900) },
+        { amount: eur },
+        { amount: null },
+      ]),
+    ).toBe(900);
+    expect(largestOf(null, [])).toBe(0);
   });
 });
 

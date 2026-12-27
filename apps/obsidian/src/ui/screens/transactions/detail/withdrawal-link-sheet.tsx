@@ -7,7 +7,6 @@ import {
   type TransactionView,
   type WithdrawalLinkCandidateView,
 } from '@allotr/shared';
-import { Amount } from '@/components/amount';
 import { Button } from '@/components/buttons';
 import { Row } from '@/components/row';
 import type { RowColumn } from '@/components/row-columns';
@@ -23,7 +22,7 @@ import { formatMoney } from '@/lib/format-money';
 import { describeProblem } from '@/lib/problem';
 import { createWithdrawalLink } from '@/lib/withdrawal-links';
 import { t } from '@/messages/t';
-import { TextField } from './fields.tsx';
+import { FormActions, TextField } from './fields.tsx';
 import {
   candidateTitle,
   linkBody,
@@ -32,10 +31,10 @@ import {
 
 const locale = 'en';
 
+// The room is what the choice is about; the whole amount needs a wider sheet.
 const columns: readonly RowColumn[] = [
-  { width: '7ch' },
+  { width: '6ch' },
   { width: 'minmax(0, 1fr)' },
-  { width: 'auto' },
   { width: 'auto' },
 ];
 
@@ -59,8 +58,12 @@ export function WithdrawalLinkSheet({
   const queryClient = useQueryClient();
   const accounts = useQuery(allAccountsQuery);
   const categories = useQuery(allCategoriesQuery);
-  const [chosenId, setChosenId] = useState<string | undefined>();
-  const [amount, setAmount] = useState('');
+  // One candidate needs no choosing.
+  const only = candidates.length === 1 ? candidates[0] : undefined;
+  const [chosenId, setChosenId] = useState(only?.transaction.id);
+  const [amount, setAmount] = useState(
+    only === undefined ? '' : formatMoneyInput(only.room, locale),
+  );
   const [error, setError] = useState<string | undefined>();
 
   const rows = useMemo(
@@ -125,12 +128,12 @@ export function WithdrawalLinkSheet({
       closeLabel={t('quickEntry.close')}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-3 py-3">
-        <p className="px-pad font-sans text-text-muted">
+        <p className="px-pad font-ui text-text-muted">
           {t(`withdrawalLinks.${role}.intro`)}
         </p>
         <section
           aria-label={t(`withdrawalLinks.${role}.candidates`)}
-          className="flex flex-col border-t [&>:last-child]:border-b"
+          className="flex flex-col"
         >
           {rows.map((row, index) => {
             const candidate = candidates[index];
@@ -147,17 +150,9 @@ export function WithdrawalLinkSheet({
                   <span key="day" className="text-text-muted">
                     {formatTerminalDate(row.occurredOn, locale)}
                   </span>,
-                  <span key="title" className="font-sans">
+                  <span key="title" className="font-ui">
                     {candidateTitle(row, t('withdrawalLinks.noName'))}
                   </span>,
-                  row.amount === null ? null : (
-                    <Amount
-                      key="amount"
-                      amount={row.amount}
-                      kind={row.moves ? 'transfer' : 'expense'}
-                      locale={locale}
-                    />
-                  ),
                   <span key="room" className="text-text-muted">
                     {t('withdrawalLinks.room', {
                       amount: formatMoney(candidate.room, 'symbol', locale),
@@ -168,27 +163,37 @@ export function WithdrawalLinkSheet({
             );
           })}
         </section>
-        <div className="px-pad">
-          <TextField
-            label={t(`withdrawalLinks.${role}.amount`)}
-            value={amount}
-            onChange={setAmount}
-            error={error}
-            inputMode="decimal"
-          />
-        </div>
+        {chosen === undefined ? (
+          error === undefined ? null : (
+            <p role="alert" className="px-pad text-negative">
+              {error}
+            </p>
+          )
+        ) : (
+          <div className="px-pad">
+            <TextField
+              label={t(`withdrawalLinks.${role}.amount`)}
+              value={amount}
+              onChange={setAmount}
+              error={error}
+              inputMode="decimal"
+            />
+          </div>
+        )}
         {save.isError ? (
           <p role="alert" className="px-pad text-negative">
             {describeProblem(save.error).message}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2 px-pad">
-          <Button onPress={onClose}>{t('withdrawalLinks.cancel')}</Button>
-          <Button kind="primary" type="submit" isDisabled={save.isPending}>
-            {save.isPending
-              ? t('withdrawalLinks.saving')
-              : t('withdrawalLinks.save')}
-          </Button>
+        <div className="px-pad">
+          <FormActions>
+            <Button onPress={onClose}>{t('withdrawalLinks.cancel')}</Button>
+            <Button kind="primary" type="submit" isDisabled={save.isPending}>
+              {save.isPending
+                ? t('withdrawalLinks.saving')
+                : t('withdrawalLinks.save')}
+            </Button>
+          </FormActions>
         </div>
       </form>
     </Sheet>

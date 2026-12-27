@@ -1,6 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
-import { MoneyError, parseMoney, type BudgetStatusView } from '@allotr/shared';
+import {
+  formatMoneyInput,
+  MoneyError,
+  parseMoney,
+  type BudgetStatusView,
+} from '@allotr/shared';
 import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import {
@@ -9,7 +14,7 @@ import {
   setCoverOverride,
 } from '@/lib/budgets';
 import { t } from '@/messages/t';
-import { ChoiceField, TextField } from './fields.tsx';
+import { ChoiceField, FormActions, formClass, TextField } from './fields.tsx';
 import type { CoverLine } from './detail-model.ts';
 
 /**
@@ -30,7 +35,10 @@ export function CoverSheet({
 }) {
   const queryClient = useQueryClient();
   const [source, setSource] = useState(line.covers[0]?.source ?? '');
-  const [amount, setAmount] = useState('');
+  // Starts from what is covered now, or what nothing covers yet.
+  const [amount, setAmount] = useState(() =>
+    formatMoneyInput(line.covers[0]?.amount ?? line.uncovered, 'en'),
+  );
   const [error, setError] = useState<string | undefined>();
   const currency = line.amount.currency;
 
@@ -82,12 +90,8 @@ export function CoverSheet({
       title={t('transactionDetail.coverSheet.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <form
-        onSubmit={submit}
-        noValidate
-        className="flex flex-col gap-3 px-pad py-3"
-      >
-        <p className="font-sans text-text-muted">
+      <form onSubmit={submit} noValidate className={formClass}>
+        <p className="font-ui text-text-muted">
           {t('transactionDetail.coverSheet.intro')}
         </p>
         <ChoiceField
@@ -109,7 +113,7 @@ export function CoverSheet({
             {t('transactionDetail.actionFailed')}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
+        <FormActions>
           {line.overridden ? (
             <Button
               isDisabled={clear.isPending}
@@ -125,7 +129,7 @@ export function CoverSheet({
               ? t('transactionDetail.coverSheet.saving')
               : t('transactionDetail.coverSheet.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Sheet>
   );

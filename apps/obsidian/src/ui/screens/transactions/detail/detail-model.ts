@@ -1,7 +1,9 @@
 import {
+  money,
   type AccountView,
   type CategoryView,
   type EntryBudgetLineView,
+  type Money,
   type TransactionView,
 } from '@allotr/shared';
 import { isEditable } from '@/features/ledger/edit-draft';
@@ -13,14 +15,28 @@ export type CoverLine = EntryBudgetLineView;
 // What the detail pane shows of one entry, and which actions it offers. Pure:
 // every figure is the server's, and nothing here adds or converts money.
 
+export interface EntryPart {
+  /** `Food › Groceries`. */
+  name: string;
+  /** For a split, or when the price was in another currency than the account. */
+  amount: Money | null;
+}
+
+export interface EntrySide {
+  role: 'from' | 'into' | 'to';
+  name: string;
+  /** What arrived, when a transfer changed the currency. */
+  received: Money | null;
+}
+
 export interface EntryDetailModel {
   row: LedgerRow;
   /** The payee is the note (the payee report compares it that way). */
   payee: string | null;
-  /** "Parent › Category", or the split's names; null for none. */
-  categoryPath: string | null;
-  /** Account names: one, or from and to for a transfer. */
-  accounts: string[];
+  /** The category with its parent, or every line of a split with its amount. */
+  parts: EntryPart[];
+  /** The account it left or came into; both for a transfer. */
+  sides: EntrySide[];
   deleted: boolean;
   edited: boolean;
   /** Replaced by a newer version, so this one is history. */
@@ -44,8 +60,92 @@ export function categoryPath(
   const own =
     entry.categoryId === null ? undefined : byId.get(entry.categoryId);
   if (own === undefined) return categoryTitle(entry, names) ?? null;
-  const parent = own.parentId === null ? undefined : byId.get(own.parentId);
-  return parent === undefined ? own.name : `${parent.name} › ${own.name}`;
+  return pathOf(own, byId);
+}
+
+function pathOf(
+  category: CategoryView,
+  byId: ReadonlyMap<string, CategoryView>,
+): string {
+  const parent =
+    category.parentId === null ? undefined : byId.get(category.parentId);
+  return parent === undefined
+    ? category.name
+    : `${parent.name} › ${category.name}`;
+}
+
+const flip = (m: Money): Money => money(-m.amountMinor, m.currency);
+
+/** The entry's categories as the server booked them, a split line by line. */
+export function entryParts(
+  entry: TransactionView,
+  categories: readonly CategoryView[],
+): EntryPart[] {
+  const single = entry.categoryId !== null;
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const own = entry.postings.find((p) => p.systemRole === null);
+  // An expense books its lines positive and an income negative.
+  const incoming = entry.kind === 'income';
+  const parts = entry.postings.flatMap((posting) => {
+    if (posting.categoryId === null) return [];
+    const category = byId.get(posting.categoryId);
+    if (category === undefined) return [];
+    const foreign = posting.amount.currency !== own?.amount.currency;
+    return [
+      {
+        name: pathOf(category, byId),
+        amount:
+          single && !foreign
+            ? null
+            : incoming
+              ? flip(posting.amount)
+              : posting.amount,
+      },
+    ];
+  });
+  if (parts.length > 0) return parts;
+  const path = categoryPath(entry, categories);
+  return path === null ? [] : [{ name: path, amount: null }];
+}
+
+/** Where the money left and where it arrived. */
+export function entrySides(
+  entry: TransactionView,
+  row: LedgerRow,
+): EntrySide[] {
+  const [first, second] = row.accounts;
+  if (first === undefined) return [];
+  if (second === undefined) {
+    const into = row.amount !== null && row.amount.amountMinor > 0;
+    return [{ role: into ? 'into' : 'from', name: first, received: null }];
+  }
+  const arrived = entry.postings.find(
+    (p) => p.systemRole === null && p.amount.amountMinor > 0,
+  )?.amount;
+  return [
+    { role: 'from', name: first, received: null },
+    {
+      role: 'to',
+      name: second,
+      received:
+        arrived === undefined || arrived.currency === row.amount?.currency
+          ? null
+          : arrived,
+    },
+  ];
+}
+
+/**
+ * The largest of these amounts, for the width of a bar only (ADR 0030): one
+ * in another currency than the open entry's does not compare.
+ */
+export function largestOf(
+  amount: Money | null,
+  rows: readonly { readonly amount: Money | null }[],
+): number {
+  return [amount, ...rows.map((r) => r.amount)]
+    .filter((m) => m !== null && m.currency === amount?.currency)
+    .reduce((n, m) => Math.max(n, Math.abs(m?.amountMinor ?? 0)), 0);
 }
 
 export function entryDetail(
@@ -63,8 +163,8 @@ export function entryDetail(
   return {
     row,
     payee: entry.note,
-    categoryPath: categoryPath(entry, categories),
-    accounts: row.accounts,
+    parts: entryParts(entry, categories),
+    sides: entrySides(entry, row),
     deleted,
     edited: entry.replacesId !== null,
     superseded,

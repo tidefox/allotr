@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Money } from '@allotr/shared';
 import { Button } from '@/components/buttons';
+import { IconAddLine, IconCloseLine } from '@/generated/icons';
 import {
   emptyPerson,
   fillEven,
@@ -10,7 +11,7 @@ import {
 import { amountExample } from '@/features/quick-entry/draft';
 import { peopleQuery } from '@/lib/ious';
 import { t } from '@/messages/t';
-import { TextField } from './fields.tsx';
+import { lineClass, TextField } from './fields.tsx';
 
 /** The most people the server takes in one entry. */
 export const MAX_PEOPLE = 20;
@@ -18,13 +19,18 @@ export const MAX_PEOPLE = 20;
 /** Names used before that start like what was typed, as one-tap choices. */
 function Suggestions({
   value,
+  taken,
   onPick,
 }: {
   value: string;
+  /** The names in the form already. */
+  taken: readonly string[];
   onPick: (name: string) => void;
 }) {
   const names = useQuery(peopleQuery(value.trim()));
-  const shown = (names.data?.people ?? []).filter((name) => name !== value);
+  const shown = (names.data?.people ?? []).filter(
+    (name) => !taken.includes(name),
+  );
   if (shown.length === 0) return null;
   return (
     <div
@@ -67,81 +73,91 @@ export function PeopleEditor({
   onChange: (people: readonly PersonDraft[]) => void;
 }) {
   const shown = fillEven(people, bill, locale);
-  const change = onChange;
+  // One row of names to pick from is enough while several people are blank.
+  const firstUnnamed = people.findIndex((p) => p.person === '');
+  const update = (index: number, next: Partial<PersonDraft>) => {
+    onChange(people.map((q, i) => (i === index ? { ...q, ...next } : q)));
+  };
   return (
-    <>
+    <div className="flex flex-col gap-1">
+      {/* The heads of the two columns; each field is named in full. */}
+      <div aria-hidden="true" className="flex justify-between text-text-muted">
+        <span>{t('transactionDetail.iou.who')}</span>
+        <span>{t('transactionDetail.iou.share', { currency })}</span>
+      </div>
       {shown.map((p, index) => (
         // Rows have no identity of their own; they are edited in place.
-        <fieldset
+        <div
           key={index}
-          className="flex flex-col gap-2 border border-outline p-2"
+          role="group"
+          aria-label={t('transactionDetail.iou.person', { n: index + 1 })}
+          className="flex flex-col gap-1"
         >
-          <legend className="px-1 text-text-muted">
-            {t('transactionDetail.iou.person', { n: index + 1 })}
-          </legend>
-          <TextField
-            label={t('transactionDetail.iou.name', { n: index + 1 })}
-            value={p.person}
-            error={
-              errors[index] === 'person'
-                ? t('transactionDetail.iou.errors.person')
-                : undefined
-            }
-            onChange={(person) => {
-              change(
-                people.map((q, i) => (i === index ? { ...q, person } : q)),
-              );
-            }}
-          />
-          <Suggestions
-            value={p.person}
-            onPick={(person) => {
-              change(
-                people.map((q, i) => (i === index ? { ...q, person } : q)),
-              );
-            }}
-          />
-          <TextField
-            label={t('transactionDetail.iou.owes', {
-              n: index + 1,
-              currency: currency,
-            })}
-            value={p.amount}
-            inputMode="decimal"
-            error={
-              errors[index] === 'amount'
-                ? t('transactionDetail.iou.errors.amount', {
-                    example: amountExample(currency, locale),
-                  })
-                : undefined
-            }
-            onChange={(amount) => {
-              change(
-                people.map((q, i) =>
-                  i === index ? { ...q, amount, edited: true } : q,
-                ),
-              );
-            }}
-          />
-          {people.length > 1 ? (
-            <div>
+          <div className={lineClass}>
+            <TextField
+              label={t('transactionDetail.iou.name', { n: index + 1 })}
+              labelHidden
+              value={p.person}
+              placeholder={t('transactionDetail.iou.namePlaceholder')}
+              error={
+                errors[index] === 'person'
+                  ? t('transactionDetail.iou.errors.person')
+                  : undefined
+              }
+              onChange={(person) => {
+                update(index, { person });
+              }}
+            />
+            <TextField
+              label={t('transactionDetail.iou.owes', {
+                n: index + 1,
+                currency: currency,
+              })}
+              labelHidden
+              value={p.amount}
+              inputMode="decimal"
+              inputClassName="text-right"
+              error={
+                errors[index] === 'amount'
+                  ? t('transactionDetail.iou.errors.amount', {
+                      example: amountExample(currency, locale),
+                    })
+                  : undefined
+              }
+              onChange={(amount) => {
+                update(index, { amount, edited: true });
+              }}
+            />
+            {people.length > 1 ? (
               <Button
-                kind="danger"
+                icon={IconCloseLine}
+                aria-label={t('transactionDetail.iou.remove', {
+                  n: index + 1,
+                })}
+                className="size-field"
                 onPress={() => {
-                  change(people.filter((_, i) => i !== index));
+                  onChange(people.filter((_, i) => i !== index));
                 }}
-              >
-                {t('transactionDetail.iou.remove', { n: index + 1 })}
-              </Button>
-            </div>
-          ) : null}
-        </fieldset>
+              />
+            ) : null}
+          </div>
+          {p.person === '' && index !== firstUnnamed ? null : (
+            <Suggestions
+              value={p.person}
+              taken={people.map((q) => q.person)}
+              onPick={(person) => {
+                update(index, { person });
+              }}
+            />
+          )}
+        </div>
       ))}
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1 pt-1">
         {people.length < MAX_PEOPLE ? (
           <Button
+            icon={IconAddLine}
             onPress={() => {
-              change([...people, emptyPerson]);
+              onChange([...people, emptyPerson]);
             }}
           >
             {t('transactionDetail.iou.add')}
@@ -150,13 +166,13 @@ export function PeopleEditor({
         {people.some((p) => p.edited === true) ? (
           <Button
             onPress={() => {
-              change(people.map((p) => ({ ...p, edited: false })));
+              onChange(people.map((p) => ({ ...p, edited: false })));
             }}
           >
             {t('transactionDetail.iou.evenly')}
           </Button>
         ) : null}
       </div>
-    </>
+    </div>
   );
 }

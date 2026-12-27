@@ -2,9 +2,8 @@
 // section of an expense and the "Paid for" section of a savings withdrawal.
 export const withdrawalLinks = {
   expense: {
-    title: 'Paid from savings',
-    action: 'Paid from savings…',
-    empty: 'No savings withdrawal within two weeks can be linked to this.',
+    title: 'paid from savings',
+    action: 'paid from savings…',
     sheetTitle: 'Paid from savings',
     intro:
       'Choose the transfer from savings that paid for this purchase. Only the part you paid yourself counts against your day.',
@@ -12,9 +11,8 @@ export const withdrawalLinks = {
     amount: 'Part paid from savings',
   },
   withdrawal: {
-    title: 'Paid for',
-    action: 'Paid for…',
-    empty: 'No purchase within two weeks can be linked to this.',
+    title: 'paid for',
+    action: 'paid for…',
     sheetTitle: 'Paid for',
     intro:
       'Choose the purchase this transfer from savings paid for. The linked part is read as if savings had paid it.',

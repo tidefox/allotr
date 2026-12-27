@@ -22,6 +22,7 @@ import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
 import { EntryFields } from './entry-fields.tsx';
+import { FormActions, formClass } from './fields.tsx';
 
 const locale = 'en';
 
@@ -114,11 +115,7 @@ function EditForm({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      className="flex flex-col gap-3 px-pad py-3"
-    >
+    <form onSubmit={submit} noValidate className={formClass}>
       <EntryFields
         draft={draft}
         setDraft={setDraft}
@@ -132,14 +129,14 @@ function EditForm({
           {t('transactionDetail.actionFailed')}
         </p>
       ) : null}
-      <div className="flex items-center justify-end gap-2">
+      <FormActions>
         <Button onPress={onClose}>{t('transactionDetail.edit.cancel')}</Button>
         <Button kind="primary" type="submit" isDisabled={save.isPending}>
           {save.isPending
             ? t('quickEntry.saving')
             : t('quickEntry.saveChanges')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -134,10 +134,11 @@ export const en = {
       count: { one: '{count} entry', other: '{count} entries' },
       countLabel: { one: 'entry', other: 'entries' },
       spent: 'spent',
-      income: 'income',
+      income: 'got',
       net: 'net',
-      today: '{day} · today',
-      todayMark: 'today',
+      today: 'today, {day}',
+      yesterday: 'yesterday, {day}',
+      relative: { today: 'today', yesterday: 'yesterday' },
       uncategorised: 'no category',
       more: 'load more',
       loadingMore: 'loading…',
@@ -166,7 +167,6 @@ export const en = {
       billTag: 'bill',
       chips: 'Active filters',
       clear: 'clear all',
-      noTime: '—',
       pick: 'no entry selected',
       pickHint: 'Select a row in the list to see it here.',
       detail: 'entry',
@@ -175,7 +175,8 @@ export const en = {
     filter: {
       label: 'filter',
       type: 'type',
-      types: { expense: 'spending', income: 'income', transfer: 'transfers' },
+      all: 'all',
+      types: { expense: 'spent', income: 'got', transfer: 'moved' },
       kinds: { type: 'type', category: 'category', account: 'account' },
       payee: 'payee “{name}”',
       categories: 'category',
@@ -446,6 +447,7 @@ export const en = {
   },
   entries: {
     split: 'Split: {names}',
+    splitShort: '{name} +{count}',
   },
   ledger: {
     kinds: {

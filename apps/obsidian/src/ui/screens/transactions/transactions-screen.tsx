@@ -1,13 +1,14 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/bars';
 import { Button } from '@/components/buttons';
 import { Split, Tile } from '@/components/layout';
 import { Sheet } from '@/components/sheet';
 import { EmptyState } from '@/components/states';
+import { useCubes } from '@/components/use-cubes';
 import { useFrameWidth } from '@/components/use-frame-width';
-import { useAutoSelectFirst } from '@/lib/auto-select';
+import { useAutoSelectFirst, WIDE_FROM } from '@/lib/auto-select';
 import {
   accountsQuery,
   allAccountsQuery,
@@ -26,9 +27,14 @@ import {
   removeCategory,
   type FilterChip,
 } from './filter-model.ts';
-import { sections, summaryParts } from './list-model.ts';
+import { sections, summaryParts, summaryText } from './list-model.ts';
 import { periodEntries, periodRange } from './period.ts';
-import { reorderBlocked, reorderableDays, stepsFor } from './reorder-model.ts';
+import {
+  hidesDayEntries,
+  reorderBlocked,
+  reorderableDays,
+  stepsFor,
+} from './reorder-model.ts';
 import {
   searchOf,
   validateTransactionsSearch,
@@ -40,6 +46,12 @@ import { useDayMove } from './use-day-move.ts';
 
 const locale = 'en';
 
+/**
+ * The cubes of the list's title line that are not its words: the padding, the
+ * gaps, and what the group and sort menus take beside the group's name.
+ */
+const LIST_CHROME = 30;
+
 // Transactions (docs/ui.md §6): the filtered list with its totals from the
 // server, and the selected entry beside it (from 1000 px) or in a sheet.
 // Filters, grouping and the selection live in the URL.
@@ -47,7 +59,10 @@ export function TransactionsScreen() {
   const navigate = useNavigate();
   const raw = useSearch({ strict: false });
   const view = useMemo(() => viewOf(validateTransactionsSearch(raw)), [raw]);
-  const wide = useFrameWidth() >= 1000;
+  const width = useFrameWidth();
+  const wide = width >= WIDE_FROM;
+  const listRef = useRef<HTMLDivElement>(null);
+  const room = useCubes(listRef).width;
 
   const today = useQuery(todayQuery);
   const cycles = useQuery(cyclesQuery);
@@ -113,7 +128,8 @@ export function TransactionsScreen() {
               label: t('transactions.filter.payee', { name: view.payee }),
             },
           ]),
-      ...(view.type === undefined
+      // From 1000 px the strip itself shows which type is on.
+      ...(view.type === undefined || wide
         ? []
         : [
             {
@@ -129,7 +145,7 @@ export function TransactionsScreen() {
           : [{ key: `account:${id}`, label: account.name }];
       }),
     ];
-  }, [view, allCategories, allAccounts]);
+  }, [view, wide, allCategories, allAccounts]);
   const filterCount = chips.filter((chip) => chip.key !== 'q').length;
 
   const removeChip = (key: string) => {
@@ -185,8 +201,17 @@ export function TransactionsScreen() {
         ?.payee ?? '',
   );
 
-  const select = (entry: string | undefined) => {
-    change({ entry });
+  const select = (entry: string | undefined, replace = false) => {
+    change({ entry }, replace);
+  };
+  const clear = () => {
+    change({
+      q: undefined,
+      payee: undefined,
+      type: undefined,
+      categories: [],
+      accounts: [],
+    });
   };
   // From 1000 px the first entry is open by default (replacing the address,
   // so Back skips it). The list context is everything that shapes the list,
@@ -207,6 +232,20 @@ export function TransactionsScreen() {
     ),
   });
   const title = t('transactions.list.title');
+  const figures = useMemo(
+    () => (pages?.[0] === undefined ? [] : summaryParts(pages[0].totals)),
+    [pages],
+  );
+  // The figures share the title's line when that has room for all of them.
+  const phone = width < 600;
+  const subtitle = figures
+    .map((part) => (part.valueFirst === true ? part.value : summaryText(part)))
+    .join(' · ');
+  const titled =
+    room >=
+    LIST_CHROME +
+      [...title, ...subtitle, ...t(`transactions.list.group.${view.group}`)]
+        .length;
   const failed =
     today.isError ||
     cycles.isError ||
@@ -254,11 +293,17 @@ export function TransactionsScreen() {
   } else {
     body = (
       <EntryList
-        summary={pages[0] === undefined ? [] : summaryParts(pages[0].totals)}
+        summary={
+          titled
+            ? []
+            : // The title's own line has the count.
+              figures.slice(1)
+        }
         sections={model}
         selectedId={view.entry}
-        filtered={filterCount > 0 || view.q !== undefined}
+        filtered={hidesDayEntries(view)}
         onSelect={select}
+        onClear={clear}
         hasMore={list.hasNextPage}
         loadingMore={list.isFetchingNextPage}
         onLoadMore={() => {
@@ -290,10 +335,6 @@ export function TransactionsScreen() {
         onOpen={select}
       />
     );
-  const selectedPayee = model
-    ?.flatMap((section) => section.rows)
-    .find((row) => row.id === view.entry)?.payee;
-
   return (
     <>
       {menuCategories === undefined || menuAccounts === undefined ? null : (
@@ -306,40 +347,43 @@ export function TransactionsScreen() {
         />
       )}
       <div className="flex min-h-full flex-col wide:h-full wide:min-h-0 [&>:last-child]:flex-1">
-        <ChipBar
-          chips={chips}
-          onRemove={removeChip}
-          onClear={() => {
-            change({
-              q: undefined,
-              payee: undefined,
-              type: undefined,
-              categories: [],
-              accounts: [],
-            });
-          }}
-        />
+        <ChipBar chips={chips} onRemove={removeChip} onClear={clear} />
         <Split
           fill
           list={
-            <Tile
-              title={title}
-              subtitle={t(`transactions.list.period.${view.period}`)}
-              actions={<ListMenus view={view} onChange={change} />}
-              className="min-h-full wide:min-h-0 wide:flex-1"
-              bodyClassName="px-0 pb-0"
-              scroll={t('transactions.list.scroll')}
+            <div
+              ref={listRef}
+              className="flex min-h-full flex-col wide:min-h-0 wide:flex-1 [&>*]:flex-1"
             >
-              {dayMove.problem === null ? null : (
-                <p role="alert" className="px-pad py-2 text-negative">
-                  {dayMove.problem}
+              <Tile
+                title={title}
+                subtitle={
+                  titled
+                    ? subtitle
+                    : phone
+                      ? [
+                          t(`transactions.list.period.${view.period}`),
+                          ...figures.slice(0, 1).map((part) => part.value),
+                        ].join(' · ')
+                      : figures[0]?.value
+                }
+                primary
+                actions={<ListMenus view={view} onChange={change} />}
+                className="min-h-full wide:min-h-0 wide:flex-1"
+                bodyClassName="px-0 pb-0"
+                scroll={t('transactions.list.scroll')}
+              >
+                {dayMove.problem === null ? null : (
+                  <p role="alert" className="px-pad py-2 text-negative">
+                    {dayMove.problem}
+                  </p>
+                )}
+                <p role="status" className="sr-only">
+                  {dayMove.announcement}
                 </p>
-              )}
-              <p role="status" className="sr-only">
-                {dayMove.announcement}
-              </p>
-              {body}
-            </Tile>
+                {body}
+              </Tile>
+            </div>
           }
           detail={
             wide
@@ -364,7 +408,7 @@ export function TransactionsScreen() {
           onOpenChange={(open) => {
             if (!open) select(undefined);
           }}
-          title={selectedPayee ?? t('transactions.list.detail')}
+          title={t('transactions.list.detail')}
           closeLabel={t('transactions.list.closeDetail')}
         >
           {detail(true)}

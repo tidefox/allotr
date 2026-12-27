@@ -1,12 +1,14 @@
 import type { AccountView, CategoryView } from '@allotr/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
+import { ToggleGroup } from '@/components/buttons';
 import {
   MenuButton,
   MenuCheckItem,
   MenuRadioItem,
   MenuSection,
 } from '@/components/menu';
+import { useFrameWidth } from '@/components/use-frame-width';
 import {
   IconCalendar2Line,
   IconFilter3Line,
@@ -53,6 +55,7 @@ export function TransactionsToolbar({
   filterCount: number;
   onChange: (next: Partial<TransactionsView>) => void;
 }) {
+  const wide = useFrameWidth() >= 1000;
   const [filterOpen, setFilterOpen] = useState(false);
   const [text, setText] = useState(view.q ?? '');
   const [seenQ, setSeenQ] = useState(view.q);
@@ -101,6 +104,24 @@ export function TransactionsToolbar({
           className="h-full min-w-0 flex-1 truncate bg-canvas pr-2 pl-10 text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
       </SearchField>
+      {wide ? (
+        // The quickest filter: narrower frames keep it in the filter menu.
+        <ToggleGroup
+          label={t('transactions.filter.type')}
+          value={view.type ?? 'all'}
+          options={[
+            { id: 'all' as const, label: t('transactions.filter.all') },
+            ...TYPES.map((id) => ({
+              id,
+              label: t(`transactions.filter.types.${id}`),
+            })),
+          ]}
+          onChange={(id) => {
+            onChange({ type: id === 'all' ? undefined : id });
+          }}
+          className="h-full shrink-0 flex-nowrap bg-canvas [&>button]:h-full [&>button:not([data-selected])]:bg-canvas [&>button:not([data-selected]):hover]:bg-card"
+        />
+      ) : null}
       <MenuButton
         variant="strip"
         chevron={false}
@@ -198,10 +219,12 @@ export function ListMenus({
   view: TransactionsView;
   onChange: (next: Partial<TransactionsView>) => void;
 }) {
+  const narrow = useFrameWidth() < 400;
   return (
     <>
       <MenuButton
         label={t('transactions.list.group.label')}
+        labelHidden={narrow}
         value={t(`transactions.list.group.${view.group}`)}
         selectionMode="single"
         selectedKeys={new Set([view.group])}

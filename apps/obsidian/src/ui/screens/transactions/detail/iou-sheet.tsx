@@ -11,9 +11,11 @@ import {
 } from '@/features/ious/draft';
 import { entryQueryKeys } from '@/lib/ledger';
 import { convertToIou, iouQueryKeys } from '@/lib/ious';
+import { formatMoney } from '@/lib/format-money';
 import { describeProblem } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
+import { FormActions, formClass } from './fields.tsx';
 import { PeopleEditor } from './people-editor.tsx';
 
 const locale = 'en';
@@ -85,13 +87,11 @@ export function IouSheet({
       title={t('transactionDetail.iou.title')}
       closeLabel={t('quickEntry.close')}
     >
-      <form
-        onSubmit={submit}
-        noValidate
-        className="flex flex-col gap-3 px-pad py-3"
-      >
-        <p className="font-sans text-text-muted">
-          {t('transactionDetail.iou.intro')}
+      <form onSubmit={submit} noValidate className={formClass}>
+        <p className="font-ui text-text-muted">
+          {t('transactionDetail.iou.intro', {
+            amount: bill === null ? '' : formatMoney(bill, 'symbol', locale),
+          })}
         </p>
         <PeopleEditor
           people={people}
@@ -106,7 +106,7 @@ export function IouSheet({
             {describeProblem(save.error).message}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
+        <FormActions>
           <Button onPress={onClose}>
             {t('transactionDetail.edit.cancel')}
           </Button>
@@ -119,7 +119,7 @@ export function IouSheet({
               ? t('transactionDetail.iou.saving')
               : t('transactionDetail.iou.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Sheet>
   );
