@@ -208,17 +208,17 @@ describe('a bill priced in another currency', () => {
     );
     expect(reversed.status).toBe(201);
     const bill = (await h.alice.get(`/v1/bills/${streaming.id}`)).body as Bill;
-    expect(bill.payments[0]).toMatchObject({ recorded: true, paid: null });
+    // The mark went with its entry: March is open and reserved again, and
+    // both due dates reserve the estimate.
+    expect(bill.payments).toEqual([]);
     expect(bill.reserve).toEqual(thb(45000));
-    // March stays marked paid; April reserves the estimate again.
-    expect(await available(h.alice)).toEqual(thb(3000000 - 45000));
-
-    // Undoing the mark leaves the entry, already undone, as it is.
-    expect(
-      (await h.alice.delete(`/v1/bills/${streaming.id}/payments/2026-03-20`))
-        .status,
-    ).toBe(200);
     expect(await available(h.alice)).toEqual(thb(3000000 - 2 * 45000));
+
+    // There is no mark left to undo.
+    const gone = await h.alice.delete(
+      `/v1/bills/${streaming.id}/payments/2026-03-20`,
+    );
+    expect(code(gone)).toBe('payment_not_found');
   });
 
   it('refuses a payment it cannot record', async () => {

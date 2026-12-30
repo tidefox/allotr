@@ -18,7 +18,14 @@ import {
 } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
-import { billQueryKeys, createBill, deleteBill, payBill } from '@/lib/settings';
+import {
+  billMatchesQuery,
+  billQueryKeys,
+  createBill,
+  deleteBill,
+  payBill,
+} from '@/lib/settings';
+import { matchNote } from '@/features/bill-match/match-note';
 import { t } from '@/messages/t';
 import { loggedFromTransaction } from './logged.ts';
 import {
@@ -88,6 +95,31 @@ export function useLogEntry() {
         showLogged(billId === undefined ? logged : { ...logged, billId });
     },
     [queryClient],
+  );
+
+  // Asked after the entry is in and shown, so logging waits for nothing.
+  // With no suggestion, or none by the time another entry is in, nothing is
+  // said.
+  const suggest = useCallback(
+    async (created: TransactionView) => {
+      try {
+        const { matches } = await queryClient.query({
+          ...billMatchesQuery,
+          staleTime: 0,
+        });
+        const match = matches.find((m) => m.entry.id === created.id);
+        if (match === undefined) return;
+        if (getCommandState().lastLogged?.id !== created.id) return;
+        say(
+          matchNote(match, () => {
+            refresh([...billQueryKeys, ...entryQueryKeys]);
+          }),
+        );
+      } catch {
+        // The entry is logged; the bills tab offers the suggestion again.
+      }
+    },
+    [queryClient, refresh],
   );
 
   // The API has no single request for "an entry that repeats". The entry is
@@ -161,6 +193,7 @@ export function useLogEntry() {
         await show(created);
         refresh([...entryQueryKeys, ...iouQueryKeys]);
         const entry = body.body;
+        if (!monthly && created.kind === 'expense') void suggest(created);
         if (monthly && 'kind' in entry && entry.kind === 'expense')
           await makeBill(created, {
             name: entry.note ?? '',
@@ -185,7 +218,7 @@ export function useLogEntry() {
         setPending(false);
       }
     },
-    [makeBill, refresh, show],
+    [makeBill, refresh, show, suggest],
   );
 
   const clearError = useCallback(() => {

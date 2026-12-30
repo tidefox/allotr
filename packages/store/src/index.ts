@@ -46,3 +46,8 @@ export * from './withdrawal-links.ts';
 export * from './withdrawal-link-candidates.ts';
 export * from './refunds.ts';
 export type * from './schema.ts';
+export {
+  billCandidates,
+  dismissBillMatch,
+  listBillMatches,
+} from './bill-matches.ts';

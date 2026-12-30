@@ -1,5 +1,10 @@
 import {
+  billCandidatesQuerySchema,
+  billCandidatesSchema,
   billListSchema,
+  billMatchListSchema,
+  createBillDismissalBodySchema,
+  unpayBillQuerySchema,
   billPaymentParamSchema,
   billSchedulePreviewBodySchema,
   billSchedulePreviewSchema,
@@ -12,6 +17,9 @@ import {
 } from '@allotr/shared';
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
 import {
+  billCandidates,
+  dismissBillMatch,
+  listBillMatches,
   createBill,
   deleteBill,
   getBill,
@@ -93,6 +101,58 @@ const previewRoute = createRoute({
   },
 });
 
+const matchesRoute = createRoute({
+  method: 'get',
+  path: '/v1/bills/matches',
+  tags,
+  summary: 'Logged expenses that look like bill payments',
+  description:
+    'At most one for each entry and each open due date. Nothing is linked: confirm one with `POST /v1/bills/{id}/payments`, or turn it down.',
+  responses: {
+    200: json(billMatchListSchema, 'The suggestions.'),
+    ...signedIn,
+  },
+});
+
+const candidatesRoute = createRoute({
+  method: 'get',
+  path: '/v1/bills/{id}/candidates',
+  tags,
+  summary: 'Entries that can pay a due date',
+  request: { params: idParamSchema, query: billCandidatesQuerySchema },
+  responses: {
+    200: json(billCandidatesSchema, 'The likely ones and others.'),
+    400: invalid,
+    ...signedIn,
+    404: problemResponse(
+      'There is no such open due date (`open_due_date_not_found`).',
+    ),
+  },
+});
+
+const dismissRoute = createRoute({
+  method: 'post',
+  path: '/v1/bills/{id}/dismissals',
+  tags,
+  summary: 'Turn a suggestion down',
+  description:
+    'The entry is not suggested for that due date again. It can still be linked.',
+  request: {
+    params: idParamSchema,
+    body: {
+      content: {
+        'application/json': { schema: createBillDismissalBodySchema },
+      },
+    },
+  },
+  responses: {
+    204: { description: 'Remembered.' },
+    400: invalid,
+    ...signedIn,
+    404: problemResponse('There is no such bill or entry.'),
+  },
+});
+
 const getRoute = createRoute({
   method: 'get',
   path: '/v1/bills/{id}',
@@ -167,8 +227,8 @@ const unpayRoute = createRoute({
   tags,
   summary: 'Undo a payment mark',
   description:
-    'The due date is reserved again. An entry recorded with the mark is undone with it; a linked entry stays.',
-  request: { params: billPaymentParamSchema },
+    'The due date is reserved again. An entry recorded with the mark is undone with it, unless `keepEntry` is `true`; a linked entry stays. An entry that stays is not suggested for that due date again.',
+  request: { params: billPaymentParamSchema, query: unpayBillQuerySchema },
   responses: {
     200: json(billSchema, 'The bill without the payment.'),
     400: invalid,
@@ -253,6 +313,37 @@ export function registerBillRoutes(
     ),
   );
 
+  app.openapi(matchesRoute, async (c) =>
+    c.json(
+      { matches: await listBillMatches(db, c.get('user').id, now()) },
+      200,
+    ),
+  );
+
+  app.openapi(candidatesRoute, async (c) =>
+    c.json(
+      await billCandidates(
+        db,
+        c.get('user').id,
+        c.req.valid('param').id,
+        c.req.valid('query').dueOn,
+        now(),
+      ),
+      200,
+    ),
+  );
+
+  app.openapi(dismissRoute, async (c) => {
+    await dismissBillMatch(
+      db,
+      c.get('user').id,
+      c.req.valid('param').id,
+      c.req.valid('json'),
+      now(),
+    );
+    return c.body(null, 204);
+  });
+
   app.openapi(getRoute, async (c) =>
     c.json(
       await getBill(db, c.get('user').id, c.req.valid('param').id, now()),
@@ -293,7 +384,11 @@ export function registerBillRoutes(
 
   app.openapi(unpayRoute, async (c) => {
     const { id, dueOn } = c.req.valid('param');
-    return c.json(await unpayBill(db, c.get('user').id, id, dueOn, now()), 200);
+    const keep = c.req.valid('query').keepEntry === 'true';
+    return c.json(
+      await unpayBill(db, c.get('user').id, id, dueOn, now(), keep),
+      200,
+    );
   });
 
   app.openapi(skipRoute, async (c) =>

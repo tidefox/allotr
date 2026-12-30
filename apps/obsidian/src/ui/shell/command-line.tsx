@@ -355,8 +355,14 @@ export function CommandLine() {
             }}
             // One that offers a way on waits for the answer.
             dismissAfterMs={note.action === undefined ? 8000 : 60_000}
+            wraps={note.decline !== undefined}
           >
-            <span className="min-w-0 flex-1 py-1 wrap-anywhere">
+            <span
+              className={cn(
+                'min-w-0 flex-1 py-1 wrap-anywhere',
+                note.decline !== undefined && 'compact:basis-full',
+              )}
+            >
               {note.text}
             </span>
             {note.action === undefined ? null : (
@@ -378,9 +384,10 @@ export function CommandLine() {
                   onPress={() => {
                     keepFocus();
                     dismissNote();
+                    note.decline?.run();
                   }}
                 >
-                  {t('shell.command.dismiss')}
+                  {note.decline?.label ?? t('shell.command.dismiss')}
                 </Button>
               </>
             )}

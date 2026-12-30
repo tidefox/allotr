@@ -13,7 +13,8 @@ import { CategoryIcon, EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { Timeline } from '@/charts/timeline';
 import { IconAddLine, IconBillLine } from '@/generated/icons';
-import { formatTerminalDate } from '@/features/today/format';
+import { useBillLink } from '@/features/bill-match/use-bill-link';
+import { formatDay, formatTerminalDate } from '@/features/today/format';
 import {
   formatDateWithYear,
   scheduleWords,
@@ -23,6 +24,7 @@ import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery, todayQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
 import {
+  billMatchesQuery,
   billQueryKeys,
   billsQuery,
   payBill,
@@ -84,6 +86,8 @@ export function BillsTab() {
   const categories = useQuery(categoriesQuery);
   const [editing, setEditing] = useState<BillView | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const matches = useQuery(billMatchesQuery).data?.matches ?? [];
+  const link = useBillLink();
   const width = useFrameWidth();
   const wide = width >= 1000;
   // Narrower, a second button would cut the names; the sheet has skip.
@@ -208,6 +212,15 @@ export function BillsTab() {
           bill?.categoryId == null ? undefined : styles.get(bill.categoryId);
         const { due } = line;
         const unpaid = due?.paidOn === null && due.skippedOn === null;
+        const match = unpaid
+          ? matches.find(
+              (m) => m.billId === due.billId && m.dueOn === due.dueOn,
+            )
+          : undefined;
+        const logged =
+          match === undefined
+            ? undefined
+            : formatDay(match.entry.occurredOn, locale);
         const select =
           bill === undefined
             ? undefined
@@ -249,6 +262,7 @@ export function BillsTab() {
                   }
                   pressed={open?.id === line.id}
                   onPress={select}
+                  logged={logged}
                 />,
                 unpaid && !line.late ? (
                   <span key="d" className="text-text-muted">
@@ -278,17 +292,42 @@ export function BillsTab() {
                           {t('budgetBills.skip')}
                         </Button>
                       ) : null}
-                      <Button
-                        kind="plain"
-                        className={inRowClass}
-                        aria-label={t('budgetBills.payOf', { name: line.name })}
-                        isDisabled={busyId === line.id}
-                        onPress={() => {
-                          act.mutate({ item: due, kind: 'pay' });
-                        }}
-                      >
-                        {t('budgetBills.pay')}
-                      </Button>
+                      {match === undefined || logged === undefined ? (
+                        <Button
+                          kind="plain"
+                          className={inRowClass}
+                          aria-label={t('budgetBills.payOf', {
+                            name: line.name,
+                          })}
+                          isDisabled={busyId === line.id}
+                          onPress={() => {
+                            act.mutate({ item: due, kind: 'pay' });
+                          }}
+                        >
+                          {t('budgetBills.pay')}
+                        </Button>
+                      ) : (
+                        // Paying would record it a second time.
+                        <Button
+                          kind="plain"
+                          className={inRowClass}
+                          aria-label={t('billMatch.linkOf', {
+                            name: line.name,
+                            date: logged,
+                          })}
+                          isDisabled={link.isPending}
+                          onPress={() => {
+                            link.mutate({
+                              kind: 'link',
+                              billId: match.billId,
+                              dueOn: match.dueOn,
+                              entryId: match.entry.id,
+                            });
+                          }}
+                        >
+                          {t('billMatch.link')}
+                        </Button>
+                      )}
                     </>
                   ) : due.skippedOn === null ? (
                     <Tag tone="positive">{t('budgetBills.paid.tag')}</Tag>
@@ -341,6 +380,11 @@ export function BillsTab() {
               },
             )}
           />
+        </div>
+      ) : null}
+      {link.isError ? (
+        <div className="px-pad">
+          <FormMessage message={errorMessage(link.error)} />
         </div>
       ) : null}
       {all.length === 0 ? (
@@ -411,6 +455,9 @@ export function BillsTab() {
         onSkip={(item) => {
           act.mutate({ item, kind: 'skip' });
         }}
+        onLinked={() => {
+          if (!wide) setPicked(null);
+        }}
         onEdit={() => {
           if (!wide) setPicked(null);
           setEditing(openBill);
@@ -477,8 +524,11 @@ function BillName({
   account,
   pressed,
   onPress,
+  logged,
 }: {
   name: string;
+  /** The day of a logged expense that looks like this due date's payment. */
+  logged: string | undefined;
   /** How often it falls due. */
   schedule: string;
   account: string;
@@ -487,22 +537,36 @@ function BillName({
 }) {
   const text: ReactNode = (
     <>
-      {name}
-      {/* A phone's row has room for the name only; the detail says both. */}
-      <span className="text-text-muted compact:hidden">
-        {' '}
-        {schedule} · {account}
+      <span className="min-w-0 truncate">
+        {name}
+        {/* A phone's row has room for the name only; the detail says both. */}
+        {logged === undefined ? (
+          <span className="text-text-muted compact:hidden">
+            {' '}
+            {schedule} · {account}
+          </span>
+        ) : null}
       </span>
+      {/* The name gives way, the question does not. */}
+      {logged === undefined ? null : (
+        <span className="shrink-0 text-warning">
+          <span className="compact:hidden">
+            {t('billMatch.loggedOn', { date: logged })}
+          </span>
+          {/* A phone has room for a mark only; the button says link. */}
+          <span className="hidden compact:inline">?</span>
+        </span>
+      )}
     </>
   );
   return onPress === undefined ? (
-    <span className="font-ui">{text}</span>
+    <span className="flex min-w-0 gap-2 font-ui">{text}</span>
   ) : (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onPress}
-      className="block h-hit w-full truncate text-left font-ui"
+      className="flex h-hit w-full min-w-0 items-center gap-2 text-left font-ui"
     >
       {text}
     </button>

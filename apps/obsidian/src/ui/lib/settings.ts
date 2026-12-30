@@ -1,6 +1,7 @@
 import type {
   BillSchedulePreviewBody,
   CreateBillBody,
+  CreateBillDismissalBody,
   CreateBillPaymentBody,
   CreateCategoryBody,
   CreateRateBody,
@@ -126,8 +127,39 @@ export function payBill(id: string, body: CreateBillPaymentBody) {
   return call(endpoints.payBill, { params: { id }, body });
 }
 
-export function unpayBill(id: string, dueOn: LocalDate) {
-  return call(endpoints.unpayBill, { params: { id, dueOn } });
+export function unpayBill(
+  id: string,
+  dueOn: LocalDate,
+  /** Leaves an entry recorded with the mark: it is only unlinked. */
+  keepEntry = false,
+) {
+  return call(endpoints.unpayBill, {
+    params: { id, dueOn },
+    ...(keepEntry ? { query: { keepEntry: 'true' } } : {}),
+  });
+}
+
+/**
+ * Logged expenses that look like bill payments. Under ['today'] so any new
+ * or changed entry, and any change to a bill, asks again.
+ */
+export const billMatchesQuery = queryOptions({
+  queryKey: ['today', 'bill-matches'],
+  queryFn: () => call(endpoints.billMatches),
+});
+
+export const billCandidatesQuery = (id: string, dueOn: LocalDate) =>
+  queryOptions({
+    queryKey: ['today', 'bill-candidates', id, dueOn],
+    queryFn: () =>
+      call(endpoints.billCandidates, { params: { id }, query: { dueOn } }),
+  });
+
+export async function dismissBillMatch(
+  id: string,
+  body: CreateBillDismissalBody,
+) {
+  await call(endpoints.dismissBillMatch, { params: { id }, body });
 }
 
 /** Marks a due date as one that will not be paid; its reserve is released. */

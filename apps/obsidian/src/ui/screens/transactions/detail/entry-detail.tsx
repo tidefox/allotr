@@ -30,7 +30,12 @@ import {
 } from '@/generated/icons';
 import { useEntryKeys } from '@/features/ledger/use-entry-keys';
 import { rateText } from '@/features/ledger/format';
-import { formatTerminalDate, formatTerminalDay } from '@/features/today/format';
+import {
+  formatDay,
+  formatTerminalDate,
+  formatTerminalDay,
+} from '@/features/today/format';
+import { useBillLink } from '@/features/bill-match/use-bill-link';
 import { ledgerRows } from '@/features/ledger/rows';
 import { isEditable } from '@/features/ledger/edit-draft';
 import { call } from '@/lib/api';
@@ -52,9 +57,10 @@ import {
   todayQuery,
 } from '@/lib/ledger';
 import { formatMoney } from '@/lib/format-money';
-import { describeProblem } from '@/lib/problem';
+import { describeProblem, errorMessage } from '@/lib/problem';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
+import { BillSuggestion } from './bill-section.tsx';
 import { CoverSheet } from './cover-sheet.tsx';
 import {
   coverLine,
@@ -233,6 +239,7 @@ function DetailBody({
   const today = useQuery(todayQuery).data?.today;
   const editable = isEditable(entry);
   const links = useWithdrawalLinks(entry);
+  const billLink = useBillLink();
   const refunds = useRefunds(entry, onOpen);
   const edit = () => {
     setSheet('edit');
@@ -291,6 +298,8 @@ function DetailBody({
 
       <DroppedLinks entryId={entry.id} />
 
+      <BillSuggestion entry={entry} />
+
       <EntryFacts entry={entry} model={model} today={today} />
 
       <div className="flex flex-wrap items-center gap-1">
@@ -336,6 +345,26 @@ function DetailBody({
             {t('transactionDetail.actions.cover')}
           </Button>
         ) : null}
+        {entry.billId === null || entry.billDueOn === undefined ? null : (
+          <Button
+            aria-label={t('billMatch.unlinkOf', {
+              name: entry.billName ?? '',
+            })}
+            isDisabled={billLink.isPending}
+            onPress={() => {
+              if (entry.billId === null || entry.billDueOn === undefined)
+                return;
+              billLink.mutate({
+                kind: 'unlink',
+                billId: entry.billId,
+                dueOn: entry.billDueOn,
+                entryId: entry.id,
+              });
+            }}
+          >
+            {t('billMatch.unlink')}
+          </Button>
+        )}
         {refunds.actions}
         {links.add === null ? null : (
           <Button onPress={links.add}>
@@ -360,6 +389,14 @@ function DetailBody({
       {remove.isError || restore.isError ? (
         <p role="alert" className="pt-2 text-negative">
           {describeProblem(remove.error ?? restore.error).message}
+        </p>
+      ) : null}
+
+      {billLink.isError ? (
+        <p role="alert" className="pt-2 text-negative">
+          {t('billMatch.unlinkFailed', {
+            reason: errorMessage(billLink.error),
+          })}
         </p>
       ) : null}
 
@@ -504,7 +541,14 @@ function EntryFacts({
         </Fact>
       ) : null}
       {entry.billName === null ? null : (
-        <Fact label={t('transactionDetail.fields.bill')}>{entry.billName}</Fact>
+        <Fact label={t('transactionDetail.fields.bill')}>
+          {entry.billDueOn === undefined
+            ? entry.billName
+            : t('billMatch.pays', {
+                name: entry.billName,
+                date: formatDay(entry.billDueOn, locale),
+              })}
+        </Fact>
       )}
       {lines.map((line, index) => (
         <Fact

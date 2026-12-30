@@ -41,6 +41,7 @@ import {
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { carryAdjustment, loadAdjustments, restoreKey } from './adjustments.ts';
+import { carryBillPayment, unlinkedByUndo } from './bill-links.ts';
 import { decodeBase64Url, encodeBase64Url } from './base64url.ts';
 import { atPath, RequestProblem } from './domain-errors.ts';
 import {
@@ -152,6 +153,9 @@ function selectEntries(db: Db, userId: string) {
 const refundOf = (found: TransactionView['refundOf']) =>
   found === undefined ? {} : { refundOf: found };
 
+const billDue = (due: string | undefined) =>
+  due === undefined ? {} : { billDueOn: due as LocalDate };
+
 /** Views for transaction rows, with their postings, tags and undo. */
 async function views(
   db: Db,
@@ -221,10 +225,12 @@ async function views(
       .select([
         'bill_payments.transaction_id',
         'bill_payments.bill_id',
+        'bill_payments.due_on',
         'bills.name',
       ])
       .where('bill_payments.user_id', '=', userId)
       .where('bill_payments.transaction_id', 'in', ids)
+      .where((eb) => eb.not(unlinkedByUndo))
       .execute(),
     linkViewsByEntry(db, userId, ids),
     loadAdjustments(db, userId),
@@ -290,6 +296,7 @@ async function views(
     tagIds: (tagsOf.get(row.id) ?? []).map((t) => t.tag_id),
     billId: paid.get(row.id)?.bill_id ?? null,
     billName: paid.get(row.id)?.name ?? null,
+    ...billDue(paid.get(row.id)?.due_on),
     withdrawalLinks: links.get(row.id) ?? [],
     ...refundOf(refunds.get(row.id)),
   }));
@@ -1241,7 +1248,9 @@ export async function restoreTransaction(
       await fundingOf(trx, userId, id),
     );
     await restoreIouRows(trx, userId, id, copy.id, now);
-    // The copy has a new id; the links follow it (ADR 0038).
+    // The copy has a new id; the links follow it (ADR 0038, ADR 0047). The
+    // bill mark first: a bill payment takes no withdrawal link.
+    await carryBillPayment(trx, userId, id, copy.id);
     await carryWithdrawalLinks(trx, userId, id, copy.id, now);
     await carryAdjustment(trx, userId, id, copy.id);
     return carryRefunds(trx, userId, id, copy.id, now);
@@ -1400,13 +1409,10 @@ export async function editTransaction(
         reversal.id,
         now,
       );
-      const notices = await carryWithdrawalLinks(
-        trx,
-        userId,
-        id,
-        replacement.id,
-        now,
-      );
+      const notices = [
+        ...(await carryBillPayment(trx, userId, id, replacement.id)),
+        ...(await carryWithdrawalLinks(trx, userId, id, replacement.id, now)),
+      ];
       await carryAdjustment(trx, userId, id, replacement.id);
       await carryRefunds(trx, userId, id, replacement.id, now);
       return [reversal.id, replacement.id, notices] as const;
@@ -1481,13 +1487,16 @@ export async function revertTransaction(
         reversal.id,
         now,
       );
-      const notices = await carryWithdrawalLinks(
-        trx,
-        userId,
-        current.id,
-        copy.id,
-        now,
-      );
+      const notices = [
+        ...(await carryBillPayment(
+          trx,
+          userId,
+          current.id,
+          copy.id,
+          versionId,
+        )),
+        ...(await carryWithdrawalLinks(trx, userId, current.id, copy.id, now)),
+      ];
       await carryAdjustment(trx, userId, current.id, copy.id);
       const standing = await carryRefunds(
         trx,

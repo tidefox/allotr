@@ -640,8 +640,10 @@ live_daily       = available(now) / days_left
   dated the day paid, or links an entry already in the ledger: one in
   effect that took money out of the bill's account and pays no other due
   date, whose date the payment then takes. Undoing the mark reserves the
-  bill again; it undoes an entry it recorded, and keeps one it linked.
-  Marks made before this rule may have no entry and stay as they are.
+  bill again; it undoes an entry it recorded, and keeps one it linked (a
+  recorded one too, when only unlinking). Marks made before this rule may
+  have no entry and stay as they are. A mark with an entry stands only while
+  that entry does ([A mark and its entry](#a-mark-and-its-entry)).
 - A due date left open **carries over**: it stays reserved, and due, in
   every later cycle until it is paid or skipped, and several months of one
   bill add up. Only due dates from the bill's *carry-over day* on do this,
@@ -667,8 +669,7 @@ live_daily       = available(now) / days_left
   as a subscription priced at $12.50 and paid from a THB account: the
   card's rate and fees change what each month takes. Such a bill reserves
   what the latest payment for an earlier due date took from the account,
-  or its own amount, an estimate, until a payment has taken one. A payment
-  whose entry was undone takes nothing. The price is shown, never
+  or its own amount, an estimate, until a payment has taken one. The price is shown, never
   converted into the reserve, and the paying entry records it as its
   foreign amount (FR-X3).
 - A bill is *due* once a reserved due date is today or past and it is
@@ -724,6 +725,69 @@ live_daily       = available(now) / days_left
   It reads only the user's own spending, not bills still to come.
 
 Example: on-budget $1,800 after bills are reserved, 31 days left → $58.06/day.
+
+## Matching a bill payment
+
+A bill payment logged as a plain expense counts twice: the expense lowers
+what is available and the bill stays reserved. With 1,000 on budget, a 200
+rent reserved and the 200 logged by hand, available reads 600 until the entry
+is linked to the due date, and 800 after. The app **suggests** such a link and
+never makes it: the user confirms, or turns it down, and a turned-down pair of
+entry and due date is not suggested again ([ADR 0047](adr/0047-bill-payment-matching.md)).
+
+**Candidates** are live expenses with the user's own share in a category, not
+dated ahead of today, that are not a refund or refunded, not a balance
+adjustment, and tied to no bill or savings withdrawal. **Due dates** are the
+open ones (neither paid nor skipped) of active bills that the current cycle
+reserves, late ones of earlier cycles among them, or that fall within
+`MATCH_DAYS_EARLY` days ahead.
+
+An entry matches a due date when all of these hold:
+
+- it took money from the bill's account;
+- its date is from `MATCH_DAYS_EARLY` = **7** days before the due date to
+  `MATCH_DAYS_LATE` = **31** days after it;
+- and either the note or payee is the bill's name (case and spacing ignored)
+  and the amount is **close** to what the due date reserves, or the category is
+  the bill's and the amount is **exact**.
+
+Close is within `MATCH_CLOSE_PERCENT` = **10** % of the reserve. For a bill
+whose amount varies (one with a price) close also serves as exact. The amount
+alone is never enough.
+
+| Rent 200, due 5 March, paid from Everyday, category Housing | Suggested |
+|---|---|
+| 200, note "rent", 26 February to 5 April | yes |
+| 220 or 180, payee "Rent" | yes, within 10 % |
+| 200, category Housing, note "March" | yes |
+| 201, category Housing, no name | no: not exact |
+| 200, note "rent deposit", another category | no: the name is not the bill's |
+| 200, nothing else in common | no: the amount alone |
+| 200, note "Rent", from another account | no |
+| 200, note "Rent", dated 6 April | no: too late |
+
+Each entry gets at most one suggestion and each due date at most one. A match
+by name goes before one by category, then the nearest due date, then the
+oldest open one, then the exact amount; dates and IDs settle the rest.
+
+**Limits.** One due date cannot be paid in parts, one entry cannot pay several
+due dates, and an entry from another account than the bill's does not pay it.
+
+### A mark and its entry
+
+A mark that links an entry counts only while that entry is in effect:
+
+| What happens to the entry | The mark |
+|---|---|
+| Edited, or reverted to an earlier version | moves to the new version, if that one took money from the bill's account or from the account the old one did; else the due date is open and the edit says so |
+| Shared with people (an IOU) | moves to the split bill that replaces it |
+| Changed to a transfer from the same account | moves, as a transfer can pay a bill |
+| Changed to another account or to income | the due date is open |
+| Deleted (undone) | the due date is open |
+| Restored | counts again, unless the due date was paid or skipped meanwhile |
+| Refunded | stays paid ([Refunds](#refunds)) |
+
+Unlinking keeps the entry and opens the due date.
 
 ## Bill schedules
 
@@ -1212,6 +1276,8 @@ bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,
       account_id, category_id, cadence, due_day, schedule, active, carry_from)
 bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded)
 bill_skips(id, user_id, bill_id, due_on, skipped_on)
+bill_match_dismissals(user_id, bill_id, due_on, transaction_id)
+                                 # suggestions turned down; not in the bundle
 withdrawal_links(id, user_id, withdrawal_id, expense_id, amount_minor,
                  currency, created_at, removed_at)  -- a setting, not the ledger
 recurring(id, user_id, template, schedule, mode, next_due)

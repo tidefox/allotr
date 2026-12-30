@@ -44,6 +44,14 @@ export interface AuthAccounts {
   user_id: string;
 }
 
+export interface BillMatchDismissals {
+  bill_id: string;
+  created_at: string;
+  due_on: string;
+  transaction_id: string;
+  user_id: string;
+}
+
 export interface BillPayments {
   bill_id: string;
   created_at: string;
@@ -441,6 +449,7 @@ export interface WithdrawalLinks {
 export interface DB {
   accounts: Accounts;
   auth_accounts: AuthAccounts;
+  bill_match_dismissals: BillMatchDismissals;
   bill_payments: BillPayments;
   bill_skips: BillSkips;
   bills: Bills;

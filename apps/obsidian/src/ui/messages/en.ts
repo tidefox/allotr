@@ -4,7 +4,7 @@ import { balanceAdjustmentLabel } from '@allotr/shared';
 import { accountsScreen } from './accounts-screen.ts';
 import { accountDetail } from './account-detail.ts';
 import { budgetBills, budgetPools } from './budget-pools-bills.ts';
-import { billDetail, billForm, billSchedule } from './bill-form.ts';
+import { billDetail, billMatch, billForm, billSchedule } from './bill-form.ts';
 import { budgetForms, budgetMove } from './budget-forms.ts';
 import { budgetGoalsIous } from './budget-goals-ious.ts';
 import { transactionDetail } from './transaction-detail.ts';
@@ -34,6 +34,7 @@ export const en = {
   budgetBills,
   billForm,
   billDetail,
+  billMatch,
   billSchedule,
   budgetForms,
   budgetMove,
