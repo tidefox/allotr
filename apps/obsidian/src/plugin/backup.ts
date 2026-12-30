@@ -10,6 +10,10 @@
 //                                        hashes of the states it descends from
 //   Allotr/devices/<id>/backups/         one dated copy per day (newest 7)
 //
+// Each write is a whole file for the sync tool to upload, so today's dated copy
+// follows latest.json at most once an hour. The first write of a new day
+// finishes the last day's copy from latest.json before replacing that.
+//
 // `Allotr/allotr-latest.json` is the single shared file of earlier builds. It
 // is still read (as a device called "legacy") but never written or deleted.
 //
@@ -51,6 +55,8 @@ export const DEVICES_DIR = `${BACKUP_DIR}/devices`;
 export const LEGACY_PATH = `${BACKUP_DIR}/allotr-latest.json`;
 export const LEGACY_ID = 'legacy';
 export const KEEP_DATED = 7;
+/** How far today's dated copy may be behind latest.json. */
+const DATED_EVERY_MS = 60 * 60 * 1000;
 /** Own leftovers of an interrupted write are removed after this long. */
 const STALE_TMP_MS = 60 * 60 * 1000;
 /** The copy kept when a restore was declined is removed after this long. */
@@ -715,20 +721,26 @@ export class VaultBackup {
       this.preserveOld = false;
     }
     let wrote = false;
+    let wroteDated = false;
     // The state the last sidecar described is now history.
     if (this.sidecar !== null && this.sidecar.sha256 !== hash)
       this.addAncestors(this.sidecar.sha256);
     if (hash !== this.lastHash) {
+      await this.finishLastDay(self.id, dated);
       await atomicWrite(this.app, latestPath(self.id), text);
       this.lastHash = hash;
       remember(this.app, hash);
       wrote = true;
     }
-    if (this.lastDated !== `${dated}\n${hash}`) {
+    if (
+      this.lastDated !== `${dated}\n${hash}` &&
+      (await this.datedDue(dated))
+    ) {
       await atomicWrite(this.app, dated, text);
       this.lastDated = `${dated}\n${hash}`;
-      await this.prune(self.id);
+      wroteDated = true;
     }
+    if (wrote || wroteDated) await this.prune(self.id);
     if (
       wrote ||
       this.sidecar?.sha256 !== hash ||
@@ -755,6 +767,26 @@ export class VaultBackup {
       this.basedOnDirty = false;
       this.ancestorsDirty = false;
     }
+  }
+
+  /** Whether today's dated copy is missing or an hour old. */
+  private async datedDue(path: string): Promise<boolean> {
+    const { adapter } = this.app.vault;
+    if (!(await adapter.exists(path))) return true;
+    const age = Date.now() - ((await adapter.stat(path))?.mtime ?? 0);
+    return age < 0 || age >= DATED_EVERY_MS;
+  }
+
+  /** Before the first write of a new day: the dated copy of the day latest.json was saved gets its final state. */
+  private async finishLastDay(id: string, today: string): Promise<void> {
+    if (this.sidecar === null) return;
+    const path = datedPath(id, new Date(this.sidecar.savedAt));
+    if (path === today) return;
+    const last = await tryRead(this.app, latestPath(id));
+    // Only what the sidecar describes is known to be from that day.
+    if (last === null || sha256Hex(last.text) !== this.sidecar.sha256) return;
+    if ((await tryRead(this.app, path))?.text === last.text) return;
+    await atomicWrite(this.app, path, last.text);
   }
 
   /** Keeps the newest dated copies, and removes this device's own stale leftovers. Never touches another device's folder. */

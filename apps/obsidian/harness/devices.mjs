@@ -448,10 +448,13 @@ async function run(engine, browser) {
     (await modals(A.page)) === 0,
   );
 
-  // A damaged latest.json: a new device reads the newest dated copy instead.
+  // A damaged latest.json: a new device reads the newest dated copy instead,
+  // which may be up to an hour behind.
   const dated = (await files(B.page, `Allotr/devices/${idB}/backups/`)).find(
     (p) => /allotr-\d{4}-\d{2}-\d{2}\.json$/.test(p),
   );
+  const datedAccounts = JSON.parse((await read(B.page, dated)) ?? '{}').accounts
+    ?.length;
   const D = await device(browser, `d-${stamp}`);
   await sync(B.page, D.page);
   await D.page.evaluate((id) => {
@@ -467,7 +470,7 @@ async function run(engine, browser) {
   const fallback = await modalText(D.page, '.allotr-restore-text');
   c(
     'a cut-short latest.json falls back to a dated copy',
-    !!dated && /4 accounts/.test(fallback),
+    datedAccounts > 0 && fallback.includes(`${datedAccounts} accounts`),
     fallback,
   );
   await D.page.locator('.allotr-restore-go').click();
@@ -478,7 +481,14 @@ async function run(engine, browser) {
   );
   c(
     'and restoring from it works',
-    (await exported(D.page)).accounts.length === 4,
+    (await exported(D.page)).accounts.length === datedAccounts,
+  );
+  await sync(B.page, D.page, `Allotr/devices/${idB}/latest.json`);
+  await D.page.evaluate(() => window.plugin.checkDevices(false));
+  c(
+    'the whole latest.json is taken without a question once it arrives',
+    (await exported(D.page)).accounts.length === 4 &&
+      (await modals(D.page)) === 0,
   );
   await D.context.close();
 

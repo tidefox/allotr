@@ -245,7 +245,7 @@ export async function buildReport(options: {
       `- /v1/today first: ${fmt(t.firstTodayMs)}, warm: ${fmt(t.warmTodayMs)}`,
     );
     lines.push(
-      `- last save: export ${fmt(t.lastExportMs)}, total ${fmt(t.lastSaveMs)}, ${mb(t.lastSaveBytes ?? 0)} MB`,
+      `- last save: export ${fmt(t.lastExportMs)}, total ${fmt(t.lastSaveMs)}, ${mb(t.lastWrittenBytes ?? 0)} of ${mb(t.lastSaveBytes ?? 0)} MB written`,
     );
     lines.push(`- DB size (last saved/loaded): ${mb(runtime.dbBytes)} MB`);
     if (runtime.lastError !== null)

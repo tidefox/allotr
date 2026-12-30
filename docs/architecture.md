@@ -71,8 +71,9 @@ marked changed and saved.
 
 ### 4.2 Saving
 
-The database is exported and kept in IndexedDB, one record per vault, shortly
-after a change and when the app goes to the background. A JSON export
+The database is exported and kept in IndexedDB shortly after a change and when
+the app goes to the background. It is stored in 64 KB pieces with a hash each,
+and a save writes only the pieces that changed, in one transaction. A JSON export
 ([§5.2](#52-export)) then goes into the vault:
 
 ```
@@ -80,6 +81,10 @@ Allotr/devices/<id>/latest.json    the newest export
 Allotr/devices/<id>/device.json    who wrote it, when, its hash and ancestors
 Allotr/devices/<id>/backups/       one dated copy per day, newest 7
 ```
+
+Every write is a whole file for a sync tool to upload, so today's dated copy
+follows `latest.json` at most once an hour; the first write of a new day brings
+the last day's copy up to its final state.
 
 Each device writes only its own folder, so a sync tool never sees two writers
 for one file. Files are written aside, read back, then renamed.

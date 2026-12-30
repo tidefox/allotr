@@ -32,6 +32,8 @@ export interface Timings {
   lastExportMs?: number;
   lastSaveMs?: number;
   lastSaveBytes?: number;
+  /** How much of it had changed and was written. */
+  lastWrittenBytes?: number;
 }
 
 // --- sql.js module (loaded once per page) -----------------------------------
@@ -239,10 +241,18 @@ export class Runtime {
     const s0 = now();
     const bytes = this.exportBytes();
     const e1 = now();
-    await this.options.store.save(bytes);
+    let written: number;
+    try {
+      written = await this.options.store.save(bytes);
+    } catch (error) {
+      // Still unsaved: the next flush tries again.
+      this.dirty = true;
+      throw error;
+    }
     this.timings.lastExportMs = e1 - s0;
     this.timings.lastSaveMs = now() - s0;
     this.timings.lastSaveBytes = bytes.length;
+    this.timings.lastWrittenBytes = written;
     this.dbBytes = bytes.length;
     for (const listener of this.listeners) listener();
   }
