@@ -49,7 +49,8 @@ CI runs `make lint`, `make test`, the plugin harness and a gitleaks secret scan
 as parallel jobs on every pull request, including stacked PRs that target
 another feature branch. `make lint` and the harness run their own parts side by
 side; run one alone with, for example, `pnpm run lint:eslint` or
-`pnpm --filter @allotr/obsidian harness:backup`.
+`pnpm --filter @allotr/obsidian harness:backup`. A PR can merge only when all of
+them pass: `Lint and test` is the required check for the first three.
 
 ## Commit messages — Conventional Commits
 
