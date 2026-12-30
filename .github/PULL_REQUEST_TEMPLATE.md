@@ -1,9 +1,8 @@
 <!--
-Feature PRs target `dev` and are squash-merged. The title must follow
+PRs target `main` and are squash-merged. The title must follow
 Conventional Commits — it becomes the commit:
   feat(parser): accept Thai numerals
   fix(core)!: round satang half-even   (! = breaking change)
-Promotion PRs (dev→staging, staging→main) use a merge commit, never squash.
 -->
 
 ## Summary
@@ -31,6 +30,7 @@ Closes #
 - [ ] ADR added in `docs/adr/` if this makes a hard-to-reverse decision
 - [ ] DB migrations are forward-only and documented (or N/A)
 - [ ] No secrets, tokens, or real financial/personal data in code, fixtures, screenshots, or this description
+- [ ] Every commit is signed off (`git commit -s`, DCO)
 - [ ] CI is green
 
 ## Screenshots / notes for reviewers

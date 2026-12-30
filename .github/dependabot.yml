@@ -1,8 +1,8 @@
-# Add ecosystems (npm, cargo, gomod, pip, docker...) once the stack is chosen (see ADRs).
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # The workflows and the composite actions they use.
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     commit-message:
@@ -10,3 +10,34 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # One entry covers every workspace through the root pnpm lockfile.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Let new releases age before they are proposed, to limit exposure to
+    # compromised packages.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      # Types track the Node.js 24 LTS runtime, not the newest Node.js.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint does not support TypeScript 7 yet; lift this once
+      # it does.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # 4.14 adds label-content-name-mismatch, which calendar day cells, the
+      # category row actions and the contrast toggles fail; lift this once
+      # their accessible names include the visible text.
+      # The version before the Obsidian plugin's last sql.js bump, kept to
+      # check database files; moved by hand when sql.js is bumped.
+      - dependency-name: sql.js-previous
+

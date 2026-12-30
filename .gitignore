@@ -8,6 +8,7 @@
 *.sqlite
 *.sqlite3
 logs/
+testdata/private/
 
 # Non-accepted design work: proposed ADRs, drafts, scratch, agent specs/plans
 docs/drafts/
@@ -15,3 +16,15 @@ docs/superpowers/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Build and tool output
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# Local development database (see .env.example)
+data/

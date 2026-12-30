@@ -1,0 +1,53 @@
+// The bill sheet and one bill's detail (docs/ui.md §3, §6). The field names
+// and amount errors are shared with `settings.bills`.
+export const billForm = {
+  title: 'New bill',
+  editTitle: 'Edit {name}',
+  save: 'Add bill',
+  saveEdit: 'Save',
+  add: 'bill',
+  addLabel: 'Add a bill',
+  category: 'Category',
+  noCategory: 'no category',
+  dueDay: 'Due on',
+  dueDayValue: 'day {day}',
+  shortMonths: 'A shorter month uses its last day.',
+  priceCurrency: 'Priced in',
+  noPrice: 'the account’s currency',
+  priceSummary: 'priced in {currency}',
+  priceIn: 'Price in {currency}',
+  status: 'Status',
+  active: 'active',
+  paused: 'paused',
+  pausedHint: 'A paused bill is not held back.',
+  delete: 'delete',
+  deleteTitle: 'Delete {name}?',
+  deleteBody:
+    'The bill and its payment marks are removed. Entries already recorded stay.',
+  deleteAction: 'Delete bill',
+  deleting: 'Deleting…',
+  keep: 'Keep it',
+  errors: {
+    priceSame: 'Pick a currency other than the account’s.',
+    name: 'Enter a name.',
+    account: 'Choose the account that pays it.',
+  },
+} as const;
+
+export const billDetail = {
+  edit: 'edit',
+  editOf: 'Edit {name}',
+  pause: 'pause',
+  resume: 'resume',
+  due: 'due {date} · {when}',
+  dueEvery: 'due every month on day {day}',
+  account: 'paid from',
+  category: 'category',
+  dueDay: 'due',
+  everyMonth: 'day {day}, every month',
+  price: 'price',
+  reserve: 'held back each time',
+  payments: 'payments',
+  none: 'none yet',
+  marked: 'marked paid',
+} as const;

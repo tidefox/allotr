@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node", "vite/client"],
+    // The base config sets this because Node runs some sources by stripping
+    // types; esbuild compiles the plugin, so TypeScript-only syntax is fine.
+    "erasableSyntaxOnly": false,
+    "paths": {
+      "@/*": ["./src/ui/*"]
+    }
+  },
+  "include": ["src", "scripts", "vite.config.ts"]
+}

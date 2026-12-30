@@ -1,0 +1,411 @@
+import { z } from 'zod';
+import { budgetPeriodRuleSchema, dailyModeSchema } from './budgets.ts';
+import { categoryColourSchema, categoryIconSchema } from './category-style.ts';
+import { localDateSchema, localTimeSchema } from './dates.ts';
+import { iouDirectionSchema } from './ious.ts';
+import { fundingSchema } from './ledger.ts';
+import {
+  budgetGroupSchema,
+  categoryKindSchema,
+  createAccountBodySchema,
+  incomeClassSchema,
+  paydayRuleSchema,
+} from './ledger.ts';
+import {
+  currencyCodeSchema,
+  moneySchema,
+  rateSchema,
+} from './money/schemas.ts';
+
+// The import bundle, version 1 (docs/architecture.md "Import bundle"). Items
+// refer to each other by name, as a person writes them: account names,
+// category paths ("Fun", "Food/Coffee") and tag names. Every object is
+// strict, so a later version can add fields without guessing.
+
+export const bundleLimits = { transactions: 50_000, items: 1_000 } as const;
+
+const nameSchema = z.string().trim().min(1).max(100);
+const categoryNameSchema = nameSchema.refine((name) => !name.includes('/'), {
+  error: 'A category name in a bundle cannot contain "/"',
+});
+/** "Top" or "Top/Child". */
+const categoryPathSchema = z.string().trim().min(1).max(201);
+const refSchema = z.string().trim().min(1).max(100);
+
+const settingsSchema = z.strictObject({
+  locale: z.string().trim().min(2).max(35).optional(),
+  timeZone: z.string().trim().min(1).max(64).optional(),
+  defaultCurrency: currencyCodeSchema.optional(),
+  paydayRule: paydayRuleSchema.optional(),
+  paydayDay: z.int().min(1).max(31).optional(),
+  paydayOverride: localDateSchema.nullable().optional(),
+  iouWriteOffAfterDays: z.int().min(1).max(3650).optional(),
+  /** What the budgets need to come out as they did (ADR 0021). */
+  countSavingsInDaily: z.boolean().optional(),
+  budgetPeriod: budgetPeriodRuleSchema.optional(),
+  dailyMode: dailyModeSchema.optional(),
+  outsideConsumesBudgets: z.boolean().optional(),
+});
+
+const categorySchema = z.strictObject({
+  name: categoryNameSchema,
+  /** A top-level category, declared in the bundle or already present. */
+  parent: categoryNameSchema.optional(),
+  /** Required for a new top-level category; a child takes its parent's. */
+  kind: categoryKindSchema.optional(),
+  /** New categories default to false; a match keeps its own. */
+  isPaycheck: z.boolean().optional(),
+  /**
+   * Only used when the category is created; a match keeps its own. Only an
+   * income category can be anything but earned. Omitted, a new category
+   * takes its parent's class, else `earned`.
+   */
+  incomeClass: incomeClassSchema.optional(),
+  /** Only used when the category is created; a match keeps its own. */
+  colour: categoryColourSchema.optional(),
+  icon: categoryIconSchema.optional(),
+});
+
+const accountSchema = z.strictObject({
+  ...createAccountBodySchema.shape,
+  /** Archived once everything else is in; the balance must then be zero. */
+  archived: z.boolean().optional(),
+  /**
+   * Later moves on or off budget, in order. `budgetGroup` above is the
+   * group the account started in.
+   */
+  switches: z
+    .array(
+      z.strictObject({ on: localDateSchema, budgetGroup: budgetGroupSchema }),
+    )
+    .max(bundleLimits.items)
+    .optional(),
+  /**
+   * Later moves into a pool, in order, by pool name (ADR 0021). Without
+   * one, the account is in the pool of its budget group, which the
+   * switches above change.
+   */
+  poolMoves: z
+    .array(z.strictObject({ on: localDateSchema, pool: nameSchema }))
+    .max(bundleLimits.items)
+    .optional(),
+});
+
+/**
+ * A pool. The two default pools (Budget, Savings) exist in every ledger, so
+ * a pool with `defaultFor` stands for one of them and sets its name and
+ * switch; the others are created.
+ */
+const poolSchema = z
+  .strictObject({
+    name: nameSchema,
+    kind: z.enum(['spending', 'savings']),
+    /** Defaults to true for spending pools and false for savings pools. */
+    countsTowardDaily: z.boolean().optional(),
+    archived: z.boolean().optional(),
+    defaultFor: budgetGroupSchema.optional(),
+    colour: categoryColourSchema.optional(),
+    icon: categoryIconSchema.optional(),
+  })
+  .refine(
+    (pool) =>
+      pool.defaultFor === undefined ||
+      (pool.kind === (pool.defaultFor === 'on' ? 'spending' : 'savings') &&
+        pool.archived !== true &&
+        (pool.defaultFor === 'off' || pool.countsTowardDaily !== false)),
+    {
+      error:
+        'The Budget pool is for spending and always counts; the Savings pool is for savings; neither is archived',
+      path: ['defaultFor'],
+    },
+  );
+
+const budgetTargetSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('category'), category: categoryPathSchema }),
+  z.strictObject({ kind: z.literal('tag'), tag: nameSchema }),
+  /** The Buffer every ledger has; at most one. */
+  z.strictObject({ kind: z.literal('buffer') }),
+]);
+
+/** What a budget plans from a day on, in the default currency. */
+const budgetAmountSchema = z.strictObject({
+  from: localDateSchema,
+  amount: moneySchema.refine((m) => m.amountMinor >= 0, {
+    error: 'The amount cannot be negative',
+  }),
+});
+
+const budgetSchema = z
+  .strictObject({
+    name: nameSchema,
+    target: budgetTargetSchema,
+    /** Defaults to daily; the Buffer is always set aside. */
+    mode: z.enum(['daily', 'set-aside']).optional(),
+    /** Defaults to free for a daily budget, carry for a set-aside one. */
+    leftover: z.enum(['free', 'carry']).optional(),
+    /** Defaults to the earliest day in the bundle. */
+    startedOn: localDateSchema.optional(),
+    /** Set for a budget that ended; its earlier periods keep their figures. */
+    endedOn: localDateSchema.optional(),
+    /** In force from each day on; the first one is the planned amount. */
+    amounts: z.array(budgetAmountSchema).min(1).max(bundleLimits.items),
+  })
+  .refine(
+    (b) =>
+      b.target.kind !== 'buffer' ||
+      ((b.mode ?? 'set-aside') === 'set-aside' &&
+        (b.leftover ?? 'carry') === 'carry' &&
+        b.endedOn === undefined),
+    {
+      error: 'The Buffer is always set aside, carries over and is not ended',
+      path: ['target'],
+    },
+  );
+
+/** Free money, or a budget by name. */
+const coverSourceSchema = z.union([
+  z.literal('free'),
+  z.strictObject({ budget: nameSchema }),
+]);
+
+const rateItemSchema = z
+  .strictObject({
+    base: currencyCodeSchema,
+    quote: currencyCodeSchema,
+    rate: rateSchema,
+    asOf: localDateSchema,
+  })
+  .refine((rate) => rate.base !== rate.quote, {
+    error: 'The two currencies must differ',
+    path: ['quote'],
+  });
+
+const entryFields = {
+  /** Lets a bill payment link to this entry; unique in the bundle. */
+  ref: refSchema.optional(),
+  occurredOn: localDateSchema,
+  /**
+   * The time of day, HH:MM.
+   * Entries keep the order they have in the bundle within each day.
+   */
+  time: localTimeSchema.optional(),
+  note: z.string().trim().min(1).max(500).optional(),
+  tags: z.array(nameSchema).max(20).optional(),
+};
+
+const spendFields = {
+  account: nameSchema,
+  /** In the account's currency. */
+  amount: moneySchema,
+  /** Give this or `lines`. */
+  category: categoryPathSchema.optional(),
+  /** A split (FR-L5): each line in the category side's currency. */
+  lines: z
+    .array(
+      z.strictObject({ category: categoryPathSchema, amount: moneySchema }),
+    )
+    .min(2)
+    .max(20)
+    .optional(),
+  foreignAmount: moneySchema.optional(),
+  ...entryFields,
+};
+
+const oneCategorySide = (entry: {
+  category?: string | undefined;
+  lines?: unknown[] | undefined;
+}) => (entry.category === undefined) !== (entry.lines === undefined);
+const oneCategorySideError = {
+  error: 'Give either category or lines',
+  path: ['category'],
+};
+
+const positiveMoney = moneySchema.refine((m) => m.amountMinor > 0, {
+  error: 'The amount must be greater than zero',
+});
+
+/** One person's line of an IOU entry. */
+const iouPersonSchema = z.strictObject({
+  /** Lets a later payment or write-off name this IOU; unique in the bundle. */
+  ref: refSchema.optional(),
+  person: nameSchema,
+  amount: positiveMoney,
+  dueOn: localDateSchema.optional(),
+});
+
+const transactionSchema = z.discriminatedUnion('kind', [
+  // Lends, borrows or splits a bill (ADR 0024): the account pays or receives
+  // the people's amounts, plus `ownShare` when it is a split bill.
+  z.strictObject({
+    kind: z.literal('iou'),
+    direction: iouDirectionSchema,
+    account: nameSchema,
+    people: z.array(iouPersonSchema).min(1).max(20),
+    ownShare: z
+      .strictObject({ amount: positiveMoney, category: categoryPathSchema })
+      .optional(),
+    ...entryFields,
+  }),
+  // A payment that settles IOUs, each by the amount named.
+  z.strictObject({
+    kind: z.literal('iou_payment'),
+    account: nameSchema,
+    settles: z
+      .array(z.strictObject({ iou: refSchema, amount: positiveMoney }))
+      .min(1)
+      .max(20),
+    ...entryFields,
+  }),
+  // The remainder of an IOU owed to the user, written off as an expense.
+  z.strictObject({
+    kind: z.literal('iou_write_off'),
+    iou: refSchema,
+    category: categoryPathSchema,
+    ...entryFields,
+  }),
+  z.strictObject({
+    kind: z.literal('write_off'),
+    account: nameSchema,
+    /** The balance written off to Expenses; negative for a debt. */
+    balance: moneySchema.refine((m) => m.amountMinor !== 0, {
+      error: 'A write-off is not zero',
+    }),
+    ...entryFields,
+  }),
+  z
+    .strictObject({
+      kind: z.literal('expense'),
+      ...spendFields,
+      /** Paid with money that was never the user's to budget; own when omitted. */
+      funding: fundingSchema.optional(),
+    })
+    .refine(oneCategorySide, oneCategorySideError),
+  z
+    .strictObject({ kind: z.literal('income'), ...spendFields })
+    .refine(oneCategorySide, oneCategorySideError),
+  z.strictObject({
+    kind: z.literal('transfer'),
+    from: nameSchema,
+    to: nameSchema,
+    sent: moneySchema,
+    received: moneySchema.optional(),
+    category: categoryPathSchema.optional(),
+    ...entryFields,
+  }),
+]);
+
+const billSchema = z.strictObject({
+  name: nameSchema,
+  account: nameSchema,
+  amount: moneySchema.refine((m) => m.amountMinor > 0, {
+    error: 'A bill amount is greater than zero',
+  }),
+  /** What it charges in another currency than the account's. */
+  price: moneySchema
+    .refine((m) => m.amountMinor > 0, {
+      error: 'A bill price is greater than zero',
+    })
+    .optional(),
+  /** The expense category its payments are recorded under. */
+  category: categoryPathSchema.optional(),
+  dueDay: z.int().min(1).max(31),
+  active: z.boolean().default(true),
+  payments: z
+    .array(
+      z.strictObject({
+        dueOn: localDateSchema,
+        paidOn: localDateSchema,
+        /** The `ref` of the entry that paid it. */
+        transaction: refSchema.optional(),
+        /** The entry was recorded with the mark; undoing it undoes the entry. */
+        recorded: z.boolean().optional(),
+      }),
+    )
+    .max(bundleLimits.items)
+    .default([]),
+});
+
+const reconciliationSchema = z.strictObject({
+  account: nameSchema,
+  on: localDateSchema,
+  /** The bank's balance, in the account's currency. */
+  stated: moneySchema,
+  /** The ledger's balance at the end of `on` before any adjustment. */
+  computed: moneySchema,
+  /** The `ref` of the entry that adjusted the difference. */
+  adjustment: refSchema.optional(),
+});
+
+/** How one expense's shortfall is covered, instead of the cover order. */
+const coverOverrideSchema = z.strictObject({
+  /** The `ref` of the expense or write-off. */
+  transaction: refSchema,
+  covers: z
+    .array(z.strictObject({ source: coverSourceSchema, amount: positiveMoney }))
+    .min(1)
+    .max(bundleLimits.items),
+});
+
+/**
+ * Part of a savings withdrawal that paid for an expense (ADR 0038). Both
+ * entries carry a `ref`; core checks the link when it is imported.
+ */
+const withdrawalLinkSchema = z.strictObject({
+  /** The `ref` of the transfer from savings. */
+  withdrawal: refSchema,
+  /** The `ref` of the expense it paid for. */
+  expense: refSchema,
+  /** In the currency of the withdrawal's inbound side. */
+  amount: positiveMoney,
+});
+
+function list<T extends z.ZodType>(item: T, max: number = bundleLimits.items) {
+  return z.array(item).max(max).default([]);
+}
+
+export const bundleSchema = z.strictObject({
+  format: z.literal('allotr.bundle'),
+  version: z.literal(1),
+  settings: settingsSchema.optional(),
+  categories: list(categorySchema),
+  accounts: list(accountSchema),
+  rates: list(rateItemSchema),
+  transactions: list(transactionSchema, bundleLimits.transactions),
+  bills: list(billSchema),
+  reconciliations: list(reconciliationSchema, bundleLimits.transactions),
+  pools: list(poolSchema),
+  budgets: list(budgetSchema),
+  /** The cover order, first source first; left out, core's default applies. */
+  coverOrder: z.array(coverSourceSchema).max(bundleLimits.items).optional(),
+  coverOverrides: list(coverOverrideSchema, bundleLimits.transactions),
+  /** Savings withdrawals tied to the expenses they paid for. */
+  withdrawalLinks: list(withdrawalLinkSchema, bundleLimits.transactions),
+});
+export type Bundle = z.infer<typeof bundleSchema>;
+export type BundleTransaction = Bundle['transactions'][number];
+
+export const exportFormatSchema = z.enum(['json', 'csv', 'beancount']);
+export type ExportFormat = z.infer<typeof exportFormatSchema>;
+export const exportQuerySchema = z.object({
+  format: exportFormatSchema.default('json'),
+});
+
+export const importResultSchema = z.object({
+  accounts: z.int(),
+  categoriesCreated: z.int(),
+  /** Bundle categories that matched one the user already had. */
+  categoriesMatched: z.int(),
+  rates: z.int(),
+  tags: z.int(),
+  transactions: z.int(),
+  bills: z.int(),
+  billPayments: z.int(),
+  reconciliations: z.int(),
+  /** IOUs created from `iou` entries, one per person. */
+  ious: z.int().default(0),
+  pools: z.int().default(0),
+  budgets: z.int().default(0),
+  coverOverrides: z.int().default(0),
+  withdrawalLinks: z.int().default(0),
+});
+export type ImportResult = z.infer<typeof importResultSchema>;

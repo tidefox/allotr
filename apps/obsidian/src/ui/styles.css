@@ -1,0 +1,588 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist-mono';
+@import './generated/tokens.css';
+
+/* The user's choice, not the device setting, decides dark mode. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/*
+ * React Aria states. Tailwind has no built-in variant for these, and an
+ * unknown variant drops its class without a warning.
+ */
+@custom-variant selected (&[data-selected]);
+@custom-variant pressed (&[data-pressed]);
+
+/*
+ * Allotr's cube grid (ADRs 0016, 0028, 0041; docs/ui.md).
+ *
+ * Colour: every theme resolves to the same roles, each fitted to WCAG 2.2 AA
+ * by the resolver in @allotr/shared. generated/tokens.css holds the default
+ * theme of each scheme plus the motion easings; any other theme is painted
+ * over them as custom properties on the root.
+ *
+ * Surfaces are flat and opaque: no radius, no shadow, no alpha (the scrollbar
+ * is the one exception). Panes are `canvas`, half a cube of `chrome` shows
+ * between them, and controls sit on `card`.
+ *
+ * Size: the cube `--u` is the unit (docs/ui.md §2.3). A character is one cube
+ * wide and a line of text three tall. `--spacing` is half a cube, so `p-2` is
+ * one cube and `h-6` a line. The root is 100 % and the cube is in rem.
+ */
+@property --u {
+  /* Registered so that script can read it in px. */
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 8px;
+}
+html {
+  font-size: 100%;
+  /* Overlay scrollbars (OverlayScrollbar) replace the native bar. */
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+/*
+ * The desktop tokens live on :root, so overlays that React Aria portals to
+ * <body> (menus, sheets) resolve them too. A phone-width frame overrides
+ * them below.
+ */
+:root {
+  --u: 0.5rem;
+  /* Text: a Geist Mono character is 0.6 em wide. */
+  --fs-base: calc(var(--u) / 0.6);
+  --lh-base: calc(var(--u) * 3);
+  /* Heights in cubes. */
+  /* Never under the 24 px of WCAG 2.2 "Target size", whatever the cube. */
+  --h-row: max(calc(var(--u) * 3), 24px);
+  --h-hit: max(calc(var(--u) * 3), 24px);
+  --h-field: calc(var(--u) * 4);
+  --h-bar: calc(var(--u) * 4);
+  --h-strip: calc(var(--u) * 4);
+  --h-cmd: calc(var(--u) * 5);
+  --h-status: calc(var(--u) * 3);
+  --h-tab: calc(var(--u) * 6);
+  --h-topbar: calc(var(--u) * 11);
+  /* A pane's side padding. */
+  --pad: calc(var(--u) * 2);
+}
+
+/* The cube size (Settings, App): 7, 8 or 9 px at the usual root size. */
+:root[data-cube='7'] {
+  --u: 0.4375rem;
+}
+:root[data-cube='9'] {
+  --u: 0.5625rem;
+}
+
+/*
+ * Container queries run on the app frame (`.frame`), so the shell, tiles and
+ * menus respond to the room they have. Thresholds are in px, matching the
+ * mockup and docs/ui.md §2.4.
+ */
+@custom-variant compact (@container frame (width < 600px));
+@custom-variant medium (@container frame (width >= 600px));
+@custom-variant wide (@container frame (width >= 1000px));
+@custom-variant narrow (@container frame (width < 1000px));
+@custom-variant cols2 (@container frame (width >= 720px));
+@custom-variant cols3 (@container frame (width >= 1100px));
+@custom-variant cols4 (@container frame (width >= 1500px));
+
+@theme {
+  /* No default text sizes: the scale below replaces them. */
+  --text-*: initial;
+
+  /* No radius anywhere (ADR 0026). */
+  --radius-*: initial;
+
+  --font-num: 'Geist Mono Variable', ui-monospace, monospace;
+  /* Content text (names, notes) is marked font-ui or its alias font-sans, so
+     a text font setting (ADR 0029) can give it another face. */
+  --font-ui: var(--font-num);
+  --default-font-family: var(--font-num);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-num);
+}
+
+@theme inline {
+  /* Half a cube: every numeric utility follows the cube. */
+  --spacing: calc(var(--u) / 2);
+
+  /* Text scale (docs/ui.md §2.3): one size, and two for figures. */
+  --text-base: var(--fs-base);
+  --text-base--line-height: var(--lh-base);
+  --text-big: calc(var(--u) * 2.5);
+  --text-big--line-height: calc(var(--u) * 3);
+  --text-figure: calc(var(--u) * 3);
+  --text-figure--line-height: calc(var(--u) * 5);
+
+  /* Heights and the pane padding (docs/ui.md §2.3). Name a new one in
+     lib/utils.ts too. */
+  --spacing-row: var(--h-row);
+  --spacing-hit: var(--h-hit);
+  --spacing-field: var(--h-field);
+  --spacing-bar: var(--h-bar);
+  --spacing-strip: var(--h-strip);
+  --spacing-cmd: var(--h-cmd);
+  --spacing-status: var(--h-status);
+  --spacing-tab: var(--h-tab);
+  --spacing-topbar: var(--h-topbar);
+  --spacing-pad: var(--pad);
+
+  /* Every role as a colour utility: bg-card, text-text-muted… */
+  --color-canvas: var(--canvas);
+  --color-chrome: var(--chrome);
+  --color-card: var(--card);
+  --color-card-raised: var(--card-raised);
+  --color-inverse: var(--inverse);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-primary-container: var(--primary-container);
+  --color-info-container: var(--info-container);
+  --color-success-container: var(--success-container);
+  --color-warning-container: var(--warning-container);
+  --color-danger-container: var(--danger-container);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-on-inverse: var(--on-inverse);
+  --color-on-primary: var(--on-primary);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-on-danger-container: var(--on-danger-container);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-ring: var(--ring);
+  --color-hero-ok: var(--hero-ok);
+  --color-hero-tight: var(--hero-tight);
+  --color-hero-over: var(--hero-over);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-series-7: var(--series-7);
+  --color-series-8: var(--series-8);
+  --color-pace: var(--pace);
+  --color-reserved: var(--reserved);
+  --color-selection: var(--selection);
+}
+
+@layer base {
+  /* A line inside a pane is `chrome`, like the gaps between panes. */
+  * {
+    @apply border-chrome;
+  }
+
+  /* React Aria's press rule, kept here because the CSP blocks the inline
+     <style> it would add (see the placeholder in index.html). */
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  html {
+    font-feature-settings: 'tnum' 1;
+  }
+  body {
+    @apply bg-chrome font-num text-base text-text antialiased;
+    font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background-color: var(--selection);
+  }
+  /* A focus ring on every interactive element: 2 px inset (docs/ui.md §5). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  button,
+  [role='button'],
+  [role='menuitem'],
+  [role='row'],
+  a {
+    cursor: pointer;
+  }
+  button {
+    text-align: inherit;
+  }
+  kbd {
+    font: inherit;
+  }
+  /* iOS zooms the page to a focused field whose text is under 16 px. */
+  @media (pointer: coarse) {
+    input,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
+}
+
+/*
+ * The app frame is the container; `.scale` sits inside it and receives the
+ * per-width overrides below (the container itself cannot be styled by its own
+ * query). `display: contents` keeps it out of the layout while the custom
+ * properties still inherit. A sheet is its own `.frame`, so what it holds
+ * answers to the sheet's width.
+ */
+.frame {
+  container: frame / inline-size;
+}
+.scale {
+  display: contents;
+  /* Text without its own size inherits the per-width base, not the one
+     <body> resolved from the desktop tokens. */
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
+/*
+ * Touch sizes: rows, buttons and fields five cubes tall. They follow the app
+ * frame, so a sheet over a wide frame (`data-roomy`) keeps the pointer sizes
+ * though the sheet itself is narrow. In a row or a title bar (`tight`) a
+ * button gives up a cube, so neighbours do not touch.
+ */
+@container frame (width < 600px) {
+  .scale:not([data-roomy]) {
+    --h-row: calc(var(--u) * 5);
+    --h-hit: calc(var(--u) * 5);
+    --h-field: calc(var(--u) * 5);
+    --h-strip: calc(var(--u) * 5);
+    --h-topbar: auto;
+    --pad: calc(var(--u) * 1.5);
+  }
+  .scale:not([data-roomy]) .tight {
+    --h-hit: calc(var(--u) * 4);
+  }
+}
+
+/*
+ * Press feedback (ADR 0028): the colour steps up one tier on `snappy`, no
+ * transform. Reduced motion zeroes the duration through the tokens.
+ */
+@layer components {
+  /* A half-cube accent edge (`--edge`, `primary` by default) on the left. */
+  .edge {
+    position: relative;
+  }
+  .edge::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: calc(var(--u) / 2);
+    background-color: var(--edge, var(--primary));
+    pointer-events: none;
+  }
+
+  /*
+   * A well to type in. Its focus mark is a 2 px line along the bottom, drawn
+   * as a background so nothing moves; an invalid field keeps one.
+   */
+  .field {
+    background: linear-gradient(var(--line, var(--chrome)) 0 0) bottom / 100%
+      2px no-repeat var(--chrome);
+  }
+  .field[aria-invalid='true'] {
+    --line: var(--negative);
+  }
+  .field:focus,
+  .field:focus-within {
+    --line: var(--ring);
+    outline: 0;
+  }
+
+  /*
+   * Whole cubes with a 1 px joint (docs/ui.md §4 "Bar"). `.cubes` is cut to
+   * the cubes that fit; a `.cubes-lit` child rounds `--w` to the nearest one.
+   */
+  .cubes {
+    --joints: repeating-linear-gradient(
+      90deg,
+      #000 0 calc(var(--u) - 1px),
+      #0000 0 var(--u)
+    );
+    mask: var(--joints);
+  }
+  .cubes-lit {
+    width: var(--w);
+  }
+  @supports (width: round(down, 1px, 1px)) {
+    .cubes-fit {
+      width: round(down, 100%, var(--u));
+    }
+    .cubes-lit {
+      width: round(nearest, var(--w), var(--u));
+    }
+  }
+
+  .press {
+    transition: background-color var(--dur-snappy) var(--ease-snappy);
+  }
+  .press:hover {
+    background-color: var(--card);
+  }
+  .press:active {
+    background-color: var(--card-raised);
+  }
+
+  /* Skeletons stay opaque: the fill steps between two tiers. */
+  .skeleton {
+    background-color: var(--card);
+    animation: skeleton-step 1.2s steps(2, jump-none) infinite alternate;
+  }
+}
+@keyframes skeleton-step {
+  to {
+    background-color: var(--card-raised);
+  }
+}
+
+/* Menus and sheets enter on `snappy`; reduced motion shortens or drops them. */
+@utility enter-pop {
+  animation: enter-pop var(--dur-snappy) var(--ease-snappy);
+}
+@utility enter-sheet {
+  animation: enter-sheet var(--dur-snappy) var(--ease-snappy);
+}
+
+/*
+ * Sheets (docs/ui.md §2.1, §4): the overlay dims the page with a backdrop
+ * filter (no alpha, no opacity) while the panel slides. Both use the one
+ * ease-in-out pair and run on enter and on exit; React Aria keeps the
+ * overlay mounted until `data-exiting` finishes. Reduced motion zeroes
+ * `--dur-sheet`; the dim itself stays.
+ */
+:root {
+  --sheet-dim: 0.5;
+}
+:root[data-theme='light'] {
+  --sheet-dim: 0.65;
+}
+@utility sheet-overlay {
+  backdrop-filter: brightness(var(--sheet-dim));
+  @apply shown-at-once;
+  animation: sheet-dim-in var(--dur-sheet) var(--ease-sheet);
+  &[data-exiting] {
+    animation: sheet-dim-out var(--dur-sheet) var(--ease-sheet) forwards;
+  }
+}
+@utility sheet-panel {
+  @apply shown-at-once;
+  animation: sheet-in var(--dur-sheet) var(--ease-sheet);
+  &[data-exiting] {
+    animation: sheet-out var(--dur-sheet) var(--ease-sheet) forwards;
+  }
+}
+/*
+ * React Aria hides a modal, with inline styles, until the on-screen keyboard
+ * has opened: on a touch device it waits up to 0.6 s after an input takes the
+ * focus, so that the modal does not move. Ours sit above the keyboard by
+ * themselves (`useKeyboardInset`), so they show at once, and their entrance
+ * runs when they are added instead of on `data-entering`, which comes after
+ * the wait.
+ */
+@utility shown-at-once {
+  opacity: 1 !important;
+  clip: auto !important;
+  clip-path: none !important;
+  mask-image: none !important;
+}
+@keyframes sheet-dim-in {
+  from {
+    backdrop-filter: brightness(1);
+  }
+}
+@keyframes sheet-dim-out {
+  to {
+    backdrop-filter: brightness(1);
+  }
+}
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
+@keyframes enter-pop {
+  from {
+    translate: 0 calc(var(--u) / -2);
+  }
+}
+@keyframes enter-sheet {
+  from {
+    translate: 0 100%;
+  }
+}
+
+/*
+ * Long lists: the browser skips layout and paint of rows that are off screen
+ * and keeps their height, so a list of thousands scrolls like a short one.
+ */
+@utility cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--h-row);
+}
+
+/* Reduced motion, from the device or the in-app setting. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after,
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Scroll containers hide the native bar; OverlayScrollbar draws the cubes. */
+.scroll {
+  /* The containing block of anything absolute inside, so the scroller clips
+     it; otherwise a hidden table or label stretches the whole page. */
+  position: relative;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * The scrollbar: a see-through column of cubes over the right edge (ADR 0041).
+ * Its opacity is the least that stands out 3:1 from a pane. On touch it shows
+ * only while the pane moves and never takes a tap.
+ */
+:root {
+  --scroll-rest: 46%;
+  --scroll-hover: 62%;
+  --scroll-drag: 78%;
+}
+:root[data-theme='dark'] {
+  --scroll-rest: 36%;
+  --scroll-hover: 52%;
+  --scroll-drag: 68%;
+}
+.cube-bar {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 10;
+  width: var(--u);
+}
+/* A pane inside a page that scrolls too keeps its bar beside the page's. */
+.scroll:has(+ .cube-bar) .cube-bar {
+  right: var(--u);
+}
+.cube-bar > div {
+  --joints: repeating-linear-gradient(
+    #000 0 calc(var(--u) - 1px),
+    #0000 0 var(--u)
+  );
+  position: absolute;
+  right: 0;
+  width: calc(var(--u) - 1px);
+  background-color: color-mix(
+    in srgb,
+    var(--text) var(--scroll-rest),
+    transparent
+  );
+  mask: var(--joints);
+  touch-action: none;
+}
+.cube-bar:hover > div {
+  background-color: color-mix(
+    in srgb,
+    var(--text) var(--scroll-hover),
+    transparent
+  );
+}
+.cube-bar > div[data-dragging] {
+  background-color: color-mix(
+    in srgb,
+    var(--text) var(--scroll-drag),
+    transparent
+  );
+}
+@media (pointer: coarse) {
+  .cube-bar {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .cube-bar[data-moving] {
+    visibility: visible;
+  }
+}
+@media (forced-colors: active) {
+  .cube-bar > div {
+    background-color: ButtonText;
+  }
+}
+
+/* Forced colours keep the structure: panes, controls and selection stay visible. */
+@media (forced-colors: active) {
+  .field {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .field:focus,
+  .field:focus-within {
+    outline: 2px solid Highlight;
+  }
+  .cubes {
+    background-color: GrayText;
+  }
+  .cubes-lit {
+    background-color: CanvasText;
+  }
+  .press[aria-pressed='true'],
+  [aria-selected='true'],
+  [data-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Row templates: set per row as custom properties, picked per frame width. */
+.row-grid {
+  grid-template-columns: var(--cols-compact);
+}
+@container frame (width >= 600px) {
+  .row-grid {
+    grid-template-columns: var(--cols-medium);
+  }
+}
+@container frame (width >= 1000px) {
+  .row-grid {
+    grid-template-columns: var(--cols-wide);
+  }
+}
+
+/* Key hints off (Settings, App): the status line hints and the keys on menu rows. */
+:root[data-hints='off'] kbd,
+:root[data-hints='off'] [data-key-hints] {
+  display: none;
+}
+
+/* Comfortable density (Settings, App): taller rows; phones already use them. */
+:root[data-density='comfortable'] {
+  --h-row: calc(var(--u) * 4);
+}

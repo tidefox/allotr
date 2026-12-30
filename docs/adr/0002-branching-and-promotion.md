@@ -1,6 +1,6 @@
 # 0002. Branching and promotion: dev → staging → main
 
-- Status: Accepted
+- Status: Superseded by 0042
 - Date: 2026-09-27
 
 ## Context

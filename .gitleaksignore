@@ -1,0 +1,2 @@
+# RFC 8291 appendix A example auth secret, a public test vector.
+2684dbe8b20b1f0b0e4eeebd5a3e42b633bcc269:apps/server/src/push/web-push.test.ts:generic-api-key:90

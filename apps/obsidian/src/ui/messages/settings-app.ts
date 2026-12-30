@@ -1,0 +1,66 @@
+// Messages for the Settings App tab (WP10, docs/ui.md §6). Spread into `en`
+// as `settingsApp`. Wording for importing, deleting and the themes list
+// is shared with `settings.appearance`.
+export const settingsApp = {
+  palette: {
+    title: 'palette',
+    mode: 'mode',
+    list: 'Palettes',
+    modes: { light: 'light', dark: 'dark', system: 'system' },
+    accent: {
+      label: 'accent',
+      auto: 'theme',
+      hue: '{hue}',
+      hues: {
+        red: 'red',
+        orange: 'orange',
+        yellow: 'yellow',
+        green: 'green',
+        cyan: 'cyan',
+        blue: 'blue',
+        purple: 'purple',
+        pink: 'pink',
+      },
+      custom: 'custom colour',
+      hex: 'hex',
+      own: 'This palette has its own accent, so there is nothing to choose.',
+      hint: 'On this device, for palettes with no accent of their own.',
+    },
+    onScreen: 'on screen',
+    yours: 'yours',
+    yoursCount: '{count} of {limit}',
+    notSaved:
+      'Palette not saved to your account. It still applies on this device.',
+    credit: '{name}, by {author} ({licence})',
+  },
+  themes: {
+    create: 'editor',
+    import: 'import',
+    edit: 'edit',
+    editLabel: 'Edit {name}',
+    downloadLabel: 'Download {name}',
+    delete: 'delete',
+    deleteLabel: 'Delete {name}',
+    cancel: 'cancel',
+    confirmDelete: 'delete palette',
+    deleting: 'deleting…',
+  },
+  interface: {
+    title: 'interface',
+    cube: 'cube size',
+    cubeHint: 'one cube is one character wide',
+    density: 'density',
+    densities: { comfortable: 'touch', compact: 'compact' },
+    motion: 'motion',
+    motions: { system: 'system', full: 'full', reduced: 'reduced', off: 'off' },
+    hints: 'key hints',
+    show: 'show',
+    shortcuts: 'single-key shortcuts',
+    haptics: 'vibrate on actions',
+    celebrations: 'celebrations',
+    on: 'on',
+    off: 'off',
+  },
+  planned:
+    'planned: tab order, top bar, dashboard layout, fonts, currency display',
+} as const;

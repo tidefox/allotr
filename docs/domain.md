@@ -1,0 +1,1061 @@
+# Allotr — Domain model
+
+The rules of the ledger. Code in `packages/core` implements this document;
+when they disagree, fix one of them in the same PR. All amounts are made up.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Account** | A place money sits: a bank account, e-wallet or cash. Has one currency. |
+| **Pool** | A named group of accounts with a switch for whether it counts toward the daily number. Every account is in one pool. The defaults are *Budget* (counts) and *Savings* (does not). |
+| **Counted account** | An account whose pool counts toward the daily number (the *on-budget* group in the API). Spendable money. |
+| **Savings** | Money in pools that do not count. Never in the daily number unless the user turns on `countSavingsInDaily` and the pool's own switch. |
+| **Budget** | A planned amount per period on a category (a parent covers its children) or a tag. Virtual: tied to no account, nothing is moved. *Daily* budgets stay in the daily number; *set-aside* ones are held out of it. |
+| **Buffer** | A set-aside budget with no category that only holds money and carries over. Every user has one. |
+| **Free money** | Counted accounts less unpaid bills and less what set-aside budgets still hold. The daily number divides it by default. |
+| **Ready to assign** | Income not yet allocated to a bill, a budget or savings. |
+| **Cycle** | The period from one paycheck to the next (or a fixed period). |
+| **Allocation** | The split of a paycheck into bills, allowance, savings and goals. |
+| **Daily usable** | Free money ÷ days left in the cycle (the default mode). |
+| **Goal** | A target amount on a savings pool or account, e.g. an emergency fund. |
+| **Reconcile** | Compare an account with the bank's balance and post any difference. |
+| **Posting** | One leg of a double-entry transaction. |
+| **Proposal** | A transaction waiting for confirmation (from AI, import or a scoped token). |
+| **IOU** | Money a person owes the user, or the user owes them, recorded by an entry and settled by repayments or a write-off. |
+
+## Invariants
+
+These are enforced in `core`, checked on every commit and covered by property
+tests. They are **not** configurable.
+
+1. Postings in a transaction sum to zero **per currency**.
+2. Committed postings never change. Corrections are reversals that reference
+   the original, plus a new transaction for edits.
+3. A posting's currency equals its account's currency.
+4. Amounts are integers in the currency's ISO 4217 minor unit. No floats.
+5. Exactly one open cycle per user.
+6. An allocation's total equals the income it allocates.
+7. Every user-owned row belongs to exactly one user; no cross-user reads.
+8. Figures are pure functions of the ledger and settings, so replaying the
+   same ledger always gives the same numbers.
+
+## Money and currency
+
+- Every amount is `{ amountMinor: integer, currency: ISO 4217 code }`.
+  `$12.50` is `{ 1250, "USD" }`; `¥1200` is `{ 1200, "JPY" }`; `KWD 1.500` is
+  `{ 1500, "KWD" }`.
+- Each account has one currency, fixed at creation.
+- Each user has a **default (reporting) currency**, USD for new installs,
+  switchable at any time without rewriting the ledger.
+- Cross-currency transactions record both real amounts and balance through a
+  conversion account:
+
+```
+transfer $100.00 from USD Card to EUR Wallet, received €91.50
+
+  Assets:USD-Card          -100.00 USD
+  Equity:Conversion         100.00 USD
+  Equity:Conversion         -91.50 EUR
+  Assets:EUR-Wallet          91.50 EUR
+  implied rate 0.915 EUR/USD stored on the transaction
+```
+
+- Exchange rates are exact decimals, only used to **report** foreign amounts.
+  Conversion rounds half to even at the target minor unit, once, at display
+  time. A missing rate is flagged, never guessed.
+- A payment that states both amounts says what the rate was. When an expense
+  or income with a foreign amount is saved and no rate between its two
+  currencies is stored for its day (quoted either way round), that implied
+  rate is stored with the source `implied`. A manual rate for the same day
+  always wins and replaces it. Undoing, editing or deleting the entry takes
+  the rate back unless another entry on that day implied it too. Rates are
+  never invented from anything else, so a currency with no payment and no
+  manual rate is still flagged.
+- A rate is a positive decimal string: how many units of the target
+  currency one unit of the source currency buys (`0.915` turns USD into
+  EUR). `packages/shared` is the only code that parses, formats or converts
+  money.
+
+## Accounts and double-entry
+
+Balancing accounts follow standard double-entry practice
+(`Income:Salary`, `Expenses:Food`, `Equity:Opening`, `Equity:Conversion`).
+User-facing accounts are assets; `receivable` and `payable` kinds hold
+debts the user has recorded as accounts. What people owe the user, and what
+the user owes them, sit in the `Receivables` and `Payables` system accounts
+(see IOUs).
+
+| Action | Effect on daily usable |
+|---|---|
+| Spend from an on-budget account | Lowers it |
+| Transfer between two on-budget accounts | None |
+| Transfer on-budget → off-budget (saving) | Lowers it |
+| Transfer off-budget → on-budget (savings withdrawal) | Raises it; flagged |
+| Savings withdrawal linked to a purchase ([Withdrawal links](#withdrawal-links)) | The linked part: none, as if savings paid the purchase |
+| Income into an on-budget account | Per the extra-income policy |
+| Split bill: paid $90, your share $30, $60 owed to you | Spending is $30; the whole $90 leaves the counted accounts, so the day's start drops by $60 and $30 is spent. The $60 sits in Receivables |
+| Lend $50 | Lowers the day's start by $50 (like saving it); not spending |
+| Someone repays you $50 | Raises it by $50; not income |
+| Borrow $50 | None: the cash is reserved until it is paid |
+| Pay back $50 you owe | None: the reserve is released as the cash leaves |
+
+### Order within a day
+
+Entries on the same date have an order, which the user can change
+([ADR 0025](adr/0025-entry-order-and-time.md)). Every list
+and every projection that takes entries one by one, such as budget cover
+("Per line, in time order") and the money free just before an entry, uses
+this one order, so what the user sees and what the figures assume never
+differ.
+
+- **Default.** A new entry goes last in its day. An edit or a restored copy
+  takes the place of the entry it replaces. An undo sits right after its
+  entry.
+- **Rearranging.** The user moves an entry within its day. Moving it to
+  another day is an edit (a change of date), not a move. A move records
+  nothing: the entry, its date and its postings stay as committed; only its
+  place changes, kept apart from the entry so the ledger stays append-only.
+  A move on a past day can change which budget covered a shortfall then, as
+  a back-dated entry can.
+- **Time of day (optional).** An entry may carry the time it happened,
+  HH:MM in the user's timezone. Like the date, it is part of the entry and
+  changes only through an edit. A timed entry goes right after the last
+  entry timed no later than it. Timed entries always stay in time order: a
+  move that would break it is refused, and the user changes or clears the
+  time instead. Untimed entries go anywhere. When entry times are turned
+  off, existing times are still shown and kept: whatever replaces an entry
+  (an edit, a split, sharing it with people) has the replaced entry's time,
+  also on another day, and a time the request sends is ignored.
+
+## Events
+
+Every change to a ledger is an event, and the ledger is the fold of its
+events ([ADR 0032](adr/0032-local-mode-event-log.md),
+[ADR 0033](adr/0033-event-model-merge.md)). This section covers the parts
+that are in `packages/core`, `packages/shared` and `packages/store`. Only the
+append-only facts are events so far; configuration entities follow.
+
+- **Envelope.** `ledgerId`, `eventId`, `author`, `seq` (gapless per author,
+  from 1), `hlc`, `schema` (the payload version, ADR 0035), `enc` (reserved,
+  always null), `type` and `payload`. The Zod schema is
+  `eventEnvelopeSchema` in `packages/shared`; payloads are checked by their
+  event type's own schema.
+- **Hybrid logical clock.** A reading is the time in ms, a counter and the
+  node (the author id). `tick` gives the reading for a local event and
+  `receive` the reading after a remote one; both take `now` as input and
+  never read the clock, so a reading is always after everything its device
+  has seen, even when device clocks disagree or go backwards. It is encoded
+  as `<12 hex ms>-<4 hex counter>-<node>`, fixed-width, so strings compare
+  with plain `<` in clock order (never `localeCompare`). `receive` refuses a
+  remote reading more than `maxDriftMs` ahead of `now` (default one hour)
+  with `hlc.drift`, so a clock set to the wrong year cannot drag every later
+  reading after it.
+- **Order.** The fold orders events by (`hlc`, `author`, `seq`);
+  `compareEvents` is that total order.
+- **Fact events.** Four types carry the facts of the ledger, each with the
+  full payload and a `schema` of 1 (`packages/shared` `fact-events.ts`).
+  Field names are the column names in camelCase (`impliedRate` is
+  `fx_rate_implied`), and every amount is an integer in minor units with its
+  currency.
+  - `transaction.recorded`: an entry that is not a reversal, with every
+    `transactions` column (`kind`, `occurredOn`, `occurredTime`, `createdAt`,
+    `source`, `client`, `categoryId`, `note`, `funding`, `idempotencyKey`,
+    `impliedRate`, `switchAccountId`, `switchBudgetGroup`) and its `postings`
+    in order: `id`, `accountId`, `amountMinor`, `currency`, `categoryId`. A
+    posting's `position` is its index. Postings are stored as written and
+    never recomputed.
+  - `transaction.reversed`: the same payload for a `reversal` entry, whose
+    `reversesId` says what it undoes. It is its own type so the merge rule
+    below finds it.
+  - `transaction.replaced`: `originalId`, `replacementId` and the
+    `reversalId` written in the same edit (not a column; it lets a merge
+    hold the replacement back with its reversal).
+  - `transaction.tagged`: the `tagIds` an entry was created with.
+  - Left out because they are derived: `user_id` (the ledger id names the
+    owner), a posting's `position` (its index) and every figure computed
+    from postings. The entry's place within its day (`transaction_ranks`), cover
+    overrides, implied-rate links, IOU, bill-payment and withdrawal-link rows
+    are other entities and have no events yet.
+- **Folding facts.** `foldFacts` in `packages/core` is a pure function of a
+  set of events. It deduplicates by `eventId` (the earliest in the order
+  stands for the rest), applies events in the total order, and returns the
+  rows of `transactions`, `postings`, `transaction_tags` and
+  `transaction_replacements`. A second event for one entry id loses to the
+  first, an entry is replaced at most once, and tags or replacements of an
+  entry that is not in the set wait until it arrives. Of two reversals of
+  one entry the lowest in the order wins; the other and the replacement
+  recorded with it are held back and returned as `held` for the conflict
+  inbox. An event with a newer `schema`, or a payload that does not fit its
+  type, throws `FactError`.
+- **The event log.** Table `events` (migration 0026) holds
+  the envelope plus `user_id`, with unique keys on `event_id` and on
+  (`ledger_id`, `author`, `seq`). Each write path appends its event in the
+  same database transaction as the rows: `appendTransaction` (every entry,
+  whatever creates it: API, reconcile, import, opening balances, IOUs),
+  the tag insert of a new entry and `recordReplacement`. Entries written
+  before migration 0026 have no events, so the log is complete only for later
+  writes. Events are append-only like the rows.
+- **Deterministic ids.** Writes no person typed use
+  `uuidv5(ledgerId, "<job>:<key>:<period>")` (RFC 4122, SHA-1), so
+  concurrent runs on several devices produce the same id and dedupe
+  ([ADR 0034](adr/0034-ledger-identity.md)). It is synchronous and uses no
+  Node API.
+- **Ledger id and seeding.** Every user has one ledger, with a `ledger_id`
+  (a UUID, unique, on `users`); existing users were given a random v4 one by
+  migration 0024. A new user is seeded by `seedLedger` in `packages/store`,
+  in code rather than SQL triggers, with the starter categories, the Budget
+  and Savings pools and the Buffer with its first amount. The plugin runs it with the
+  local user's row, in one transaction. Every seeded id is
+  `deterministicId(ledgerId, key)`, so two devices seeding one ledger agree.
+  The keys are permanent, since changing one changes the id:
+  `starter-category:<parent name or empty>/<name>`, `pool:budget`,
+  `pool:savings`, `budget:buffer`,
+  `budget-amount:budget:buffer:<effective_on>` and
+  `system-account:<role>:<currency>`. Rows seeded before this keep their
+  random ids, as do system accounts created before it. Seeding skips rows
+  that already exist.
+
+## Pools
+
+A pool (ADR 0021) is a named group of accounts. It has a kind, `spending`
+or `savings`, and a `countsTowardDaily` switch. Every user starts with two
+default pools: *Budget* (spending, counts) and *Savings* (savings, does not).
+Users may add more, such as *Emergency*.
+
+- An account is in exactly one pool on any day. Accounts follow the
+  default pool of their budget group until moved into another pool.
+- A move is effective from a date and recorded as a dated row, like the
+  budget switch; it changes no entry. The latest change on or before a day
+  decides that day's pool, whether it is a move or an on/off-budget switch.
+  A back-dated move corrects past days through the same functions.
+- A pool counts toward the daily number when its switch is on and, if it is
+  a savings pool, the per-user setting `countSavingsInDaily` is on too
+  (default off). One switch is never enough: savings are not counted by
+  accident. The Budget pool always counts.
+- An account counted on a day is *on-budget* for that day in every figure:
+  the daily number, spending, cycle snapshots and the account totals.
+  Switching an account on or off budget moves it into the default Budget
+  or Savings pool.
+- A pool holding accounts cannot be archived; the default pools cannot be
+  archived at all.
+- **Cycle figures.** For a pool that counts today, the API gives `start`
+  (what its open accounts held just before the open cycle's first entry, accounts opened during the cycle included, as in a cycle snapshot's
+  opening balances, plus the income they have received since, as the cycle
+  allocation's start counts it) and `left` (what they hold now, ignoring
+  entries dated after today). Both read the accounts in the pool today, so
+  moving an account mid-cycle never looks like spending. The paycheck that
+  opens a cycle is in both, so spending is what separates them; `left`
+  exceeds `start` only when money came in another way, such as a transfer
+  from savings or a refund, and a "left of" bar shows full then.
+  Core gives them per currency; the API converts each once at today's
+  rates, and lists currencies without a rate. Pools that do not count
+  (savings by default) get `cycle: null`, so savings never appear as
+  usable money.
+
+## Goals
+
+A goal (ADR 0021: goals stay earmarks on savings) is a target amount, and
+optionally a date, on one savings pool or one account in a savings pool.
+
+- Progress is what the target holds today, folded from the ledger and
+  converted to the goal's currency at the latest rate; currencies without a
+  rate are left out and listed. Nothing is moved, no posting carries a goal,
+  and a goal never changes the daily number.
+- A pool or account has at most one active goal, so two goals never count the
+  same money twice. Active goal names are unique.
+- The target and currency are fixed. The name, the amount and the date can
+  change. A goal is archived, never deleted; restoring it fails while a newer
+  goal holds its target.
+- A goal is reached when the target holds at least its amount; remaining is
+  then zero, never negative.
+- `monthlyNeeded` is what to put aside each month to reach the target by its
+  date: `remaining` over the calendar months from today's month to the
+  target's month (October to March is 5), rounded up to the next minor unit
+  so the goal is never short. The target's own month counts, so a date in the
+  current month asks for all of `remaining` (1 month). It is null with no
+  date, once the goal is reached, and when the date is before today.
+
+## Credit limit and due day
+
+A credit account (kind `liability`) may carry a limit, a due day and a
+minimum payment. All are **display only**: they never change a balance, the
+daily number or a reminder, and a due day or a minimum payment does **not**
+create a bill. A user who wants a reminder adds a bill separately. Other kinds
+cannot carry any of them (`credit_only`).
+
+- `minPayment` is more than zero, in the account's currency. It is what the
+  card asks for each month, as the owner entered it; nothing derives from it.
+- Any account may carry a `subtype`: free text up to 100 characters, trimmed
+  (for example "debit card"). It labels the account and means nothing to the
+  ledger.
+
+- `creditLimit` is more than zero, in the account's currency.
+- A debt is a negative balance, so `creditAvailable` is the limit plus the
+  balance: owing 400.00 on a 2,000.00 limit leaves 1,600.00. It is not
+  clamped. Past the limit it is negative, and a card in credit (a positive
+  balance) leaves more than the limit. It is null without a limit.
+- `dueDay` is 1 to 31. `nextDueOn` is the next date on or after the user's
+  today that falls on it; a month shorter than the day uses its last day, so
+  day 31 is 28 February (29 in a leap year). Today counts: a card due today
+  shows today's date.
+- `totals.creditLimit` and `totals.creditAvailable` sum the same set of
+  accounts, the open credit accounts that have a limit, converted once to the
+  default currency at today's rates (missing rates are listed). A card with
+  no limit is in the owed total but in neither of these, so available over
+  limit is a fair bar.
+
+## Look of pools and accounts
+
+Pools and accounts have an optional `colour` (a chart series role,
+`series-1` to `series-8`, never a hex value) and `icon` (a key from the
+category icon set). They change only how the item is drawn. When null, the
+web app uses the pool's place among the open pools for the colour and the
+kind's icon, and an account follows its pool.
+
+## Budgets
+
+A budget (ADR 0021) is a planned amount per period on an expense category,
+or on a tag. A budget on a parent category covers its children. Budgets are
+**virtual**: they are tied to no account, nothing is ever moved between
+accounts for them, and no posting carries a budget. Spent and left are
+derived from the entries every time they are read, so a back-dated entry
+corrects past and present figures through the same function.
+
+- **One budget per entry.** An entry counts toward at most one budget: a tag
+  budget wins over a category budget, and a child category over its parent.
+  If an entry has two tags that both have a budget, the budget planned first
+  wins. Each line of a split counts by its own category; a tag budget takes
+  the whole entry. A merged category counts as the one it was merged into.
+- **What counts.** Spending counted by a budget is the expense side of an
+  entry paid from a counted account, less its undo (an undone entry counts as
+  if it never happened). Spending paid from a savings account is a withdrawal,
+  not budget spending. Foreign amounts are converted to the default currency
+  at the rate of the day asked about, as for the daily number, and a currency
+  without a rate is left out and flagged. Entries that pace leaves out (linked
+  bill payments, reconcile adjustments) do not count: a bill was already
+  reserved, and an adjustment makes up for entries never recorded.
+- **Daily or set aside.** A daily budget stays in the daily number; its
+  figures only show how the month is going. A set-aside budget holds what it
+  has left out of free money, so planning one lowers the daily number by its
+  amount and spending inside it leaves the daily number alone. New budgets
+  are daily.
+- **Periods.** Each budget has an amount per period. A period is the cycle
+  (default) or a calendar month (a setting). `left = planned + carried in −
+  spent`. An amount changed during a period applies to all of it and to later
+  periods; periods that are over keep theirs. A budget counts from the period
+  that holds the day it was started, until the period that holds the day it
+  was ended.
+- **Ending and deleting.** Ending a budget keeps it counting for the current
+  period. A budget started in the current period can instead be **deleted**:
+  it is removed as if it was never planned, along with the cover overrides
+  and cover-order slot that named it. Once a closed period has used a budget
+  it can only be ended, so past figures never change. The Buffer can do
+  neither.
+- **Leftover.** At the end of a period a budget's leftover either returns to
+  free money (default for daily budgets) or carries into the next period
+  (default for set-aside budgets). A carried leftover is never below zero: an
+  overspend is not a debt of the budget.
+- **Buffer.** Created for every user; set aside and carried over, and fixed
+  that way. It starts with an amount of zero, and it only holds money. Until
+  an amount is planned, its zero follows the user's default currency and its
+  start is their local day, so setup can choose both after sign-up. An amount
+  planned in a currency that is no longer the default is kept and converted
+  when read, like any amount in another currency.
+- **Overspending.** A budget never goes below zero. What its own budget
+  could not pay is covered (see Cover and refill); `spent` still counts the
+  whole entry, less any refund, and `overflow` is the part that went past.
+- **Totals and cover used.** `/v1/budgets` adds `totals`: every budget's
+  `planned`, `spent` and `left` added up once in the default currency (parent
+  totals are not counted again, and the Buffer adds what it holds to `left`),
+  and `coverUsed` on each budget: what each other source paid of its
+  shortfall in the current period, per source in cover order, leaving out
+  sources that paid nothing. Spending no budget counts (loans, entries in no
+  budget) has no budget to list under, so the `coverUsed` of all budgets plus
+  the cover of those lines is `covered.shortfall − covered.uncovered`. The
+  period is the budget period, which is a calendar month when that is the
+  setting.
+- **Free money** = `available − Σ held`, where `held` is what each set-aside
+  budget has left, floored at zero, and `available` is counted accounts less
+  unpaid reserved bills.
+
+Example: counted $5,000, Food $900 daily with $120 spent, Travel $300 set
+aside with $100 spent, $50 spent outside any budget. Available is $4,730,
+Travel still holds $200, free money is $4,530, and with 22 days left the
+daily number is $205.90.
+
+## IOUs
+
+Money owed to or by a person (ADR 0024, FR-L6). People are free-text names,
+with autocomplete from earlier ones, not contacts.
+
+- **Ledger.** Lending posts to the `Receivables` system account (one per
+  currency), borrowing to `Payables`, one posting per person. A split bill is
+  one entry: the paying account pays the whole bill, the user's share is an
+  expense in its category, and each other person's share is a receivable
+  posting naming them. A repayment posts against the same accounts and names
+  the IOUs it settles, and by how much, so postings still balance per
+  currency. Entries stay `transfer` (lend, borrow, repay) and `expense`
+  (split) in the ledger; the `ious` and `iou_settlements` tables say who owes
+  what.
+- **Entering.** The amount entered is the whole payment, as the bank shows
+  it. Each person's share starts as an even split of the bill between them
+  and the user (odd minor units stay with the user) and can be changed; the
+  user's own share is what is left. When people owe all of it, the entry is
+  a loan, not a split, and nothing is spending.
+- **Splitting a logged expense.** A live expense in one category, in the
+  account's currency and tied to no IOU, can be split with people after it
+  was recorded. It is undone and replaced by one IOU entry with the same
+  account, amount, date, note and tags, so the account's balance does not
+  move; the own share keeps the expense's category unless another is chosen.
+  The IOU entry is recorded as an edit of the expense, not a delete of it,
+  so its withdrawal links follow while they fit the own share, and are
+  dropped with a notice otherwise ([Withdrawal links](#withdrawal-links)).
+- **Owed to the user** lowers free money from the day it is lent (the cash is
+  gone, as with a transfer to savings) but is never spending: it is not in
+  `spent_today`, not in `cycle_spent` or pace, not in the weekly review and not
+  in category reports. Only the user's own share of a split bill is spending.
+- **Cover.** What was lent is covered like a shortfall (free money, then the
+  Buffer, then budgets, see Cover and refill), as spending counted by no
+  budget. A repayment is a refill against the loan: it restores what the loan
+  took from budgets in reverse order, never more than was taken or repaid,
+  and the rest is free money again. A refund of the expense share never
+  refills a loan's cover, and a repayment never refills the share's.
+- **Owed by the user** is reserved like a bill from the day it is recorded
+  until it is paid: `available` is also reduced by the Payables balance, so
+  borrowing leaves free money where it was, and paying it back releases the
+  reserve as the cash leaves, with no effect on spending.
+- **Settling.** A repayment names every IOU it settles with an amount of at
+  most what is left, all one way and in the paying account's currency. An
+  IOU is settled when nothing is left. A repayment that names a person but no
+  IOU settles that person's oldest open IOU first (by the day it was
+  recorded), the surplus going to the next one; more than they owe in total is
+  refused. Undoing a repayment owes the amount again; an entry that lent or
+  borrowed cannot be undone while a live payment settles it, and cannot be
+  edited (undo it and record a new one). Restoring an undone lend or borrow
+  brings its people back as new IOUs; restoring an undone repayment or
+  write-off settles the same IOUs again, and is refused if one has since been
+  undone or paid.
+- **Overpaying.** A round-up or a tip can make a payment more than the IOUs
+  take. The request then gives the whole payment (`paid`) and a category
+  (`surplusCategoryId`); the IOUs are settled as above and the surplus is its
+  own entry on the same day: income from a person who pays the user, an
+  expense when the user pays. It is not a repayment, so it never refills
+  budgets, and undoing the repayment leaves it (delete it like any entry).
+  `paid` below what the IOUs take, or without a category, is refused.
+- **Entries.** Every lend, borrow, repayment and write-off is an entry of its
+  own, dated today unless another day is chosen; a repayment or write-off
+  cannot be dated before the IOU it settles. Each can be undone right after it is saved and deleted later like any
+  entry, which posts its undo; restoring brings it back as above. An IOU
+  lists its live repayments and write-offs, settled ones included, and
+  deleting an IOU deletes the entry that recorded it, with every person and
+  any own share on that entry.
+- **Due date and write-off.** An IOU may have a due date, and is overdue the
+  day after it. Allotr *offers* to write off a debt to the user from `due date +
+  iouWriteOffAfterDays` (default 90; the day it was recorded when there is no
+  due date), the day `writeOffOfferedOn` reports, and reminds then. The user
+  may write one off at any time. The remainder becomes an expense in a chosen category through
+  Receivables. No cash moves, so it is not spending against the day and not
+  covered, but it is an expense for category reports, and it lowers net
+  worth. Reminders come with the scheduler (ADR 0024).
+- **Net.** The list's `totals` carry `owedToMe`, `owedByMe` (each currency
+  converted once to the default currency) and `net = owedToMe − owedByMe`,
+  negative when the user owes more.
+- **Net worth** counts receivables and payables by their sign.
+- **Consistency.** For every currency the Receivables balance equals what the
+  IOUs owed to the user have outstanding, and Payables equals what the user
+  owes. All figures are computed from the ledger and these rows on read.
+
+## Cover and refill
+
+When spending passes what its budget has left, the shortfall is **covered**
+automatically (ADR 0021), so an unplanned cost never leaves "where did the
+rest come from" unanswered. Cover is computed from the ledger, the budgets and
+the cover order each time it is read; it is never stored, and no money moves.
+
+- **Cover order.** One list the user orders by dragging: by default free
+  money, then the Buffer, then the other budgets in the order they were planned
+  (a new budget is used last). Bills are never used. A budget a shortfall comes
+  from is never the budget that overspent.
+- **Per line, in time order.** A line first takes what its own budget has
+  left. The shortfall goes down the cover order. Each source gives at most
+  what it has: a budget its left (never below zero), free money what was free
+  just before the entry, less what the entry already cost it. What no source
+  covers is *uncovered*: the daily number goes negative and the overspend
+  policy applies (default: carry the deficit). Spending counted by no budget
+  is all shortfall and goes down the same order.
+- **Effect on the daily number.** Paying from free money, or from a daily
+  budget (which sits inside free money), lowers the daily number. Paying from
+  a set-aside budget's hold, including cover taken from a set-aside budget or
+  the Buffer, does not: that money was already held out.
+- **Identity.** For every line: own part + what the sources covered +
+  uncovered = the line's amount.
+- **Override.** The user may change the split of an entry's cover later. The
+  choice is a setting on the entry (`cover_overrides`), not a ledger entry: the
+  entry stays as recorded. Core caps each requested source at what it had, and
+  any shortfall left goes down the cover order, so an override can never
+  create money.
+- **Refill.** Money coming back against an entry (a refund, an IOU
+  repayment, see IOUs) restores what that entry's cover took from budgets, in
+  reverse order, never more than was taken; the rest goes to free money. A
+  refund also lowers the `spent` of the budget the entry counted for, never
+  below what the entry cost: a $30 grocery entry refunded $10 shows $20
+  spent. What went past the budget (`overflow`) is taken back first, so the
+  budget's own part only shrinks once that is gone. Spent plus refunds is the
+  net expense. An undone entry is simply gone: neither it nor its cover
+  counts.
+- **Preview.** Before saving, the log panel asks what an entry would take
+  (`POST /v1/budgets/cover-preview`). Cover that reaches a set-aside budget or
+  the Buffer, or is uncovered, is shown in a warning colour and needs a second
+  tap to save.
+- **Covered this period.** The status reports, for the current period, the
+  total shortfall that needed cover and how it was covered, so cover stays
+  visible.
+
+Example: Food $900 is spent, free money is $10, the Buffer holds $200. A $50
+grocery entry takes $10 from free money, $40 from the Buffer, and the Buffer
+shows $160. Had the Buffer been empty, $40 would be uncovered and the daily
+number would go negative.
+
+## Payday plan and insights
+
+All of these are computed from the ledger and settings when read.
+
+- **Pay yourself first.** The setting `payYourselfFirst` is a fixed amount or
+  a share of the paycheck (in hundredths of a percent). The savings line comes
+  first in the payday sheet: a fixed amount never exceeds the paycheck, and a
+  share is rounded down so the plan never promises more than there is. It
+  becomes one transfer to a savings account when the sheet is confirmed.
+- **Payday sheet.** After the savings line, each budget in use is prefilled
+  with this period's plan, or, when it has none, with the suggestion. Every
+  expense category without a budget that has been spending is offered with a
+  suggestion. A suggestion is the average spending of the category per cycle
+  over up to the last three closed cycles, each converted at the rate of its
+  last day and rounded down. Confirming sets the amounts from the current
+  period on and plans the new budgets. Repeating the confirmation moves no
+  second transfer: it carries an idempotency key for the cycle.
+- **Emergency fund.** Target = `emergencyMonths` (3 by default) times average
+  expenses per cycle over the same history; the usual three and six months are
+  reported too. Saved = accounts that do not count toward the daily number.
+  Progress is saved over target, capped at 100%. Without a closed cycle there
+  is no history and the target is zero.
+- **Net worth.** Every account, savings included, converted to the default
+  currency at the rate of the day, with debts, receivables and payables
+  counted by their sign. A daily series comes from one pass over the ledger
+  and agrees with the figure for each day.
+- **Weekly review.** The seven days ending today against the seven before,
+  the three biggest categories, the daily figure, free money and where the
+  budgets stand. Spending counts as for budgets: paid from counted accounts,
+  without linked bill payments and reconcile adjustments.
+- **Savings rate.** A cycle's change in savings over its earnings (income
+  of class `earned` or `passive`, [Income classes](#income-classes)),
+  in hundredths of a percent, rounded half to even (`savingsRate` on cycle
+  summaries). It is negative when savings fell and null when the cycle had no
+  income. The web app only formats it.
+
+## Calendar
+
+`calendar(view, from, to, today)` gives one row per day. `spent` is the
+pace spending of the day (linked bill payments, reconcile adjustments and
+outside-funded expenses are left out, as in the cycle charts), in the default currency at the rate of
+that day, and null after today. `heat` is `ceil(4 * spent / peak)` clamped to
+1 to 4 for a day with spending, 0 for none, where `peak` is the most spent on
+one day of the range. Bills are the due dates of each bill with whether that
+due date was paid; payday is the day a paycheck opened a cycle and the open
+cycle's expected payday; IOUs are unsettled ones by due date. A range is at
+most 62 days.
+
+## Daily usable
+
+```
+days_left        = max(1, cycle_end − today)          # today counts, payday doesn't
+available(d)     = on_budget_balance(end of d) − unpaid_reserved_bills(d) − owed_by_me(d)
+start_of_day     = available(today) + spent_today
+today_allowance  = start_of_day / days_left
+left_today       = today_allowance − spent_today
+live_daily       = available(now) / days_left
+```
+
+- `on_budget_balance` is the balance of the counted accounts (see Pools).
+  `owed_by_me` is what the user owes people (see IOUs), reserved like a bill.
+- `spent_today` of a split bill leaves out what people owe back.
+- The daily-number mode decides what is divided. With budgets, the default
+  *free money* mode replaces `available` by `free = available − held`, and
+  spending paid out of a set-aside budget's hold is neither part of the start
+  of the day nor of `spent_today`, since that money was never in the daily
+  number. *Counted − bills* keeps the formulas above and ignores budgets.
+  *Daily budgets left* divides what the daily budgets have left, and only
+  spending in those budgets counts against it. Without budgets the Buffer is
+  empty and the first two modes give the same figures as before.
+- "Today" is the user's local calendar day (home timezone by default).
+- `today_allowance` is derived by entry date, not stored. A back-dated entry
+  logged this morning corrects today's figure.
+- The start of the day counts everything dated today except spending, so a
+  paycheck that lands today is in today's allowance.
+- `spent_today` is the on-budget side of today's entries that reach an
+  Expenses account, less any undo. Moving money to savings lowers the
+  allowance itself instead.
+- Payments linked to a bill, and their undos, are left out of
+  `spent_today` (and so out of `start_of_day`), the same entries pace
+  leaves out. The bill's reserve already left `available`, so paying it
+  changes neither `today_allowance` nor `left_today`.
+- Overspending today lowers tomorrow's allowance automatically.
+- Daily figures round down, so they never promise more than is there; the
+  spare minor units show up in later days.
+- Accounts and bills in other currencies are converted to the default
+  currency, each currency's total once, with the latest rate dated on or
+  before the day (quoted either way round). A currency without a rate is
+  left out and flagged.
+- A bill is reserved from the day its cycle opens until the day it is
+  paid; payments name the due date they settle. A payment mark is not a
+  ledger entry, but it always comes with one, so the reserve and the
+  balance move together. Paying either records the entry, an expense of
+  the amount paid from the bill's account under the bill's category and
+  dated the day paid, or links an entry already in the ledger: one in
+  effect that took money out of the bill's account and pays no other due
+  date, whose date the payment then takes. Undoing the mark reserves the
+  bill again; it undoes an entry it recorded, and keeps one it linked.
+  Marks made before this rule may have no entry and stay as they are.
+- A bill may have a **price** in another currency than its account's, such
+  as a subscription priced at $12.50 and paid from a THB account: the
+  card's rate and fees change what each month takes. Such a bill reserves
+  what the latest payment for an earlier due date took from the account,
+  or its own amount, an estimate, until a payment has taken one. A payment
+  whose entry was undone takes nothing. The price is shown, never
+  converted into the reserve, and the paying entry records it as its
+  foreign amount (FR-X3).
+- A bill is *due* once a due date in the cycle is today or past and it is
+  not paid; the Today view lists it until it is marked paid.
+- `cycle_spent` is `spent_today` summed from the day the cycle opened through
+  today, each entry by the budget groups of its own day. Paying a bill
+  counts as spending, because the reserve is released at the same time.
+- `pace_spent` is `cycle_spent` without three kinds of entry, and without
+  their undos: a payment linked to a bill's payment mark (the bill was
+  already reserved), a reconcile adjustment (it makes up for entries
+  never recorded, not new spending) and an outside-funded expense
+  ([Funding](#funding)). All three still lower `available`. A bill
+  payment that is not linked to its mark still counts. The Today view's
+  pace bar sets `pace_spent / (pace_spent + available)` against the share
+  of the cycle's days gone, so paying a bill or reconciling never makes the
+  pace look worse.
+- **Pace difference.** `paceDiff` on `/v1/today` is the even pace by the end
+  of today less `pace_spent`: positive is under pace, negative over, zero on
+  pace. The even pace spreads `pace_spent + available` evenly over the
+  cycle's days (`floor(budget × (day + 1) / days)`, day 0 being the first
+  day), exactly the `pace` of today's row in `/v1/cycles/{openedOn}/days`,
+  so the three figures on screen agree. `days` runs to payday, or through
+  today while payday is overdue.
+- **Allowance change.** `allowanceChange` on `/v1/today` is today's
+  `todayAllowance` less the allowance the same projection gives for
+  yesterday (`dailyFiguresOn` at yesterday's date): positive means today's
+  number is higher. It is null on the first day of the ledger.
+- **Spending forecast.** Each row of `/v1/cycles/{openedOn}/days` carries
+  `forecast`, `forecastLow` and `forecastHigh`: from today's row on, where
+  cumulative pace spending is heading, with an 80% range. Today's row equals
+  `cumulativeSpent` in all three so the line starts on the real one; rows
+  before today are null. The model is the usual short-horizon cash-flow
+  forecast for daily outflows:
+  1. *History.* Daily pace spending over the 42 full days before today,
+     reaching back into earlier cycles but not before the ledger's first
+     entry. Today's partial day counts only when there is no full day yet.
+  2. *Winsorizing.* Days below the 5th or above the 95th percentile
+     (nearest rank) are clamped to it, so one large purchase does not set
+     the rate. With fewer than 20 days nothing is clamped.
+  3. *Weekday profile.* With at least 28 days, each weekday's mean over the
+     overall mean is a factor, pulled toward 1 by two pseudo-observations
+     and scaled to average 1. Otherwise every factor is 1.
+  4. *Level.* Simple exponential smoothing of the weekday-adjusted series
+     with a 7-day half-life (α = 1 − 2^(−1/7)), started from the mean of
+     its first week.
+  5. *Path.* Each later day adds `max(0, level × that weekday's factor)`;
+     `forecast` is the running total, rounded down.
+  6. *Range.* σ² is the mean squared one-day-ahead error. After h days the
+     total's variance is σ²·(h + h²·α/(2 − α)); the bounds are ±1.2816 σ
+     (80%, two-sided), the lower one rounded down, never below today's
+     figure or an earlier day's bound, the upper one rounded up.
+
+  It reads only the user's own spending, not bills still to come.
+
+Example: on-budget $1,800 after bills are reserved, 31 days left → $58.06/day.
+
+## Cycles
+
+- A transaction in a *paycheck* income category opens a new cycle and closes
+  the previous one with a snapshot (opening balances, income, allocation,
+  spending by category, leftover, savings net change).
+- `cycle_end` is the next payday predicted by the *payday rule* (see
+  Policies; by default the configured day of month, shorter months using
+  their last day), overridable at any time. From payday
+  on, until a paycheck arrives, the cycle extends day by day; the day after
+  payday it shows "payday overdue".
+- A paycheck up to three days before payday opens the next cycle early, and
+  that cycle runs to the payday after the one it came early for; one
+  earlier in the cycle adds to it. Undoing a paycheck merges its cycle back.
+- **A paycheck opens its cycle at its place in the day** ([ADR
+  0039](adr/0039-cycle-cut-at-paycheck.md)). On the day a paycheck opens a
+  cycle, entries ordered before it (the order in "Order within a day")
+  belong to the cycle it closes; the paycheck and every entry after it
+  belong to the new one. Every other day stays whole. Consequences:
+  - The closed cycle's last day is the paycheck day (covered only up to the
+    paycheck), and `lastDay` says so. Payday appears in both cycles' day
+    rows, each with its own part; the closed cycle's row has the whole
+    budget as its pace.
+  - Opening balances of the new cycle, and the closed cycle's closing
+    balances and leftover, are the balances just before the paycheck.
+  - On payday, today's spending, cycle spending and the start of the day
+    count only entries from the paycheck on, so the start of the day is
+    free money just before the paycheck plus the paycheck.
+  - An undo goes with the entry it undoes, so a pair never splits across the
+    cut. Budget periods that follow the cycle, category and payee reports
+    and the pool and allocation start figures split the same way.
+  - Only the paycheck that *opens* a cycle cuts it. A second paycheck that
+    adds to the open cycle, and undoing a paycheck, keep their rules. The
+    first cycle has nothing before it to cut.
+  - Moving an entry across the paycheck changes both cycles' figures but is
+    not an amendment (a move records nothing in the ledger).
+  - The transactions list takes `fromEntry` and `beforeEntry` (a
+    paycheck's id) beside `from` and `to`, so a cycle's list starts at its
+    paycheck and the one before it ends there. An undo is ordered by its
+    own place in the day, not the entry it undoes.
+- **Fixed-period mode** (monthly on day N, every two weeks, weekly) serves
+  irregular income: income lands in *ready to assign* and funds each period.
+- Until a paycheck opens a cycle, Today offers to record the first one (an
+  income entry in the paycheck category, saved like any other entry). It is
+  the only way to open a cycle.
+- The first cycle opens on the day the user joined, from opening balances,
+  or with an older paycheck from imported history. Back-dated spending never moves it.
+- The first cycle opens on the day the user joined. An imported history
+  with a paycheck starts on its earliest imported day instead, if that is
+  earlier.
+- Snapshots are computed from the ledger when read, never stored, so a
+  back-dated entry amends a closed cycle's snapshot too.
+- A closed cycle is *amended* when an entry dated in it was recorded after
+  the paycheck that closed it. This covers new entries, undos and edits.
+  The close is when the first paycheck dated that day was recorded, so
+  editing the paycheck later does not hide an amendment. Entries imported
+  together share one recording time, so they never count.
+- A snapshot's opening balances include accounts opened during the cycle.
+  An opening balance is money that was already there, so it is never
+  counted as income or as savings.
+- Snapshot figures are in the default currency at the rate on the cycle's
+  last day (the day it closed, for a closed cycle). Spending by category
+  counts every expense, whichever account paid it.
+
+## Income classes
+
+An income category has a class. `earned` and `passive` (interest) are
+*earnings*; `gift` and `refund` are *other inflows*. Only an income category
+can be anything but `earned`, and the paycheck category is always `earned`.
+A new subcategory takes its parent's class unless told otherwise. The starter
+categories are Paycheck and Other income (`earned`), Interest (`passive`),
+Tax refund (`refund`) and Gifts (`gift`); the user can change the class of
+any income category. A merged category counts as the one it merged into.
+
+- A cycle's `income`, the category summary's `incomeTotal` and the savings
+  rate count earnings only. `otherInflows` and `otherInflowsTotal` carry the
+  rest, and the summary lists their categories apart. A refund is an other
+  inflow; it is not netted against the spending it reverses (budget cover
+  does that for budgets).
+- Balances, net worth, available money and the daily number never read the
+  class: money is money. The extra-income policy is unaffected.
+- The cycle allocation is a view of cash, so its `start` and `paycheck`
+  still count every inflow ([Cycle allocation](#cycle-allocation)).
+- An entry with no category is `earned`.
+
+## Funding
+
+An expense entry has a *funding*: `own` (the default) or `outside`, meaning
+it was paid with money that was never the user's to budget, such as a gift
+that was transferred in and then spent. Funding exists on expense entries
+only; an undo (a reversal) is stored as `own` and follows the entry it
+undoes, and an edit that does not say keeps the entry's funding, as do
+restore and revert.
+
+- An outside expense stays in the ledger. Balances, net worth, available
+  money and the daily number never read the flag: the money is gone either
+  way, and the gift that paid for it is already an other inflow
+  ([Income classes](#income-classes)). `cycle_spent` and `spent_today`, which
+  the daily number is built from, are unchanged.
+- It is left out of `pace_spent`, the calendar's `spent` and heat, the
+  cycle charts' series, the weekly review, a cycle's `spending`, and the
+  category summary's `spending` totals, shares and trends, so the shares
+  still add up. Nothing disappears: reports show it alongside, per
+  category, as `outsideSpending` and `outsideByCategory` on the cycle and
+  category summary and as `outsideSpent` on each calendar day (a mark, not
+  heat). The pace chart has no outside series yet. The savings rate reads
+  income and savings, so it is unaffected. The payday plan's category
+  averages and the emergency-fund target read a cycle's `spending`, so they
+  leave it out too.
+- The cycle allocation is a view of cash, so its `spent` part still counts an
+  outside expense ([Cycle allocation](#cycle-allocation)).
+- The amounts never need to match: a gift of 4,000 and a purchase of 3,983
+  leave 17 as plain cash, never earnings. A gift that covers part of a
+  purchase is a split of the purchase, and only the gifted part is
+  `outside`. A gift is not linked to the purchase it paid for.
+- **Budgets.** An outside expense does not count against a budget, so it
+  also leaves a set-aside budget's hold full. The setting
+  `outsideConsumesBudgets` (off by default) counts it like any other
+  expense. With it off and a set-aside budget in the same category, the hold
+  stays, so the daily number can differ from the unflagged ledger; with no
+  budgets, or the setting on, flagging never moves the daily number.
+- The transactions list and its totals follow the entries shown and do not
+  read the flag.
+
+## Withdrawal links
+
+A *withdrawal link* ties part of a savings withdrawal (a transfer from an
+off-budget into an on-budget account) to an expense it paid for, so the
+ledger can mirror a bank that shows a transfer in and a purchase while
+only the part the user paid themselves counts against the budget
+([ADR 0038](adr/0038-withdrawal-links.md)). It stores the two entries and
+an amount with its currency, and never changes their postings.
+
+- **Rule.** Everything built on the budget (the daily number,
+  `spent_today`, `cycle_spent`, pace, budgets and cover, the cycle
+  allocation, the calendar, the weekly review, the savings rate and the
+  savings-withdrawal policy) reads the linked amount as if the expense had
+  paid it straight from the savings account the withdrawal came from, and
+  the withdrawal had not moved it. Balances, net worth, account history,
+  reconciliation, exports and import matching read the real postings.
+- Example: $300 moved from savings and a $340 purchase on the same day,
+  linked for $300. The start of the day does not rise, `spent_today` gets
+  $40, and the balances are the bank's.
+- Withdrawal first, purchase later: the linked amount is held out of
+  `available` until the purchase, like a reserved bill. Purchase first:
+  the linked amount is not taken out of `available` until the withdrawal.
+- The linked part is not a savings withdrawal: it is not flagged, does not
+  lower the cycle's savings, and the tracked-debt policy ignores it.
+  Category totals still show the whole expense.
+- **Valid when** the withdrawal is a transfer in effect that leaves an
+  off-budget account and enters an on-budget one on its date; the expense
+  is in effect, paid from an on-budget account, `own` funding and not
+  linked to a bill payment; the amount is positive and in the currency of
+  both sides; and the links on each entry add up to no more than the
+  withdrawal moved in or the expense's on-budget side. Links are
+  many-to-many and the dates may come in either order.
+- **How it is read.** `core` rewrites the ledger for the budget only: each
+  valid link of amount C takes C off both postings of the withdrawal and
+  off the expense's on-budget posting, and adds a posting of −C on the
+  savings account the withdrawal left, so every entry still balances and
+  keeps its id. The budget projections run on that view; balances, net
+  worth, history, reconciliation and exports run on the real ledger. A link
+  that stops being valid is dropped from the view, never an error, and the
+  API refuses to add one that would be. Links are taken in id order when
+  the sums on an entry would pass its cap.
+- A transfer between currencies cannot be linked: the savings account that
+  pays must hold the link's currency. Budgets count an expense only for the
+  part the counted accounts paid, so a purchase part-paid from savings, with
+  or without a link, counts for that part.
+- Links can be added and removed at any time. Undoing either entry takes
+  the link out of every figure; restoring brings it back while it is still
+  valid. An edit carries the link to the replacement while it is still
+  valid and drops it otherwise, with a notice. Restoring or reverting
+  records a new entry with a new id, so the links move to it the same way.
+  A link whose other entry is undone at that moment moves too and counts
+  again when that entry is restored.
+
+## Cycle allocation
+
+How the open cycle's on-budget money divides, for the Today view's
+allocation bar. Computed on every request from the ledger (`cycleAllocation`
+in `core`), per currency and converted once to the default currency.
+
+```
+start     = on_budget(just before the opening paycheck) + income since it opened
+paycheck   = income since the cycle opened (any category, any account)
+carried    = start − paycheck                              # what the cycle opened with
+paid_bills = linked bill payments this cycle, less their undos
+spent      = other spending this cycle, less undos        # cycle_spent − paid_bills
+reserved   = on_budget(today) − available(today)          # unpaid bills + owed
+free       = available(today)
+savings    = money moved into off-budget accounts and savings pools this cycle
+other      = start − paid_bills − savings − spent − reserved − free
+```
+
+- `start` is the same opening balance and income a closed cycle's snapshot
+  shows, so an account opened during the cycle counts from the start, not as
+  income. Income counts whichever account it lands in.
+- `paycheck` and `carried` split `start` for the allocation tile's subtitle.
+  `carried` is `start − paycheck`, so the two always add up to `start`
+  exactly and conversion rounding lands in `carried`. `carried` is negative
+  when the accounts were overdrawn when the cycle opened.
+- `savings` is money actually moved to savings: what on-budget accounts gave
+  to transfers that reach an off-budget account (entries that also touch
+  Expenses or Income are spending or income, not savings), plus the balance
+  of an account the day it joined a savings pool, less that of one that left.
+  It is negative when more came back from savings than went.
+- `other` is what is left to explain: money lent (which lowers the allowance
+  like a transfer, ADR 0024), borrowed cash, conversions and anything else
+  that changed the on-budget total without being spent, saved or a bill.
+  Often zero; it may be negative.
+- `spent` leaves out the same linked bill payments pace leaves out, but
+  keeps reconcile adjustments, so `paid_bills + spent` equals `cycle_spent`.
+- `reserved` includes what the user owes people, as `available` does.
+  `/v1/today` also sends its two parts, `reservedBills` and `reservedIous`
+  (the Payables balances turned positive); `reservedBills` is
+  `reserved − reservedIous`, so the two add up to `reserved` exactly.
+- `free` is `available`: budget holds are not taken off.
+- The parts are converted one by one and `start` is their sum, so the six
+  always add up to `start` exactly. Currencies without a rate are left out
+  and listed in `missingRates`. Any part can be negative (overspending).
+
+## Policies
+
+Per-user settings. The default is listed first.
+
+| Policy | Default | Alternatives |
+|---|---|---|
+| Daily-number mode | Free money ÷ days left | Counted accounts − bills ÷ days left (ignores budgets) · daily budgets left ÷ days left |
+| Budget period | Follows the cycle | Calendar month |
+| Pay yourself first | None | A fixed amount or a percentage of the paycheck, set aside first at payday |
+| Emergency fund target | 3 months of average expenses | 1 to 24 months |
+| Cover order | Free money, the Buffer, then budgets in the order planned | A list the user orders by dragging; a per-entry override |
+| Outside-funded spending and budgets | Does not count against budgets | Counts like any expense |
+| Savings in the daily number | Off: savings pools never count | On: a savings pool whose own switch is on counts too |
+| Bills | Reserve at payday | No reservation · dedicated off-budget bills account |
+| Leftover at payday | Ask, default sweep to savings | Always carry · always sweep |
+| Overspend at payday | Carry the deficit into the next cycle | Cover from savings · ask |
+| Savings withdrawal | Visible, no debt | Tracked debt with repayment prompt · confirm first |
+| Payday rule | Fixed day of month (the 1st until set), overridable | Last working day · manual · latest day of a window (not yet built) |
+| Cycle mode | Paycheck | Fixed period |
+| Second paycheck in a cycle | Ask (guess: new cycle within 3 days of payday) | Always new cycle · always add |
+| Paycheck split | Fixed allowance, rest to savings | Fixed savings · percentage |
+| Extra income | Ask, default spendable | Always spendable · hold until payday |
+| Reconcile mismatch | Offer one-tap "Unrecorded" adjustment | Auto-adjust · flag only |
+| Recurring transactions | Remind on due date | Auto-post · off |
+| Entry times | Off: entries have a date only | Optional time on each entry · filled in with the current time for today's entries |
+| Timezone while travelling | Home timezone | Follow device |
+| Default currency | USD | Any ISO 4217 currency |
+
+Each policy is a strategy in `core` with its own property tests; invariants
+are shared by all strategies.
+
+**Payday rule.** It predicts the payday when a cycle opens; a date set for
+the open cycle always wins. `fixed` uses the configured day of the month.
+`last-working-day` is the last Monday to Friday of the month; public
+holidays are not known. `manual` predicts nothing: the user sets the
+cycle's payday after each paycheck, and the configured day stands in until
+they do. "Latest day of a window" is not built yet, as its meaning is still
+open.
+
+## Entry source
+
+Every entry records how it reached the ledger: `source` is `api`, `import` or
+`system`. For an `api` entry, `client` is `web` for the UI. Entries made before
+the server was removed may read `chat` or plain `api`. Entries show the
+combined value (`web`, `chat`, `api`, `import`, `system`) as `source`. It is
+shown for information; nothing depends on it.
+
+## Edge cases
+
+| Case | Behaviour |
+|---|---|
+| Reversing the paycheck that opened the cycle | The cycle merges back into the previous one after a confirmation listing what is undone; the old snapshot is marked superseded. |
+| Back-dated entry into a closed cycle | It belongs to the cycle of its date. That snapshot is recomputed and marked amended; the difference carries into the current cycle. Completed sweeps are not redone. |
+| Archiving an account with a balance | Not allowed; the user transfers the balance or writes it off first. A write-off from an on-budget account counts as spending and a transfer to an off-budget account lowers the allowance, like any other entry; before either, the user is told how much today's figure drops, worked out by the same projection with the entry added. |
+| Switching an account on/off-budget | Effective today, recorded as a dated system transaction; the account moves into the default Budget or Savings pool. |
+| Moving an account into a pool | Effective from the chosen date (today by default), recorded as a dated row. No entry changes. |
+| Deleting a category in use | Must be merged into another category. |
+| Editing any past entry | Reversal plus a new entry. A change of date or time is an edit too. The new entry records which one it replaced (`transaction_replacements`), so an edit is not a delete: the earlier version and its reversal are left out of lists, deleted entries shown or not, and are reached from the entry ("Edited", "Show the earlier version"). |
+| Going back to an earlier version | An edit of the entry as it stands now, whose replacement is a copy of that version: same kind, date, category, note, tags and postings. Refused once the entry has been deleted; restore it first. |
+| Deleting an entry | A reversal. The app calls it delete and hides the entry and its reversal from lists unless the user asks to see deleted entries. |
+| Restoring a deleted entry | A new copy of it: same kind, date, category, note, tags and postings. The copy is stored with idempotency key `restore:<original id>`, so an entry is restored at most once. A reversal or budget switch cannot be restored. |
+| Offline entries arriving late | Treated as back-dated entries; idempotency keys prevent duplicates. |
+| Reconciling with a difference | The bank's balance is compared with the ledger's at the end of the chosen day. A match is recorded. A difference is only recorded once adjusted: an expense (bank lower) or income (bank higher) dated that day, in the "Unrecorded" or "Unrecorded income" category, created on first use and found again by ID. Undoing the adjustment also takes back that reconciliation. If the difference has dropped to zero by the time the adjustment is asked for (the missing entry was logged meanwhile), a match is recorded and nothing is posted. |
+| Reconciling a debt | Statements show a debt as a positive amount owed, so that is what is asked for; it is compared as the negative balance, and a credit is a negative amount owed. An account holds a debt when it is a liability or payable, or its balance is below zero. |
+
+## AI boundaries
+
+- The LLM receives minimal context: account and category names, aliases,
+  today's date and the figures it requests through tools.
+- LLM output is validated against the same Zod schemas as any other input.
+- The LLM never writes to the database. Its output becomes a **proposal**;
+  the ledger is written only after the user confirms.
+- Figures in answers always come from fresh tool calls in the same turn.
+- `local-only` mode refuses cloud providers.
+
+## Data model
+
+Logical model; the SQL schema lives in `migrations/`.
+
+- System accounts balance the other side of an entry: one per user, role
+  and currency (`Expenses`, `Income`, `Equity:Opening`,
+  `Equity:Conversion`, and `Receivables` and `Payables`, created the first
+  time an IOU needs them). They have no budget group and are not shown as
+  accounts. The balancing posting carries the category. A split (FR-L5)
+  has one balancing posting per line, each with its category, in the
+  currency of the category side; the lines add up to that side exactly,
+  and the transaction itself has no category. A split income with a
+  paycheck line opens a cycle.
+- A budget switch is a system transaction with no postings: it moves
+  `switch_account_id` into `switch_budget_group` from `occurred_on`.
+- A reversal carries the date of the transaction it reverses, so figures
+  for past days are corrected as well.
+- A merged category keeps its row with `merged_into_id` set, so committed
+  transactions never change.
+- New users get the starter categories as ordinary rows, seeded in code
+  (see Events, "Ledger id and seeding"): Food (Groceries,
+  Eating out), Transport, Housing (Rent, Utilities), Bills and
+  subscriptions, Health, Shopping, Fun, Other; Paycheck (the paycheck
+  category), Other income, Interest and Tax refund. Users from before
+  Interest and Tax refund were added get them too, unless they already have
+  a category of that name.
+
+```
+users(id, name, locale, tz, default_currency, ledger_id, created_at)
+api_tokens(id, user_id, name, scopes[], hash, last_used_at)
+identities(id, user_id, platform, platform_user_id)
+accounts(id, user_id, name, kind[asset|liability|receivable|payable|
+         expense|income|equity], system_role[expenses|income|opening|
+         conversion|receivables|payables], budget_group[on|off], currency,
+         counterparty_id, archived, colour[series-1..8], icon,
+         credit_limit_minor[liability only], due_day[1..31, liability only],
+         min_payment_minor[liability only], subtype)
+budgets(id, user_id, name, kind[category|tag|buffer], category_id, tag_id,
+        mode[daily|set-aside], leftover[free|carry], started_on, ended_on)
+budget_amounts(id, user_id, budget_id, effective_on, amount_minor, currency)
+cover_overrides(id, user_id, transaction_id, position, source, amount_minor,
+                currency)               -- a setting on the entry, not the ledger
+ious(id, user_id, direction[owed-to-me|owed-by-me], person, amount_minor,
+     currency, origin_transaction_id, due_on)   -- name and due date editable
+iou_settlements(id, user_id, iou_id, transaction_id, kind[repayment|write-off],
+                amount_minor, currency)         -- append-only
+pools(id, user_id, name, kind[spending|savings], counts_toward_daily,
+      default_for[on|off], position, archived, colour[series-1..8], icon)
+pool_moves(id, user_id, account_id, pool_id, effective_on, created_at)
+                                        -- append-only
+categories(id, user_id, name, kind[expense|income|transfer], parent_id,
+           default_account_id, is_paycheck, colour[series-1..8], icon[Lucide
+           name from a fixed set], merged_into_id)
+tags(id, user_id, name) · transaction_tags(user_id, transaction_id, tag_id)
+aliases(id, user_id, alias, target_type, target_id)
+transactions(id, user_id, kind, occurred_on, occurred_time, created_at,
+             source, client, category_id, note, funding[own|outside; outside
+             on expense entries only], reverses_id, idempotency_key,
+             message_id, cycle_id, fx_rate_implied, switch_account_id,
+             switch_budget_group)
+transaction_ranks(transaction_id, user_id, occurred_on, sort_rank,
+                  updated_at)    # place within the day; the only row that
+                                 # changes after an entry is committed
+transaction_replacements(replacement_id, original_id, user_id)
+                                 # which entry an edit replaced; append-only
+events(event_id, user_id, ledger_id, author, seq, hlc, schema, enc, type,
+       payload)                  # the event log; append-only (ADR 0033)
+postings(id, user_id, transaction_id, account_id, amount_minor, currency,
+         category_id, position)
+cycles(id, user_id, opened_at, opened_by_txn, cycle_end, closed_at, snapshot)
+allocations(id, cycle_id, kind, amount_minor, currency)
+bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,
+      account_id, category_id, cadence, due_day, active)
+bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded)
+withdrawal_links(id, user_id, withdrawal_id, expense_id, amount_minor,
+                 currency, created_at, removed_at)  -- a setting, not the ledger
+recurring(id, user_id, template, schedule, mode, next_due)
+goals(id, user_id, name, pool_id | account_id, target_minor, currency,
+      target_on, archived)   -- progress is derived, never stored
+counterparties(id, user_id, name)
+fx_rates(id, user_id, base, quote, rate, as_of, source)
+currencies(code, numeric, minor_unit, active)          -- ISO 4217, read-only
+reconciliations(id, user_id, account_id, currency, on_date, stated_minor, computed_minor, adjustment_transaction_id, created_at)
+user_settings(user_id, key, value)
+```

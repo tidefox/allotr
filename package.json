@@ -1,0 +1,38 @@
+{
+  "name": "allotr",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test && vitest run --dir scripts",
+    "typecheck": "turbo run typecheck && tsc -p scripts",
+    "lint": "pnpm run --no-bail \"/^lint:/\"",
+    "lint:eslint": "eslint --ignore-pattern \"apps/obsidian/**\" .",
+    "lint:app": "eslint -c eslint.config.js apps/obsidian",
+    "lint:plugin": "pnpm --filter @allotr/obsidian lint",
+    "lint:format": "prettier --check .",
+    "lint:deps": "node scripts/check-workspace-deps.ts",
+    "lint:generated": "pnpm --filter @allotr/obsidian generated:check",
+    "lint:types": "pnpm run typecheck",
+    "format": "prettier --write .",
+    "iso4217:refresh": "node scripts/refresh-iso4217.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.3",
+    "turbo": "2.11.17",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}
