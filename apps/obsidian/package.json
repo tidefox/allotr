@@ -23,6 +23,7 @@
     "harness:settings": "node harness/settings.mjs",
     "harness:sqljs": "node harness/sqljs-compat.mjs",
     "shots": "node harness/shots.mjs",
+    "shots:readme": "node harness/readme-shots.mjs",
     "db:codegen": "node scripts/codegen.ts",
     "db:verify": "node scripts/codegen.ts --verify",
     "openapi:write": "node scripts/openapi.ts",
