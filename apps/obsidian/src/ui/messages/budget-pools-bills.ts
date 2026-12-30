@@ -87,8 +87,36 @@ export const budgetBills = {
     undo: 'undo payment',
     show: 'show payment',
   },
+  part: {
+    tag: 'part paid',
+    soFar: '{paid} paid, {left} left',
+    other: 'other amount…',
+    alsoPay: 'also pay…',
+    settle: 'that was all of it',
+    head: 'parts',
+    show: 'show',
+    showOf: 'Show the entry of {date}',
+    shared: 'Paid in one entry with {names}. Undoing reopens those too.',
+  },
   later: {
     title: 'not due this cycle',
   },
   paused: { title: 'paused', note: 'not held back' },
+} as const;
+
+export const billPay = {
+  title: 'Pay {name}',
+  amount: '{name}, due {date} ({currency})',
+  due: '{name}, due {date}',
+  kind: 'This pays {name}',
+  all: 'all of it',
+  part: 'a part',
+  allHint: 'Nothing more is held back for this due date.',
+  partHint: 'The rest stays held back and due.',
+  alsoPay: 'also pay, in one entry',
+  add: 'add',
+  addOf: 'Also pay {name}, due {date}',
+  remove: 'remove',
+  removeOf: 'Do not pay {name}, due {date}',
+  save: 'pay {amount}',
 } as const;

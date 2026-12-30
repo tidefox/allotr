@@ -108,6 +108,12 @@ export {
   type LedgerView,
 } from './projections/types.ts';
 export {
+  billDue,
+  billLeft,
+  billPaid,
+  type BillDueState,
+} from './projections/bill-dues.ts';
+export {
   MATCH_CLOSE_PERCENT,
   MATCH_DAYS_EARLY,
   MATCH_DAYS_LATE,

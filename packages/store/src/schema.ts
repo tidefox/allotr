@@ -53,8 +53,11 @@ export interface BillMatchDismissals {
 }
 
 export interface BillPayments {
+  amount_minor: number | null;
   bill_id: string;
   created_at: string;
+  currency: string | null;
+  due_minor: number | null;
   due_on: string;
   id: string;
   paid_on: string;

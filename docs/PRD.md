@@ -139,6 +139,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-C17 | Withdrawal links: part of a savings withdrawal can be linked to the expense it paid for ([ADR 0038](adr/0038-withdrawal-links.md)). Entries and balances stay as the bank shows them; the budget reads the linked amount as if savings had paid the expense, so the daily number moves only by what the user paid themselves. Links are added and removed at any time, follow undo, restore and edit, and travel in the export bundle. | M | Built |
 | FR-C18 | Refunds: money back for a purchase is recorded against it, in part or in full, and lowers that category's spending on the day it arrives ([ADR 0045](adr/0045-linked-refunds.md)). It is not income. An income entry can be linked to a purchase and unlinked. | M | Built |
 | FR-C19 | A bill payment logged as a plain expense is suggested for the open due date it looks like, never linked by itself: after logging, on the due date, on the entry and on the bills list. A turned-down suggestion does not return. A due date stays paid only while its entry does. | M | Built |
+| FR-C20 | A due date can be paid in parts, and one entry can pay several due dates, of one bill or several, with amounts that add up to it ([ADR 0051](adr/0051-bill-parts.md)). What is left of a part-paid due date stays reserved and due. A payment is a part only when the user says so. | M | Built |
 
 ### 6.3 Input
 

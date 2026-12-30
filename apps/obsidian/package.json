@@ -13,6 +13,7 @@
     "harness": "pnpm run --no-bail --workspace-concurrency=10 \"/^harness:/\"",
     "harness:app": "node harness/run.mjs chromium",
     "harness:backup": "node harness/backup.mjs",
+    "harness:bills": "node harness/bill-parts.mjs",
     "harness:devices": "node harness/devices.mjs chromium warnings",
     "harness:devices-late": "node harness/devices.mjs chromium late",
     "harness:devices-quiet": "node harness/devices.mjs chromium quiet",

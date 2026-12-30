@@ -32,12 +32,14 @@ export function BillCandidates({
   const row = (entry: BillMatchEntryView, likely: boolean) => {
     const date = formatDay(entry.occurredOn, locale);
     const says = entry.note ?? entry.payee ?? t('billMatch.noNote');
-    const run = (kind: 'link' | 'decline') => {
+    const run = (kind: 'link' | 'part' | 'decline') => {
       act.mutate(
         { kind, billId: due.billId, dueOn: due.dueOn, entryId: entry.id },
-        kind === 'link' ? { onSuccess: onLinked } : {},
+        kind === 'decline' ? {} : { onSuccess: onLinked },
       );
     };
+    // Less than what is left: it may be only a part.
+    const less = entry.amount.amountMinor < due.amount.amountMinor;
     return (
       <li key={entry.id} className="py-1">
         <div className="flex items-center gap-2">
@@ -58,19 +60,36 @@ export function BillCandidates({
             {t('billMatch.link')}
           </Button>
         </div>
-        {likely ? (
+        {likely || less ? (
           <div className="flex items-center gap-2">
-            <Tag tone="warning">{t('billMatch.likely')}</Tag>
-            <Button
-              kind="bare"
-              className="text-text-muted"
-              isDisabled={act.isPending}
-              onPress={() => {
-                run('decline');
-              }}
-            >
-              {t('billMatch.decline')}
-            </Button>
+            {likely ? (
+              <>
+                <Tag tone="warning">{t('billMatch.likely')}</Tag>
+                <Button
+                  kind="bare"
+                  className="text-text-muted"
+                  isDisabled={act.isPending}
+                  onPress={() => {
+                    run('decline');
+                  }}
+                >
+                  {t('billMatch.decline')}
+                </Button>
+              </>
+            ) : null}
+            {less ? (
+              <Button
+                kind="bare"
+                className="ml-auto text-text-muted"
+                aria-label={t('billMatch.partOf', { name: due.name, date })}
+                isDisabled={act.isPending}
+                onPress={() => {
+                  run('part');
+                }}
+              >
+                {t('billMatch.part')}
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </li>

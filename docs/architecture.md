@@ -193,7 +193,9 @@ is not built yet; devices exchange whole exports as above.
   `billId`, `billName` and `billDueOn` when it pays a bill
   (`bill_payments.transaction_id`; unmarking the payment clears them, and a
   mark whose entry was undone or replaced is left out of every read,
-  `unlinkedByUndo` in `bill-links.ts`) and `withdrawalLinks`, the active
+  `unlinkedByUndo` in `bill-rows.ts`), `billShares` (`billId`, `billName`,
+  `dueOn`, `amount`) when it paid parts or several due dates, with the first
+  repeated in the three fields above, and `withdrawalLinks`, the active
   withdrawal links on it (below). `GET /v1/transactions/{id}` also
   returns `budget`: for each counted expense line, what its budget had left
   right after it (`leftAfter`), what its own budget paid and who covered the
@@ -331,9 +333,13 @@ is not built yet; devices exchange whole exports as above.
   without saving. A payment or skip for another day is `not_a_due_date`.
   `POST /v1/bills/{id}/payments` marks a due date paid and needs either
   `paid`, to record the expense, or `transactionId`, to link one that
-  already took money out of the bill's account; `DELETE
+  already took money out of the bill's account; `part: true` leaves the rest
+  open. `POST /v1/bill-payments` pays 2 to 20 due dates with one entry, each
+  `{billId, dueOn, amount, part?}`, recorded or linked by `transactionId`
+  (domain.md "Bill parts"), and `POST …/payments/{dueOn}/settle` settles a
+  part-paid one as it stands. `DELETE
   …/payments/{dueOn}` undoes the mark and any entry it recorded, or with
-  `keepEntry=true` only unlinks it. An edit, revert or split with people moves
+  `keepEntry=true` only unlinks it; `transactionId` limits it to one entry. An edit, revert or split with people moves
   the mark, or reports `bill_payment_unlinked` among its `notices`.
   `GET /v1/bills/matches` suggests which logged expense paid which open due
   date (core `bill-matching.ts`, domain.md "Matching a bill payment") and
@@ -600,6 +606,11 @@ March, and every second Friday from the 13th:
   { "unit": "week", "every": 2, "anchor": "2026-03-13", "from": "2026-03-13" }
 ]
 ```
+
+A bill's payment that states an amount toward its due date (domain.md "Bill
+parts") has `amount`, and `due` once the due date's amount was noted. Both are
+written only for such payments. Payments that name one `ref` must all have an
+`amount`, and those must not add up to more than the entry took.
 
 A bill may also have `skips` (`[{ "dueOn", "skippedOn" }]`, the due dates
 that will not be paid) and `carryFrom`, the day from which its open due

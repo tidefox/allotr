@@ -14,7 +14,8 @@ import type {
 } from '../ledger/types.ts';
 import { adjustmentEntries } from './adjustments.ts';
 import { billWindow, cyclesOf } from './cycles.ts';
-import { billAmount, billDueDates } from './policies.ts';
+import { billAmount, billDue, billPaid } from './bill-dues.ts';
+import { billDueDates } from './policies.ts';
 import { categoryAmounts, isRefund, liveRefunds } from './refunds.ts';
 import type { BillId, LedgerView } from './types.ts';
 
@@ -237,18 +238,21 @@ export function openDueDates(
   return view.bills.flatMap((bill) => {
     const says = named.get(bill.id);
     if (says === undefined) return [];
-    const settled = new Set(
-      [...bill.payments, ...(bill.skips ?? [])].map((s) => s.dueOn),
-    );
+    const skipped = new Set((bill.skips ?? []).map((s) => s.dueOn));
     return billDueDates(bill, { from: window.from, to })
-      .filter((dueOn) => !settled.has(dueOn))
+      .filter((dueOn) => !skipped.has(dueOn) && !billDue(bill, dueOn).settled)
       .map((dueOn) => ({
         billId: bill.id,
         dueOn,
         name: says.name,
         accountId: says.accountId,
         categoryId: says.categoryId,
-        amount: billAmount(bill, dueOn),
+        // A part-paid one is matched by what is left of it.
+        amount: money(
+          billAmount(bill, dueOn).amountMinor -
+            billPaid(bill, dueOn).amountMinor,
+          bill.amount.currency,
+        ),
         variable: bill.variable === true,
       }));
   });

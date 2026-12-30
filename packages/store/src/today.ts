@@ -295,11 +295,13 @@ export async function todayFigures(
       price: billNames.get(due.billId)?.price ?? null,
       dueOn: due.dueOn,
       amount: due.amount,
+      ...(due.partPaid === undefined ? {} : { partPaid: due.partPaid }),
     })),
     cycleBills: figures.cycleBills.map((bill) => ({
       billId: bill.billId,
       dueOn: bill.dueOn,
       amount: bill.amount,
+      ...(bill.partPaid === undefined ? {} : { partPaid: bill.partPaid }),
       paidOn: bill.paidOn,
       skippedOn: bill.skippedOn,
     })),

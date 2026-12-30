@@ -10,7 +10,7 @@ import {
 import { dismissNote, getCommandState } from '@/shell/command/store.ts';
 
 export type BillLinkAction = Readonly<{
-  kind: 'link' | 'decline' | 'unlink';
+  kind: 'link' | 'part' | 'decline' | 'unlink';
   billId: string;
   dueOn: LocalDate;
   entryId: string;
@@ -23,7 +23,9 @@ export function useBillLink() {
     mutationFn: async ({ kind, billId, dueOn, entryId }: BillLinkAction) => {
       if (kind === 'link')
         await payBill(billId, { dueOn, transactionId: entryId });
-      else if (kind === 'unlink') await unpayBill(billId, dueOn, true);
+      else if (kind === 'part')
+        await payBill(billId, { dueOn, transactionId: entryId, part: true });
+      else if (kind === 'unlink') await unpayBill(billId, dueOn, true, entryId);
       else await dismissBillMatch(billId, { dueOn, transactionId: entryId });
     },
     onSuccess: async (_, { entryId }) => {

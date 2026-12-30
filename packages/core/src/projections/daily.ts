@@ -18,12 +18,12 @@ import {
   cyclesOf,
 } from './cycles.ts';
 import {
-  billAmount,
   defaultPolicies,
   billDueDates,
   isSettled,
   type Policies,
 } from './policies.ts';
+import { billDue, billLeft, billPaid } from './bill-dues.ts';
 import { adjustmentEntries } from './adjustments.ts';
 import { foldBudgets, heldBy, leftOf, type BudgetFold } from './budgets.ts';
 import { outsideEntries } from './funding.ts';
@@ -446,7 +446,13 @@ export function billsDueOn(
     for (const dueOn of billDueDates(bill, window)) {
       if (dueOn > date) break;
       if (!isSettled(bill, dueOn, date)) {
-        due.push({ billId: bill.id, dueOn, amount: billAmount(bill, dueOn) });
+        const part = billPaid(bill, dueOn, date);
+        due.push({
+          billId: bill.id,
+          dueOn,
+          amount: billLeft(bill, dueOn, date),
+          ...(part.amountMinor > 0 ? { partPaid: part } : {}),
+        });
       }
     }
   }
@@ -470,7 +476,14 @@ export function billsInCycle(
   const bills: CycleBill[] = [];
   for (const bill of view.bills) {
     for (const dueOn of billDueDates(bill, window)) {
-      const paidOn = bill.payments.find((p) => p.dueOn === dueOn)?.paidOn;
+      const state = billDue(bill, dueOn);
+      // Settled on the day of its last payment.
+      const paidOn = state.settled
+        ? state.payments
+            .map((p) => p.paidOn)
+            .sort()
+            .at(-1)
+        : undefined;
       const skippedOn = bill.skips?.find((s) => s.dueOn === dueOn)?.skippedOn;
       const settledOn = paidOn ?? skippedOn;
       if (
@@ -480,10 +493,13 @@ export function billsInCycle(
       ) {
         continue;
       }
+      const part = billPaid(bill, dueOn, date);
+      const partPaid = !state.settled && part.amountMinor > 0;
       bills.push({
         billId: bill.id,
         dueOn,
-        amount: billAmount(bill, dueOn),
+        amount: partPaid ? billLeft(bill, dueOn, date) : state.amount,
+        ...(partPaid ? { partPaid: part } : {}),
         paidOn: paidOn ?? null,
         skippedOn: skippedOn ?? null,
       });

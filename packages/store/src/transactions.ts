@@ -163,6 +163,33 @@ const logged = (found: TransactionView['recurring']) =>
 const billDue = (due: string | undefined) =>
   due === undefined ? {} : { billDueOn: due as LocalDate };
 
+// Only said when the entry paid stated amounts: parts, or several bills.
+function billShares(
+  payments:
+    | readonly {
+        bill_id: string;
+        name: string;
+        due_on: string;
+        amount_minor: number | null;
+        currency: string | null;
+      }[]
+    | undefined,
+): Pick<TransactionView, 'billShares'> {
+  const shares = (payments ?? []).flatMap((p) =>
+    p.amount_minor === null || p.currency === null
+      ? []
+      : [
+          {
+            billId: p.bill_id,
+            billName: p.name,
+            dueOn: p.due_on as LocalDate,
+            amount: money(p.amount_minor, p.currency),
+          },
+        ],
+  );
+  return shares.length === 0 ? {} : { billShares: shares };
+}
+
 /** Views for transaction rows, with their postings, tags and undo. */
 async function views(
   db: Db,
@@ -234,11 +261,16 @@ async function views(
         'bill_payments.transaction_id',
         'bill_payments.bill_id',
         'bill_payments.due_on',
+        'bill_payments.amount_minor',
+        'bill_payments.currency',
         'bills.name',
       ])
       .where('bill_payments.user_id', '=', userId)
       .where('bill_payments.transaction_id', 'in', ids)
       .where((eb) => eb.not(unlinkedByUndo))
+      .orderBy('bill_payments.due_on')
+      .orderBy('bills.name')
+      .orderBy('bill_payments.id')
       .execute(),
     linkViewsByEntry(db, userId, ids),
     loadAdjustments(db, userId),
@@ -266,7 +298,12 @@ async function views(
   const replacedBy = new Map(
     replacements.map((r) => [r.original_id, r.replacement_id]),
   );
-  const paid = new Map(payments.map((p) => [p.transaction_id, p]));
+  const paid = new Map<string | null, typeof payments>();
+  for (const payment of payments) {
+    const found = paid.get(payment.transaction_id);
+    if (found === undefined) paid.set(payment.transaction_id, [payment]);
+    else found.push(payment);
+  }
 
   const adjusts = (id: string) => adjustments.has(transactionId(id));
   return rows.map((row) => ({
@@ -303,9 +340,10 @@ async function views(
             budgetGroup: row.switch_budget_group as 'on' | 'off',
           },
     tagIds: (tagsOf.get(row.id) ?? []).map((t) => t.tag_id),
-    billId: paid.get(row.id)?.bill_id ?? null,
-    billName: paid.get(row.id)?.name ?? null,
-    ...billDue(paid.get(row.id)?.due_on),
+    billId: paid.get(row.id)?.[0]?.bill_id ?? null,
+    billName: paid.get(row.id)?.[0]?.name ?? null,
+    ...billDue(paid.get(row.id)?.[0]?.due_on),
+    ...billShares(paid.get(row.id)),
     withdrawalLinks: links.get(row.id) ?? [],
     ...refundOf(refunds.get(row.id)),
     ...logged(recurring.get(row.id)),

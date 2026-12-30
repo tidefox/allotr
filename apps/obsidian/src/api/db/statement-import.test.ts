@@ -74,6 +74,7 @@ it('adds the statement tables and leaves the ledger as it was', () => {
 
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0035_statement_import',
+    '0036_bill_parts',
   ]);
   expect(ledger()).toEqual(kept);
 

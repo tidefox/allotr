@@ -23,7 +23,10 @@ export type DueItem = Readonly<{
   dueOn: LocalDate;
   paidOn: LocalDate | null;
   skippedOn: LocalDate | null;
+  /** What it took once paid; what is left while it is open. */
   amount: Money;
+  /** What parts have paid toward an open one; null when nothing has. */
+  partPaid: Money | null;
 }>;
 
 export type BillsView = Readonly<{
@@ -66,6 +69,7 @@ export function billsView(
       paidOn: due.paidOn,
       skippedOn: due.skippedOn,
       amount: due.amount,
+      partPaid: due.partPaid ?? null,
     };
   });
   const upcoming = items.filter(

@@ -5,7 +5,7 @@ import { Amount } from '@/components/amount';
 import { Button, Tag } from '@/components/buttons';
 import { FormMessage } from '@/components/form-message';
 import { Figure } from '@/components/pixels';
-import { formatTerminalDate } from '@/features/today/format';
+import { formatDay, formatTerminalDate } from '@/features/today/format';
 import {
   formatDateWithYear,
   scheduleWords,
@@ -13,7 +13,12 @@ import {
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
-import { billMatchesQuery, billQueryKeys, updateBill } from '@/lib/settings';
+import {
+  billMatchesQuery,
+  billQueryKeys,
+  settleBill,
+  updateBill,
+} from '@/lib/settings';
 import { t } from '@/messages/t';
 import { BillCandidates } from './bill-candidates.tsx';
 import { dueStatus, type DueItem } from './bills-model.ts';
@@ -32,6 +37,7 @@ export function whenText(dueOn: LocalDate, today: LocalDate): string {
 /** One bill: the due date it was opened from, its terms and its payments. */
 export function BillDetail({
   bill,
+  bills,
   due,
   today,
   sheet,
@@ -39,11 +45,14 @@ export function BillDetail({
   onPay,
   onUndo,
   onSkip,
+  onPayMore,
   onEdit,
   onLinked,
   onClose,
 }: {
   bill: BillView;
+  /** Every bill, to name what else an entry paid. */
+  bills: readonly BillView[];
   /** The due date this cycle; none for a bill that is not due or paused. */
   due: DueItem | undefined;
   today: LocalDate;
@@ -53,6 +62,8 @@ export function BillDetail({
   onUndo: (item: DueItem) => void;
   /** Skips an open due date, or takes the skip back. */
   onSkip: (item: DueItem) => void;
+  /** Opens the pay sheet; `adding` to pay other bills with it. */
+  onPayMore: (item: DueItem, adding: boolean) => void;
   onEdit: () => void;
   /** An entry already logged was linked to the due date. */
   onLinked: () => void;
@@ -69,8 +80,36 @@ export function BillDetail({
         void queryClient.invalidateQueries({ queryKey });
     },
   });
+  const settle = useMutation({
+    mutationFn: (item: DueItem) => settleBill(item.billId, item.dueOn),
+    onSuccess: () => {
+      for (const queryKey of billQueryKeys)
+        void queryClient.invalidateQueries({ queryKey });
+    },
+  });
   const amount = due?.amount ?? bill.amount;
-  const entry = due?.paymentEntryId ?? null;
+  // Stated amounts paid toward this due date: parts, or an entry's share.
+  const parts = bill.payments.filter(
+    (p) => p.dueOn === due?.dueOn && p.amount !== undefined,
+  );
+  // What else the entries that paid it paid: they open together.
+  const entries = new Set(
+    parts.flatMap((p) => (p.transactionId === null ? [] : [p.transactionId])),
+  );
+  const shared = bills.flatMap((other) =>
+    other.payments.some(
+      (p) =>
+        p.transactionId !== null &&
+        entries.has(p.transactionId) &&
+        (other.id !== bill.id || p.dueOn !== due?.dueOn),
+    )
+      ? [other.name]
+      : [],
+  );
+  const show = (id: string) => {
+    void navigate({ to: '/transactions', search: { entry: id } });
+  };
+  const entry = parts.length > 0 ? null : (due?.paymentEntryId ?? null);
   const open = due?.paidOn === null && due.skippedOn === null;
   const late = open && dueStatus(due.dueOn, today).state === 'late';
   const matches = useQuery(billMatchesQuery).data?.matches;
@@ -136,7 +175,18 @@ export function BillDetail({
           })}
         </Tag>
       )}
+      {due?.partPaid == null ? null : (
+        <p>
+          {t('budgetBills.part.soFar', {
+            paid: formatMoney(due.partPaid, 'symbol', locale),
+            left: formatMoney(due.amount, 'symbol', locale),
+          })}
+        </p>
+      )}
       <FormMessage message={pause.isError ? errorMessage(pause.error) : null} />
+      <FormMessage
+        message={settle.isError ? errorMessage(settle.error) : null}
+      />
       {due === undefined ? null : (
         <div className="my-3 flex flex-wrap gap-2">
           {due.skippedOn !== null ? (
@@ -171,11 +221,41 @@ export function BillDetail({
                 kind="plain"
                 isDisabled={paying}
                 onPress={() => {
-                  onSkip(due);
+                  onPayMore(due, false);
                 }}
               >
-                {t('budgetBills.skip')}
+                {t('budgetBills.part.other')}
               </Button>
+              <Button
+                kind="plain"
+                isDisabled={paying}
+                onPress={() => {
+                  onPayMore(due, true);
+                }}
+              >
+                {t('budgetBills.part.alsoPay')}
+              </Button>
+              {due.partPaid === null ? (
+                <Button
+                  kind="plain"
+                  isDisabled={paying}
+                  onPress={() => {
+                    onSkip(due);
+                  }}
+                >
+                  {t('budgetBills.skip')}
+                </Button>
+              ) : (
+                <Button
+                  kind="plain"
+                  isDisabled={paying || settle.isPending}
+                  onPress={() => {
+                    settle.mutate(due);
+                  }}
+                >
+                  {t('budgetBills.part.settle')}
+                </Button>
+              )}
             </>
           ) : (
             <>
@@ -192,7 +272,7 @@ export function BillDetail({
                 <Button
                   kind="bare"
                   onPress={() => {
-                    void navigate({ to: '/transactions', search: { entry } });
+                    show(entry);
                   }}
                 >
                   {t('budgetBills.paid.show')}
@@ -201,6 +281,41 @@ export function BillDetail({
             </>
           )}
         </div>
+      )}
+      {shared.length === 0 ? null : (
+        <p className="mb-3 font-ui text-text-muted">
+          {t('budgetBills.part.shared', { names: shared.join(', ') })}
+        </p>
+      )}
+      {parts.length === 0 ? null : (
+        <>
+          <SectionHead className="-mx-pad" title={t('budgetBills.part.head')} />
+          <ul>
+            {parts.map((part) => {
+              const date = formatDay(part.paidOn, locale);
+              const id = part.transactionId;
+              return (
+                <li key={id} className="flex min-h-hit items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-text-muted">
+                    {date}
+                  </span>
+                  {part.paid === null ? null : <Amount amount={part.paid} />}
+                  {id === null ? null : (
+                    <Button
+                      kind="bare"
+                      aria-label={t('budgetBills.part.showOf', { date })}
+                      onPress={() => {
+                        show(id);
+                      }}
+                    >
+                      {t('budgetBills.part.show')}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {open ? <BillCandidates due={due} onLinked={onLinked} /> : null}
       <Facts>
@@ -240,7 +355,7 @@ export function BillDetail({
             .slice(0, 12)
             .map((payment) => (
               <Fact
-                key={payment.dueOn}
+                key={`${payment.dueOn}:${payment.transactionId ?? ''}`}
                 label={formatTerminalDate(payment.dueOn, locale)}
               >
                 {payment.paid === null ? (

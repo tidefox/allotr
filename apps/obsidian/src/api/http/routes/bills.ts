@@ -9,7 +9,9 @@ import {
   billSchedulePreviewBodySchema,
   billSchedulePreviewSchema,
   billSchema,
+  combinedBillPaymentSchema,
   createBillBodySchema,
+  createCombinedBillPaymentBodySchema,
   createBillPaymentBodySchema,
   createBillSkipBodySchema,
   idParamSchema,
@@ -25,7 +27,9 @@ import {
   getBill,
   listBills,
   payBill,
+  payBills,
   previewBillSchedule,
+  settleBill,
   skipBill,
   unpayBill,
   unskipBill,
@@ -201,7 +205,7 @@ const payRoute = createRoute({
   tags,
   summary: 'Mark a due date paid',
   description:
-    "Releases the reserve for that due date from `paidOn`. Give `paid` to record the payment: an expense of that amount from the bill's account, dated `paidOn` (today when omitted), with the bill's price (or `price`) and category (or `categoryId`). Or link the entry that already paid it with `transactionId`: one in effect that took money out of the bill's account and pays no other due date; `paidOn` is then the entry's date when omitted.",
+    "Releases the reserve for that due date from `paidOn`, or, with `part`, as much of it as is paid. A payment without `part` settles the due date whatever its amount. Give `paid` to record the payment: an expense of that amount from the bill's account, dated `paidOn` (today when omitted), with the bill's price (or `price`) and category (or `categoryId`). Or link the entry that already paid it with `transactionId`: one in effect that took money out of the bill's account and pays no other due date; `paidOn` is then the entry's date when omitted.",
   request: {
     params: idParamSchema,
     body: {
@@ -221,13 +225,59 @@ const payRoute = createRoute({
   },
 });
 
+const payCombinedRoute = createRoute({
+  method: 'post',
+  path: '/v1/bill-payments',
+  tags,
+  summary: 'Pay several due dates with one entry',
+  description:
+    'One expense that pays several due dates, of bills paid from one account. Without `transactionId` it records the entry, with a line per bill category; with it, it links an entry already recorded, whose categories stay, and the amounts must add up to what it took from the account. Each line settles its due date unless it says `part`.',
+  request: {
+    body: {
+      content: {
+        'application/json': { schema: createCombinedBillPaymentBodySchema },
+      },
+    },
+  },
+  responses: {
+    201: json(combinedBillPaymentSchema, 'The entry and the bills it paid.'),
+    400: problemResponse(
+      "The request is invalid, a bill is not due that day (`not_a_due_date`), an amount is not in the account's currency (`currency_mismatch`), the bills are paid from different accounts (`bills_different_accounts`), the amounts do not add up to the linked entry (`amounts_do_not_match`), a bill has no category (`category_required`), or the entry took nothing from the account (`not_a_bill_payment`).",
+    ),
+    ...signedIn,
+    404: problemResponse('There is no such bill or entry.'),
+    409: problemResponse(
+      'A due date is already paid (`bill_already_paid`) or skipped (`bill_skipped`), or the linked entry was undone (`transaction_undone`) or already pays a bill (`transaction_already_linked`).',
+    ),
+  },
+});
+
+const settleRoute = createRoute({
+  method: 'post',
+  path: '/v1/bills/{id}/payments/{dueOn}/settle',
+  tags,
+  summary: 'Settle a part-paid due date as it stands',
+  description:
+    'What the parts paid is what the due date took; nothing more of it is reserved. Undoing a part later opens that much again.',
+  request: { params: billPaymentParamSchema },
+  responses: {
+    200: json(billSchema, 'The bill with the due date settled.'),
+    400: invalid,
+    ...signedIn,
+    404: notFound,
+    409: problemResponse(
+      'That due date is paid already (`bill_already_paid`), or nothing was paid toward it (`bill_not_part_paid`).',
+    ),
+  },
+});
+
 const unpayRoute = createRoute({
   method: 'delete',
   path: '/v1/bills/{id}/payments/{dueOn}',
   tags,
   summary: 'Undo a payment mark',
   description:
-    'The due date is reserved again. An entry recorded with the mark is undone with it, unless `keepEntry` is `true`; a linked entry stays. An entry that stays is not suggested for that due date again.',
+    'The due date is reserved again. With `transactionId`, only what that entry paid is undone. An entry that paid several due dates opens all of them. An entry recorded with the mark is undone with it, unless `keepEntry` is `true`; a linked entry stays. An entry that stays is not suggested for those due dates again.',
   request: { params: billPaymentParamSchema, query: unpayBillQuerySchema },
   responses: {
     200: json(billSchema, 'The bill without the payment.'),
@@ -260,7 +310,7 @@ const skipRoute = createRoute({
     ...signedIn,
     404: notFound,
     409: problemResponse(
-      'That due date is already paid (`bill_already_paid`) or skipped (`bill_already_skipped`).',
+      'That due date is already paid (`bill_already_paid`), part-paid (`bill_part_paid`) or skipped (`bill_already_skipped`).',
     ),
   },
 });
@@ -289,6 +339,7 @@ export function registerBillRoutes(
   const { db, now } = deps;
   app.use('/v1/bills', requireUser(deps));
   app.use('/v1/bills/*', requireUser(deps));
+  app.use('/v1/bill-payments', requireUser(deps));
 
   app.openapi(listRoute, async (c) =>
     c.json({ bills: await listBills(db, c.get('user').id, now()) }, 200),
@@ -382,11 +433,34 @@ export function registerBillRoutes(
     ),
   );
 
+  app.openapi(payCombinedRoute, async (c) =>
+    c.json(
+      await payBills(db, c.get('user').id, c.req.valid('json'), now()),
+      201,
+    ),
+  );
+
+  app.openapi(settleRoute, async (c) => {
+    const { id, dueOn } = c.req.valid('param');
+    return c.json(
+      await settleBill(db, c.get('user').id, id, dueOn, now()),
+      200,
+    );
+  });
+
   app.openapi(unpayRoute, async (c) => {
     const { id, dueOn } = c.req.valid('param');
-    const keep = c.req.valid('query').keepEntry === 'true';
+    const { keepEntry, transactionId } = c.req.valid('query');
     return c.json(
-      await unpayBill(db, c.get('user').id, id, dueOn, now(), keep),
+      await unpayBill(
+        db,
+        c.get('user').id,
+        id,
+        dueOn,
+        now(),
+        keepEntry === 'true',
+        transactionId,
+      ),
       200,
     );
   });

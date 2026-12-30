@@ -37,9 +37,21 @@ export type BillPayment = Readonly<{
   transactionId?: TransactionId | null;
   /**
    * What the linked entry took from the bill's account, in the bill's
-   * currency; null when nothing is linked or it was undone.
+   * currency; null when nothing is linked or it was undone. For a part it
+   * is that part.
    */
   paid?: Money | null;
+  /**
+   * How much of the entry went to this due date, when that was stated: a
+   * part, or one line of an entry that paid several. Left out (or null) for
+   * a mark that settles the due date with the whole entry.
+   */
+  part?: Money | null;
+  /**
+   * The amount the parts have to reach, noted once they did. Left out until
+   * then.
+   */
+  due?: Money | null;
 }>;
 
 /** A due date that will not be paid; it is no longer reserved or due. */
@@ -198,15 +210,22 @@ export type Figure = Readonly<{
 export type BillDue = Readonly<{
   billId: BillId;
   dueOn: LocalDate;
+  /** What is still to pay. */
   amount: Money;
+  /** What parts have paid toward it already; left out when nothing has. */
+  partPaid?: Money;
 }>;
 
 /** A bill's due date in the current cycle, and when it was marked paid. */
 export type CycleBill = Readonly<{
   billId: BillId;
   dueOn: LocalDate;
+  /** What it took once paid; what is still to pay while it is open. */
   amount: Money;
+  /** The day of the payment that settled it. */
   paidOn: LocalDate | null;
+  /** What parts have paid toward an open one; left out when nothing has. */
+  partPaid?: Money;
   /** The day the user skipped it; a skipped due date is not reserved. */
   skippedOn: LocalDate | null;
 }>;

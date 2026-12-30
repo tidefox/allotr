@@ -11,7 +11,8 @@ import { cyclesOf } from './cycles.ts';
 import { paceExclusions, spentSums } from './daily.ts';
 import { count as tally, figureOf } from './valuation.ts';
 import { iouStatuses } from './ious.ts';
-import { billAmount, billSchedule } from './policies.ts';
+import { billDue, billPaid } from './bill-dues.ts';
+import { billSchedule } from './policies.ts';
 import { scheduleDates } from './schedule.ts';
 import type { BillId, LedgerView } from './types.ts';
 
@@ -109,10 +110,17 @@ export function calendar(
     for (const due of scheduleDates(billSchedule(bill), window)) {
       // A skipped due date does not fall due.
       if (bill.skips?.some((s) => s.dueOn === due)) continue;
-      const paid = bill.payments.some((p) => p.dueOn === due);
+      const state = billDue(bill, due);
+      // A part-paid one still falls due with what is left.
+      const amount = state.settled
+        ? state.amount
+        : money(
+            state.amount.amountMinor - billPaid(bill, due).amountMinor,
+            state.amount.currency,
+          );
       bills.set(due, [
         ...(bills.get(due) ?? []),
-        { billId: bill.id, amount: billAmount(bill, due), paid },
+        { billId: bill.id, amount, paid: state.settled },
       ]);
     }
   }
