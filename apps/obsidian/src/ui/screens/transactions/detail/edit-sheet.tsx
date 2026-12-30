@@ -17,6 +17,7 @@ import {
   type QuickEntryDraft,
 } from '@/features/quick-entry/draft';
 import { draftFromEntry } from '@/features/ledger/edit-draft';
+import { sidesOfDraft, unsettledBy } from '@/features/ledger/reconciled';
 import { useSaveEntry } from '@/features/quick-entry/use-save-entry';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
@@ -24,6 +25,7 @@ import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
 import { EntryFields } from './entry-fields.tsx';
 import { FormActions, formClass } from './fields.tsx';
+import { ReconciledNotice } from './reconciled-notice.tsx';
 
 const locale = 'en';
 
@@ -101,6 +103,15 @@ function EditForm({
   >({});
   const save = useSaveEntry(entry.id);
   const context = useMemo(() => ({ accounts, locale }), [accounts]);
+  // Changing a balance adjustment takes its reconciliation back by itself.
+  const unsettled =
+    entry.adjustment === true
+      ? []
+      : unsettledBy(
+          accounts,
+          sidesOfDraft(draftFromEntry(entry, locale)),
+          sidesOfDraft(draft),
+        );
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     const result = toBody(draft, context);
@@ -133,6 +144,7 @@ function EditForm({
         categories={categories}
         locale={locale}
       />
+      <ReconciledNotice accounts={unsettled} />
       {save.isError ? (
         <p role="alert" className="text-negative">
           {/* The server says why an adjustment could not stay one. */}

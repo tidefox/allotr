@@ -1,6 +1,6 @@
 import { money, type PaydayPlanView } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import { initialTexts, lineKey, toConfirmBody } from './lines.ts';
+import { initialTexts, lineKey, overPlanned, toConfirmBody } from './lines.ts';
 
 const usd = (n: number) => money(n, 'USD');
 type Line = PaydayPlanView['lines'][number];
@@ -19,6 +19,33 @@ const lines = [
   line({ categoryId: 'c1', suggested: usd(20_000), prefill: usd(20_000) }),
   line({ categoryId: 'c2' }),
 ];
+
+describe('planning more than there is', () => {
+  const plan = {
+    lines: [
+      line({ budgetId: 'b1', current: usd(90_000) }),
+      line({ categoryId: 'c1' }),
+    ],
+    toPlan: usd(100_000),
+    missingRates: [],
+  };
+  const over = (texts: Record<string, string>, more = {}) =>
+    overPlanned({ ...plan, ...more }, texts, 'en-US');
+
+  it('says by how much, and nothing up to the whole paycheck', () => {
+    expect(over({ b1: '900', c1: '100' })).toBeNull();
+    expect(over({ b1: '900', c1: '100.01' })).toEqual(usd(1));
+  });
+
+  it('counts what an empty budget keeps', () => {
+    expect(over({ b1: '', c1: '150' })).toEqual(usd(5_000));
+  });
+
+  it('waits for amounts it can read and rates it knows', () => {
+    expect(over({ b1: '5000', c1: 'lots' })).toBeNull();
+    expect(over({ b1: '5000', c1: '' }, { missingRates: ['EUR'] })).toBeNull();
+  });
+});
 
 describe('payday sheet lines', () => {
   it('starts each field from the prefill, empty for none', () => {

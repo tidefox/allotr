@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { allAccountsQuery, entryQueryKeys, todayQuery } from '@/lib/ledger';
+import { unsettledBy } from '@/features/ledger/reconciled';
 import { formatMoney } from '@/lib/format-money';
 import { describeProblem } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
@@ -18,6 +19,7 @@ import { createRefund, editRefund } from '@/lib/refunds';
 import { t } from '@/messages/t';
 import { accountChoicesFor } from './choices.ts';
 import { ChoiceField, FormActions, formClass, TextField } from './fields.tsx';
+import { ReconciledNotice } from './reconciled-notice.tsx';
 
 const locale = 'en';
 
@@ -88,6 +90,21 @@ export function RefundSheet({
       onSaved(transaction.id);
     },
   });
+
+  const unsettled =
+    target.kind === 'new' || start === null
+      ? []
+      : unsettledBy(
+          accounts.data?.accounts ?? [],
+          [
+            {
+              accountId: side?.accountId ?? '',
+              on: target.refund.occurredOn,
+              amount: formatMoneyInput(start, locale),
+            },
+          ],
+          [{ accountId, on: occurredOn, amount: amount.trim() }],
+        );
 
   const change = (set: (value: string) => void) => (value: string) => {
     if (save.isError) save.reset();
@@ -172,6 +189,7 @@ export function RefundSheet({
           value={note}
           onChange={change(setNote)}
         />
+        <ReconciledNotice accounts={unsettled} />
         {save.isError ? (
           <p role="alert" className="text-negative">
             {describeProblem(save.error).message}

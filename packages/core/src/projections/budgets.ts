@@ -679,7 +679,7 @@ export function foldBudgets(
   // Repayments of loans refill what the loan's cover took (ADR 0024).
   const returns = [
     ...(setup.returns ?? []),
-    ...iouReturns(view),
+    ...iouReturns(view, today, missing),
     ...refundReturns(view, today, missing),
   ]
     .filter((r) => r.on <= today)

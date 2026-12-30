@@ -89,6 +89,11 @@ export const transactionDetail = {
     blocked: 'Clear the search and filters to change the order of a day.',
   },
   deleted: 'Deleted. This entry no longer counts.',
+  reconciled: {
+    before:
+      '{account} was reconciled on {date}. This changes its balance on that day, so reconcile it again after saving.',
+    done: '{account} was reconciled on {date}. Its balance on that day has changed, so reconcile it again.',
+  },
   actionFailed: 'That did not work. Try again.',
   edit: {
     title: 'Edit entry',

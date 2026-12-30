@@ -701,6 +701,11 @@ one means (`in a week · oct 22`); its last choice, `on a date…`, opens a fiel
 | repay       | the amount, filled in with what is still owed; a category for anything over it                  | account, date                                                |
 | payday plan | one amount per budget, filled in by the server; empty leaves a budget as it is, zero is refused | the accounts the savings move between                        |
 
+The payday plan says, in `warning`, how much the budgets add up to beyond what
+there is to plan; an empty line counts what its budget has. Editing or deleting
+an entry says which reconciled accounts it puts off their balance on the day
+they were last reconciled. Both are advice and never stop a save.
+
 The bill sheet's `Repeats` offers every week, every 2 weeks, every month,
 every 3 months, every year and `custom…` (a number of weeks, months or years).
 The date is a menu of the next 31 days, or typed. When it is the last day of a

@@ -38,6 +38,7 @@ import {
 import { useBillLink } from '@/features/bill-match/use-bill-link';
 import { ledgerRows } from '@/features/ledger/rows';
 import { isEditable } from '@/features/ledger/edit-draft';
+import { sidesOfEntry, unsettledBy } from '@/features/ledger/reconciled';
 import { call } from '@/lib/api';
 import { budgetsQuery } from '@/lib/budgets';
 import {
@@ -78,6 +79,7 @@ import {
   WithdrawalLinksSection,
 } from './withdrawal-links-section.tsx';
 import { IouSheet } from './iou-sheet.tsx';
+import { ReconciledNotice } from './reconciled-notice.tsx';
 import { RefundsSection, useRefunds } from './refunds-section.tsx';
 import { entryDay, relativeDay } from '../list-model.ts';
 import type { Move } from '../reorder-model.ts';
@@ -238,6 +240,7 @@ function DetailBody({
         ? 'expense'
         : 'income';
   const today = useQuery(todayQuery).data?.today;
+  const accounts = useQuery(allAccountsQuery).data?.accounts ?? [];
   const editable = isEditable(entry);
   // What can be repeated: a standing income or transfer as it was typed.
   const repeatable =
@@ -303,6 +306,12 @@ function DetailBody({
         <p role="status" className="text-text-muted">
           {t('transactionDetail.deleted')}
         </p>
+      ) : null}
+      {remove.isSuccess && model.deleted && entry.adjustment !== true ? (
+        <ReconciledNotice
+          accounts={unsettledBy(accounts, sidesOfEntry(entry), [])}
+          done
+        />
       ) : null}
 
       <DroppedLinks entryId={entry.id} />

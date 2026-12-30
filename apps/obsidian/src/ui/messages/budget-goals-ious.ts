@@ -150,6 +150,7 @@ export const budgetGoalsIous = {
     was: 'was {amount}',
     usual: 'usually {amount}',
     confirm: 'Confirm plan',
+    over: 'The budgets add up to {amount} more than there is to plan.',
     amountError: 'Above zero, or empty to leave it as it is.',
   },
   weekly: {

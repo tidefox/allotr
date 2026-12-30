@@ -1,4 +1,4 @@
-import { money } from '@allotr/shared';
+import { currencyCode, money, parseRate } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { borrow, lend, repayment, writeOffReceivable } from '../ledger/ious.ts';
 import { reverse } from '../ledger/reverse.ts';
@@ -26,6 +26,7 @@ import {
   paycheck,
   savings,
   view,
+  wallet,
 } from './testing.ts';
 import type { LedgerView } from './types.ts';
 
@@ -229,6 +230,47 @@ describe('lending', () => {
     // $100 of the $400 came back to the Buffer; the rest is free money.
     expect(bufferLine?.restored).toEqual(usd(10_000));
     expect(bufferLine?.left).toEqual(usd(20_000));
+  });
+
+  it('converts a repayment in another currency as it does the loan', () => {
+    // EUR 1,200 is $1,440: free money pays $1,300 and the Buffer $140. The
+    // EUR 100 paid back is $120, all of it the Buffer's.
+    const eur = (amountMinor: number) => money(amountMinor, 'EUR');
+    const big = lend(chart, meta('2026-03-06'), {
+      accountId: wallet,
+      owed: [eur(120_000)],
+    });
+    const back = repayment(chart, meta('2026-03-08'), {
+      accountId: wallet,
+      direction: 'owed-to-me',
+      amount: eur(10_000),
+    });
+    const owed = iou('iou-eur', big, 'Sam Example', 0, {
+      amount: eur(120_000),
+      settlements: [{ ...settle('s1', back, 0), amount: eur(10_000) }],
+    });
+    const rated = (rates: LedgerView['rates']) => ({
+      ...make([big, back], [owed]),
+      rates,
+    });
+    const restored = (v: LedgerView) =>
+      budgetStatus(v, today).lines.find((l) => l.budget.id === buffer.id)
+        ?.restored;
+    expect(
+      restored(
+        rated([
+          {
+            base: currencyCode('EUR'),
+            quote: currencyCode('USD'),
+            rate: parseRate('1.2'),
+            asOf: day('2026-03-01'),
+          },
+        ]),
+      ),
+    ).toEqual(usd(12_000));
+    // Without a rate it is left out and flagged, never counted one to one.
+    expect(restored(rated([]))).toEqual(usd(0));
+    expect(budgetFold(rated([]), today)?.missingRates).toEqual(['EUR']);
   });
 
   it('never refills from a repayment larger than what the loan took', () => {

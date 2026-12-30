@@ -10,7 +10,7 @@ import {
 import type { IouDirection } from '../ledger/ious.ts';
 import type { TransactionId } from '../ledger/types.ts';
 import type { BudgetReturn } from './budgets.ts';
-import { totalOn } from './rates.ts';
+import { convertOn, totalOn } from './rates.ts';
 import type { LedgerView } from './types.ts';
 
 // IOUs (ADR 0024, docs/domain.md "IOUs"). The ledger holds the money: what
@@ -240,24 +240,47 @@ export function iouTotals(
 /**
  * Repayments of what the user lent, as returns against the loan's cover: a
  * repayment refills what the loan took, in reverse order, and the rest is
- * free money again (ADR 0021). Write-offs bring nothing back.
+ * free money again (ADR 0021). Write-offs bring nothing back. Amounts are in
+ * the default currency, converted on the same day as the loan's; a currency
+ * without a rate is left out and added to `missing`.
  */
-export function iouReturns(view: LedgerView): BudgetReturn[] {
+export function iouReturns(
+  view: LedgerView,
+  today: LocalDate,
+  missing: Set<CurrencyCode>,
+): BudgetReturn[] {
   const reversed = reversedIds(view.ledger);
   return iousOf(view).ious.flatMap((iou) =>
     iou.direction !== 'owed-to-me' || reversed.has(iou.originId)
       ? []
       : iou.settlements
           .filter(
-            (s) => s.kind === 'repayment' && !reversed.has(s.transactionId),
+            (s) =>
+              s.kind === 'repayment' &&
+              s.on <= today &&
+              !reversed.has(s.transactionId),
           )
-          .map((s): BudgetReturn => ({
-            id: s.id,
-            against: loanKey(iou.originId),
-            amount: s.amount,
-            on: s.on,
-            at: s.at,
-          })),
+          .flatMap((s): BudgetReturn[] => {
+            const amount = convertOn(
+              view.rates,
+              s.amount,
+              view.settings.defaultCurrency,
+              today,
+            );
+            if (amount === null) {
+              missing.add(s.amount.currency);
+              return [];
+            }
+            return [
+              {
+                id: s.id,
+                against: loanKey(iou.originId),
+                amount,
+                on: s.on,
+                at: s.at,
+              },
+            ];
+          }),
   );
 }
 
