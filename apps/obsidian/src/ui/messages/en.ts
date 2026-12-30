@@ -22,6 +22,7 @@ import { settingsPayees } from './settings-payees.ts';
 import { settingsPolicies } from './settings-policies.ts';
 import { settingsApp } from './settings-app.ts';
 import { settingsData } from './settings-data.ts';
+import { statements } from './statements.ts';
 import { themeEditor } from './theme-editor.ts';
 
 export const en = {
@@ -52,6 +53,7 @@ export const en = {
   settingsPolicies,
   settingsApp,
   settingsData,
+  statements,
   themeEditor,
   setup: {
     title: 'set up your budget',

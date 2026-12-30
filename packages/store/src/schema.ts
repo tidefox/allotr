@@ -382,6 +382,38 @@ export interface SignInFailures {
   window_started_at: string;
 }
 
+export interface StatementImportEntries {
+  import_id: string;
+  original_id: string | null;
+  transaction_id: string;
+  user_id: string;
+}
+
+export interface StatementImports {
+  account_id: string;
+  created_at: string;
+  id: string;
+  undone_at: string | null;
+  user_id: string;
+}
+
+export interface StatementKeys {
+  account_id: string;
+  import_id: string | null;
+  key: string;
+  kind: string;
+  transaction_id: string | null;
+  user_id: string;
+}
+
+export interface StatementMappings {
+  account_id: string;
+  columns_key: string;
+  mapping: string;
+  updated_at: string;
+  user_id: string;
+}
+
 export interface Tags {
   created_at: string;
   id: string;
@@ -516,6 +548,10 @@ export interface DB {
   schema_migrations: SchemaMigrations;
   sessions: Sessions;
   sign_in_failures: SignInFailures;
+  statement_import_entries: StatementImportEntries;
+  statement_imports: StatementImports;
+  statement_keys: StatementKeys;
+  statement_mappings: StatementMappings;
   tags: Tags;
   transaction_ranks: TransactionRanks;
   transaction_replacements: TransactionReplacements;

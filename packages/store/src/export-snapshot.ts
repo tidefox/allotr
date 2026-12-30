@@ -30,6 +30,7 @@ import { readLook, type SavedLook } from './appearance-settings.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
 import { loadChart, loadLedger } from './store.ts';
 import { loadRates } from './rates.ts';
+import { loadStanding, loadStatementKeys } from './statement-keys.ts';
 import { entryPayee, payeeBookOf, payeeRows } from './payees.ts';
 import { loadView } from './today.ts';
 import { adjustmentOnlyCategories, loadAdjustments } from './adjustments.ts';
@@ -232,6 +233,14 @@ export type Snapshot = Readonly<{
   bills: readonly SnapshotBill[];
   recurring: readonly SnapshotRecurring[];
   reconciliations: readonly SnapshotReconciliation[];
+  /** Imported statement rows, by the entry that stands (ADR 0049). */
+  statementKeys: readonly Readonly<{
+    accountId: string;
+    kind: 'bank' | 'print';
+    key: string;
+    /** Null once the entry was deleted. */
+    transactionId: string | null;
+  }>[];
   ious: readonly SnapshotIou[];
   /** In their order, archived ones too. */
   pools: readonly SnapshotPool[];
@@ -242,6 +251,24 @@ export type Snapshot = Readonly<{
   /** Tag names by tag id, used or not. */
   tagNames: ReadonlyMap<string, string>;
 }>;
+
+async function snapshotStatementKeys(
+  db: Db,
+  userId: string,
+): Promise<Snapshot['statementKeys']> {
+  const keys = await loadStatementKeys(db, userId);
+  if (keys.length === 0) return [];
+  const standing = await loadStanding(db, userId);
+  return keys.map(({ accountId, kind, key, transactionId: id }) => {
+    const at = id === null ? null : standing(id);
+    return {
+      accountId,
+      kind,
+      key,
+      transactionId: at === null || at.undone ? null : at.id,
+    };
+  });
+}
 
 async function snapshotRecurring(
   db: Db,
@@ -686,6 +713,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     bills,
     recurring,
     reconciliations,
+    statementKeys: await snapshotStatementKeys(db, userId),
     ious,
     pools: poolRows.map((row): SnapshotPool => ({
       id: row.id,

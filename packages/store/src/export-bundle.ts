@@ -198,6 +198,9 @@ export function toBundle(snapshot: Snapshot): Bundle {
       }
     }
   }
+  for (const { transactionId: id } of snapshot.statementKeys) {
+    if (id !== null && liveIds.has(id)) linked.add(id);
+  }
   for (const r of snapshot.reconciliations) {
     if (r.adjustmentId !== null && liveIds.has(r.adjustmentId)) {
       linked.add(r.adjustmentId);
@@ -603,6 +606,14 @@ export function toBundle(snapshot: Snapshot): Bundle {
       : {}),
   }));
 
+  const statementKeys = snapshot.statementKeys.map((k) => ({
+    account: accountName(k.accountId),
+    ...(k.transactionId !== null && liveIds.has(k.transactionId)
+      ? { transaction: k.transactionId }
+      : {}),
+    ...(k.kind === 'bank' ? { bankId: k.key } : { print: k.key }),
+  }));
+
   const pools = snapshot.pools.map((pool) => ({
     name: poolNames.get(pool.id) ?? pool.name,
     kind: pool.kind,
@@ -703,6 +714,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
     bills: carried,
     ...(recurring.length === 0 ? {} : { recurring }),
     reconciliations,
+    ...(statementKeys.length === 0 ? {} : { statementKeys }),
     pools,
     budgets,
     ...(order.length === 0 ? {} : { coverOrder: order }),

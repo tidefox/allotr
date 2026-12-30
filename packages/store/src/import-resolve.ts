@@ -444,6 +444,27 @@ export function resolveBundle(
     }
   });
 
+  const statementKeys = new Set<string>();
+  bundle.statementKeys?.forEach((item, index) => {
+    const at = ['statementKeys', index] as const;
+    checkAccount([...at, 'account'], item.account);
+    if (item.transaction !== undefined && !refs.has(item.transaction)) {
+      report(
+        [...at, 'transaction'],
+        `No entry has the ref "${item.transaction}".`,
+      );
+    }
+    const key = JSON.stringify([
+      nameKey(item.account),
+      item.bankId,
+      item.print,
+    ]);
+    if (statementKeys.has(key)) {
+      report(at, 'This statement row is listed twice.');
+    }
+    statementKeys.add(key);
+  });
+
   // Pools and budgets are named once, as the database's unique indexes
   // have it, and the places that name them must exist.
   const pools = new Set<string>();

@@ -21,7 +21,7 @@ export function restoreKey(id: string): string {
 }
 
 /** The entry each version took the place of, by an edit or a restore. */
-async function previousVersions(
+export async function previousVersions(
   db: Db,
   userId: string,
 ): Promise<Map<TransactionId, TransactionId>> {

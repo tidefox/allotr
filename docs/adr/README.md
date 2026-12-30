@@ -61,3 +61,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0046 A bill has a schedule, and changing it keeps what is open](0046-bill-schedules.md)
 - [0047 A bill payment is suggested, and stands only while its entry does](0047-bill-payment-matching.md)
 - [0048 Expected income and transfers are not money until they are logged](0048-recurring-entries.md)
+- [0049 A statement is reviewed, and each movement is recorded once](0049-statement-import.md)

@@ -113,6 +113,11 @@ import {
   recurringPreviewSchema,
   recurringSchema,
   updateRecurringBodySchema,
+  statementImportListSchema,
+  statementPreviewSchema,
+  statementRequestSchema,
+  statementResultSchema,
+  statementUndoSchema,
 } from '@allotr/shared';
 import { z } from 'zod';
 import { endpoint } from './api.ts';
@@ -580,6 +585,28 @@ export const endpoints = {
     // The API checks the bundle; the UI only forwards the file.
     body: z.unknown(),
     response: importResultSchema,
+  }),
+  statementPreview: endpoint({
+    method: 'POST',
+    path: '/v1/statements/preview',
+    body: statementRequestSchema,
+    response: statementPreviewSchema,
+  }),
+  statementCommit: endpoint({
+    method: 'POST',
+    path: '/v1/statements/commit',
+    body: statementRequestSchema,
+    response: statementResultSchema,
+  }),
+  statementImports: endpoint({
+    method: 'GET',
+    path: '/v1/statements/imports',
+    response: statementImportListSchema,
+  }),
+  undoStatementImport: endpoint({
+    method: 'POST',
+    path: '/v1/statements/imports/{id}/undo',
+    response: statementUndoSchema,
   }),
   today: endpoint({
     method: 'GET',

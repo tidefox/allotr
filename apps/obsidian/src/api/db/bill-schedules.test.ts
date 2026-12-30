@@ -69,6 +69,7 @@ it('adds the schedule without touching bills, payments or skips', () => {
     '0032_bill_schedules',
     '0033_bill_matches',
     '0034_recurring',
+    '0035_statement_import',
   ]);
   expect(rows('bills')).toEqual(
     bills.map((bill) => ({ ...(bill as object), schedule: null })),

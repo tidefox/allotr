@@ -24,6 +24,7 @@ import { registerPoolRoutes } from './routes/pools.ts';
 import { registerRateRoutes } from './routes/rates.ts';
 import { registerSessionRoutes } from './routes/session.ts';
 import { registerSetupRoutes } from './routes/setup.ts';
+import { registerStatementRoutes } from './routes/statements.ts';
 import { registerRefundRoutes } from './routes/refunds.ts';
 import { registerTagRoutes } from './routes/tags.ts';
 import { registerTodayRoutes } from './routes/today.ts';
@@ -74,6 +75,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
   registerBillRoutes(app, deps);
   registerRecurringRoutes(app, deps);
   registerImportRoutes(app, deps);
+  registerStatementRoutes(app, deps);
   registerExportRoutes(app, deps);
 
   app.doc31('/openapi.json', {

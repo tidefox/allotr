@@ -396,6 +396,18 @@ export {
   type RefundLink,
   type RefundRefusal,
 } from './projections/refunds.ts';
+export {
+  matchStatement,
+  pairByDate,
+  rowKeys,
+  type AccountEntry,
+  type KeyKind,
+  type KnownKey,
+  type MatchContext,
+  type MatchedRow,
+  type RowKey,
+  type RowMatch,
+} from './projections/statement-match.ts';
 export { basisPointShares, FULL_SHARE_BP } from './projections/shares.ts';
 export { rankTotals, type RankedTotals } from './projections/ranked.ts';
 export {

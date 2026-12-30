@@ -83,6 +83,7 @@ export * from './parsed-line.ts';
 export * from './plan.ts';
 export * from './recurring.ts';
 export * from './reminders.ts';
+export * from './statements.ts';
 export * from './bundle.ts';
 export * from './schedule.ts';
 export * from './theme/index.ts';

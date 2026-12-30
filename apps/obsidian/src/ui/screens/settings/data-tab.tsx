@@ -6,6 +6,7 @@ import { fetchFile, saveFile } from '@/lib/save-file';
 import { t } from '@/messages/t';
 import { ImportTile } from './import-tile.tsx';
 import { FailureLine, Panes, SettingRow } from './setting-parts.tsx';
+import { StatementTile } from './statement-tile.tsx';
 
 const formats = exportFormatSchema.options;
 
@@ -58,7 +59,13 @@ export function DataTab() {
   return (
     <Panes>
       <ExportTile />
-      <ImportTile />
+      {/* Statements first: they are what a ledger in use imports. */}
+      <div className="flex min-w-0 flex-col gap-1">
+        <StatementTile />
+        <div className="flex-1">
+          <ImportTile />
+        </div>
+      </div>
     </Panes>
   );
 }

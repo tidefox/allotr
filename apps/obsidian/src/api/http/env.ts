@@ -9,6 +9,11 @@ export interface AppDeps {
   readonly currentUser: (headers: Headers) => Promise<SessionUser | null>;
   readonly logger: Logger;
   readonly now: () => Date;
+  /**
+   * True while a statement import must not write: the data is being
+   * replaced, or another device's data waits for the user's choice.
+   */
+  readonly importHeld?: () => boolean;
 }
 
 export interface AppEnv {
