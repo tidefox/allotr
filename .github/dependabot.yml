@@ -3,7 +3,6 @@ updates:
   - package-ecosystem: github-actions
     # The workflows and the composite actions they use.
     directories: ["/", "/.github/actions/*"]
-    target-branch: dev
     schedule:
       interval: weekly
     commit-message:
@@ -15,7 +14,6 @@ updates:
   # One entry covers every workspace through the root pnpm lockfile.
   - package-ecosystem: npm
     directory: /
-    target-branch: dev
     schedule:
       interval: weekly
     # Let new releases age before they are proposed, to limit exposure to

@@ -14,14 +14,14 @@ kept in `docs/drafts/`, which git ignores.
 ## Index
 
 - [0001 Record architecture decisions](0001-record-architecture-decisions.md)
-- [0002 Branching and promotion](0002-branching-and-promotion.md)
+- [0002 Branching and promotion](0002-branching-and-promotion.md) (superseded by 0042)
 - [0003 TypeScript on Node.js LTS for all components](0003-typescript-node-stack.md)
 - [0004 SQLite with Kysely, Postgres-ready](0004-sqlite-kysely.md) (amended by 0032)
 - [0005 On-budget / off-budget account model](0005-on-off-budget-model.md) (superseded by 0021)
 - [0006 Built-in multi-user auth with Better Auth](0006-auth.md) (superseded by 0040)
 - [0007 Single image, supervised server and gateway processes](0007-deployment-and-gateways.md) (superseded by 0040)
 - [0008 Hono with Zod schemas as the single contract source](0008-api-contract.md) (superseded in part by 0040)
-- [0009 release-please on staging, tag on main](0009-release-on-staging.md) (superseded in part by 0040)
+- [0009 release-please on staging, tag on main](0009-release-on-staging.md) (superseded in part by 0040 and 0042)
 - [0010 Multi-currency ledger with a switchable default currency](0010-multi-currency.md)
 - [0011 No telemetry; every outbound call is opt-in and disclosed](0011-no-telemetry.md)
 - [0012 Contribution sign-off policy](0012-contribution-signoff.md)
@@ -54,3 +54,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0039 A cycle opens at its paycheck, not at the start of its day](0039-cycle-cut-at-paycheck.md)
 - [0040 The Obsidian plugin is the only product](0040-plugin-only.md)
 - [0041 Visual language v4: a cube grid, one log panel and the Graphitefox theme](0041-cube-grid-and-graphitefox.md)
+- [0042 One trunk: `main`, with releases as tags](0042-trunk-based-main.md)

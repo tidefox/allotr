@@ -141,7 +141,7 @@ apps/obsidian      the plugin: Obsidian integration, in-process API, React UI
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). In short: branch from `dev`, use
+Read [CONTRIBUTING.md](CONTRIBUTING.md). In short: branch from `main`, use
 Conventional Commits, sign off your commits (`git commit -s`), link an issue,
 and never include real financial or personal data. AI coding agents should
 start with [AGENTS.md](AGENTS.md).

@@ -1,17 +1,17 @@
 name: CI
 
 # No branch filter on pull_request: stacked PRs target the branch below them,
-# not dev, and must still be checked.
+# not main, and must still be checked.
 on:
   pull_request:
   push:
-    branches: [dev]
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  # A pull request keeps only its newest run; every push to dev gets its own,
+  # A pull request keeps only its newest run; every push to main gets its own,
   # so merges in a row do not wait for each other.
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

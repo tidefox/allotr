@@ -1,29 +1,23 @@
 # Rule: git workflow
 
-Accepted in [ADR 0002](../../docs/adr/0002-branching-and-promotion.md).
+Accepted in [ADR 0042](../../docs/adr/0042-trunk-based-main.md).
 
 ## Branches
 
 ```
-feature/*  ──squash──►  dev  ──merge commit──►  staging  ──merge commit──►  main
-hotfix/*   ─────────────────────────────────────────────────────────────►  main
+<type>/<desc>  ──squash──►  main  ──tag X.Y.Z──►  release
 ```
 
-| Branch | Role | Accepts | Merge method |
-|---|---|---|---|
-| `dev` | Default branch, integration | Feature PRs | Squash only |
-| `staging` | Release candidate | Promotion PRs from `dev` | Merge commit only |
-| `main` | Released, tagged `vX.Y.Z` | Promotion PRs from `staging`, `hotfix/*` | Merge commit only |
-
-- All three are protected by GitHub rulesets: PR required, no force push, no
-  deletion, no bypass. **Never push to them directly** — it will be rejected.
-- Start work with `git switch dev && git pull && git switch -c <type>/<desc>`,
+- `main` is the default branch and the only long-lived one. A GitHub ruleset
+  protects it: PR required, squash merge only, no force push, no deletion, no
+  bypass. **Never push to it directly** — it will be rejected.
+- Start work with `git switch main && git pull && git switch -c <type>/<desc>`,
   e.g. `feat/thai-numerals`, `fix/cycle-rollover`, `docs/grammar`.
-- Keep branches short-lived and focused on one change.
-- **Never squash a promotion PR** — the long-lived branches would diverge.
-- Hotfix: branch `hotfix/*` from `main`, PR into `main`, then merge `main`
-  back into `staging` and `dev`.
-- Do not merge PRs, promote, tag, or change repository settings unless the
+- Keep branches short-lived and focused on one change. Keep `main` releasable.
+- A fix to released code is a normal PR into `main`, followed by a release.
+- Releases are tags on `main` that equal the plugin's manifest version, with no
+  `v`: `0.2.0`, or `0.2.0-beta.1` for a pre-release.
+- Do not merge PRs, tag, release, or change repository settings unless the
   maintainer asks.
 
 ## Commit messages — Conventional Commits
@@ -48,9 +42,7 @@ BREAKING CHANGE: <what breaks and how to migrate>
 
 ## Pull requests
 
-- Target `dev` (unless promoting or hotfixing).
-- Title is a valid Conventional Commit — it becomes the squash commit on `dev`.
-- Promotion PR title: `chore(release): promote dev to staging` /
-  `chore(release): promote staging to main`.
+- Target `main`, or the branch below when stacked.
+- Title is a valid Conventional Commit — it becomes the squash commit on `main`.
 - Fill in `.github/PULL_REQUEST_TEMPLATE.md`, including the Definition of Done,
   and link an issue with `Closes #N`.
