@@ -1,17 +1,17 @@
 name: Parsing error
-description: A message was understood incorrectly (wrong amount, category, account, date...).
+description: The command line understood an entry incorrectly (wrong amount, category, account, date...).
 labels: ["bug", "parser"]
 body:
   - type: markdown
     attributes:
       value: |
-        Parsing reports become test cases. Use **made-up amounts and notes**
-        that reproduce the same problem, not your real transactions.
+        These reports become test cases. Use **made-up amounts and notes** that
+        show the same problem, not your real entries.
   - type: textarea
     id: input
     attributes:
-      label: Input message
-      description: The exact text sent, including line breaks.
+      label: What you typed
+      description: The exact text, including line breaks.
       render: text
     validations:
       required: true
@@ -26,32 +26,13 @@ body:
     id: actual
     attributes:
       label: Actual result
-      description: What the bot replied or recorded.
-    validations:
-      required: true
-  - type: dropdown
-    id: path
-    attributes:
-      label: Which parser handled it?
-      description: The receipt or confirmation prompt usually shows this.
-      options:
-        - Grammar (instant reply)
-        - LLM (asked for confirmation)
-        - Not sure
-    validations:
-      required: true
-  - type: dropdown
-    id: language
-    attributes:
-      label: Language
-      options:
-        - English
-        - Thai
-        - Mixed
+      description: What the preview showed, or what was saved.
     validations:
       required: true
   - type: input
-    id: model
+    id: version
     attributes:
-      label: LLM provider and model (if LLM)
-      placeholder: Ollama qwen2.5:7b
+      label: Allotr version
+      placeholder: 0.1.0
+    validations:
+      required: true

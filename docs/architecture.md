@@ -596,7 +596,7 @@ allotr/
 ├─ packages/  core/  parser/  shared/  store/
 ├─ apps/      obsidian/  (src/plugin, src/api, src/ui, harness, scripts)
 ├─ migrations/                 forward-only SQL
-├─ testdata/  golden/  eval/  synthetic/   (private/ is git-ignored)
+├─ testdata/  golden/  synthetic/          (private/ is git-ignored)
 ├─ docs/      PRD.md  architecture.md  domain.md  grammar.md  ui.md  adr/
 └─ .github/   workflows/  ISSUE_TEMPLATE/
 ```

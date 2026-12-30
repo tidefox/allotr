@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Current |
-| Owner | @fnnyx |
+| Owner | @tidefox |
 | Last updated | 2026-12-27 |
 | Related | [Architecture](architecture.md) · [Domain](domain.md) · [Grammar](grammar.md) · [ADRs](adr/) |
 

@@ -1,128 +1,94 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repository. Humans should
-read [CONTRIBUTING.md](CONTRIBUTING.md); the rules here are consistent with it.
+Allotr is a personal finance ledger that runs as an Obsidian plugin. Its core
+promise: **daily usable money comes only from on-budget accounts minus reserved
+bills; savings are never included.**
 
-## Project
-
-Allotr is a personal finance ledger that runs as an Obsidian plugin.
-Its core promise: **daily usable money comes only from on-budget accounts
-minus reserved bills; savings are never included.** It is a **public
-MIT-licensed repository**.
-
-The plugin is the only product: there is no server, web app, chat gateway or
-container. Accepted decisions are in `docs/adr/`; do not assume anything they do
-not cover.
-
-## Read first
-
-| Doc | Read it when |
-|---|---|
-| [docs/PRD.md](docs/PRD.md) | You need to know what a feature must do and its priority |
-| [docs/architecture.md](docs/architecture.md) | You add or change a component, flow, API or config |
-| [docs/domain.md](docs/domain.md) | You touch money, accounts, cycles, policies or `packages/core` |
-| [docs/grammar.md](docs/grammar.md) | You touch the parser or chat commands |
-| [docs/ui.md](docs/ui.md) | You touch `apps/obsidian/src/ui`: design system, components, patterns, screens |
-| [docs/adr/](docs/adr/) | Before any hard-to-reverse choice |
-
-## Stack
-
-TypeScript · pnpm workspaces + Turborepo · sql.js behind Kysely with
-forward-only SQL migrations · Hono + Zod, called in-process (OpenAPI generated)
-· React, built with esbuild (Vite for the CSS) · Vitest, fast-check, a
-Playwright harness with a fake Obsidian · ESLint strict-type-checked +
-Prettier. Node.js 24 LTS builds and tests it.
-
-## Hard rules
-
-These always apply. Details are in `.agent/rules/`.
-
-1. **Everything committed is public and permanent.** No secrets, tokens,
-   personal data or real financial data in code, fixtures, docs, commit
-   messages, PR or issue text. Use made-up amounts, accounts and names.
-   Describe prior art as patterns, not product names.
-   → [.agent/rules/public-repo.md](.agent/rules/public-repo.md)
-2. **Never push to `main`.** Branch from it and open a PR, which is
-   squash-merged. Releases are tags on `main`.
-   → [.agent/rules/git-workflow.md](.agent/rules/git-workflow.md)
-3. **Conventional Commits, signed off** (`git commit -s`) for every commit;
-   Conventional Commit titles for feature PRs.
-   → [.agent/rules/git-workflow.md](.agent/rules/git-workflow.md)
-4. **Drafts stay out of git.** Proposals, specs, plans and scratch notes go in
-   `docs/drafts/` (git-ignored). Only accepted ADRs go in `docs/adr/`.
-   → [.agent/rules/design-docs.md](.agent/rules/design-docs.md)
-5. **Do not read `docs/drafts/` content into public output.** Drafts may
-   contain the maintainer's real data; never copy from them into tracked
-   files, commits or PRs without the maintainer accepting and sanitizing it.
-6. **Ledger invariants are sacred.** Integer minor units with a currency on
-   every amount, append-only postings, per-currency balancing, projections as
-   pure functions. AI output never commits by itself.
-   → [.agent/rules/ledger.md](.agent/rules/ledger.md)
-7. **Code and tests follow the house style.**
-   → [.agent/rules/code-style.md](.agent/rules/code-style.md) ·
-   [.agent/rules/testing.md](.agent/rules/testing.md)
-8. **The web UI follows the terminal design system.** Theme roles only,
-   in-app menus instead of native pickers, no money maths in the browser
-   beyond display ratios and input aids (ADR 0030).
-   → [.agent/rules/ui.md](.agent/rules/ui.md) · [docs/ui.md](docs/ui.md)
-
-## Layout
-
-```
-AGENTS.md              this file — entry point for agents
-.agent/rules/          detailed rules, one topic per file
-docs/                  PRD, architecture, domain, grammar
-docs/adr/              accepted Architecture Decision Records (public)
-docs/drafts/           proposals, specs, plans, scratch (git-ignored)
-packages/core          domain, policies, invariants — pure, no I/O
-packages/shared        Zod schemas, money and currency utilities
-packages/store         ledger persistence: Kysely queries, imports, exports, reports
-apps/obsidian          the plugin
-  src/plugin           Obsidian integration: views, storage, backups, sync
-  src/api              the in-process API and database setup
-  src/ui               the React UI
-  harness              drives the built plugin in a fake Obsidian
-migrations/            forward-only SQL
-testdata/              golden/, eval/, synthetic/ (private/ is git-ignored)
-scripts/               repository tooling, e.g. the dependency-direction check
-.github/               issue forms, PR template, workflows, CODEOWNERS, dependabot
-.gitmessage            commit message template
-```
-
-Dependency direction: `apps/obsidian → store → core → shared`. Never give
-`core` I/O, and keep `store` free of Node-only APIs (it takes a `Kysely<DB>`).
-`src/ui` reaches `src/api` only through HTTP-shaped requests.
+The plugin is the only product. Its API runs in the same process as its UI:
+there is no server, sign-in or network access.
 
 ## Commands
 
-Run `corepack enable` once for pnpm.
+Run `corepack enable` once for pnpm. Node.js 24.
 
 ```
 make test     unit, property, golden and integration tests
-make lint     ESLint, Prettier check, dependency direction, typecheck
+make lint     ESLint, Prettier, dependency direction, generated files, typecheck
 make build    build the plugin
-make e2e      build and drive it in a fake Obsidian
+make e2e      build it and drive it in a fake Obsidian
 ```
 
-## Before you finish a task
+- One package: `pnpm --filter @allotr/core test`. One harness script:
+  `pnpm --filter @allotr/obsidian harness:phone` (after a build).
+- After an API change, run `pnpm --filter @allotr/obsidian openapi:write`.
+  After a migration, run `db:codegen` the same way.
 
-- Diff contains no secrets, real data or product names used as comparisons
-  (see the public-repo checklist).
-- Work is on a feature branch, not `main`.
-- Commits follow Conventional Commits and are signed off.
-- Tests cover the change; invariant and property tests are not skipped.
-- Docs (`docs/*.md`, OpenAPI) match the behaviour you changed.
-- PR description follows `.github/PULL_REQUEST_TEMPLATE.md` and links an issue.
-- If you made a hard-to-reverse decision, it is proposed as an ADR draft in
-  `docs/drafts/` for the maintainer to accept — not committed as accepted.
+## Map
 
-<!-- BEGIN:turborepo-agent-rules -->
+| Path | What it is | Read first |
+|---|---|---|
+| `packages/core` | Domain, projections, policies; pure | [docs/domain.md](docs/domain.md) |
+| `packages/parser` | The command grammar; pure | [docs/grammar.md](docs/grammar.md) |
+| `packages/store` | Queries, imports, exports, reports; takes a `Kysely<DB>` | [docs/domain.md](docs/domain.md) |
+| `packages/shared` | Zod schemas, money and currency, themes | |
+| `apps/obsidian/src/api` | In-process Hono API, database setup | [docs/architecture.md](docs/architecture.md) |
+| `apps/obsidian/src/ui` | React UI | [docs/ui.md](docs/ui.md) |
+| `apps/obsidian/src/plugin` | Views, storage, backups, device sync | [docs/architecture.md](docs/architecture.md) |
+| `apps/obsidian/harness` | Playwright scripts against the built plugin | |
+| `migrations/` | Forward-only SQL | |
 
-# This is NOT the Turborepo you know
+Dependencies point one way: `apps/obsidian → store → core → shared`, and
+`apps/obsidian → parser → shared`. `src/ui` reaches `src/api` only through
+HTTP-shaped requests.
 
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+[docs/PRD.md](docs/PRD.md) says what each feature must do.
+[docs/adr/](docs/adr/) holds the accepted decisions. `packages/` and `src/ui`
+have their own `AGENTS.md`.
 
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+## What the tools do not catch
 
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->
+- **The repository is public, and history is permanent.** Use made-up amounts,
+  accounts and names everywhere: code, fixtures, screenshots, commits, PRs.
+- **`docs/drafts/` is git-ignored and may hold the maintainer's real data.**
+  Write plans and scratch notes there, but never copy from it into anything
+  tracked or posted.
+- **Nothing leaves the device.** No telemetry and no outbound calls
+  (ADR 0011). This includes new dependencies; say in the PR why one is needed.
+- **Outside input is untrusted.** Parse vault files, imports and request bodies
+  with a Zod schema before using them.
+- **A migration that is on `main` is never edited.** Add a new one, with a test
+  that applies it to a database that already has data.
+- **Time is an input.** Pass "now" and the timezone in. Instants are UTC;
+  `occurred_on` is a calendar date.
+- **Describe prior art as a pattern,** not as another product's name. Bundled
+  palettes keep their names and credit (ADR 0017).
+- **Messages to the user** say what happened and how to fix it, plainly.
+
+## Tests
+
+- Start a bug fix with a test that fails.
+- Tests are deterministic and offline: inject the clock, timezone and seeds.
+- Do not weaken or skip a property test to get a change through. If an
+  invariant looks wrong, say so.
+- Parser changes need golden cases in `testdata/golden/`, failures included.
+- Plugin layout or lifecycle changes need a harness scenario.
+
+## Decisions
+
+A choice that is hard to reverse (data model, ledger rules, file formats, a
+dependency with lock-in) needs an ADR. Draft it in `docs/drafts/`; the
+maintainer accepts it. Then it goes into `docs/adr/` as described in its
+[README](docs/adr/README.md). Replace an accepted ADR with a new one instead of
+editing its decision.
+
+## Git
+
+- Branch from `main`, named `<type>/<short-description>`, and open a PR into
+  `main`.
+- Commits and PR titles follow Conventional Commits. Sign commits off with
+  `git commit -s`; CI checks it.
+- Update the docs that describe what you changed, in the same PR.
+- Merging, releasing and repository settings are the maintainer's call.
+  Versions are set by the release pull request, not by hand.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details.
