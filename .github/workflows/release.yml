@@ -81,6 +81,8 @@ jobs:
       - uses: ./.github/actions/setup
 
       - run: pnpm --filter @allotr/obsidian build
+        env:
+          ALLOTR_RELEASE: '1' # the version alone, without the commit
 
       # Obsidian installs from the release whose tag equals this version.
       - name: The built manifest has the release's version
