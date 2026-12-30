@@ -28,7 +28,13 @@ import type {
   Funding,
   LocalTime,
 } from '@allotr/shared';
-import { factEventTypes, isRank, localTime, money } from '@allotr/shared';
+import {
+  balanceAdjustmentLabel,
+  factEventTypes,
+  isRank,
+  localTime,
+  money,
+} from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { carryAdjustment, loadAdjustments, restoreKey } from './adjustments.ts';
@@ -522,8 +528,13 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
   }
   if (filter.q !== undefined) {
     const pattern = `%${filter.q.replace(/[\\%_]/g, '\\$&')}%`;
+    // An adjustment has no category to read, so it is found by its label.
+    const labelled = balanceAdjustmentLabel
+      .toLowerCase()
+      .includes(filter.q.toLowerCase());
     query = query.where((eb) =>
       eb.or([
+        ...(labelled ? [eb('transactions.id', 'in', adjustments)] : []),
         sql<boolean>`transactions.note like ${pattern} escape '\\'`,
         eb.exists(
           eb

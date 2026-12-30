@@ -245,6 +245,23 @@ describe('a balance adjustment', () => {
     expect(spent.transactions.map((t) => t.id)).not.toContain(entry.id);
   });
 
+  it('is found by searching for its label, ignoring case', async () => {
+    await spend(1_200, { note: 'Spare balance card' });
+    const entry = await adjust(-5_000);
+    const found = async (q: string) =>
+      (
+        await get<{ transactions: Entry[] }>(
+          `/v1/transactions?q=${encodeURIComponent(q)}`,
+        )
+      ).transactions.map((t) => t.id);
+    for (const q of ['adjustment', 'ADJUST', 'Balance adjustment']) {
+      expect(await found(q)).toEqual([entry.id]);
+    }
+    // A note that says the same is found along with it.
+    expect(await found('balance')).toHaveLength(2);
+    expect(await found('groceries')).toEqual([]);
+  });
+
   it('keeps its reconciliation when its note is edited', async () => {
     const entry = await adjust(-5_000);
     const next = await edited(entry.id, {
@@ -423,9 +440,10 @@ describe('a ledger that filed adjustments under a category', () => {
   it('refuses an entry without a category that nothing reconciles', async () => {
     const response = await h.bob.post('/v1/import', {
       ...bundle,
-      reconciliations: [],
       transactions: [
+        ...bundle.transactions,
         {
+          ref: 'c',
           kind: 'expense',
           account: 'Everyday',
           amount: usd(100),
@@ -434,6 +452,14 @@ describe('a ledger that filed adjustments under a category', () => {
       ],
     });
     expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      errors: [
+        {
+          path: '/transactions/2/category',
+          message: 'Give either category or lines.',
+        },
+      ],
+    });
   });
 });
 

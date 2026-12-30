@@ -1,5 +1,5 @@
-import { moneyToDecimal } from '@allotr/shared';
-import { adjustmentLabel, categoryPaths } from './export-bundle.ts';
+import { balanceAdjustmentLabel, moneyToDecimal } from '@allotr/shared';
+import { categoryPaths } from './export-bundle.ts';
 import type { Snapshot, SystemRole } from './export-snapshot.ts';
 
 // The CSV export (FR-U4): one row per posting, every entry including undos,
@@ -64,7 +64,7 @@ export function toCsv(snapshot: Snapshot): string {
           moneyToDecimal(posting.amount),
           posting.amount.currency,
           adjusts
-            ? adjustmentLabel
+            ? balanceAdjustmentLabel
             : category === null
               ? ''
               : textCell(path(category)),

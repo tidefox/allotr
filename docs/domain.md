@@ -1002,6 +1002,7 @@ lower) or income (bank higher) in the ledger, with no category.
   pace, budgets or the weekly review. Reports that show a period's totals
   give the net of adjustments apart, when there is any. Balances, net worth,
   history and the daily number include it; `spent_today` does not.
+- **Search** matches its label, as it has no category to show.
 - **Editing** the note, tags or time moves the reconciliation's link to the
   new version, in the same database transaction.
 - **Giving it a category** explains it: an ordinary entry from then on, while

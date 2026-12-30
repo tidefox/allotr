@@ -372,6 +372,12 @@ export const postingSchema = z.object({
 export const fundingSchema = z.enum(['own', 'outside']);
 export type Funding = z.infer<typeof fundingSchema>;
 
+/**
+ * What a user reads for a balance adjustment (ADR 0043), which has no
+ * category: the UI and the exports show it, and the search matches it.
+ */
+export const balanceAdjustmentLabel = 'Balance adjustment';
+
 export const transactionSchema = z.object({
   id: idSchema,
   kind: transactionKindSchema,

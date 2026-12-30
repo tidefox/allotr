@@ -1,6 +1,10 @@
 import type { Transaction } from '@allotr/core';
-import { moneyToDecimal, type LocalDate } from '@allotr/shared';
-import { adjustmentLabel, categoryPaths } from './export-bundle.ts';
+import {
+  balanceAdjustmentLabel,
+  moneyToDecimal,
+  type LocalDate,
+} from '@allotr/shared';
+import { categoryPaths } from './export-bundle.ts';
 import type { Snapshot, SnapshotAccount } from './export-snapshot.ts';
 
 // The Beancount export (FR-U4): every entry as recorded, undos included,
@@ -126,7 +130,7 @@ function narration(
   adjusts: boolean,
 ): string {
   if (entry.note !== null) return entry.note;
-  if (adjusts) return adjustmentLabel;
+  if (adjusts) return balanceAdjustmentLabel;
   if (entry.categoryId !== null) return path(entry.categoryId);
   return {
     expense: 'Split expense',

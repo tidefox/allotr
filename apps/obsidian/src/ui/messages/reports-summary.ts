@@ -13,7 +13,7 @@ export const reportsSummary = {
     outside: 'outside spending',
     outsideSub: 'outside money',
     adjustments: 'balance adjustments',
-    adjustmentsSub: 'not spending or income',
+    adjustmentsSub: 'not spent or earned',
     saved: 'saved',
     average: 'daily avg',
     inclBills: '{amount} in bills',

@@ -72,7 +72,7 @@ export function entryCategoryShort(
   entry: TransactionView,
   categories: readonly CategoryView[],
 ): string | null {
-  if (entry.adjustment === true) return t('entries.adjustment');
+  if (entry.adjustment === true) return t('entries.adjustmentShort');
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const [first, ...rest] = entryCategoryIds(entry).flatMap(
     (id) => names.get(id) ?? [],

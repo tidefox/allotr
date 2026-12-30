@@ -80,9 +80,6 @@ function bundleCategoryName(name: string): string {
   return name.replaceAll('/', '∕');
 }
 
-/** What the exports a person reads call an adjustment (ADR 0043). */
-export const adjustmentLabel = 'Balance adjustment';
-
 /** "Top" or "Top/Child" for a category id, following merges. */
 export function categoryPaths(
   categories: readonly SnapshotCategory[],

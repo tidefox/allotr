@@ -1,5 +1,6 @@
 // English UI text (NFR-9). Other locales will mirror these keys. Plural
 // messages are { one, other } objects chosen by `count`.
+import { balanceAdjustmentLabel } from '@allotr/shared';
 import { accountsScreen } from './accounts-screen.ts';
 import { accountDetail } from './account-detail.ts';
 import { budgetBills, budgetPools } from './budget-pools-bills.ts';
@@ -694,7 +695,8 @@ export const en = {
     },
   },
   entries: {
-    adjustment: 'Balance adjustment',
+    adjustment: balanceAdjustmentLabel,
+    adjustmentShort: 'Adjustment',
     split: 'Split: {names}',
     splitShort: '{name} +{count}',
   },
@@ -812,7 +814,7 @@ export const en = {
       ledgerOwed: 'Owed in the ledger',
       bankOwed: 'Owed on the statement',
       adjustExpense:
-        'Adjusting takes {amount} off as a balance adjustment, dated {date}. It is not counted as spending.',
+        'Adjusting takes {amount} off the account as a balance adjustment, dated {date}. It is not counted as spending.',
       adjustIncome:
         'Adjusting adds {amount} as a balance adjustment, dated {date}. It is not counted as income.',
       onBudget: 'This changes what you can spend.',
