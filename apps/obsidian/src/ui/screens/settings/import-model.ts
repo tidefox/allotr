@@ -15,6 +15,7 @@ export const importCountKeys = [
   'budgets',
   'coverOverrides',
   'withdrawalLinks',
+  'goals',
 ] as const satisfies readonly (keyof ImportResult)[];
 
 /** The counts the server reported that are not zero, in display order. */

@@ -6,16 +6,25 @@ import { iouDirectionSchema } from './ious.ts';
 import { fundingSchema } from './ledger.ts';
 import {
   budgetGroupSchema,
+  categoryCardsSchema,
   categoryKindSchema,
   createAccountBodySchema,
+  entryTimesSchema,
   incomeClassSchema,
   paydayRuleSchema,
+  payYourselfFirstSchema,
+  reportPeriodSchema,
 } from './ledger.ts';
 import {
   currencyCodeSchema,
   moneySchema,
   rateSchema,
 } from './money/schemas.ts';
+import {
+  appearanceSchema,
+  CUSTOM_THEME_LIMIT,
+  storedThemesSchema,
+} from './theme/index.ts';
 
 // The import bundle, version 1 (docs/architecture.md "Import bundle"). Items
 // refer to each other by name, as a person writes them: account names,
@@ -45,6 +54,13 @@ const settingsSchema = z.strictObject({
   budgetPeriod: budgetPeriodRuleSchema.optional(),
   dailyMode: dailyModeSchema.optional(),
   outsideConsumesBudgets: z.boolean().optional(),
+  // An export writes the ones below only when they differ from the default,
+  // so an earlier build still reads a ledger that does not use them.
+  payYourselfFirst: payYourselfFirstSchema.optional(),
+  emergencyMonths: z.int().min(1).max(24).optional(),
+  entryTimes: entryTimesSchema.optional(),
+  reportPeriod: reportPeriodSchema.optional(),
+  categoryCards: categoryCardsSchema.optional(),
 });
 
 const categorySchema = z.strictObject({
@@ -359,6 +375,24 @@ const withdrawalLinkSchema = z.strictObject({
   amount: positiveMoney,
 });
 
+/** A savings goal (ADR 0021): on one account or one pool, by name. */
+const goalItemSchema = z
+  .strictObject({
+    name: nameSchema,
+    account: nameSchema.optional(),
+    pool: nameSchema.optional(),
+    target: positiveMoney,
+    targetOn: localDateSchema.optional(),
+    archived: z.boolean().optional(),
+  })
+  .refine(
+    (goal) => (goal.account === undefined) !== (goal.pool === undefined),
+    {
+      error: 'Give either an account or a pool',
+      path: ['account'],
+    },
+  );
+
 function list<T extends z.ZodType>(item: T, max: number = bundleLimits.items) {
   return z.array(item).max(max).default([]);
 }
@@ -380,6 +414,12 @@ export const bundleSchema = z.strictObject({
   coverOverrides: list(coverOverrideSchema, bundleLimits.transactions),
   /** Savings withdrawals tied to the expenses they paid for. */
   withdrawalLinks: list(withdrawalLinkSchema, bundleLimits.transactions),
+  // Left out of an export that has none, as the settings above.
+  goals: z.array(goalItemSchema).max(bundleLimits.items).optional(),
+  /** The theme mode and the theme for each scheme. */
+  appearance: appearanceSchema.optional(),
+  /** The user's own themes, by the id `appearance` names them with. */
+  themes: storedThemesSchema.max(CUSTOM_THEME_LIMIT).optional(),
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 export type BundleTransaction = Bundle['transactions'][number];
@@ -407,5 +447,6 @@ export const importResultSchema = z.object({
   budgets: z.int().default(0),
   coverOverrides: z.int().default(0),
   withdrawalLinks: z.int().default(0),
+  goals: z.int().default(0),
 });
 export type ImportResult = z.infer<typeof importResultSchema>;

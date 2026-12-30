@@ -3,6 +3,7 @@ export * from './base64url.ts';
 export * from './bills.ts';
 export * from './budgets.ts';
 export * from './calendar.ts';
+export { appearanceKey, themesKey } from './appearance-settings.ts';
 export * from './categories.ts';
 export * from './category-report.ts';
 export * from './client.ts';

@@ -1,26 +1,19 @@
 import {
-  appearanceSchema,
   completePalette,
   contrastProblems,
   convertV1,
   CUSTOM_THEME_LIMIT,
-  customThemeSchema,
   DEFAULT_APPEARANCE,
   describeRoleFailure,
-  familyIdSchema,
   findPaletteTheme,
   PALETTE_THEMES,
-  paletteSchema,
   paletteTheme,
   resolveTheme,
   SHIPPED_THEMES,
+  storedAppearanceSchema,
+  storedThemesSchema,
   THEME_ID_ALIASES,
   THEME_SCHEMES,
-  themeModeSchema,
-  themeNameSchema,
-  themeRolesSchema,
-  themeSchemeSchema,
-  themeTokensSchema,
   toThemeFileV2,
   tokensFromRoles,
   type AnyThemeBody,
@@ -29,11 +22,16 @@ import {
   type CustomTheme,
   type CustomThemeView,
   type PaletteTheme,
+  type StoredThemeV2,
   type ThemeProblem,
 } from '@allotr/shared';
 import type { Kysely, Transaction } from 'kysely';
-import { z } from 'zod';
-import { type DB, RequestProblem } from '@allotr/store';
+import {
+  appearanceKey,
+  type DB,
+  RequestProblem,
+  themesKey,
+} from '@allotr/store';
 
 // A user's appearance settings and custom themes (FR-W5, ADR 0016), each
 // kept as one JSON value in user_settings. A value that no longer parses
@@ -41,36 +39,11 @@ import { type DB, RequestProblem } from '@allotr/store';
 // as v1 (16 tokens) are read as v2 and written back as v2 with the next
 // change to the list; there is no SQL migration.
 
-const appearanceKey = 'appearance';
-const themesKey = 'themes';
-
 // An earlier id of a shipped theme reads as the theme it now names.
 const themeId = (id: string) =>
   Object.hasOwn(THEME_ID_ALIASES, id) ? (THEME_ID_ALIASES[id] ?? id) : id;
 
-// Values saved before themes had slots hold only the mode; those users
-// had the built-in themes, now Allotr Classic.
-const storedAppearanceSchema = z.object({
-  mode: themeModeSchema,
-  light: appearanceSchema.shape.light.default('allotr-classic-light'),
-  dark: appearanceSchema.shape.dark.default('allotr-classic-dark'),
-});
-
-const storedThemeV2Schema = z.object({
-  id: z.string().min(1),
-  version: z.literal(2),
-  name: themeNameSchema,
-  scheme: themeSchemeSchema,
-  family: familyIdSchema.optional(),
-  palette: paletteSchema,
-  roles: themeRolesSchema.default({}),
-  /** The tokens a v1 body sent, returned as they were. */
-  tokens: themeTokensSchema.optional(),
-});
-type StoredTheme = z.infer<typeof storedThemeV2Schema>;
-const storedThemesSchema = z.array(
-  z.union([storedThemeV2Schema, customThemeSchema]),
-);
+type StoredTheme = StoredThemeV2;
 
 function upgrade(theme: StoredTheme | CustomTheme): StoredTheme {
   if ('version' in theme) return theme;

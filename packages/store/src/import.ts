@@ -34,7 +34,9 @@ import {
   resolveBundle,
   type ExistingCategory,
 } from './import-resolve.ts';
+import { importLook } from './appearance-settings.ts';
 import { applyLedgerSettings, recordLedgerStart } from './ledger-settings.ts';
+import { uniquely } from './sqlite-errors.ts';
 import { upsertRate } from './rates.ts';
 import {
   appendTransaction,
@@ -321,6 +323,60 @@ async function archiveAccounts(
   }
 }
 
+/**
+ * The bundle's goals. Where a goal sits is not checked as it is when one is
+ * made: its account may have left savings since, and a backup of that ledger
+ * still has to come back. Each is a millisecond after the one before, so they
+ * keep their order.
+ */
+async function importGoals(
+  db: Db,
+  userId: string,
+  bundle: Bundle,
+  accountIds: ReadonlyMap<string, string>,
+  poolIds: ReadonlyMap<string, string>,
+  now: Date,
+): Promise<number> {
+  const goals = bundle.goals ?? [];
+  for (const [index, goal] of goals.entries()) {
+    const stamp = new Date(now.getTime() + index).toISOString();
+    await at(`/goals/${String(index)}`, () =>
+      uniquely(
+        () =>
+          db
+            .insertInto('goals')
+            .values({
+              id: newId(),
+              user_id: userId,
+              name: goal.name,
+              account_id:
+                goal.account === undefined
+                  ? null
+                  : lookup(accountIds, nameKey(goal.account)),
+              pool_id:
+                goal.pool === undefined
+                  ? null
+                  : lookup(poolIds, nameKey(goal.pool)),
+              target_minor: goal.target.amountMinor,
+              currency: goal.target.currency,
+              target_on: goal.targetOn ?? null,
+              archived: goal.archived === true ? 1 : 0,
+              created_at: stamp,
+              updated_at: stamp,
+            })
+            .execute(),
+        () =>
+          new RequestProblem(
+            409,
+            'goal_target_taken',
+            'This name, pool or account already has a goal in use.',
+          ),
+      ),
+    );
+  }
+  return goals.length;
+}
+
 export async function importBundle(
   db: Kysely<DB>,
   userId: string,
@@ -354,6 +410,7 @@ export async function importBundle(
         applyLedgerSettings(trx, userId, settings, now),
       );
     }
+    await importLook(trx, userId, bundle, now);
 
     for (const [id, isPaycheck] of resolved.paycheckFlags) {
       await trx
@@ -634,6 +691,15 @@ export async function importBundle(
       }
     }
 
+    const goals = await importGoals(
+      trx,
+      userId,
+      bundle,
+      accountIds,
+      poolIds,
+      now,
+    );
+
     const withdrawalLinks = await importWithdrawalLinks(
       trx,
       userId,
@@ -684,6 +750,7 @@ export async function importBundle(
       budgets: bundle.budgets.length,
       coverOverrides,
       withdrawalLinks,
+      goals,
     };
   });
 }

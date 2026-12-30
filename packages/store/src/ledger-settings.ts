@@ -49,6 +49,15 @@ const entryTimesKey = 'entry_times';
 const reportPeriodKey = 'report_period';
 const categoryCardsKey = 'category_cards';
 
+/** The settings an export leaves out while they are at their default. */
+export const optionalSettingDefaults = {
+  payYourselfFirst: null,
+  emergencyMonths: 3,
+  entryTimes: 'off',
+  reportPeriod: 'cycle',
+  categoryCards: 'top',
+} as const satisfies Partial<LedgerSettingsView>;
+
 const paydayDaySchema = z.int().min(1).max(31);
 const paydayOverrideSchema = localDateSchema.nullable();
 
@@ -113,17 +122,23 @@ export async function readLedgerSettings(
     outsideConsumesBudgets:
       parsed(z.boolean(), stored.get(outsideBudgetsKey)) ?? false,
     payYourselfFirst:
-      parsed(payYourselfFirstSchema, stored.get(payFirstKey)) ?? null,
+      parsed(payYourselfFirstSchema, stored.get(payFirstKey)) ??
+      optionalSettingDefaults.payYourselfFirst,
     emergencyMonths:
-      parsed(z.int().min(1).max(24), stored.get(emergencyKey)) ?? 3,
+      parsed(z.int().min(1).max(24), stored.get(emergencyKey)) ??
+      optionalSettingDefaults.emergencyMonths,
     iouWriteOffAfterDays:
       parsed(iouWriteOffSchema, stored.get(iouWriteOffKey)) ??
       defaultWriteOffAfterDays,
-    entryTimes: parsed(entryTimesSchema, stored.get(entryTimesKey)) ?? 'off',
+    entryTimes:
+      parsed(entryTimesSchema, stored.get(entryTimesKey)) ??
+      optionalSettingDefaults.entryTimes,
     reportPeriod:
-      parsed(reportPeriodSchema, stored.get(reportPeriodKey)) ?? 'cycle',
+      parsed(reportPeriodSchema, stored.get(reportPeriodKey)) ??
+      optionalSettingDefaults.reportPeriod,
     categoryCards:
-      parsed(categoryCardsSchema, stored.get(categoryCardsKey)) ?? 'top',
+      parsed(categoryCardsSchema, stored.get(categoryCardsKey)) ??
+      optionalSettingDefaults.categoryCards,
   };
 }
 
