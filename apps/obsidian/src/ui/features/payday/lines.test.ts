@@ -37,6 +37,12 @@ describe('planning more than there is', () => {
     expect(over({ b1: '900', c1: '100.01' })).toEqual(usd(1));
   });
 
+  it('adds what bills already take past the paycheck', () => {
+    const short = { toPlan: usd(-20_000) };
+    expect(over({ b1: '900', c1: '' }, short)).toEqual(usd(110_000));
+    expect(over({}, { ...short, lines: [] })).toEqual(usd(20_000));
+  });
+
   it('counts what an empty budget keeps', () => {
     expect(over({ b1: '', c1: '150' })).toEqual(usd(5_000));
   });

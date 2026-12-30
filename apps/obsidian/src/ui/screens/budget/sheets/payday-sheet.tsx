@@ -165,9 +165,20 @@ function PlanForm({
                 },
               ]
             : []),
+          ...(plan.bills.amountMinor !== 0
+            ? [
+                {
+                  label: t('budgetGoalsIous.payday.bills'),
+                  figure: formatMoney(plan.bills, 'symbol', locale),
+                },
+              ]
+            : []),
           {
             label: t('budgetGoalsIous.payday.toPlan'),
             figure: formatMoney(plan.toPlan, 'symbol', locale),
+            ...(plan.toPlan.amountMinor < 0
+              ? { tone: 'negative' as const }
+              : {}),
           },
         ]}
       />
@@ -235,9 +246,10 @@ function PlanForm({
       <p role="status" className="font-ui text-warning empty:hidden">
         {over === null
           ? null
-          : t('budgetGoalsIous.payday.over', {
-              amount: formatMoney(over, 'symbol', locale),
-            })}
+          : t(
+              `budgetGoalsIous.payday.${plan.toPlan.amountMinor < 0 ? 'short' : 'over'}`,
+              { amount: formatMoney(over, 'symbol', locale) },
+            )}
       </p>
     </SheetForm>
   );

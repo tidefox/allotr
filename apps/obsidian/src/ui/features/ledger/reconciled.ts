@@ -68,3 +68,21 @@ export function unsettledBy(
     return counted(before) !== counted(after);
   });
 }
+
+/**
+ * The same for an entry not saved yet, with the sides it will have. One dated
+ * today says nothing: it is money moving now, and after reconciling in the
+ * morning every log would otherwise carry the notice. An earlier day on or
+ * before the last reconciled one is what gets said.
+ */
+export function unsettledByNew(
+  accounts: readonly AccountView[],
+  after: readonly Side[],
+  today: string,
+): AccountView[] {
+  return unsettledBy(
+    accounts,
+    [],
+    after.filter((side) => side.on !== today),
+  );
+}

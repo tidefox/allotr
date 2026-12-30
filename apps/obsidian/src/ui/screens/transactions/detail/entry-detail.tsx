@@ -310,7 +310,7 @@ function DetailBody({
       {remove.isSuccess && model.deleted && entry.adjustment !== true ? (
         <ReconciledNotice
           accounts={unsettledBy(accounts, sidesOfEntry(entry), [])}
-          done
+          when="done"
         />
       ) : null}
 

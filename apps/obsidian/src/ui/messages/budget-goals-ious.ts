@@ -140,6 +140,7 @@ export const budgetGoalsIous = {
       'No paycheck has arrived this cycle, so there is nothing to plan.',
     income: 'paycheck',
     savings: 'to savings',
+    bills: 'bills',
     toPlan: 'to plan',
     noSavingsAccount: 'There is no savings account to move it to.',
     route: 'savings go from {from} to {to}',
@@ -151,6 +152,8 @@ export const budgetGoalsIous = {
     usual: 'usually {amount}',
     confirm: 'Confirm plan',
     over: 'The budgets add up to {amount} more than there is to plan.',
+    short:
+      'Bills, savings and budgets add up to {amount} more than the paycheck.',
     amountError: 'Above zero, or empty to leave it as it is.',
   },
   weekly: {

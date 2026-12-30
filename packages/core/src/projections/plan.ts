@@ -8,7 +8,7 @@ import {
   type Money,
 } from '@allotr/shared';
 import { accountBalances } from '../ledger/balances.ts';
-import type { AccountId, CategoryId } from '../ledger/types.ts';
+import type { AccountId, CategoryId, TransactionId } from '../ledger/types.ts';
 import { budgetStatus } from './budget-status.ts';
 import { adjustmentsBetween } from './category-summary.ts';
 import { categoryAmounts, liveRefunds, refundAccount } from './refunds.ts';
@@ -18,12 +18,27 @@ import {
   type CountedSpend,
   type TagId,
 } from './budgets.ts';
-import { cycleOn, cycleSpan, cyclesOf } from './cycles.ts';
-import { dailyFiguresOn, paceExclusions } from './daily.ts';
+import {
+  billWindow,
+  cycleOn,
+  cycleSpan,
+  cyclesOf,
+  type CycleSpan,
+} from './cycles.ts';
+import {
+  add,
+  billPaymentEntries,
+  dailyFiguresOn,
+  paceExclusions,
+  policiesOf,
+  toFigure,
+  type Sums,
+} from './daily.ts';
+import { billAmount } from './policies.ts';
 import { groupsOn } from './pools.ts';
 import { cycleSnapshot } from './snapshot.ts';
 import { convertOn, totalOn } from './rates.ts';
-import type { LedgerView } from './types.ts';
+import type { Cycle, LedgerView } from './types.ts';
 
 // The payday plan, the emergency fund, net worth and the weekly review
 // (ADR 0021, docs/domain.md "Payday plan and insights"). All are computed from
@@ -71,8 +86,17 @@ type Average = Readonly<{
 // Average spending per cycle over the last closed cycles (up to three), each
 // converted at the rate of its last day. A cycle with no spending still
 // counts, so a quiet month lowers the average.
-function averageSpending(view: LedgerView, today: LocalDate): Average {
+function averageSpending(
+  view: LedgerView,
+  today: LocalDate,
+  /** Entries left out, whole: they are still part of the cycles' cuts. */
+  excluded: ReadonlySet<TransactionId> = new Set(),
+): Average {
   const cycles = cyclesOf(view, today);
+  const counted =
+    excluded.size === 0
+      ? view
+      : { ...view, ledger: view.ledger.filter((t) => !excluded.has(t.id)) };
   const closed = cycles
     .filter((c) => c.closedOn !== null)
     .slice(-HISTORY_CYCLES);
@@ -80,7 +104,7 @@ function averageSpending(view: LedgerView, today: LocalDate): Average {
   const sums = new Map<CategoryId | null, bigint>();
   const missing = new Set<CurrencyCode>();
   for (const cycle of closed) {
-    const snapshot = cycleSnapshot(view, cycle, today, cycles);
+    const snapshot = cycleSnapshot(counted, cycle, today, cycles);
     const byCategory = new Map<CategoryId | null, Money[]>();
     for (const row of snapshot.spending) {
       byCategory.set(row.categoryId, [
@@ -112,6 +136,65 @@ function averageSpending(view: LedgerView, today: LocalDate): Average {
   };
 }
 
+// Linked bill payments, as the budgets leave them out, and the refunds of
+// those purchases: without its purchase a refund would take from other
+// spending.
+function billSpending(view: LedgerView): Set<TransactionId> {
+  const excluded = billPaymentEntries(view);
+  for (const { refund, purchaseId } of liveRefunds(view)) {
+    if (purchaseId !== null && excluded.has(purchaseId))
+      excluded.add(refund.id);
+  }
+  return excluded;
+}
+
+/**
+ * What the cycle's bills take from it, per currency: what is still reserved,
+ * as the daily number reserves it, plus every due date paid since the cycle
+ * opened. So each due date counts once, in the cycle that gave its money: a
+ * skipped one and one paid before the cycle opened count nothing here. A
+ * payment linked to an entry that took nothing from the counted accounts
+ * came out of savings, not the paycheck.
+ */
+function billSums(
+  view: LedgerView,
+  cycle: Cycle,
+  span: CycleSpan,
+  today: LocalDate,
+): Sums {
+  const sums: Sums = new Map(
+    policiesOf(view).bills.reserved(
+      view.bills,
+      billWindow(cycle, today),
+      today,
+    ),
+  );
+  const entries = new Map(view.ledger.map((t) => [t.id, t]));
+  for (const bill of view.bills) {
+    for (const payment of bill.payments) {
+      if (payment.paidOn > today) continue;
+      const entry =
+        payment.transactionId == null
+          ? undefined
+          : entries.get(payment.transactionId);
+      if (entry === undefined) {
+        // Marked paid without an entry: only the day says which cycle.
+        if (payment.paidOn < cycle.openedOn) continue;
+      } else {
+        if (!span.has(entry)) continue;
+        const groups = groupsOn(view, entry.occurredOn);
+        const counted = entry.postings.some(
+          (p) => groups.get(p.accountId) === 'on' && p.amount.amountMinor < 0,
+        );
+        if (!counted) continue;
+      }
+      const { currency, amountMinor } = billAmount(bill, payment.dueOn);
+      add(sums, currency, BigInt(amountMinor));
+    }
+  }
+  return sums;
+}
+
 /** One line of the payday sheet. */
 export type PlanLine = Readonly<{
   /** The budget it changes, or null when it would plan a new one. */
@@ -132,7 +215,12 @@ export type PaydayPlan = Readonly<{
   income: Money;
   /** The savings line, first in the plan; zero when none is set. */
   savings: Money;
-  /** The rest of the paycheck after savings. */
+  /** What this cycle's bills take: paid since it opened, and still reserved. */
+  bills: Money;
+  /**
+   * The rest of the paycheck after savings and bills; below zero when they
+   * are more than the paycheck.
+   */
   toPlan: Money;
   lines: readonly PlanLine[];
   /** Past cycles the suggestions average over; zero means none yet. */
@@ -144,6 +232,8 @@ export type PaydayPlan = Readonly<{
  * The payday sheet: the savings line first (pay yourself first), then the
  * budgets prefilled with this period's plan, and a suggestion for every
  * category without a budget that has been spending, so one tap confirms it.
+ * Bills take their part before the budgets, so what linked bill payments
+ * spent suggests nothing.
  */
 export function paydayPlan(view: LedgerView, today: LocalDate): PaydayPlan {
   const currency = view.settings.defaultCurrency;
@@ -172,7 +262,15 @@ export function paydayPlan(view: LedgerView, today: LocalDate): PaydayPlan {
     today,
   );
   const savings = savingsLine(view.settings.payYourselfFirst, income.amount);
-  const average = averageSpending(view, today);
+  const budget = budgetView(view);
+  const bills = toFigure(
+    budget,
+    cycle === undefined || span === undefined
+      ? new Map()
+      : billSums(budget, cycle, span, today),
+    today,
+  );
+  const average = averageSpending(view, today, billSpending(view));
   const status = budgetStatus(view, today);
   const planned = new Set<CategoryId>();
   const lines: PlanLine[] = [];
@@ -213,11 +311,21 @@ export function paydayPlan(view: LedgerView, today: LocalDate): PaydayPlan {
     today,
     income: income.amount,
     savings,
-    toPlan: money(income.amount.amountMinor - savings.amountMinor, currency),
+    bills: bills.amount,
+    toPlan: money(
+      income.amount.amountMinor -
+        savings.amountMinor -
+        bills.amount.amountMinor,
+      currency,
+    ),
     lines,
     historyCycles: average.cycles,
     missingRates: [
-      ...new Set([...income.missingRates, ...average.missingRates]),
+      ...new Set([
+        ...income.missingRates,
+        ...bills.missingRates,
+        ...average.missingRates,
+      ]),
     ].sort(),
   };
 }

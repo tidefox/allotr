@@ -48,7 +48,9 @@ function parseAmount(
 }
 
 /**
- * How much more the budgets add up to than there is to plan, or null. An
+ * How much more the budgets add up to than there is to plan, or null. With
+ * less than nothing to plan, that is what bills and savings alone pass the
+ * paycheck by, plus the budgets. An
  * empty line counts what its budget has already, since it stays so. Nothing
  * is said while an amount cannot be read, or when a rate is missing and the
  * paycheck may be more than it looks.

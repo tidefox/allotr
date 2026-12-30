@@ -3,6 +3,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expense } from '../ledger/build.ts';
 import { food } from '../ledger/testing.ts';
+import { cycleAllocation } from './allocation.ts';
 import { transactionId, type Transaction } from '../ledger/types.ts';
 import {
   emergencyFund,
@@ -13,7 +14,17 @@ import {
   savingsLine,
   weeklyReview,
 } from './plan.ts';
-import { card, chart, openingUsd, paycheck, savings, view } from './testing.ts';
+import { dueDates } from './policies.ts';
+import {
+  card,
+  chart,
+  openingUsd,
+  paycheck,
+  savings,
+  spend,
+  view,
+} from './testing.ts';
+import { billId, type Bill } from './types.ts';
 
 // Invariants of the payday plan and insights over random ledgers: savings
 // lines never exceed the paycheck, net worth is the sum of the accounts on
@@ -99,7 +110,7 @@ describe('plan properties', () => {
     );
   });
 
-  it('splits the paycheck into savings and what is left to plan', async () => {
+  it('splits the paycheck into savings, bills and what is left to plan', async () => {
     await fc.assert(
       fc.property(
         fc.array(spendArb, { maxLength: 10 }),
@@ -113,10 +124,65 @@ describe('plan properties', () => {
             },
           });
           const plan = paydayPlan(v, today);
-          expect(plan.savings.amountMinor + plan.toPlan.amountMinor).toBe(
-            plan.income.amountMinor,
+          expect(
+            plan.savings.amountMinor +
+              plan.bills.amountMinor +
+              plan.toPlan.amountMinor,
+          ).toBe(plan.income.amountMinor);
+        },
+      ),
+    );
+  });
+
+  it('takes for bills what the allocation shows paid and still reserved', async () => {
+    const billArb = fc.record({
+      amount: fc.integer({ min: 1, max: 90_000 }),
+      dueDay: fc.integer({ min: 1, max: 28 }),
+      // Days after the start of each payment, from the card, of the due
+      // date of that month.
+      paid: fc.array(fc.option(fc.nat(100), { nil: null }), {
+        maxLength: 4,
+      }),
+    });
+    await fc.assert(
+      fc.property(
+        fc.array(billArb, { maxLength: 4 }),
+        todayArb,
+        (specs, today) => {
+          const payments: Transaction[] = [];
+          const bills = specs.map((spec, i): Bill => {
+            const due = dueDates(spec.dueDay, {
+              from: start,
+              to: addDays(start, 130),
+            });
+            return {
+              id: billId(`b${String(i)}`),
+              amount: money(spec.amount, 'USD'),
+              dueDay: spec.dueDay,
+              carryFrom: start,
+              payments: spec.paid.flatMap((offset, n) => {
+                const dueOn = due[n];
+                if (offset === null || dueOn === undefined) return [];
+                const paidOn = addDays(start, offset);
+                const entry = spend(paidOn, spec.amount, food, card);
+                payments.push(entry);
+                return [
+                  {
+                    dueOn,
+                    paidOn,
+                    transactionId: entry.id,
+                    paid: money(spec.amount, 'USD'),
+                  },
+                ];
+              }),
+            };
+          });
+          const v = view([...ledgerOf([]), ...payments], { bills });
+          const plan = paydayPlan(v, today);
+          const allocation = cycleAllocation(v, today);
+          expect(plan.bills.amountMinor).toBe(
+            allocation.paidBills.amountMinor + allocation.reserved.amountMinor,
           );
-          expect(plan.toPlan.amountMinor >= 0).toBe(true);
         },
       ),
     );

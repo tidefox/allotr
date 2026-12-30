@@ -111,7 +111,8 @@ export function Stats({
 
 /**
  * Up to four label-over-figure pairs inside a pane, each as wide as its
- * content and truncated with "…" when the row runs out of room.
+ * content. A pair that does not fit goes to the next line, so an amount is
+ * never cut off.
  */
 export function KeyFigures({
   figures,
@@ -124,9 +125,9 @@ export function KeyFigures({
   }>[];
 }) {
   return (
-    <dl className="grid grid-cols-[repeat(4,minmax(0,max-content))] gap-x-8 compact:gap-x-4">
+    <dl className="flex flex-wrap gap-x-8 compact:gap-x-4">
       {figures.slice(0, 4).map(({ label, figure, tone }) => (
-        <div key={label} className="min-w-0">
+        <div key={label} className="max-w-full min-w-0">
           <dt className="truncate text-text-muted">{label}</dt>
           <dd
             className={cn(

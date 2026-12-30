@@ -93,6 +93,7 @@ export const transactionDetail = {
     before:
       '{account} was reconciled on {date}. This changes its balance on that day, so reconcile it again after saving.',
     done: '{account} was reconciled on {date}. Its balance on that day has changed, so reconcile it again.',
+    new: '{account} was reconciled on {date}. Reconcile it again after saving.',
   },
   actionFailed: 'That did not work. Try again.',
   edit: {

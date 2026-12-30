@@ -19,6 +19,7 @@ import { Button } from '@/components/buttons';
 import { ChoiceField, TextField } from '@/components/form-fields';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { useFrameWidth } from '@/components/use-frame-width';
+import { sidesOfDraft, unsettledByNew } from '@/features/ledger/reconciled';
 import { typeAmount } from '@/features/quick-entry/amount-text';
 import {
   amountExample,
@@ -77,6 +78,7 @@ import {
 } from './log-trays.tsx';
 import { usePanelContext } from './use-panel-context.ts';
 import { PayeeField } from '@/screens/transactions/detail/payee-field';
+import { ReconciledNotice } from '@/screens/transactions/detail/reconciled-notice';
 import {
   closeNewForm,
   dropUnfinished,
@@ -1091,6 +1093,17 @@ export function LogForm({
               {problemText}
             </p>
           )}
+          {/* A day the account was already reconciled past. Advice only. */}
+          <div className="w-full pr-2 empty:hidden">
+            <ReconciledNotice
+              accounts={unsettledByNew(
+                context.accounts,
+                sidesOfDraft(draft),
+                context.today,
+              )}
+              when="new"
+            />
+          </div>
           {/* One submitted before this one: the reply line has it afterwards. */}
           <p role="status" className="text-warning empty:hidden">
             {unlogged.length === 0 ? null : t('shell.log.unloggedWaits')}

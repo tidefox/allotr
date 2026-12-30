@@ -7,18 +7,20 @@ const locale = 'en';
 /** Says which reconciled balances a change puts off, one line per account. */
 export function ReconciledNotice({
   accounts,
-  done = false,
+  when = 'before',
 }: {
   accounts: readonly AccountView[];
-  /** The change is made, rather than about to be. */
-  done?: boolean;
+  /**
+   * A change about to be made, one that is made, or an entry not saved yet.
+   */
+  when?: 'before' | 'done' | 'new';
 }) {
   return (
     <div role="status" className="font-ui text-warning empty:hidden">
       {accounts.map((account) =>
         account.lastReconciledOn === null ? null : (
           <p key={account.id}>
-            {t(`transactionDetail.reconciled.${done ? 'done' : 'before'}`, {
+            {t(`transactionDetail.reconciled.${when}`, {
               account: account.name,
               date: formatTerminalDate(account.lastReconciledOn, locale),
             })}

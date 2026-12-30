@@ -2,6 +2,7 @@ import { money } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { food } from '../ledger/testing.ts';
 import { categoryId } from '../ledger/types.ts';
+import { cycleAllocation } from './allocation.ts';
 import { budgetId, type Budget, type BudgetSetup } from './budgets.ts';
 import {
   emergencyFund,
@@ -20,7 +21,7 @@ import {
   spend,
   view,
 } from './testing.ts';
-import type { LedgerView } from './types.ts';
+import { billId, type Bill, type LedgerView } from './types.ts';
 
 // Payday plan and insights with made-up amounts. The user joined on 18
 // February; paychecks on 1 March and 1 April close two cycles. Food costs
@@ -150,6 +151,163 @@ describe('paydayPlan', () => {
     );
     expect(plan.historyCycles).toBe(0);
     expect(plan.lines.every((l) => l.suggested.amountMinor === 0)).toBe(true);
+  });
+});
+
+// $950 rent on the 3rd, paid from the card and linked in March's cycle and
+// April's; $45 power on the 20th, not paid yet.
+const rentCategory = categoryId('rent');
+const paidRent = [
+  spend('2026-03-03', 95_000, rentCategory),
+  spend('2026-04-02', 95_000, rentCategory),
+] as const;
+const rent: Bill = {
+  id: billId('rent'),
+  amount: usd(95_000),
+  dueDay: 3,
+  payments: [
+    {
+      dueOn: day('2026-03-03'),
+      paidOn: day('2026-03-03'),
+      transactionId: paidRent[0].id,
+      paid: usd(95_000),
+    },
+    {
+      dueOn: day('2026-04-03'),
+      paidOn: day('2026-04-02'),
+      transactionId: paidRent[1].id,
+      paid: usd(95_000),
+    },
+  ],
+};
+const power: Bill = {
+  id: billId('power'),
+  amount: usd(4_500),
+  dueDay: 20,
+  payments: [],
+};
+const billed = (
+  bills: readonly Bill[] = [rent, power],
+  extra: Partial<LedgerView['settings']> = {},
+  entries = [...ledger, ...paidRent],
+) =>
+  view(entries, {
+    bills,
+    budgets: {
+      ...setup,
+      categories: new Map([
+        ...setup.categories,
+        [rentCategory, { parent: null, mergedInto: null }],
+      ]),
+    },
+    settings: settings(extra),
+  });
+
+describe('paydayPlan and bills', () => {
+  it('takes this cycle\u2019s bills off what there is to plan', () => {
+    const v = billed([rent, power], {
+      payYourselfFirst: { kind: 'percent', basisPoints: 1_000 },
+    });
+    const plan = paydayPlan(v, today);
+    // Rent paid and power still set aside.
+    expect(plan.bills).toEqual(usd(99_500));
+    expect(plan.toPlan).toEqual(usd(200_000 - 20_000 - 99_500));
+    const allocation = cycleAllocation(v, today);
+    expect(plan.bills.amountMinor).toBe(
+      allocation.paidBills.amountMinor + allocation.reserved.amountMinor,
+    );
+  });
+
+  it('goes below zero when the bills are more than the paycheck', () => {
+    const plan = paydayPlan(
+      billed([{ ...power, amount: usd(250_000) }]),
+      today,
+    );
+    expect(plan.toPlan).toEqual(usd(-50_000));
+  });
+
+  it('leaves out skipped due dates', () => {
+    const skipped = {
+      ...power,
+      skips: [{ dueOn: day('2026-04-20'), skippedOn: day('2026-04-01') }],
+    };
+    expect(paydayPlan(billed([skipped]), today).bills).toEqual(usd(0));
+  });
+
+  it('counts a due date where its money is taken', () => {
+    // Paid before the paycheck opened this cycle: the last one took it.
+    const early = {
+      ...power,
+      payments: [{ dueOn: day('2026-04-20'), paidOn: day('2026-03-30') }],
+    };
+    expect(paydayPlan(billed([early]), today).bills).toEqual(usd(0));
+    // Next cycle's due date paid now, and this one's marked paid unlinked.
+    const ahead = {
+      ...power,
+      payments: [
+        { dueOn: day('2026-04-20'), paidOn: day('2026-04-01') },
+        { dueOn: day('2026-05-20'), paidOn: day('2026-04-02') },
+      ],
+    };
+    expect(paydayPlan(billed([ahead]), today).bills).toEqual(usd(9_000));
+  });
+
+  it('counts an unpaid due date carried from an earlier cycle', () => {
+    const carried = { ...power, carryFrom: day('2026-03-01') };
+    expect(paydayPlan(billed([carried]), today).bills).toEqual(usd(9_000));
+  });
+
+  it('does not count a bill paid from savings', () => {
+    const fromSavings = spend('2026-04-02', 4_500, rentCategory, savings);
+    const paid = {
+      ...power,
+      payments: [
+        {
+          dueOn: day('2026-04-20'),
+          paidOn: day('2026-04-02'),
+          transactionId: fromSavings.id,
+          paid: usd(4_500),
+        },
+      ],
+    };
+    const v = billed([paid], {}, [...ledger, fromSavings]);
+    expect(paydayPlan(v, today).bills).toEqual(usd(0));
+  });
+
+  it('names a bill currency without a rate', () => {
+    const plan = paydayPlan(
+      billed([{ ...power, amount: money(4_000, 'EUR') }]),
+      today,
+    );
+    expect(plan.bills).toEqual(usd(0));
+    expect(plan.missingRates).toEqual(['EUR']);
+  });
+
+  it('suggests no budget for what linked bill payments spent', () => {
+    const plan = paydayPlan(billed(), today);
+    expect(plan.lines.map((l) => l.categoryId)).toEqual([food, travel]);
+  });
+
+  it('suggests a budget line without the bill payments in its category', () => {
+    const onFood = spend('2026-03-20', 8_000, food);
+    const bill = {
+      ...power,
+      payments: [
+        {
+          dueOn: day('2026-03-20'),
+          paidOn: day('2026-03-20'),
+          transactionId: onFood.id,
+          paid: usd(8_000),
+        },
+      ],
+    };
+    const plan = paydayPlan(billed([bill], {}, [...ledger, onFood]), today);
+    expect(plan.lines[0]).toMatchObject({ suggested: usd(45_000) });
+  });
+
+  it('still counts bills as expenses of the emergency fund', () => {
+    // ($300 + $1,670 with the rent) over two closed cycles.
+    expect(emergencyFund(billed(), today).monthlyExpenses).toEqual(usd(98_500));
   });
 });
 
