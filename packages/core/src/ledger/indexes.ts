@@ -1,3 +1,4 @@
+import type { LocalDate } from '@allotr/shared';
 import { compareEntries } from './order.ts';
 import type { Transaction, TransactionId } from './types.ts';
 
@@ -40,6 +41,19 @@ export const reversedIds: (
       ledger.flatMap((t) => (t.reversesId === null ? [] : [t.reversesId])),
     ),
 );
+
+/** Each day's entries, in the ledger's order. */
+export const entriesByDay: (
+  ledger: readonly Transaction[],
+) => ReadonlyMap<LocalDate, readonly Transaction[]> = memoised((ledger) => {
+  const days = new Map<LocalDate, Transaction[]>();
+  for (const t of ledger) {
+    const day = days.get(t.occurredOn);
+    if (day === undefined) days.set(t.occurredOn, [t]);
+    else day.push(t);
+  }
+  return days;
+});
 
 /** Every entry, oldest first, in the order of entries within a day. */
 export const entriesInOrder: (

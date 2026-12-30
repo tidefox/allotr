@@ -1,4 +1,4 @@
-import { entriesInOrder } from '../ledger/indexes.ts';
+import { entriesByDay, entriesInOrder } from '../ledger/indexes.ts';
 import {
   daysBetween,
   localDateIn,
@@ -226,6 +226,32 @@ export function adjustedSums(
   return sums;
 }
 
+// The ledger's refunds, remembered: a chart asks for them once a day.
+const refundMemo = new WeakMap<
+  readonly Transaction[],
+  Readonly<{
+    length: number;
+    chart: LedgerView['chart'];
+    ids: ReadonlySet<TransactionId>;
+  }>
+>();
+
+function refundEntries(view: LedgerView): ReadonlySet<TransactionId> {
+  const known = refundMemo.get(view.ledger);
+  if (known?.length === view.ledger.length && known.chart === view.chart) {
+    return known.ids;
+  }
+  const ids = new Set(
+    view.ledger.filter((t) => isRefund(view.chart, t)).map((t) => t.id),
+  );
+  refundMemo.set(view.ledger, {
+    length: view.ledger.length,
+    chart: view.chart,
+    ids,
+  });
+  return ids;
+}
+
 /**
  * What left the budget as spending from `from` through `to`: the on-budget
  * side of every entry that reaches an Expenses account, less its undo;
@@ -282,9 +308,7 @@ export function spentSums(
   const value = { spent: valued(), kept: valued(), returned: valued() };
   const adjustments = adjustmentEntries(view);
   // A refund and its undo are left out here and read below.
-  const refundIds = new Set(
-    view.ledger.filter((t) => isRefund(view.chart, t)).map((t) => t.id),
-  );
+  const refundIds = refundEntries(view);
   // What each entry counted, for its refunds of the same day to take back.
   type Own = {
     on: LocalDate;
@@ -293,7 +317,10 @@ export function spentSums(
     value: [bigint, bigint];
   };
   const counted = new Map<TransactionId, Own>();
-  for (const t of view.ledger) {
+  // A chart reads one day at a time, so a single day is looked up.
+  const inRange =
+    from === to ? (entriesByDay(view.ledger).get(from) ?? []) : view.ledger;
+  for (const t of inRange) {
     if (t.occurredOn < from || t.occurredOn > to || !within(t)) continue;
     if (adjustments.has(t.id)) continue;
     if (refundIds.has(t.id)) continue;
