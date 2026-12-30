@@ -34,7 +34,7 @@ import { loadStanding, loadStatementKeys } from './statement-keys.ts';
 import { entryPayee, payeeBookOf, payeeRows } from './payees.ts';
 import { loadView } from './today.ts';
 import { adjustmentOnlyCategories, loadAdjustments } from './adjustments.ts';
-import { refundRowsOf } from './refund-rows.ts';
+import { activeRefundRows } from './refund-rows.ts';
 
 // Everything an export writes, read once in one database transaction so
 // the three formats see the same ledger. The formatters are pure functions
@@ -681,6 +681,8 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
       })),
   }));
 
+  const exported = new Set<string>(entries.map((entry) => entry.id));
+
   return {
     payees: payeeList
       .filter((row) => row.merged_into_id === null)
@@ -715,24 +717,22 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     adjustmentCategories: await adjustmentOnlyCategories(db, userId),
     withdrawalLinks: validLinks((await loadView(db, userId)).view),
     refundLinks: new Map(
-      (
-        await refundRowsOf(
-          db,
-          userId,
-          entries.map((e) => e.id),
+      (await activeRefundRows(db, userId))
+        .filter(
+          (row) => exported.has(row.refundId) || exported.has(row.purchaseId),
         )
-      ).map((row): [string, SnapshotRefundLink] => [
-        row.refundId,
-        {
-          purchaseId: row.purchaseId,
-          incomeCategoryId: row.incomeCategoryId,
-          incomePayee:
-            entryPayee(
-              book,
-              row.incomePayeeId === null ? null : payeeId(row.incomePayeeId),
-            )?.name ?? null,
-        },
-      ]),
+        .map((row): [string, SnapshotRefundLink] => [
+          row.refundId,
+          {
+            purchaseId: row.purchaseId,
+            incomeCategoryId: row.incomeCategoryId,
+            incomePayee:
+              entryPayee(
+                book,
+                row.incomePayeeId === null ? null : payeeId(row.incomePayeeId),
+              )?.name ?? null,
+          },
+        ]),
     ),
     tags,
     rates,

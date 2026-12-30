@@ -1,4 +1,9 @@
-import { bundleSchema, importResultSchema } from '@allotr/shared';
+import {
+  bundleLimits,
+  bundleSchema,
+  importResultSchema,
+  maxBundleBytes,
+} from '@allotr/shared';
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import { importBundle, pointer } from '@allotr/store';
@@ -15,7 +20,7 @@ import { problem } from '../problem.ts';
 // Import of a whole bundle into an empty ledger (#40). Nothing is committed
 // until every item is validated and written.
 
-const maxBytes = 10 * 1024 * 1024;
+const tooLarge = `The bundle is larger than ${String(bundleLimits.megabytes)} MB.`;
 const maxErrors = 100;
 
 const importRoute = createRoute({
@@ -41,7 +46,7 @@ const importRoute = createRoute({
     409: problemResponse(
       'The ledger already has accounts, entries, bills or rates (`ledger_not_empty`), or an item conflicts.',
     ),
-    413: problemResponse('The bundle is larger than 10 MB.'),
+    413: problemResponse(tooLarge),
   },
 });
 
@@ -54,10 +59,10 @@ export function registerImportRoutes(
   app.use(
     '/v1/import',
     bodyLimit({
-      maxSize: maxBytes,
+      maxSize: maxBundleBytes,
       onError: (c) =>
         problem(c, 413, {
-          detail: 'The bundle is larger than 10 MB.',
+          detail: tooLarge,
           code: 'bundle_too_large',
         }),
     }),

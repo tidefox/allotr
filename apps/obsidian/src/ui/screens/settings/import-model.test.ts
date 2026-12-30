@@ -1,10 +1,6 @@
+import { maxBundleBytes } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  importedCounts,
-  kilobytes,
-  maxImportBytes,
-  parseImportFile,
-} from './import-model.ts';
+import { importedCounts, kilobytes, parseImportFile } from './import-model.ts';
 
 describe('importedCounts', () => {
   it('keeps non-zero counts in display order', () => {
@@ -48,7 +44,7 @@ describe('parseImportFile', () => {
     });
   });
   it('refuses a file over the limit before parsing', () => {
-    expect(parseImportFile('{}', maxImportBytes + 1)).toEqual({
+    expect(parseImportFile('{}', maxBundleBytes + 1)).toEqual({
       ok: false,
       reason: 'tooLarge',
     });

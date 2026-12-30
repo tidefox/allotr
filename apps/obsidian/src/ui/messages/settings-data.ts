@@ -27,7 +27,7 @@ export const settingsData = {
       'This fills your ledger from the file. It is refused if the ledger already has accounts, entries, bills or rates.',
     size: 'File size: {kb} KB',
     notJson: 'That file is not valid JSON.',
-    tooLarge: 'The file is larger than 10 MB.',
+    tooLarge: 'The file is larger than 50 MB.',
     submit: 'Import',
     working: 'Importing…',
     doneTitle: 'Import finished',
