@@ -1,3 +1,4 @@
+import { isRefundEntry as isRefund } from './export-snapshot.ts';
 import { balanceAdjustmentLabel, moneyToDecimal } from '@allotr/shared';
 import { categoryPaths } from './export-bundle.ts';
 import type { Snapshot, SystemRole } from './export-snapshot.ts';
@@ -61,7 +62,7 @@ export function toCsv(snapshot: Snapshot): string {
         [
           entry.occurredOn,
           entry.id,
-          entry.kind,
+          isRefund(entry, snapshot.systemRoles) ? 'refund' : entry.kind,
           textCell(accountName(posting.accountId)),
           moneyToDecimal(posting.amount),
           posting.amount.currency,

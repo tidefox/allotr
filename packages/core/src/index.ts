@@ -46,6 +46,7 @@ export {
   expense,
   income,
   opening,
+  refund,
   restore,
   transfer,
   writeOff,
@@ -343,6 +344,19 @@ export {
   type WithdrawalLink,
   type WithdrawalLinkId,
 } from './projections/withdrawal-links.ts';
+export {
+  categoryAmounts,
+  fitsRefund,
+  isRefund,
+  liveRefunds,
+  refundable,
+  refundAccount,
+  shareRefund,
+  type Refundable,
+  type RefundLine,
+  type RefundLink,
+  type RefundRefusal,
+} from './projections/refunds.ts';
 export { basisPointShares, FULL_SHARE_BP } from './projections/shares.ts';
 export { rankTotals, type RankedTotals } from './projections/ranked.ts';
 export {

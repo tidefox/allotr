@@ -9,6 +9,7 @@ import type {
   TransactionId,
 } from '../ledger/types.ts';
 import type { Payees } from './payees.ts';
+import { isRefund } from './refunds.ts';
 
 // How things were filed the last time: by note, a hint for the command line,
 // which offers it and never uses it by itself; and by payee, the category a
@@ -53,7 +54,8 @@ export function lastUses(
     .sort((a, b) => compareEntries(b, a));
   for (const t of latestFirst) {
     if (t.kind !== 'expense' && t.kind !== 'income') continue;
-    if (adjustments.has(t.id)) continue;
+    // A refund is not a use of the note: nothing was bought.
+    if (adjustments.has(t.id) || isRefund(chart, t)) continue;
     const key = spellingKey(t.note);
     if (key === null || t.note === null || uses[t.kind].has(key)) continue;
     const own = t.postings.find(

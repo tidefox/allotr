@@ -11,12 +11,18 @@ import { accountBalances } from '../ledger/balances.ts';
 import type { AccountId, CategoryId } from '../ledger/types.ts';
 import { budgetStatus } from './budget-status.ts';
 import { adjustmentsBetween } from './category-summary.ts';
-import { countedSpendLines, type BudgetId, type TagId } from './budgets.ts';
+import { categoryAmounts, liveRefunds, refundAccount } from './refunds.ts';
+import {
+  countedSpendLines,
+  type BudgetId,
+  type CountedSpend,
+  type TagId,
+} from './budgets.ts';
 import { cycleOn, cycleSpan, cyclesOf } from './cycles.ts';
 import { dailyFiguresOn, paceExclusions } from './daily.ts';
 import { groupsOn } from './pools.ts';
 import { cycleSnapshot } from './snapshot.ts';
-import { totalOn } from './rates.ts';
+import { convertOn, totalOn } from './rates.ts';
 import type { LedgerView } from './types.ts';
 
 // The payday plan, the emergency fund, net worth and the weekly review
@@ -93,7 +99,10 @@ function averageSpending(view: LedgerView, today: LocalDate): Average {
   }
   const n = BigInt(Math.max(1, closed.length));
   const byCategory = new Map(
-    [...sums].map(([category, sum]) => [category, sum / n] as const),
+    // A category refunded more than it spent over the history plans nothing.
+    [...sums].map(
+      ([category, sum]) => [category, sum > 0n ? sum / n : 0n] as const,
+    ),
   );
   return {
     byCategory,
@@ -438,6 +447,49 @@ export type WeeklyReview = Readonly<{
   missingRates: readonly CurrencyCode[];
 }>;
 
+// Refunds of the purchases a review counts, as negative lines on their own
+// day. One refunded into savings, or of a purchase that is not counted,
+// takes nothing back.
+function refundedLines(
+  view: LedgerView,
+  today: LocalDate,
+  spending: readonly CountedSpend[],
+  missing: Set<CurrencyCode>,
+): Pick<CountedSpend, 'date' | 'categoryId' | 'amount'>[] {
+  const counted = new Set(spending.map((l) => l.entryId));
+  return liveRefunds(view).flatMap(({ refund, purchaseId }) => {
+    const own = refundAccount(view.chart, refund);
+    if (
+      purchaseId === null ||
+      !counted.has(purchaseId) ||
+      own === null ||
+      refund.occurredOn > today ||
+      groupsOn(view, refund.occurredOn).get(own.accountId) !== 'on'
+    ) {
+      return [];
+    }
+    return categoryAmounts(view.chart, refund).flatMap((line) => {
+      const converted = convertOn(
+        view.rates,
+        line.amount,
+        view.settings.defaultCurrency,
+        today,
+      );
+      if (converted === null) {
+        missing.add(line.amount.currency);
+        return [];
+      }
+      return [
+        {
+          date: refund.occurredOn,
+          categoryId: line.categoryId,
+          amount: -BigInt(converted.amountMinor),
+        },
+      ];
+    });
+  });
+}
+
 /** The figures a weekly review shows, from the same ledger as every other. */
 export function weeklyReview(
   input: LedgerView,
@@ -454,18 +506,19 @@ export function weeklyReview(
   // Money lent is not spending of the week.
   const spending = lines.filter((l) => !l.loan);
   const week = spending.filter((l) => l.date >= from);
-  const before = spending.filter(
-    (l) => l.date >= previousFrom && l.date < from,
-  );
-  const sum = (rows: readonly { amount: bigint }[]) =>
-    rows.reduce((total, row) => total + row.amount, 0n);
-  const byCategory = new Map<CategoryId | null, bigint>();
-  for (const l of week) {
-    byCategory.set(
-      l.categoryId,
-      (byCategory.get(l.categoryId) ?? 0n) + l.amount,
-    );
-  }
+  const back = refundedLines(view, today, spending, missing);
+  // Net of refunds dated in the same days, per category; never below zero.
+  const net = (first: LocalDate, last: LocalDate) => {
+    const sums = new Map<CategoryId | null, bigint>();
+    for (const l of [...spending, ...back]) {
+      if (l.date < first || l.date > last) continue;
+      sums.set(l.categoryId, (sums.get(l.categoryId) ?? 0n) + l.amount);
+    }
+    return new Map([...sums].filter(([, amount]) => amount > 0n));
+  };
+  const byCategory = net(from, today);
+  const total = (sums: ReadonlyMap<CategoryId | null, bigint>) =>
+    [...sums.values()].reduce((a, b) => a + b, 0n);
   const status = budgetStatus(view, today);
   const daily = dailyFiguresOn(view, today);
   const adjusted = adjustmentsBetween(view, { from, to: today });
@@ -476,8 +529,11 @@ export function weeklyReview(
     ...(adjusted.total.amountMinor === 0
       ? {}
       : { adjustments: adjusted.total }),
-    spent: money(Number(sum(week)), currency),
-    previousSpent: money(Number(sum(before)), currency),
+    spent: money(Number(total(byCategory)), currency),
+    previousSpent: money(
+      Number(total(net(previousFrom, addDays(from, -1)))),
+      currency,
+    ),
     topCategories: [...byCategory]
       .sort(
         ([a, x], [b, y]) =>

@@ -292,6 +292,52 @@ export function expense(
   });
 }
 
+/**
+ * Money back for a purchase (ADR 0045): it arrives in a user account and
+ * comes off the purchase's categories, as negative expense legs.
+ */
+export function refund(
+  chart: Chart,
+  meta: EntryMeta,
+  input: Readonly<{ accountId: AccountId; lines: readonly SplitLine[] }>,
+): Transaction {
+  userAccount(chart, input.accountId);
+  const [first] = input.lines;
+  if (first === undefined) {
+    throw new LedgerError(
+      'ledger.invalid_amount',
+      'The amount must be greater than zero.',
+    );
+  }
+  const currency = first.amount.currency;
+  let total = 0;
+  for (const line of input.lines) {
+    positive(line.amount, 'amount');
+    if (line.amount.currency !== currency) {
+      throw new LedgerError(
+        'ledger.split_mismatch',
+        `Split lines must be in ${currency}.`,
+      );
+    }
+    total += line.amount.amountMinor;
+  }
+  const expenses = systemAccount(chart, 'expenses', currency).id;
+
+  return commit(chart, {
+    meta,
+    kind: 'expense',
+    categoryId: input.lines.length === 1 ? first.categoryId : null,
+    postings: [
+      { accountId: input.accountId, amount: money(total, currency) },
+      ...input.lines.map((line) => ({
+        accountId: expenses,
+        amount: negate(line.amount),
+        categoryId: line.categoryId,
+      })),
+    ],
+  });
+}
+
 /** Money arrives in a user account from one or more categories. */
 export function income(
   chart: Chart,

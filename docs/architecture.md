@@ -385,6 +385,15 @@ is not built yet; devices exchange whole exports as above.
   manage them. A create or edit of an entry takes `payee`, a name; an edit
   keeps the payee when it is left out and removes it when it is null. Entries
   are read with `payee: {id, name}` or null.
+- Refunds (ADR 0045): `POST /v1/refunds` (`purchaseId`, and optionally
+  `amount`, `occurredOn`, `accountId`, `note`, `tagIds`, `lines`; takes an
+  `Idempotency-Key`), `POST /v1/refunds/{id}/edit`, `POST /v1/refunds/link`
+  (`purchaseId`, `incomeId`), `POST /v1/refunds/{id}/unlink`,
+  `GET /v1/transactions/{id}/refunds` (cost, refunded, remaining and the
+  refunds) and `GET /v1/transactions/{id}/refund-candidates` (the 50 newest
+  purchases an income could be the refund of). A refund entry carries
+  `refundOf`, naming its purchase. Deleting and restoring a refund are the
+  ordinary entry routes.
 - `GET /v1/parse?line=&defaultAccountId=` says what one line of the command
   grammar means ([grammar.md](grammar.md)). It never writes, and it is a `GET`
   because other methods mark the database as changed (except the two
@@ -489,6 +498,12 @@ expense; core checks each link after the entries and bill payments are in
 (ADR 0038), and an export writes only links that count. Budget and cover names are
 those of budgets in use. Pools, budgets and the cover are refused on a ledger
 that already has any of its own (`ledger_not_empty`).
+Refunds (ADR 0045) are additive within version 1 too: a transaction of kind
+`refund` (`purchase`, the `ref` of an earlier expense or split bill;
+`account`; a positive `amount`; `lines: [{category, amount}]` for a split
+purchase; and `wasIncome: {category, payee?}` for an income linked as a
+refund). It has no payee of its own. An import refuses one that names no
+earlier purchase or that is more than is left.
 Payees (ADR 0044) are additive within version 1 too: `payees: [{name,
 expenseCategory?, incomeCategory?, archived?}]`, and `payee`, a name, on
 expense and income entries (on an `iou` only with `ownShare`). An export
@@ -580,12 +595,13 @@ replaces the device's data only when that succeeds.
 - `csv`: one row per posting, every entry including undos, RFC 4180:
   `date, entry_id, kind, account, amount, currency, category, note, tags,
   reverses_id, recorded_at, time, payee`, in the user's order within each day.
-  System legs are `Expenses`, `Income`,
+  A refund's `kind` is `refund`. System legs are `Expenses`, `Income`,
   `Equity:Opening` and `Equity:Conversion`; text starting with `= + - @`
   gets a leading `'` so spreadsheets do not run it.
 - `beancount`: every entry including undos, with `id`, `kind`, `time` and
   `reverses` metadata. An entry with a payee has it in the payee position,
-  with the note as narration. Accounts are `Assets:`, `Assets:Receivable:`,
+  with the note as narration (a refund with neither says `Refund`, and its
+  expense legs are negative). Accounts are `Assets:`, `Assets:Receivable:`,
   `Liabilities:`, `Liabilities:Payable:` plus the account name, categories
   `Expenses:<Top>:<Child>` and `Income:…`, write-offs
   `Expenses:Write-off`, and `Equity:Opening-Balances` and

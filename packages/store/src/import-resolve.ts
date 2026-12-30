@@ -275,6 +275,8 @@ export function resolveBundle(
     bundle.reconciliations.flatMap((r) => r.adjustment ?? []),
   );
   const refs = new Set<string>();
+  // Entries a later refund may name: expenses, split bills included.
+  const purchaseRefs = new Set<string>();
   // IOUs a later payment or write-off may name, with the way each goes.
   const iouRefs = new Map<string, 'owed-to-me' | 'owed-by-me'>();
   const checkIou = (path: readonly PropertyKey[], ref: string) => {
@@ -332,6 +334,28 @@ export function resolveBundle(
       checkCategory([...at, 'category'], entry.category, 'expense');
     } else if (entry.kind === 'write_off') {
       checkAccount([...at, 'account'], entry.account);
+    } else if (entry.kind === 'refund') {
+      checkAccount([...at, 'account'], entry.account);
+      if (!purchaseRefs.has(entry.purchase)) {
+        report(
+          [...at, 'purchase'],
+          `No earlier expense has the ref "${entry.purchase}".`,
+        );
+      }
+      entry.lines?.forEach((line, l) => {
+        checkCategory(
+          [...at, 'lines', l, 'category'],
+          line.category,
+          'expense',
+        );
+      });
+      if (entry.wasIncome !== undefined) {
+        checkCategory(
+          [...at, 'wasIncome', 'category'],
+          entry.wasIncome.category,
+          'income',
+        );
+      }
     } else if (entry.kind === 'transfer') {
       checkAccount([...at, 'from'], entry.from);
       checkAccount([...at, 'to'], entry.to);
@@ -361,6 +385,9 @@ export function resolveBundle(
         report([...at, 'ref'], `The ref "${entry.ref}" is used twice.`);
       }
       refs.add(entry.ref);
+      if (entry.kind === 'expense' || entry.kind === 'iou') {
+        purchaseRefs.add(entry.ref);
+      }
     }
   });
 

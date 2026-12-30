@@ -636,6 +636,14 @@ settings, so no ledger read is made that the server would refuse.
   and amount, filled as an even share until typed; the server keeps the rest
   as the user's share and replaces the entry (an undo plus the split).
 
+- Refunds ([ADR 0045](adr/0045-linked-refunds.md)): an expense with
+  something left to refund has `[refund…]`, a sheet with the amount (all that
+  is left), the day (today), the account that paid and a note. Its **refunds**
+  section says `refunded $X of $Y` and lists them. A refund is listed as
+  `Refund · <the purchase>`; its detail has `[edit]` (the same sheet),
+  `[unlink]` when it was an income, delete, and a **refund of** row that opens
+  the purchase. A live income with purchases it could belong to has
+  `[refund of a purchase…]`, a sheet to choose one.
 - Withdrawal links ([ADR 0038](adr/0038-withdrawal-links.md)): an expense
   that is linked has a **paid from savings** section and a savings withdrawal
   (a transfer the server names so) has **paid for**. Each link is a row (date,

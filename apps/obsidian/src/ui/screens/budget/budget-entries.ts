@@ -1,3 +1,4 @@
+import { t } from '@/messages/t';
 import {
   money,
   type AccountView,
@@ -61,7 +62,9 @@ export function budgetEntries(
       {
         id: entry.id,
         occurredOn: entry.occurredOn,
-        note: entry.note,
+        note:
+          entry.note ??
+          (entry.refundOf === undefined ? null : t('refunds.title')),
         amount:
           first === undefined || second !== undefined
             ? null

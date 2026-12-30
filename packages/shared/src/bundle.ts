@@ -314,6 +314,30 @@ const transactionSchema = z.discriminatedUnion('kind', [
   z
     .strictObject({ kind: z.literal('income'), ...spendFields })
     .refine(oneCategorySide, oneCategorySideError),
+  // Money back for a purchase (ADR 0045), named by the purchase's `ref`. It
+  // has the purchase's categories, payee and funding, and may name no line.
+  z.strictObject({
+    kind: z.literal('refund'),
+    purchase: refSchema,
+    account: nameSchema,
+    amount: positiveMoney,
+    /** How a split purchase's categories share it; in proportion if left out. */
+    lines: z
+      .array(
+        z.strictObject({ category: categoryPathSchema, amount: positiveMoney }),
+      )
+      .min(1)
+      .max(20)
+      .optional(),
+    /** Of an income entry linked as a refund: what it was, for unlinking. */
+    wasIncome: z
+      .strictObject({
+        category: categoryPathSchema,
+        payee: nameSchema.optional(),
+      })
+      .optional(),
+    ...entryFields,
+  }),
   z.strictObject({
     kind: z.literal('transfer'),
     from: nameSchema,

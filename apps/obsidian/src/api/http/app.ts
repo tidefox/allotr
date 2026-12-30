@@ -23,6 +23,7 @@ import { registerPoolRoutes } from './routes/pools.ts';
 import { registerRateRoutes } from './routes/rates.ts';
 import { registerSessionRoutes } from './routes/session.ts';
 import { registerSetupRoutes } from './routes/setup.ts';
+import { registerRefundRoutes } from './routes/refunds.ts';
 import { registerTagRoutes } from './routes/tags.ts';
 import { registerTodayRoutes } from './routes/today.ts';
 import { registerTransactionRoutes } from './routes/transactions.ts';
@@ -60,6 +61,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
   registerTagRoutes(app, deps);
   registerTransactionRoutes(app, deps);
   registerWithdrawalLinkRoutes(app, deps);
+  registerRefundRoutes(app, deps);
   registerParseRoutes(app, deps);
   registerTodayRoutes(app, deps);
   registerCycleRoutes(app, deps);

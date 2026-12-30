@@ -17,6 +17,7 @@ import type { Policies } from './policies.ts';
 import type { BudgetPeriodRule, BudgetSetup, DailyMode } from './budgets.ts';
 import type { PayYourselfFirst } from './plan.ts';
 import type { PoolSetup } from './pools.ts';
+import type { RefundLink } from './refunds.ts';
 import type { WithdrawalLink } from './withdrawal-links.ts';
 
 // Inputs and results of the projections: cycles and the daily figures
@@ -150,6 +151,11 @@ export type LedgerView = Readonly<{
    * omitted.
    */
   withdrawalLinks?: readonly WithdrawalLink[];
+  /**
+   * Which purchase each refund entry refunds (ADR 0045). The budget reads
+   * them; totals need only the refund's own postings. None when omitted.
+   */
+  refundLinks?: readonly RefundLink[];
   /** Defaults to the default strategies (docs/domain.md "Policies"). */
   policies?: Partial<Policies>;
 }>;

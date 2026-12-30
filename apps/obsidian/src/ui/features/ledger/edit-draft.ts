@@ -15,7 +15,8 @@ const editableKinds: readonly string[] = ['expense', 'income', 'transfer'];
 export function isEditable(
   entry: TransactionView,
 ): entry is TransactionView & { kind: EntryKind } {
-  return editableKinds.includes(entry.kind);
+  // A refund has a form of its own (ADR 0045).
+  return editableKinds.includes(entry.kind) && entry.refundOf === undefined;
 }
 
 export function draftFromEntry(

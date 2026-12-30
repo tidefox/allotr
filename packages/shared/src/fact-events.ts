@@ -9,13 +9,27 @@ import { currencyCodeSchema, rateSchema } from './money/schemas.ts';
 // recomputed on read. Field names are the table columns in camelCase
 // (docs/domain.md "Events" lists what is left out and why).
 
-// Version 2 added `payeeId` (ADR 0044). An event carries the oldest version
-// that can hold it, so a ledger that uses no payees stays readable by builds
+// Version 2 added `payeeId` (ADR 0044) and version 3 the refund, an expense
+// with negative category legs (ADR 0045). An event carries the oldest version
+// that can hold it, so a ledger that uses neither stays readable by builds
 // that know only version 1 (ADR 0035).
-export const factSchemaVersion = 2;
+export const factSchemaVersion = 3;
+
+function isRefundPayload(payload: object): boolean {
+  const entry = payload as Partial<Pick<FactTransaction, 'kind' | 'postings'>>;
+  return (
+    entry.kind === 'expense' &&
+    (entry.postings ?? []).some(
+      (p) => p.categoryId !== null && p.amountMinor < 0,
+    )
+  );
+}
 
 /** The schema number an event with this payload is written with. */
 export function factSchemaOf(payload: object): number {
+  // A build before refunds would add one to its figures but could not tell
+  // what it is: editing it there would turn money back into money spent.
+  if (isRefundPayload(payload)) return 3;
   return 'payeeId' in payload && payload.payeeId !== undefined ? 2 : 1;
 }
 

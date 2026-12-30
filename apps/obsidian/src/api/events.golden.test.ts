@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { foldFacts } from '@allotr/core';
-import { eventEnvelopeSchema, factPayloadSchemas } from '@allotr/shared';
+import {
+  eventEnvelopeSchema,
+  factPayloadSchemas,
+  factSchemaOf,
+} from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -57,5 +61,25 @@ describe('fact events, schema 2: an entry with a payee', () => {
 
   it('folds to the recorded rows, beside schema 1 events', () => {
     expect(foldFacts(second.events)).toEqual(second.expected);
+  });
+});
+
+describe('fact events, schema 3: a refund', () => {
+  const third = read(3);
+
+  it('marks only the refund as schema 3', () => {
+    for (const event of third.events) {
+      const schema =
+        factPayloadSchemas[event.type as keyof typeof factPayloadSchemas];
+      expect(schema.safeParse(event.payload).success, event.eventId).toBe(true);
+      expect(event.schema, event.eventId).toBe(
+        factSchemaOf(event.payload as object),
+      );
+    }
+    expect(third.events.map((e) => e.schema)).toEqual([1, 3]);
+  });
+
+  it('folds to the recorded rows', () => {
+    expect(foldFacts(third.events)).toEqual(third.expected);
   });
 });

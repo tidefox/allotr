@@ -1,4 +1,5 @@
 import type { Transaction } from '@allotr/core';
+import { isRefundEntry } from './export-snapshot.ts';
 import {
   balanceAdjustmentLabel,
   moneyToDecimal,
@@ -128,9 +129,11 @@ function narration(
   entry: Transaction,
   path: (id: string) => string,
   adjusts: boolean,
+  refunds: boolean,
 ): string {
   if (entry.note !== null) return entry.note;
   if (adjusts) return balanceAdjustmentLabel;
+  if (refunds) return 'Refund';
   if (entry.categoryId !== null) return path(entry.categoryId);
   return {
     expense: 'Split expense',
@@ -214,7 +217,14 @@ export function toBeancount(snapshot: Snapshot, today: LocalDate): string {
     const payee = snapshot.entryPayees.get(entry.id);
     const text =
       payee === undefined
-        ? quoted(narration(entry, path, snapshot.adjustments.has(entry.id)))
+        ? quoted(
+            narration(
+              entry,
+              path,
+              snapshot.adjustments.has(entry.id),
+              isRefundEntry(entry, snapshot.systemRoles),
+            ),
+          )
         : `${quoted(payee)} ${quoted(entry.note ?? '')}`;
     out.push(
       `${entry.occurredOn} * ${text}${tags.join('')}`,

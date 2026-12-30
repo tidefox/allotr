@@ -289,6 +289,17 @@ export interface Reconciliations {
   user_id: string;
 }
 
+export interface RefundLinks {
+  created_at: string;
+  id: string;
+  income_category_id: string | null;
+  income_payee_id: string | null;
+  purchase_id: string;
+  refund_id: string;
+  removed_at: string | null;
+  user_id: string;
+}
+
 export interface Reminders {
   body: string;
   created_at: string;
@@ -450,6 +461,7 @@ export interface DB {
   postings: Postings;
   push_subscriptions: PushSubscriptions;
   reconciliations: Reconciliations;
+  refund_links: RefundLinks;
   reminders: Reminders;
   schema_migrations: SchemaMigrations;
   sessions: Sessions;

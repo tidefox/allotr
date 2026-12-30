@@ -48,6 +48,8 @@ export interface EntryDetailModel {
   canCover: boolean;
   canDelete: boolean;
   canRestore: boolean;
+  /** A live refund, edited with its own sheet. */
+  canEditRefund: boolean;
 }
 
 /** "Parent › Child" for a single category, else the entry's own title. */
@@ -84,8 +86,8 @@ export function entryParts(
   const single = entry.categoryId !== null;
   const byId = new Map(categories.map((c) => [c.id, c]));
   const own = entry.postings.find((p) => p.systemRole === null);
-  // An expense books its lines positive and an income negative.
-  const incoming = entry.kind === 'income';
+  // An expense books its lines positive; an income and a refund negative.
+  const incoming = entry.kind === 'income' || entry.refundOf !== undefined;
   const parts = entry.postings.flatMap((posting) => {
     if (posting.categoryId === null) return [];
     const category = byId.get(posting.categoryId);
@@ -160,6 +162,7 @@ export function entryDetail(
   const live = !deleted && !superseded;
   const real = entry.kind !== 'reversal' && entry.kind !== 'budget_switch';
   const editable = live && isEditable(entry);
+  const refund = entry.refundOf !== undefined;
   return {
     row,
     payee: entry.payee?.name ?? null,
@@ -171,7 +174,9 @@ export function entryDetail(
     canEdit: editable,
     canSplit: editable && entry.kind !== 'transfer',
     canIou: editable && entry.kind === 'expense' && entry.categoryId !== null,
-    canCover: live && entry.kind === 'expense' && entry.adjustment !== true,
+    canCover:
+      live && entry.kind === 'expense' && entry.adjustment !== true && !refund,
+    canEditRefund: live && refund,
     canDelete: live && real,
     // Only an undone entry that was not already brought back.
     canRestore: deleted && real && entry.restoredById === null,

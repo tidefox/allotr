@@ -54,6 +54,7 @@ import {
   resolveCategory,
   storeTransaction,
 } from './transactions.ts';
+import { carryRefunds } from './refunds.ts';
 import { carryWithdrawalLinks } from './withdrawal-links.ts';
 import { iouLinks } from './iou-links.ts';
 import {
@@ -500,6 +501,8 @@ export async function convertToIou(
       original.postings.length !== 2 ||
       paid === undefined ||
       spent === undefined ||
+      // A refund bought nothing to share.
+      spent.amount.amountMinor < 0 ||
       paid.amount.currency !== spent.amount.currency ||
       links.origin ||
       links.settles
@@ -526,7 +529,14 @@ export async function convertToIou(
         'People owe more than the expense.',
       );
     const own = total - owed;
-    const reversalId = await insertReversal(trx, userId, id, undefined, now);
+    const reversalId = await insertReversal(
+      trx,
+      userId,
+      id,
+      undefined,
+      now,
+      true,
+    );
     const created = await createIouIn(
       trx,
       userId,
@@ -566,6 +576,7 @@ export async function convertToIou(
       created.id,
       now,
     );
+    await carryRefunds(trx, userId, id, created.id, now);
     return { reversalId, notices, ...created };
   });
   return {

@@ -11,6 +11,7 @@ import { accountBalances } from '../ledger/balances.ts';
 import type { Transaction } from '../ledger/types.ts';
 import { cycleOn, cycleSpan, cyclesOf, type CycleSpan } from './cycles.ts';
 import { defaultPoolSetup, poolCounts, poolsOn, type PoolId } from './pools.ts';
+import { liveRefunds } from './refunds.ts';
 import type { LedgerView } from './types.ts';
 
 // Pool figures for the open cycle (docs/domain.md "Pools"): what a counted
@@ -68,6 +69,16 @@ function startLedger(
     );
   // An adjustment corrects what there was to work with; it is not spending.
   const adjustments = adjustmentEntries(view);
+  // A refund of an earlier day's purchase is money in, as income is.
+  const dayOf = new Map(view.ledger.map((t) => [t.id, t.occurredOn]));
+  const moneyBack = new Set(
+    liveRefunds(view)
+      .filter(
+        ({ refund, purchaseId }) =>
+          purchaseId === null || dayOf.get(purchaseId) !== refund.occurredOn,
+      )
+      .map(({ refund }) => refund.id),
+  );
   return view.ledger.flatMap((t) => {
     if (span.before(t)) return [t];
     if (!inCycle(t)) return [];
@@ -75,7 +86,9 @@ function startLedger(
       openings.has(t.id) ||
       (t.reversesId !== null && openings.has(t.reversesId));
     if (opens) return [{ ...t, occurredOn: day }];
-    return isIncome(t) || adjustments.has(t.id) ? [t] : [];
+    return isIncome(t) || adjustments.has(t.id) || moneyBack.has(t.id)
+      ? [t]
+      : [];
   });
 }
 

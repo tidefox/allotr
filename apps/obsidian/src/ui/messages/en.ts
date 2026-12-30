@@ -8,6 +8,7 @@ import { billDetail, billForm } from './bill-form.ts';
 import { budgetForms, budgetMove } from './budget-forms.ts';
 import { budgetGoalsIous } from './budget-goals-ious.ts';
 import { transactionDetail } from './transaction-detail.ts';
+import { refunds } from './refunds.ts';
 import { withdrawalLinks } from './withdrawal-links.ts';
 import { budgetBudgets } from './budget-budgets.ts';
 import { reportsShell } from './reports-shell.ts';
@@ -28,6 +29,7 @@ export const en = {
   accountDetail,
   transactionDetail,
   withdrawalLinks,
+  refunds,
   budgetPools,
   budgetBills,
   billForm,

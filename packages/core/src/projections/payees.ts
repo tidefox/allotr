@@ -1,4 +1,5 @@
 import { adjustmentEntries } from './adjustments.ts';
+import { isRefund } from './refunds.ts';
 import {
   money,
   type CurrencyCode,
@@ -122,7 +123,8 @@ export function topPayees(
         group.payees.set(payee.id, named);
         into = named;
       }
-      into.count += 1;
+      // A refund lowers the total; it is not another purchase.
+      if (!isRefund(view.chart, t)) into.count += 1;
       into.total += amount;
     }
   }
@@ -149,7 +151,7 @@ export function topPayees(
         })),
         more: Math.max(0, ranked.length - limit),
         unnamed:
-          group.unnamed.count === 0
+          group.unnamed.count === 0 && group.unnamed.total === 0
             ? null
             : {
                 count: group.unnamed.count,

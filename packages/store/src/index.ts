@@ -44,4 +44,5 @@ export * from './transactions.ts';
 export * from './transaction-totals.ts';
 export * from './withdrawal-links.ts';
 export * from './withdrawal-link-candidates.ts';
+export * from './refunds.ts';
 export type * from './schema.ts';
