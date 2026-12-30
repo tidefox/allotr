@@ -80,6 +80,9 @@ function bundleCategoryName(name: string): string {
   return name.replaceAll('/', '∕');
 }
 
+/** What the exports a person reads call an adjustment (ADR 0043). */
+export const adjustmentLabel = 'Balance adjustment';
+
 /** "Top" or "Top/Child" for a category id, following merges. */
 export function categoryPaths(
   categories: readonly SnapshotCategory[],
@@ -377,6 +380,16 @@ export function toBundle(snapshot: Snapshot): Bundle {
             categoryId: p.categoryId ?? '',
             amount: sign(negate(p.amount)),
           }));
+        // A balance adjustment has no category, whatever it was filed under.
+        if (snapshot.adjustments.has(entry.id)) {
+          transactions.push({
+            kind: entry.kind,
+            account: accountName(leg.accountId),
+            amount: sign(leg.amount),
+            ...common,
+          });
+          break;
+        }
         const total = sum(lines.map((l) => l.amount));
         transactions.push({
           kind: entry.kind,
@@ -406,7 +419,10 @@ export function toBundle(snapshot: Snapshot): Bundle {
   }
 
   const categories = snapshot.categories
-    .filter((c) => c.mergedIntoId === null)
+    .filter(
+      (c) =>
+        c.mergedIntoId === null && !snapshot.adjustmentCategories.has(c.id),
+    )
     .map((c) => {
       const parent =
         c.parentId === null
@@ -463,6 +479,9 @@ export function toBundle(snapshot: Snapshot): Bundle {
     computed: r.computed,
     ...(r.adjustmentId !== null && liveIds.has(r.adjustmentId)
       ? { adjustment: r.adjustmentId }
+      : {}),
+    ...(r.explained && r.stated.amountMinor !== r.computed.amountMinor
+      ? { explained: true as const }
       : {}),
   }));
 

@@ -174,7 +174,7 @@ const reconcileRoute = createRoute({
   tags,
   summary: "Reconcile an account with the bank's balance",
   description:
-    "Compares the bank's balance with the ledger's at the end of `on` (today by default). Give either `balance` (negative for money owed) or, for a debt, `amountOwed` as the statement shows it (positive; compared as its negative). A match is recorded as the account's last reconciled date. A difference is only reported (`reconciled: false`) unless `adjust` is set: the difference is then posted on `on` as an expense to the Unrecorded category, or an income to Unrecorded income, and recorded in the same database transaction. With `expectedDifference`, an adjustment is refused (`reconcile_stale`) if the difference moved since the user saw it; if it dropped to zero, a match is recorded instead. The adjustment is an ordinary entry: undoing it also takes back that reconciliation.",
+    "Compares the bank's balance with the ledger's at the end of `on` (today by default). Give either `balance` (negative for money owed) or, for a debt, `amountOwed` as the statement shows it (positive; compared as its negative). A match is recorded as the account's last reconciled date. A difference is only reported (`reconciled: false`) unless `adjust` is set: the difference is then posted on `on` as a balance adjustment (an expense or income with no category, never counted as spending or income), and recorded in the same database transaction. With `expectedDifference`, an adjustment is refused (`reconcile_stale`) if the difference moved since the user saw it; if it dropped to zero, a match is recorded instead. Undoing it also takes back that reconciliation.",
   request: {
     params: idParamSchema,
     body: {
@@ -187,7 +187,7 @@ const reconcileRoute = createRoute({
     ...signedIn,
     404: notFound,
     409: problemResponse(
-      'The account is archived (`account_archived`), the difference moved (`reconcile_stale`), or a category named Unrecorded has the other kind (`reconcile_category_conflict`).',
+      'The account is archived (`account_archived`) or the difference moved (`reconcile_stale`).',
     ),
   },
 });

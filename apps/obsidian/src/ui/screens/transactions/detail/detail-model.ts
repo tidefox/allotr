@@ -171,7 +171,7 @@ export function entryDetail(
     canEdit: editable,
     canSplit: editable && entry.kind !== 'transfer',
     canIou: editable && entry.kind === 'expense' && entry.categoryId !== null,
-    canCover: live && entry.kind === 'expense',
+    canCover: live && entry.kind === 'expense' && entry.adjustment !== true,
     canDelete: live && real,
     // Only an undone entry that was not already brought back.
     canRestore: deleted && real && entry.restoredById === null,

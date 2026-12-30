@@ -1,4 +1,5 @@
 import {
+  adjustmentsBetween,
   categoryGroupsTotal,
   categoryId,
   categorySeries,
@@ -136,6 +137,7 @@ export async function categorySummary(
     'income',
     merged,
   );
+  const adjusted = adjustmentsBetween(loaded.view, { from, to, within });
   const currency = loaded.view.settings.defaultCurrency;
   const spendingGroups = rollUpCategories(spending.totals, parentOf);
   const outsideGroups = rollUpCategories(outside.totals, parentOf);
@@ -165,6 +167,9 @@ export async function categorySummary(
     outsideSpendingTotal: outsideTotal,
     incomeTotal,
     otherInflowsTotal,
+    ...(adjusted.total.amountMinor === 0
+      ? {}
+      : { adjustmentsTotal: adjusted.total }),
     days,
     dailyAverage: average,
     saved: savings.saved,
@@ -173,6 +178,7 @@ export async function categorySummary(
         ...spending.missingRates,
         ...outside.missingRates,
         ...income.missingRates,
+        ...adjusted.missingRates,
         ...savings.missingRates,
       ]),
     ].sort(),

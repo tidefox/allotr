@@ -65,6 +65,7 @@ export function CycleAllocationTile({ span = 1 }: { span?: TileSpan }) {
               savings: t('dashboardTiles.allocation.savings'),
               spent: t('dashboardTiles.allocation.spent'),
               other: t('dashboardTiles.allocation.other'),
+              adjustments: t('dashboardTiles.allocation.adjustments'),
               reserved: t('dashboardTiles.allocation.reserved'),
               free: t('dashboardTiles.allocation.free'),
             })}

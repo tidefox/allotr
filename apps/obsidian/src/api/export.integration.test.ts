@@ -332,7 +332,8 @@ describe('export of archive, switches, merges and reconciliations', () => {
       ['expense', 'Other', 'Film'],
       ['expense', 'Food/Eating out', 'Lunch'],
       ['write_off', undefined, 3_000],
-      ['expense', 'Unrecorded', undefined],
+      // The balance adjustment has no category.
+      ['expense', undefined, undefined],
     ]);
     expect(bundle.reconciliations).toHaveLength(1);
 

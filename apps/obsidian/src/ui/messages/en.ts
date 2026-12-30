@@ -146,6 +146,7 @@ export const en = {
       spent: 'spent',
       income: 'got',
       net: 'net',
+      adjustments: 'balance adjustments',
       today: 'today, {day}',
       yesterday: 'yesterday, {day}',
       relative: { today: 'today', yesterday: 'yesterday' },
@@ -201,6 +202,7 @@ export const en = {
       title: 'cycle allocation',
       subtitle: 'paycheck {paycheck} + carried {carried}',
       planPayday: 'plan next payday',
+      adjustments: 'balance adjustments',
       paidBills: 'bills paid',
       savings: 'to savings',
       spent: 'spent',
@@ -692,6 +694,7 @@ export const en = {
     },
   },
   entries: {
+    adjustment: 'Balance adjustment',
     split: 'Split: {names}',
     splitShort: '{name} +{count}',
   },
@@ -809,9 +812,9 @@ export const en = {
       ledgerOwed: 'Owed in the ledger',
       bankOwed: 'Owed on the statement',
       adjustExpense:
-        'Adjusting records {amount} as an expense in Unrecorded, dated {date}.',
+        'Adjusting takes {amount} off as a balance adjustment, dated {date}. It is not counted as spending.',
       adjustIncome:
-        'Adjusting records {amount} as income in Unrecorded income, dated {date}.',
+        'Adjusting adds {amount} as a balance adjustment, dated {date}. It is not counted as income.',
       onBudget: 'This changes what you can spend.',
       undoHint: 'You can undo it in the ledger like any entry.',
       adjust: 'Adjust to match',

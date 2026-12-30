@@ -24,6 +24,7 @@ import {
   isSettled,
   type Policies,
 } from './policies.ts';
+import { adjustmentEntries } from './adjustments.ts';
 import { foldBudgets, heldBy, leftOf, type BudgetFold } from './budgets.ts';
 import { outsideEntries } from './funding.ts';
 import { budgetView } from './withdrawal-links.ts';
@@ -181,7 +182,7 @@ export function paceExclusions(
   keepOutside = false,
 ): Set<TransactionId> {
   const excluded = linkedPayments(view);
-  for (const id of view.reconcileAdjustments ?? []) excluded.add(id);
+  for (const id of adjustmentEntries(view)) excluded.add(id);
   if (!keepOutside) {
     for (const id of outsideEntries(view)) excluded.add(id);
   }
@@ -189,9 +190,37 @@ export function paceExclusions(
 }
 
 /**
+ * What adjustments took off the budget from `from` through `to`, per
+ * currency: their on-budget side, negative when they added money. Each
+ * counts by the budget groups of its own day.
+ */
+export function adjustedSums(
+  input: LedgerView,
+  from: LocalDate,
+  to: LocalDate,
+  within: (t: Transaction) => boolean = () => true,
+): Sums {
+  const view = budgetView(input);
+  const adjustments = adjustmentEntries(view);
+  const sums: Sums = new Map();
+  for (const t of view.ledger) {
+    if (!adjustments.has(t.id)) continue;
+    if (t.occurredOn < from || t.occurredOn > to || !within(t)) continue;
+    const groups = groupsOn(view, t.occurredOn);
+    for (const p of t.postings) {
+      if (groups.get(p.accountId) === 'on') {
+        add(sums, p.amount.currency, -BigInt(p.amount.amountMinor));
+      }
+    }
+  }
+  return sums;
+}
+
+/**
  * What left the budget as spending from `from` through `to`, per currency:
  * the on-budget side of every entry that reaches an Expenses account, less
- * its undo. Each entry counts by the budget groups of its own day. `kept`
+ * its undo; balance adjustments are not spending and never count. Each
+ * entry counts by the budget groups of its own day. `kept`
  * is the same without the `excluded` entries, found in the same pass.
  */
 export function spentSums(
@@ -224,8 +253,10 @@ export function spentSums(
   );
   const spent: Sums = new Map();
   const kept: Sums = new Map();
+  const adjustments = adjustmentEntries(view);
   for (const t of view.ledger) {
     if (t.occurredOn < from || t.occurredOn > to || !within(t)) continue;
+    if (adjustments.has(t.id)) continue;
     if (!t.postings.some((p) => expenseAccounts.has(p.accountId))) continue;
     const groups = groupsByDate(t.occurredOn);
     const keep = !excluded.has(t.id);

@@ -72,6 +72,8 @@ export interface StatFigures {
   otherInflows: Money;
   /** Expenses paid with outside money, apart from `spent`. */
   outside: Money;
+  /** Balance adjustments, in neither `spent` nor `income`; often none. */
+  adjustments?: Money;
   saved: Money;
   /** Spending per day over the days so far, as the server sends it. */
   average: Money;
@@ -104,8 +106,11 @@ export function statFigures(
           outside: cycle.outsideSpending,
           saved: cycle.savingsNetChange,
         };
+  const adjustments =
+    cycle === null ? summary.adjustmentsTotal : cycle.adjustments;
   return {
     ...own,
+    ...(adjustments === undefined ? {} : { adjustments }),
     average: summary.dailyAverage,
     missingRates: summary.missingRates,
   };

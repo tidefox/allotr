@@ -15,11 +15,15 @@ export function entryCategoryIds(entry: TransactionView): string[] {
   ];
 }
 
-/** "Groceries", or "Split: Groceries, Eating out"; undefined for none. */
+/**
+ * "Groceries", or "Split: Groceries, Eating out"; "Balance adjustment" for
+ * one, which has no category; undefined for none.
+ */
 export function categoryTitle(
   entry: TransactionView,
   nameOf: ReadonlyMap<string, string>,
 ): string | undefined {
+  if (entry.adjustment === true) return t('entries.adjustment');
   const names = entryCategoryIds(entry)
     .map((id) => nameOf.get(id))
     .filter((name) => name !== undefined);

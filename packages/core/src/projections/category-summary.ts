@@ -7,6 +7,7 @@ import {
 } from '@allotr/shared';
 import type { AccountId, CategoryId, Transaction } from '../ledger/types.ts';
 import { perDay } from './daily.ts';
+import { adjustmentEntries } from './adjustments.ts';
 import { outsideEntries } from './funding.ts';
 import { totalOn } from './rates.ts';
 import { byCategory, type CategoryTotal } from './snapshot.ts';
@@ -87,6 +88,7 @@ export function categoryTotalsBetween(
   funding: 'own' | 'outside' = 'own',
 ): Readonly<{ totals: SummaryCategoryNode[]; missingRates: CurrencyCode[] }> {
   const outside = outsideEntries(view);
+  const adjustments = adjustmentEntries(view);
   const roleOf = (id: AccountId) => view.chart.get(id)?.systemRole ?? null;
   const sign = role === 'expenses' ? 1 : -1;
   const native = byCategory(
@@ -96,6 +98,7 @@ export function categoryTotalsBetween(
           t.occurredOn >= range.from &&
           t.occurredOn <= range.to &&
           (range.within?.(t) ?? true) &&
+          !adjustments.has(t.id) &&
           outside.has(t.id) === (funding === 'outside'),
       )
       .flatMap((t) =>
@@ -127,6 +130,41 @@ export function categoryTotalsBetween(
     .filter(({ amount }) => amount.amountMinor !== 0)
     .sort(bigger);
   return { totals, missingRates: [...missing].sort() };
+}
+
+/**
+ * What balance adjustments added (negative: took) from `from` to `to`, in
+ * the default currency at the rate of `to`. They are in no category total.
+ */
+export function adjustmentsBetween(
+  view: LedgerView,
+  range: Readonly<{
+    from: LocalDate;
+    to: LocalDate;
+    within?: ((t: Transaction) => boolean) | undefined;
+  }>,
+): Readonly<{ total: Money; missingRates: CurrencyCode[] }> {
+  const adjustments = adjustmentEntries(view);
+  const amounts = view.ledger
+    .filter(
+      (t) =>
+        adjustments.has(t.id) &&
+        t.occurredOn >= range.from &&
+        t.occurredOn <= range.to &&
+        (range.within?.(t) ?? true),
+    )
+    .flatMap((t) =>
+      t.postings
+        .filter((p) => view.chart.get(p.accountId)?.systemRole === null)
+        .map((p) => p.amount),
+    );
+  const result = totalOn(
+    view.rates,
+    amounts,
+    view.settings.defaultCurrency,
+    range.to,
+  );
+  return { total: result.amount, missingRates: [...result.missingRates] };
 }
 
 /** The sum of the groups' amounts, in `currency` (zero when there are none). */

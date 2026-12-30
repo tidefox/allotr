@@ -10,6 +10,7 @@ import {
 import { accountBalances } from '../ledger/balances.ts';
 import type { AccountId, CategoryId } from '../ledger/types.ts';
 import { budgetStatus } from './budget-status.ts';
+import { adjustmentsBetween } from './category-summary.ts';
 import { countedSpendLines, type BudgetId, type TagId } from './budgets.ts';
 import { cycleOn, cycleSpan, cyclesOf } from './cycles.ts';
 import { dailyFiguresOn, paceExclusions } from './daily.ts';
@@ -424,6 +425,11 @@ export type WeeklyReview = Readonly<{
   leftToday: Money;
   free: Money;
   daysLeft: number;
+  /**
+   * What the week's balance adjustments added (negative: took); left out
+   * when there are none. Not part of `spent`.
+   */
+  adjustments?: Money;
   /** Budgets whose spending passed what they had this period. */
   overBudget: number;
   /** Shortfall this period that cover paid, and what nothing covered. */
@@ -462,9 +468,14 @@ export function weeklyReview(
   }
   const status = budgetStatus(view, today);
   const daily = dailyFiguresOn(view, today);
+  const adjusted = adjustmentsBetween(view, { from, to: today });
+  for (const code of adjusted.missingRates) missing.add(code);
   return {
     from,
     to: today,
+    ...(adjusted.total.amountMinor === 0
+      ? {}
+      : { adjustments: adjusted.total }),
     spent: money(Number(sum(week)), currency),
     previousSpent: money(Number(sum(before)), currency),
     topCategories: [...byCategory]

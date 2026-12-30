@@ -19,6 +19,7 @@ import {
 import { draftFromEntry } from '@/features/ledger/edit-draft';
 import { useSaveEntry } from '@/features/quick-entry/use-save-entry';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
+import { errorMessage } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
 import { t } from '@/messages/t';
 import { EntryFields } from './entry-fields.tsx';
@@ -126,7 +127,10 @@ function EditForm({
       />
       {save.isError ? (
         <p role="alert" className="text-negative">
-          {t('transactionDetail.actionFailed')}
+          {/* The server says why an adjustment could not stay one. */}
+          {entry.adjustment === true
+            ? errorMessage(save.error)
+            : t('transactionDetail.actionFailed')}
         </p>
       ) : null}
       <FormActions>

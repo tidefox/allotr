@@ -43,6 +43,11 @@ export type CycleReport = Readonly<{
   spending: Money;
   /** Outside-funded expenses (docs/domain.md "Funding"), shown muted. */
   outsideSpending: Money;
+  /**
+   * What balance adjustments added (negative: took); left out when there
+   * are none. Not part of income or spending.
+   */
+  adjustments?: Money;
   /** Largest first; a merged category counts as the one it merged into. */
   incomeByCategory: readonly CategoryTotal[];
   spendingByCategory: readonly CategoryTotal[];
@@ -163,9 +168,11 @@ export function cycleReports(
         );
     };
 
+    const adjusted = figure(snapshot.adjustments);
     return {
       cycle,
       lastDay,
+      ...(adjusted.amountMinor === 0 ? {} : { adjustments: adjusted }),
       opening: groups(snapshot.opening),
       closing: groups(snapshot.closing),
       income: figure(

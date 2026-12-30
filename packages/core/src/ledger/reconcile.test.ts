@@ -5,14 +5,13 @@ import {
   adjustmentKind,
   balanceFromOwed,
   reconciliation,
-  unrecordedAdjustment,
+  balanceAdjustment,
 } from './reconcile.ts';
 import { errorCode, food, meta, testChart } from './testing.ts';
-import { accountId, categoryId, type Transaction } from './types.ts';
+import { accountId, type Transaction } from './types.ts';
 
 const chart = testChart();
 const card = accountId('card-USD');
-const unrecorded = categoryId('unrecorded');
 
 const ledger: Transaction[] = [
   opening(chart, meta('2026-03-01'), {
@@ -74,24 +73,23 @@ describe('balanceFromOwed', () => {
   });
 });
 
-describe('unrecordedAdjustment', () => {
+describe('balanceAdjustment', () => {
   it('posts a shortfall as an expense on the reconcile date', () => {
-    const t = unrecordedAdjustment(chart, meta('2026-03-10'), {
+    const t = balanceAdjustment(chart, meta('2026-03-10'), {
       accountId: card,
       difference: money(-750, 'USD'),
-      categoryId: unrecorded,
     });
     expect(t.kind).toBe('expense');
-    expect(t.categoryId).toBe(unrecorded);
+    expect(t.postings.map((p) => p.categoryId)).toEqual([null, null]);
+    expect(t.categoryId).toBeNull();
     expect(t.occurredOn).toBe('2026-03-10');
   });
 
   it('posts a surplus as an income', () => {
     expect(adjustmentKind(money(200, 'USD'))).toBe('income');
-    const t = unrecordedAdjustment(chart, meta(), {
+    const t = balanceAdjustment(chart, meta(), {
       accountId: card,
       difference: money(200, 'USD'),
-      categoryId: unrecorded,
     });
     expect(t.kind).toBe('income');
   });

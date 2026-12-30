@@ -211,10 +211,16 @@ is not built yet; devices exchange whole exports as above.
   `POST /v1/accounts/{id}/reconcile` compares the bank's balance with the
   ledger's on a day and records a match; a debt can be given as a
   positive `amountOwed` instead of a negative `balance`. With `adjust` it
-  posts the difference as an Unrecorded entry in the same database
+  posts the difference as a balance adjustment
+  ([domain.md](domain.md#balance-adjustments)) in the same database
   transaction, refused as `reconcile_stale` when `expectedDifference` no
   longer holds, or recorded as a match when the difference is now zero.
-  Accounts report `lastReconciledOn`.
+  Accounts report `lastReconciledOn`. Entry views mark an adjustment with
+  `adjustment: true` and give it no category; its edit
+  (`POST /v1/transactions/{id}/edit`) may send none, refused as
+  `adjustment_needs_category` when the amount, account or date changes.
+  Totals carry adjustments apart (`adjustments`, or `adjustmentsTotal` on
+  the category report), left out when zero.
   `GET /v1/transactions` pages newest first by default (by date, then the
   user's order within the day, `sortRank`); `sort=date-asc` reverses it and
   `sort=amount-desc|amount-asc` order by the entry's largest posting
@@ -367,7 +373,7 @@ is not built yet; devices exchange whole exports as above.
   ranked on its own (`currencies[]`, in code order), by total spent, then
   entry count, then name; nothing is converted or added across currencies.
   A split is one entry. Transfers, income, undone entries (with their
-  reversals) and reconcile adjustments are left out, a written-off loan
+  reversals) and balance adjustments are left out, a written-off loan
   counts as in the category report, and a cover moves no money so it has no
   effect. Entries without a note are not listed but are reported as
   `unnamed`, and `total` is the currency's whole net spending so the client
@@ -428,7 +434,10 @@ does. An account may list `switches: [{on, budgetGroup}]`, later moves on or
 off budget (its `budgetGroup` is the group it started in), and
 `archived: true`, applied last and only at a zero balance
 (`account_not_empty`). `reconciliations: [{account, on, stated, computed,
-adjustment?}]` restore last-reconciled dates. A category that matches an
+adjustment?, explained?}]` restore last-reconciled dates. The entry a
+reconciliation names as its `adjustment` may give neither `category` nor
+`lines`; `explained: true` says the adjustment was given a category
+since. A category that matches an
 existing one takes the bundle's `isPaycheck`. A new category may carry
 `incomeClass` (`earned`, `passive`, `gift` or `refund`; an income category
 only, default its parent's class, else `earned`) and

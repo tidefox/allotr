@@ -24,6 +24,7 @@ import { readLedgerSettings } from './ledger-settings.ts';
 import { loadChart, loadLedger } from './store.ts';
 import { loadRates } from './rates.ts';
 import { loadView } from './today.ts';
+import { adjustmentOnlyCategories, loadAdjustments } from './adjustments.ts';
 
 // Everything an export writes, read once in one database transaction so
 // the three formats see the same ledger. The formatters are pure functions
@@ -101,6 +102,8 @@ export type SnapshotReconciliation = Readonly<{
   stated: Money;
   computed: Money;
   adjustmentId: string | null;
+  /** The adjustment was given a category since (ADR 0043). */
+  explained: boolean;
 }>;
 
 export type SnapshotPool = Readonly<{
@@ -139,6 +142,10 @@ export type Snapshot = Readonly<{
   accounts: readonly SnapshotAccount[];
   /** System accounts by id. */
   systemRoles: ReadonlyMap<string, SystemRole>;
+  /** Balance adjustments, their earlier versions and undos (ADR 0043). */
+  adjustments: ReadonlySet<string>;
+  /** Categories only adjustments use; the bundle leaves them out. */
+  adjustmentCategories: ReadonlySet<string>;
   /** Every category, merged ones too, parents before children. */
   categories: readonly SnapshotCategory[];
   /** Every entry, undos too, by date, then time of entry, then id. */
@@ -296,6 +303,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         'stated_minor',
         'computed_minor',
         'adjustment_transaction_id',
+        'explained',
       ])
       .where('user_id', '=', userId)
       .orderBy('on_date')
@@ -453,6 +461,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
       stated: money(row.stated_minor, row.currency),
       computed: money(row.computed_minor, row.currency),
       adjustmentId: row.adjustment_transaction_id,
+      explained: row.explained === 1,
     }),
   );
 
@@ -491,6 +500,8 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     categories,
     entries,
     outsideFunded: new Set(outsideRows.map((row) => row.id)),
+    adjustments: await loadAdjustments(db, userId),
+    adjustmentCategories: await adjustmentOnlyCategories(db, userId),
     withdrawalLinks: validLinks((await loadView(db, userId)).view),
     tags,
     rates,

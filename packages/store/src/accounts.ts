@@ -108,7 +108,8 @@ async function state(db: Db, userId: string, now: Date): Promise<LedgerState> {
 
 /**
  * Each account's latest reconciled date: the balances matched, or the
- * difference was adjusted and the adjustment not undone (or edited) since.
+ * difference was adjusted and the adjustment not taken back since, or
+ * explained by giving it a category (ADR 0043).
  */
 async function lastReconciled(
   db: Db,
@@ -126,10 +127,13 @@ async function lastReconciled(
     .where((eb) =>
       eb.or([
         eb('r.stated_minor', '=', eb.ref('r.computed_minor')),
-        eb('r.adjustment_transaction_id', 'is not', null),
+        eb('r.explained', '=', 1),
+        eb.and([
+          eb('r.adjustment_transaction_id', 'is not', null),
+          eb('undo.id', 'is', null),
+        ]),
       ]),
     )
-    .where('undo.id', 'is', null)
     .groupBy('r.account_id')
     .execute();
   return new Map(rows.map((row) => [row.account_id, row.on_date]));

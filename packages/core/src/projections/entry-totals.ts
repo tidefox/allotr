@@ -12,7 +12,8 @@ import type { Transaction } from '../ledger/types.ts';
 // - a split counts each line in its own category, and only the user's own
 //   share of a split bill is spent (the rest sits in Receivables);
 // - an undo carries the opposite legs, so it cancels its entry;
-// - a write-off is spent, as in category reports.
+// - a write-off is spent, as in category reports;
+// - a balance adjustment is neither: its net effect is `adjustments`.
 //
 // Amounts stay in their own currency; nothing is summed across currencies
 // and no rate is applied. Spent and income are positive when money went
@@ -24,6 +25,11 @@ export type CurrencyTotals = Readonly<{
   spent: Money;
   income: Money;
   net: Money;
+  /**
+   * What balance adjustments added (negative: took); left out when zero.
+   * Not part of spent, income or net.
+   */
+  adjustments?: Money;
 }>;
 
 export type EntryTotals = Readonly<{
@@ -45,17 +51,26 @@ export type EntryGroupTotals = EntryTotals &
     key: string | null;
   }>;
 
-type TotalsEntry = Pick<Transaction, 'occurredOn' | 'categoryId' | 'postings'>;
+type TotalsEntry = Pick<
+  Transaction,
+  'occurredOn' | 'categoryId' | 'postings'
+> & { readonly adjustment?: boolean | undefined };
 
-type Sums = Map<CurrencyCode, { spent: number; income: number }>;
+type Field = 'spent' | 'income' | 'adjustments';
+type CurrencySums = { spent: number; income: number; adjustments: number };
+type Sums = Map<CurrencyCode, CurrencySums>;
 
 function add(
   sums: Sums,
   currency: CurrencyCode,
-  field: 'spent' | 'income',
+  field: Field,
   amountMinor: number,
 ) {
-  const current = sums.get(currency) ?? { spent: 0, income: 0 };
+  const current = sums.get(currency) ?? {
+    spent: 0,
+    income: 0,
+    adjustments: 0,
+  };
   current[field] += amountMinor;
   sums.set(currency, current);
 }
@@ -71,16 +86,20 @@ export function totalsFromSums(
     currency: CurrencyCode;
     spent: number;
     income: number;
+    adjustments?: number;
   }>[],
 ): EntryTotals {
   return {
     count,
     byCurrency: [...sums]
       .sort((a, b) => a.currency.localeCompare(b.currency))
-      .map(({ currency, spent, income }) => ({
+      .map(({ currency, spent, income, adjustments }) => ({
         spent: money(spent, currency),
         income: money(income, currency),
         net: money(income - spent, currency),
+        ...(adjustments === undefined || adjustments === 0
+          ? {}
+          : { adjustments: money(adjustments, currency) }),
       })),
   };
 }
@@ -88,18 +107,14 @@ export function totalsFromSums(
 function totalsOf(count: number, sums: Sums): EntryTotals {
   return totalsFromSums(
     count,
-    [...sums].map(([currency, { spent, income }]) => ({
-      currency,
-      spent,
-      income,
-    })),
+    [...sums].map(([currency, each]) => ({ currency, ...each })),
   );
 }
 
 type Leg = Readonly<{
-  field: 'spent' | 'income';
+  field: Field;
   currency: CurrencyCode;
-  /** Positive when money went out (spent) or came in (income). */
+  /** Positive when money went out (spent) or came in (the others). */
   amountMinor: number;
   categoryId: string | null;
 }>;
@@ -108,6 +123,19 @@ type Leg = Readonly<{
 function legs(chart: Chart, entry: TotalsEntry): Leg[] {
   return entry.postings.flatMap((posting): Leg[] => {
     const role = chart.get(posting.accountId)?.systemRole;
+    if (entry.adjustment === true) {
+      // The balancing leg, negated, is what the adjustment added.
+      return role === 'expenses' || role === 'income'
+        ? [
+            {
+              field: 'adjustments',
+              currency: posting.amount.currency,
+              amountMinor: -posting.amount.amountMinor,
+              categoryId: null,
+            },
+          ]
+        : [];
+    }
     if (role === 'expenses') {
       return [
         {
@@ -158,6 +186,7 @@ export function entryGroupKeys(
   grouping: EntryGrouping,
 ): (string | null)[] {
   if (grouping === 'day') return [entry.occurredOn];
+  if (entry.adjustment === true) return [null];
   const entryLegs = legs(chart, entry);
   return [
     ...new Set<string | null>(
@@ -198,7 +227,7 @@ export function entryGroupTotals(
   const group = (key: string | null) => {
     const found = groups.get(key) ?? {
       count: 0,
-      sums: new Map<CurrencyCode, { spent: number; income: number }>(),
+      sums: new Map<CurrencyCode, CurrencySums>(),
     };
     groups.set(key, found);
     return found;

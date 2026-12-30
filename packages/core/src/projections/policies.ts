@@ -148,7 +148,7 @@ export const leftoverStays: LeftoverStrategy = { atPayday: carryAll };
 export const carryDeficit: OverspendStrategy = { atPayday: carryAll };
 
 /**
- * Default: a difference is reported, with a one-tap "Unrecorded"
+ * Default: a difference is reported, with a one-tap balance
  * adjustment posted only when the user asks for it.
  */
 export const offerAdjustment: ReconcileStrategy = {

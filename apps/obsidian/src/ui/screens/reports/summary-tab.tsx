@@ -213,6 +213,17 @@ function StatsRow({ params }: { params: ReportParams }) {
             ...missing,
           },
         ]),
+    ...(figures.adjustments === undefined
+      ? []
+      : [
+          {
+            label: t('reportsSummary.stats.adjustments'),
+            figure: money(figures.adjustments),
+            measure: text(figures.adjustments),
+            sub: t('reportsSummary.stats.adjustmentsSub'),
+            ...missing,
+          },
+        ]),
     {
       label: t('reportsSummary.stats.saved'),
       // A cycle carries the server's rate; a month has only the amount.

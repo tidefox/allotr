@@ -58,6 +58,8 @@ export interface QuickEntryDraft {
    * can set it back to `own`; ignored by income and transfers.
    */
   readonly funding: Funding;
+  /** Editing a balance adjustment, which may stay without a category. */
+  readonly adjustment?: boolean;
 }
 
 export interface SplitLineDraft {
@@ -307,7 +309,9 @@ export function toBody(
     };
   }
 
-  if (!isSplit(draft) && draft.categoryId === '')
+  // A balance adjustment may stay without a category; the server says when
+  // it cannot.
+  if (!isSplit(draft) && draft.categoryId === '' && draft.adjustment !== true)
     errors.categoryId = 'quickEntry.errors.categoryRequired';
   // Cleared, it is left out: the entry then has no foreign price.
   const foreign =
@@ -328,7 +332,11 @@ export function toBody(
       kind: draft.kind,
       accountId: account.id,
       amount,
-      ...(lines === undefined ? { categoryId: draft.categoryId } : { lines }),
+      ...(lines !== undefined
+        ? { lines }
+        : draft.categoryId === ''
+          ? {}
+          : { categoryId: draft.categoryId }),
       ...(typeof foreign === 'object' ? { foreignAmount: foreign } : {}),
       ...(draft.kind === 'expense' ? { funding: draft.funding } : {}),
       ...entry,

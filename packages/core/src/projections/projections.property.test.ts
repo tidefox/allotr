@@ -401,12 +401,27 @@ describe('pace properties', () => {
             ),
           };
           const figures = dailyFiguresOn(marked, today);
-          // Marking entries never changes what is spent or available.
+          // Marking entries never changes what is available, and only an
+          // adjustment stops being spending.
           const unmarked = dailyFiguresOn(
             { ...view, bills: marked.bills },
             today,
           );
-          expect(figures.cycleSpent).toEqual(unmarked.cycleSpent);
+          const adjusted = new Set(adjustments.map((t) => t.id));
+          expect(figures.cycleSpent).toEqual(
+            dailyFiguresOn(
+              {
+                ...view,
+                bills: marked.bills,
+                ledger: view.ledger.filter(
+                  (t) =>
+                    !adjusted.has(t.id) &&
+                    (t.reversesId === null || !adjusted.has(t.reversesId)),
+                ),
+              },
+              today,
+            ).cycleSpent,
+          );
           expect(figures.available).toEqual(unmarked.available);
           // Pace spending is cycle spending without them.
           expect(figures.paceSpent).toEqual(
@@ -463,7 +478,7 @@ describe('pace properties', () => {
           expect(now.paceSpent).toEqual(was.paceSpent);
           const inCycle = date >= now.cycle.openedOn;
           expect(now.cycleSpent.amountMinor).toBe(
-            was.cycleSpent.amountMinor + (inCycle ? amount : 0),
+            was.cycleSpent.amountMinor + (inCycle && isBill ? amount : 0),
           );
         },
       ),

@@ -269,6 +269,7 @@ export interface Reconciliations {
   computed_minor: number;
   created_at: string;
   currency: string;
+  explained: Generated<number>;
   id: string;
   on_date: string;
   stated_minor: number;

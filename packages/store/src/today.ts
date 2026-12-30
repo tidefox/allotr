@@ -21,6 +21,7 @@ import {
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { loadBills } from './bills.ts';
+import { loadAdjustments } from './adjustments.ts';
 import { readLedgerSettings, readLedgerStart } from './ledger-settings.ts';
 import { cachedLoad } from './ledger-cache.ts';
 import { loadRates } from './rates.ts';
@@ -87,25 +88,6 @@ async function incomeClasses(
   );
 }
 
-// The entries reconciling posted to make up a difference, which pace
-// leaves out (docs/domain.md "Daily usable"). Found by the reconciliation
-// that recorded them, not by category, so renaming or merging the
-// Unrecorded categories changes nothing.
-async function reconcileAdjustments(
-  db: Db,
-  userId: string,
-): Promise<Set<TransactionId>> {
-  const rows = await db
-    .selectFrom('reconciliations')
-    .select('adjustment_transaction_id as id')
-    .where('user_id', '=', userId)
-    .where('adjustment_transaction_id', 'is not', null)
-    .execute();
-  return new Set(
-    rows.flatMap((row) => (row.id === null ? [] : [transactionId(row.id)])),
-  );
-}
-
 // The expenses paid with outside money, which pace, the calendar and cycle
 // reports leave out of spending (docs/domain.md "Funding").
 async function outsideFunded(
@@ -164,7 +146,7 @@ async function readView(
     loadBills(db, userId),
     loadRates(db, userId),
     readLedgerStart(db, userId),
-    reconcileAdjustments(db, userId),
+    loadAdjustments(db, userId),
     outsideFunded(db, userId),
     loadPoolSetup(db, userId),
     loadBudgetSetup(db, userId),
@@ -297,6 +279,9 @@ export async function todayFigures(
       spent: allocation.spent,
       reserved: allocation.reserved,
       free: allocation.free,
+      ...(allocation.adjustments === undefined
+        ? {}
+        : { adjustments: allocation.adjustments }),
       other: allocation.other,
       shareBp: allocation.shareBp,
     },

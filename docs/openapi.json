@@ -4142,7 +4142,7 @@
           "Ledger accounts"
         ],
         "summary": "Reconcile an account with the bank's balance",
-        "description": "Compares the bank's balance with the ledger's at the end of `on` (today by default). Give either `balance` (negative for money owed) or, for a debt, `amountOwed` as the statement shows it (positive; compared as its negative). A match is recorded as the account's last reconciled date. A difference is only reported (`reconciled: false`) unless `adjust` is set: the difference is then posted on `on` as an expense to the Unrecorded category, or an income to Unrecorded income, and recorded in the same database transaction. With `expectedDifference`, an adjustment is refused (`reconcile_stale`) if the difference moved since the user saw it; if it dropped to zero, a match is recorded instead. The adjustment is an ordinary entry: undoing it also takes back that reconciliation.",
+        "description": "Compares the bank's balance with the ledger's at the end of `on` (today by default). Give either `balance` (negative for money owed) or, for a debt, `amountOwed` as the statement shows it (positive; compared as its negative). A match is recorded as the account's last reconciled date. A difference is only reported (`reconciled: false`) unless `adjust` is set: the difference is then posted on `on` as a balance adjustment (an expense or income with no category, never counted as spending or income), and recorded in the same database transaction. With `expectedDifference`, an adjustment is refused (`reconcile_stale`) if the difference moved since the user saw it; if it dropped to zero, a match is recorded instead. Undoing it also takes back that reconciliation.",
         "parameters": [
           {
             "schema": {
@@ -4342,6 +4342,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -4841,7 +4847,7 @@
             }
           },
           "409": {
-            "description": "The account is archived (`account_archived`), the difference moved (`reconcile_stale`), or a category named Unrecorded has the other kind (`reconcile_category_conflict`).",
+            "description": "The account is archived (`account_archived`) or the difference moved (`reconcile_stale`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14484,6 +14490,12 @@
                           "minLength": 1,
                           "maxLength": 64
                         },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "note": {
                           "type": [
                             "string",
@@ -15045,6 +15057,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -16700,6 +16718,12 @@
                           "minLength": 1,
                           "maxLength": 64
                         },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "note": {
                           "type": [
                             "string",
@@ -17628,6 +17652,12 @@
                           "minLength": 1,
                           "maxLength": 64
                         },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "note": {
                           "type": [
                             "string",
@@ -17947,6 +17977,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -18596,6 +18632,12 @@
                           "minLength": 1,
                           "maxLength": 64
                         },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "note": {
                           "type": [
                             "string",
@@ -18915,6 +18957,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -19889,6 +19937,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -23100,6 +23154,22 @@
                       ]
                     },
                     "previousSpent": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "adjustments": {
                       "type": "object",
                       "properties": {
                         "amountMinor": {
@@ -26390,6 +26460,12 @@
                             "minLength": 1,
                             "maxLength": 64
                           },
+                          "adjustment": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
                           "note": {
                             "type": [
                               "string",
@@ -26770,6 +26846,22 @@
                                   "amountMinor",
                                   "currency"
                                 ]
+                              },
+                              "adjustments": {
+                                "type": "object",
+                                "properties": {
+                                  "amountMinor": {
+                                    "type": "integer"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3}$"
+                                  }
+                                },
+                                "required": [
+                                  "amountMinor",
+                                  "currency"
+                                ]
                               }
                             },
                             "required": [
@@ -26832,6 +26924,22 @@
                                   ]
                                 },
                                 "net": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amountMinor": {
+                                      "type": "integer"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "amountMinor",
+                                    "currency"
+                                  ]
+                                },
+                                "adjustments": {
                                   "type": "object",
                                   "properties": {
                                     "amountMinor": {
@@ -27515,6 +27623,12 @@
                       "minLength": 1,
                       "maxLength": 64
                     },
+                    "adjustment": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "note": {
                       "type": [
                         "string",
@@ -27841,6 +27955,12 @@
                       ],
                       "minLength": 1,
                       "maxLength": 64
+                    },
+                    "adjustment": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     },
                     "note": {
                       "type": [
@@ -28466,6 +28586,12 @@
                       ],
                       "minLength": 1,
                       "maxLength": 64
+                    },
+                    "adjustment": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     },
                     "note": {
                       "type": [
@@ -29177,6 +29303,12 @@
                                 "minLength": 1,
                                 "maxLength": 64
                               },
+                              "adjustment": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
                               "note": {
                                 "type": [
                                   "string",
@@ -29737,6 +29869,12 @@
                       ],
                       "minLength": 1,
                       "maxLength": 64
+                    },
+                    "adjustment": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     },
                     "note": {
                       "type": [
@@ -30362,6 +30500,12 @@
                       ],
                       "minLength": 1,
                       "maxLength": 64
+                    },
+                    "adjustment": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     },
                     "note": {
                       "type": [
@@ -31269,6 +31413,12 @@
                           "minLength": 1,
                           "maxLength": 64
                         },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "note": {
                           "type": [
                             "string",
@@ -31588,6 +31738,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -32308,6 +32464,12 @@
                           "minLength": 1,
                           "maxLength": 64
                         },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "note": {
                           "type": [
                             "string",
@@ -32627,6 +32789,12 @@
                           ],
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "adjustment": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "note": {
                           "type": [
@@ -35657,6 +35825,22 @@
                             "currency"
                           ]
                         },
+                        "adjustments": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
                         "other": {
                           "type": "object",
                           "properties": {
@@ -35702,6 +35886,11 @@
                               "maximum": 10000
                             },
                             "other": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "adjustments": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 10000
@@ -36937,6 +37126,22 @@
                               "currency"
                             ]
                           },
+                          "adjustments": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          },
                           "leftover": {
                             "type": "object",
                             "properties": {
@@ -37643,6 +37848,22 @@
                       ]
                     },
                     "outsideSpending": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "adjustments": {
                       "type": "object",
                       "properties": {
                         "amountMinor": {
@@ -39065,6 +39286,22 @@
                       ]
                     },
                     "outsideSpendingTotal": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "adjustmentsTotal": {
                       "type": "object",
                       "properties": {
                         "amountMinor": {
@@ -48859,6 +49096,12 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100
+                        },
+                        "explained": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         }
                       },
                       "required": [
@@ -51394,6 +51637,12 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 100
+                          },
+                          "explained": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
                           }
                         },
                         "required": [

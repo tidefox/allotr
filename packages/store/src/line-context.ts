@@ -1,5 +1,7 @@
+import { adjustmentOnlyCategories } from './adjustments.ts';
 import {
   accountId,
+  adjustmentEntries,
   findLastUse,
   lastUses,
   type LastUses,
@@ -103,29 +105,31 @@ export async function loadLineBook(
   if (defaultAccountId !== null) {
     await checkDefaultAccount(db, userId, defaultAccountId);
   }
-  const [settings, accounts, categories, tags, people] = await Promise.all([
-    readLedgerSettings(db, userId),
-    db
-      .selectFrom('accounts')
-      .select(['id', 'name', 'currency'])
-      .where('user_id', '=', userId)
-      .where('system_role', 'is', null)
-      .where('archived', '=', 0)
-      .orderBy('created_at')
-      .orderBy('id')
-      .execute(),
-    db
-      .selectFrom('categories')
-      .select(['id', 'name', 'kind', 'default_account_id'])
-      .where('user_id', '=', userId)
-      .where('merged_into_id', 'is', null)
-      .orderBy('position')
-      .orderBy('name')
-      .orderBy('id')
-      .execute(),
-    listTags(db, userId),
-    knownPeople(db, userId),
-  ]);
+  const [settings, accounts, categories, tags, people, hidden] =
+    await Promise.all([
+      readLedgerSettings(db, userId),
+      db
+        .selectFrom('accounts')
+        .select(['id', 'name', 'currency'])
+        .where('user_id', '=', userId)
+        .where('system_role', 'is', null)
+        .where('archived', '=', 0)
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute(),
+      db
+        .selectFrom('categories')
+        .select(['id', 'name', 'kind', 'default_account_id'])
+        .where('user_id', '=', userId)
+        .where('merged_into_id', 'is', null)
+        .orderBy('position')
+        .orderBy('name')
+        .orderBy('id')
+        .execute(),
+      listTags(db, userId),
+      knownPeople(db, userId),
+      adjustmentOnlyCategories(db, userId),
+    ]);
   return {
     today: localDateIn(now, settings.timeZone),
     now: localTimeIn(now, settings.timeZone),
@@ -136,12 +140,14 @@ export async function loadLineBook(
       ...row,
       currency: row.currency as CurrencyCode,
     })),
-    categories: categories.map((row) => ({
-      id: row.id,
-      name: row.name,
-      kind: row.kind as LineBook['categories'][number]['kind'],
-      defaultAccountId: row.default_account_id,
-    })),
+    categories: categories
+      .filter((c) => !hidden.has(c.id))
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        kind: row.kind as LineBook['categories'][number]['kind'],
+        defaultAccountId: row.default_account_id,
+      })),
     tags,
     people,
     defaultAccountId,
@@ -182,7 +188,7 @@ export async function lastUsedWith(
   const { view } = await loadView(db, userId);
   let uses = usesOf.get(view);
   if (uses === undefined) {
-    uses = lastUses(view.chart, view.ledger);
+    uses = lastUses(view.chart, view.ledger, adjustmentEntries(view));
     usesOf.set(view, uses);
   }
   const found = findLastUse(uses, kind, text);

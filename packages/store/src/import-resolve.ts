@@ -259,6 +259,9 @@ export function resolveBundle(
     rateDays.add(key);
   });
 
+  const adjustmentRefs = new Set(
+    bundle.reconciliations.flatMap((r) => r.adjustment ?? []),
+  );
   const refs = new Set<string>();
   // IOUs a later payment or write-off may name, with the way each goes.
   const iouRefs = new Map<string, 'owed-to-me' | 'owed-by-me'>();
@@ -327,6 +330,11 @@ export function resolveBundle(
       checkAccount([...at, 'account'], entry.account);
       if (entry.category !== undefined) {
         checkCategory([...at, 'category'], entry.category, entry.kind);
+      } else if (
+        entry.lines === undefined &&
+        (entry.ref === undefined || !adjustmentRefs.has(entry.ref))
+      ) {
+        report([...at, 'category'], 'Give either category or lines.');
       }
       entry.lines?.forEach((line, l) => {
         checkCategory(

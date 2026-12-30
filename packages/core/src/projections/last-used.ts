@@ -34,6 +34,8 @@ export type LastUses = Readonly<Record<Kind, ReadonlyMap<string, LastUse>>>;
 export function lastUses(
   chart: Chart,
   ledger: readonly Transaction[],
+  /** Balance adjustments: no one was paid, so none is a last use. */
+  adjustments: ReadonlySet<TransactionId> = new Set(),
 ): LastUses {
   const undone = new Set<TransactionId>();
   for (const { id, reversesId } of ledger) {
@@ -50,6 +52,7 @@ export function lastUses(
     .sort((a, b) => compareEntries(b, a));
   for (const t of latestFirst) {
     if (t.kind !== 'expense' && t.kind !== 'income') continue;
+    if (adjustments.has(t.id)) continue;
     const key = payeeKey(t.note);
     if (key === null || t.note === null || uses[t.kind].has(key)) continue;
     const own = t.postings.find(

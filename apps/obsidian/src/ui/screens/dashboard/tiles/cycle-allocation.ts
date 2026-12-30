@@ -1,7 +1,7 @@
 import type { CycleAllocationView, Money } from '@allotr/shared';
 import type { AllocationSegment } from '@/charts/allocation';
 
-// The server sends the six parts of the cycle start and each part's share in
+// The server sends the parts of the cycle start and each part's share in
 // basis points; the percentage under a segment is that share. The ratio here
 // only sizes a bar segment and is never shown. Parts that are negative or
 // zero get an empty bar.
@@ -18,11 +18,13 @@ export type AllocationLabels = Readonly<{
   other: string;
   reserved: string;
   free: string;
+  adjustments: string;
 }>;
 
 /**
  * Segments in display order; the last two are the money still left. The
- * `other` part shows only when it is not zero.
+ * `other` part shows only when it is not zero, and balance adjustments only
+ * when there are any.
  */
 export function allocationSegments(
   a: CycleAllocationView,
@@ -30,24 +32,29 @@ export function allocationSegments(
 ): readonly AllocationSegment[] {
   const parts: readonly (readonly [
     keyof AllocationLabels,
-    Money,
+    Money | undefined,
     AllocationSegment['color'],
   ])[] = [
     ['paidBills', a.paidBills, 'outline'],
     ['savings', a.savings, 'series-2'],
     ['spent', a.spent, 'text'],
+    ['adjustments', a.adjustments, 'series-4'],
     ['other', a.other, 'series-3'],
     ['reserved', a.reserved, 'reserved'],
     ['free', a.free, 'success'],
   ];
   return parts
-    .filter(([id, amount]) => id !== 'other' || amount.amountMinor !== 0)
+    .flatMap(([id, amount, color]) =>
+      amount === undefined || (id === 'other' && amount.amountMinor === 0)
+        ? []
+        : [[id, amount, color] as const],
+    )
     .map(([id, amount, color]) => ({
       id,
       label: labels[id],
       amount,
       fraction: segmentShare(amount, a.start),
-      shareBp: a.shareBp[id],
+      shareBp: a.shareBp[id] ?? 0,
       color,
       ...(id === 'free' ? { positive: true } : {}),
     }));

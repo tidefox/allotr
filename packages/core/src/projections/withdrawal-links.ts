@@ -1,3 +1,4 @@
+import { adjustmentEntries } from './adjustments.ts';
 import {
   money,
   type CurrencyCode,
@@ -75,6 +76,7 @@ type Context = Readonly<{
   reversed: ReadonlySet<TransactionId>;
   outside: ReadonlySet<TransactionId>;
   billPayments: ReadonlySet<TransactionId>;
+  adjustments: ReadonlySet<TransactionId>;
   groups: (date: LocalDate) => ReadonlyMap<AccountId, BudgetGroup>;
   isRole: (id: AccountId, role: string) => boolean;
 }>;
@@ -94,6 +96,7 @@ function contextOf(view: LedgerView): Context {
     reversed: reversedIds(view.ledger),
     outside: outsideEntries(view),
     billPayments,
+    adjustments: adjustmentEntries(view),
     groups: (date) => {
       let found = memo.get(date);
       if (found === undefined) {
@@ -169,7 +172,9 @@ function check(
   const expense = ctx.entries.get(link.expenseId);
   if (expense === undefined) return 'expense_missing';
   if (ctx.reversed.has(expense.id)) return 'expense_undone';
-  if (expense.kind !== 'expense') return 'expense_not_expense';
+  if (expense.kind !== 'expense' || ctx.adjustments.has(expense.id)) {
+    return 'expense_not_expense';
+  }
   if (ctx.outside.has(expense.id)) return 'expense_outside_funded';
   if (ctx.billPayments.has(expense.id)) return 'expense_bill_payment';
 

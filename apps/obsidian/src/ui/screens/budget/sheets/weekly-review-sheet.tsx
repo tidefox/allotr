@@ -89,6 +89,15 @@ function Review({
             figure: formatMoney(review.previousSpent, 'symbol', locale),
             tone: 'muted',
           },
+          ...(review.adjustments === undefined
+            ? []
+            : [
+                {
+                  label: t('budgetGoalsIous.weekly.adjustments'),
+                  figure: formatMoney(review.adjustments, 'symbol', locale),
+                  tone: 'muted' as const,
+                },
+              ]),
           {
             label: t('budgetGoalsIous.weekly.leftToday'),
             figure: formatMoney(review.leftToday, 'symbol', locale),

@@ -233,7 +233,9 @@ export function EntryFields({
           placeholder={
             transfer
               ? t('quickEntry.noCategory')
-              : t('quickEntry.chooseCategory')
+              : draft.adjustment === true
+                ? t('entries.adjustment')
+                : t('quickEntry.chooseCategory')
           }
           onChange={(categoryId) => {
             patch({ categoryId });

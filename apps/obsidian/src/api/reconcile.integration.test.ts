@@ -12,6 +12,7 @@ type Entry = {
   kind: string;
   occurredOn: string;
   categoryId: string | null;
+  adjustment?: boolean;
   postings: Posting[];
 };
 type Result = {
@@ -101,10 +102,6 @@ async function categories(): Promise<Category[]> {
   return (response.body as { categories: Category[] }).categories;
 }
 
-async function category(id: string | null): Promise<Category | undefined> {
-  return (await categories()).find((c) => c.id === id);
-}
-
 describe('reconcile', () => {
   it('records a match without posting anything', async () => {
     const before = await entryCount();
@@ -139,7 +136,7 @@ describe('reconcile', () => {
 
   const adjustments: { shortfall: string } = { shortfall: '' };
 
-  it('posts a shortfall as a balanced Unrecorded expense', async () => {
+  it('posts a shortfall as a balanced expense with no category', async () => {
     const figure = await available();
     const result = await ok(everyday, {
       balance: usd(97_500),
@@ -154,13 +151,9 @@ describe('reconcile', () => {
     expect(
       entry.postings.reduce((sum, p) => sum + p.amount.amountMinor, 0),
     ).toBe(0);
-    expect(await category(entry.categoryId)).toMatchObject({
-      name: 'Unrecorded',
-      kind: 'expense',
-    });
-    // Only the category the entry needs is created.
+    expect(entry).toMatchObject({ adjustment: true, categoryId: null });
     expect(
-      (await categories()).some((c) => c.name === 'Unrecorded income'),
+      (await categories()).some((c) => c.name.startsWith('Unrecorded')),
     ).toBe(false);
 
     const after = await account(everyday);
@@ -199,9 +192,10 @@ describe('reconcile', () => {
       kind: 'income',
       occurredOn: '2026-03-12',
     });
-    expect(await category(result.adjustment?.categoryId ?? null)).toMatchObject(
-      { name: 'Unrecorded income', kind: 'income', isPaycheck: false },
-    );
+    expect(result.adjustment).toMatchObject({
+      adjustment: true,
+      categoryId: null,
+    });
     expect(await cycleOf()).toEqual(cycle);
     expect((await account(everyday)).lastReconciledOn).toBe('2026-03-12');
   });
@@ -253,36 +247,6 @@ describe('reconcile', () => {
     });
     expect(euro.status).toBe(400);
     expect(euro.body).toMatchObject({ code: 'currency_mismatch' });
-  });
-
-  it('keeps using the categories after a rename and a merge', async () => {
-    const first = await ok(everyday, {
-      balance: usd(100_200),
-      adjust: true,
-    });
-    const id = first.adjustment?.categoryId ?? '';
-    const renamed = await h.alice.patch(`/v1/categories/${id}`, {
-      name: 'Missing receipts',
-    });
-    expect(renamed.status).toBe(200);
-    const second = await ok(everyday, {
-      balance: usd(100_100),
-      adjust: true,
-    });
-    expect(second.adjustment?.categoryId).toBe(id);
-
-    const other = (await categories()).find(
-      (c) => c.name === 'Other' && c.kind === 'expense',
-    );
-    const merged = await h.alice.delete(
-      `/v1/categories/${id}?mergeInto=${other?.id ?? ''}`,
-    );
-    expect(merged.status).toBe(204);
-    const third = await ok(everyday, {
-      balance: usd(100_000),
-      adjust: true,
-    });
-    expect(third.adjustment?.categoryId).toBe(other?.id);
   });
 
   it('refuses an adjustment when the difference moved', async () => {

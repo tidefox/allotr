@@ -1,6 +1,7 @@
 import type { CategoryView, IncomeClass } from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
+import { adjustmentOnlyCategories } from './adjustments.ts';
 import { endCategoryBudget } from './budgets.ts';
 import { RequestProblem } from './domain-errors.ts';
 import { uniquely } from './sqlite-errors.ts';
@@ -176,7 +177,8 @@ export async function listCategories(
     .select(columns)
     .where('user_id', '=', userId);
   if (!includeMerged) query = query.where('merged_into_id', 'is', null);
-  const rows = await query.execute();
+  const hidden = await adjustmentOnlyCategories(db, userId);
+  const rows = (await query.execute()).filter((row) => !hidden.has(row.id));
   const children = new Map<string, Row[]>();
   for (const row of rows) {
     if (row.parent_id === null) continue;

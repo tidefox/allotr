@@ -20,6 +20,7 @@ import { RequestProblem } from './domain-errors.ts';
 import { isUniqueViolation } from './sqlite-errors.ts';
 import { insertReversal, recordTransaction } from './transactions.ts';
 import { userToday, type Db } from './store.ts';
+import { loadAdjustments } from './adjustments.ts';
 import { newId } from './ids.ts';
 
 // Bills, only as far as the daily figure needs them (docs/domain.md "Daily
@@ -742,6 +743,14 @@ async function linkable(
       409,
       'transaction_undone',
       'That entry was undone, or undoes another; link the entry that paid the bill.',
+    );
+  }
+  const adjustments: ReadonlySet<string> = await loadAdjustments(db, userId);
+  if (adjustments.has(transactionId)) {
+    throw new RequestProblem(
+      400,
+      'not_a_bill_payment',
+      'That entry is a balance adjustment. Give it a category first.',
     );
   }
   const outflow = await db
