@@ -50,8 +50,8 @@ import {
 import { userToday, type Db } from './store.ts';
 import { loadView } from './today.ts';
 import {
+  batchReversal,
   editTransactionIn,
-  insertReversal,
   recordTransaction,
   revertTransactionIn,
 } from './transactions.ts';
@@ -153,6 +153,8 @@ async function accountEntries(
   accountIds: readonly string[],
   from: LocalDate,
   to: LocalDate,
+  /** Entries to include whatever their date. */
+  also: readonly string[] = [],
 ): Promise<Entry[]> {
   if (accountIds.length === 0) return [];
   const rows = await db
@@ -168,8 +170,13 @@ async function accountEntries(
     ])
     .where('p.user_id', '=', userId)
     .where('p.account_id', 'in', [...accountIds])
-    .where('t.occurred_on', '>=', from)
-    .where('t.occurred_on', '<=', to)
+    .where((eb) => {
+      const dated = eb.and([
+        eb('t.occurred_on', '>=', from),
+        eb('t.occurred_on', '<=', to),
+      ]);
+      return also.length === 0 ? dated : eb.or([dated, eb('t.id', 'in', also)]);
+    })
     .where('t.reverses_id', 'is', null)
     .where((eb) =>
       eb.not(
@@ -307,26 +314,35 @@ async function plan(
 
   const standing = await loadStanding(db, userId);
   const stored = await loadStatementKeys(db, userId, accountId);
-  const kinds = new Map<string, Set<KeyKind>>();
+  const kinds = new Map<string, Map<KeyKind, LocalDate[]>>();
   const known: KnownKey[] = stored.map((k) => {
     const at = k.transactionId === null ? null : standing(k.transactionId);
     const entryId = at === null || at.undone ? null : at.id;
     if (entryId !== null) {
-      const set = kinds.get(entryId) ?? new Set<KeyKind>();
-      kinds.set(entryId, set.add(k.kind));
+      const byKind = kinds.get(entryId) ?? new Map<KeyKind, LocalDate[]>();
+      byKind.set(k.kind, [...(byKind.get(k.kind) ?? []), k.rowDate]);
+      kinds.set(entryId, byKind);
     }
     return { kind: k.kind, key: k.key, entryId };
   });
 
   const adjustments = await loadAdjustments(db, userId);
+  // An entry with a key for a day the file covers, wherever it is dated now.
+  const covered = [...kinds].flatMap(([id, byKind]) =>
+    [...byKind.values()].some((days) =>
+      days.some((day) => day >= first && day <= last),
+    )
+      ? [id]
+      : [],
+  );
   const mine = (
-    await accountEntries(db, userId, [accountId], first, last)
+    await accountEntries(db, userId, [accountId], first, last, covered)
   ).filter((e) => e.kind !== 'opening' && !adjustments.has(e.id as never));
   const entries: AccountEntry[] = mine.map((e) => ({
     id: e.id,
     date: e.date,
     amountMinor: e.amountMinor,
-    keys: kinds.get(e.id) ?? new Set<KeyKind>(),
+    keys: kinds.get(e.id) ?? new Map<KeyKind, LocalDate[]>(),
   }));
   const matched = matchStatement(rows, {
     known,
@@ -481,6 +497,7 @@ async function plan(
         description: source.description,
         status,
         certain,
+        changed: match.kind === 'probable' && match.changed,
         reason: match.kind === 'left-out' ? match.reason : null,
         includable,
         action,
@@ -735,6 +752,7 @@ export async function commitStatement(
         ...row.matched.key,
         transactionId,
         importId,
+        rowDate: row.source.date,
       });
     };
     for (const row of same) {
@@ -820,29 +838,32 @@ export async function undoStatementImport(
       .where('import_id', '=', importId)
       .orderBy(sql`rowid`, 'desc')
       .execute();
+    // Read once, not once an entry: a whole ledger each time would take a
+    // long import minutes to undo.
+    const standing = await loadStanding(trx, userId);
+    const reversals = await batchReversal(trx, userId, now);
     let undone = 0;
     let kept = 0;
-    // Keys of entries this import did not record, or took back, go with it.
-    const stay: string[] = [];
+    // Entries that keep their keys: changed since, or deleted by themselves.
+    const remembered = new Set<string>();
     for (const { id, originalId } of entries) {
-      const at = (await loadStanding(trx, userId))(id);
-      if (originalId === null) stay.push(id);
-      if (at.undone) continue;
-      if (at.id !== id) {
-        kept += 1;
-        if (originalId !== null) stay.push(id);
+      const at = standing(id);
+      if (at.undone || at.id !== id) {
+        if (originalId === null || !at.undone) remembered.add(at.id);
+        if (!at.undone) kept += 1;
         continue;
       }
       try {
         if (originalId === null) {
-          await insertReversal(trx, userId, id, undefined, now);
+          await reversals.reverse(id);
         } else {
+          // It writes entries of its own, so the batch reads days again.
           const [, copy] = await revertTransactionIn(
             trx,
             userId,
             originalId,
             now,
-          );
+          ).finally(reversals.forgetDays);
           // An earlier import that recorded it still knows it as its own.
           await trx
             .updateTable('statement_import_entries')
@@ -856,17 +877,28 @@ export async function undoStatementImport(
         // A refund or a repayment hangs on it: the user decides about those.
         if (!isDomainError(error)) throw error;
         kept += 1;
-        if (originalId !== null) stay.push(id);
+        remembered.add(id);
       }
     }
-    let keys = trx
-      .deleteFrom('statement_keys')
-      .where('user_id', '=', userId)
-      .where('import_id', '=', importId);
-    if (stay.length > 0) {
-      keys = keys.where('transaction_id', 'not in', stay);
+    // The other keys this import stored are forgotten, so what it took back
+    // is new to the next import of the file.
+    const keys = await loadStatementKeys(trx, userId);
+    for (const key of keys) {
+      if (key.importId !== importId) continue;
+      if (
+        key.transactionId !== null &&
+        remembered.has(standing(key.transactionId).id)
+      ) {
+        continue;
+      }
+      await trx
+        .deleteFrom('statement_keys')
+        .where('user_id', '=', userId)
+        .where('account_id', '=', key.accountId)
+        .where('kind', '=', key.kind)
+        .where('key', '=', key.key)
+        .execute();
     }
-    await keys.execute();
     await trx
       .updateTable('statement_imports')
       .set({ undone_at: now.toISOString() })

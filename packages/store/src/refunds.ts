@@ -678,10 +678,36 @@ export async function refuseUndoWithRefunds(
 ): Promise<void> {
   const { view } = await loadView(db, userId);
   if (liveRefunds(view).some((r) => r.purchaseId === id)) {
-    throw hasRefunds(
-      'This purchase has been refunded. Delete its refunds first, then delete it.',
-    );
+    throw hasRefunds(refundedMessage);
   }
+}
+
+const refundedMessage =
+  'This purchase has been refunded. Delete its refunds first, then delete it.';
+
+/**
+ * The refunds standing now, for undoing many entries without reading the
+ * ledger for each: `undone` takes a refund out once its entry is undone.
+ */
+export async function standingRefunds(db: Db, userId: string) {
+  const { view } = await loadView(db, userId);
+  const purchaseOf = new Map<string, string>();
+  const count = new Map<string, number>();
+  for (const { refund, purchaseId } of liveRefunds(view)) {
+    if (purchaseId === null) continue;
+    purchaseOf.set(refund.id, purchaseId);
+    count.set(purchaseId, (count.get(purchaseId) ?? 0) + 1);
+  }
+  return {
+    hasAny: (purchaseId: string) => (count.get(purchaseId) ?? 0) > 0,
+    refusal: () => hasRefunds(refundedMessage),
+    undone(id: string) {
+      const purchaseId = purchaseOf.get(id);
+      if (purchaseId === undefined) return;
+      purchaseOf.delete(id);
+      count.set(purchaseId, (count.get(purchaseId) ?? 1) - 1);
+    },
+  };
 }
 
 const sameLines = (a: readonly RefundLine[], b: readonly RefundLine[]) => {

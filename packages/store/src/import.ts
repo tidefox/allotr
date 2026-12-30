@@ -931,6 +931,7 @@ export async function importBundle(
               ? null
               : lookup(refs, item.transaction),
           importId: null,
+          rowDate: item.date,
         }),
       );
     }

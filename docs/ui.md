@@ -800,7 +800,8 @@ result, with undo. The review lists the unreadable lines, the closing balance,
 the rows still needing a category grouped by description (one choice for each
 group, or for all spending or income), and the rows as *new*, *logged* and
 *left out*, 50 at a time. A row is its description and amount, its date and one
-menu: skip or include, a transfer, a category. The count and the import button
+menu: skip or include, a transfer, a category. A row found again with another
+wording says so. The count and the import button
 stay at the foot.
 
 The **accent** is a device preference: `theme` (the palette's own), one of

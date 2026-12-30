@@ -240,6 +240,7 @@ export type Snapshot = Readonly<{
     key: string;
     /** Null once the entry was deleted. */
     transactionId: string | null;
+    rowDate: LocalDate;
   }>[];
   ious: readonly SnapshotIou[];
   /** In their order, archived ones too. */
@@ -259,12 +260,13 @@ async function snapshotStatementKeys(
   const keys = await loadStatementKeys(db, userId);
   if (keys.length === 0) return [];
   const standing = await loadStanding(db, userId);
-  return keys.map(({ accountId, kind, key, transactionId: id }) => {
+  return keys.map(({ accountId, kind, key, rowDate, transactionId: id }) => {
     const at = id === null ? null : standing(id);
     return {
       accountId,
       kind,
       key,
+      rowDate,
       transactionId: at === null || at.undone ? null : at.id,
     };
   });

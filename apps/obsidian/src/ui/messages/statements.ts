@@ -104,6 +104,7 @@ export const statements = {
   },
   matched: 'logged {day}: {note}',
   matchedBare: 'logged {day}',
+  changed: 'Same row as one imported before, worded differently now.',
   startsCycle: 'A paycheck: it starts a new cycle.',
   needCategory: {
     one: '{count} row needs a category.',
@@ -131,6 +132,7 @@ export const statements = {
     one: '{count} entry undone.',
     other: '{count} entries undone.',
   },
+  again: 'You can import the file again.',
   kept: {
     one: '{count} entry was changed since and stays.',
     other: '{count} entries were changed since and stay.',

@@ -24,6 +24,7 @@ const row = (
     description,
     status: 'new',
     certain: false,
+    changed: false,
     reason: null,
     includable: true,
     action: 'add',

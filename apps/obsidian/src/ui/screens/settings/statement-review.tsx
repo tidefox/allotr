@@ -14,6 +14,7 @@ import {
   MenuSection,
   MenuSeparator,
 } from '@/components/menu';
+import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { ErrorLines } from './statement-columns.tsx';
 import {
@@ -184,6 +185,7 @@ function RowMenu({
 function hintOf(row: StatementPreviewRow, names: Names): string | null {
   if (row.reason !== null) return t(`statements.reasons.${row.reason}`);
   if (row.certain) return t('statements.state.imported');
+  if (row.changed) return t('statements.changed');
   if (row.entry !== null) {
     const day = formatDay(row.entry.date, names.locale);
     return row.entry.note === null
@@ -229,7 +231,15 @@ function Row({
         ) : null}
       </div>
       {hint === null ? null : (
-        <p className="truncate font-ui text-text-muted">{hint}</p>
+        <p
+          className={cn(
+            'font-ui text-text-muted',
+            // A whole sentence, which a narrow row would cut off.
+            !row.changed && 'truncate',
+          )}
+        >
+          {hint}
+        </p>
       )}
       {row.startsCycle && row.action === 'add' ? (
         <p className="font-ui text-warning">{t('statements.startsCycle')}</p>

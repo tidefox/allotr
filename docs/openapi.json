@@ -62996,6 +62996,10 @@
                           "minLength": 1,
                           "maxLength": 100
                         },
+                        "date": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "bankId": {
                           "type": "string",
                           "minLength": 1,
@@ -63008,7 +63012,8 @@
                         }
                       },
                       "required": [
-                        "account"
+                        "account",
+                        "date"
                       ],
                       "additionalProperties": false
                     },
@@ -64126,6 +64131,9 @@
                           "certain": {
                             "type": "boolean"
                           },
+                          "changed": {
+                            "type": "boolean"
+                          },
                           "reason": {
                             "type": [
                               "string",
@@ -64238,6 +64246,7 @@
                           "description",
                           "status",
                           "certain",
+                          "changed",
                           "reason",
                           "includable",
                           "action",
@@ -68183,6 +68192,10 @@
                             "minLength": 1,
                             "maxLength": 100
                           },
+                          "date": {
+                            "type": "string",
+                            "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                          },
                           "bankId": {
                             "type": "string",
                             "minLength": 1,
@@ -68195,7 +68208,8 @@
                           }
                         },
                         "required": [
-                          "account"
+                          "account",
+                          "date"
                         ],
                         "additionalProperties": false
                       },

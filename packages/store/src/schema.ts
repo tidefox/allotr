@@ -402,6 +402,7 @@ export interface StatementKeys {
   import_id: string | null;
   key: string;
   kind: string;
+  row_date: string;
   transaction_id: string | null;
   user_id: string;
 }

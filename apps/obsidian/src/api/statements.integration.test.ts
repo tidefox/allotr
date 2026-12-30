@@ -8,6 +8,7 @@ import {
   type StatementDecision,
   type StatementPreview,
 } from '@allotr/shared';
+import { undoStatementImport } from '@allotr/store';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runRecurring } from './recurring.ts';
 import type { TestResponse } from './testing/http-client.ts';
@@ -56,7 +57,7 @@ async function account(name: string, balance: number): Promise<string> {
   return (made.body as { id: string }).id;
 }
 
-beforeEach(async () => {
+async function setUp() {
   h = await startWithTwoUsers({ now });
   await ok(
     h.alice.patch('/v1/settings/ledger', {
@@ -75,7 +76,8 @@ beforeEach(async () => {
   food = named('Food');
   other = named('Other income');
   paycheck = named('Paycheck');
-});
+}
+beforeEach(setUp);
 afterEach(() => h.close());
 
 type Choices = Readonly<{
@@ -361,6 +363,71 @@ describe('entries already there', () => {
   });
 });
 
+describe('a later download that words or numbers a row otherwise', () => {
+  const first = csvFile([
+    ['2026-03-10', -5_000, 'PENDING SHOP'],
+    ['2026-03-12', -700, 'CAFE 1'],
+  ]);
+  const second = csvFile([
+    ['2026-03-10', -5_000, 'Shop Ltd'],
+    ['2026-03-12', -700, 'Cafe One'],
+  ]);
+
+  it('finds the rows again, and knows both wordings from then on', async () => {
+    await importFile(first);
+    const review = await preview(second);
+    expect(states(review)).toEqual([
+      ['logged', 'same', null],
+      ['logged', 'same', null],
+    ]);
+    expect(review.rows.map((r) => [r.certain, r.changed])).toEqual([
+      [false, true],
+      [false, true],
+    ]);
+    expect(await importFile(second)).toMatchObject({ added: 0, matched: 2 });
+    for (const file of [first, second]) {
+      expect((await preview(file)).rows.every((r) => r.certain)).toBe(true);
+    }
+    expect(await entries()).toHaveLength(2);
+  });
+
+  it('finds them when every bank id differs', async () => {
+    const ids = (a: string, b: string) =>
+      ofxFile([
+        ['2026-03-10', -5_000, 'Shop', a],
+        ['2026-03-12', -700, 'Cafe', b],
+      ]);
+    await importFile(ids('A1', 'A2'));
+    expect(await importFile(ids('B1', 'B2'))).toMatchObject({
+      added: 0,
+      matched: 2,
+    });
+    expect(await entries()).toHaveLength(2);
+  });
+
+  it('still takes a second payment from a later period as new', async () => {
+    const original: Line = ['2026-03-05', -450, 'Cafe'];
+    const again: Line = ['2026-03-08', -450, 'Cafe'];
+    await importFile(csvFile([original]));
+    const later = await preview(
+      csvFile([['2026-03-07', -100, 'Kiosk'], again]),
+    );
+    expect(later.rows.map((r) => r.status)).toEqual(['new', 'new']);
+    expect((await preview(csvFile([original, again]))).rows).toMatchObject([
+      { status: 'logged', certain: true },
+      { status: 'new', changed: false },
+    ]);
+  });
+
+  it('lets the user say a changed row is a different one', async () => {
+    await importFile(csvFile([['2026-03-10', -5_000, 'PENDING SHOP']]));
+    await importFile(csvFile([['2026-03-10', -5_000, 'Shop Ltd']]), {
+      decisions: [{ row: 0, action: 'add' }],
+    });
+    expect(await entries()).toHaveLength(2);
+  });
+});
+
 describe('memory stays with the entry', () => {
   const file = csvFile([['2026-03-05', -450, 'Corner cafe']]);
   const only = async () => {
@@ -541,11 +608,40 @@ describe('undo', () => {
     expect(await balance()).toBe(100_000);
     expect((await ok(h.alice.get('/v1/today'))).body).toEqual(before);
     expect((await h.alice.post(undo)).status).toBe(409);
-    expect((await preview(file)).rows.map((r) => r.reason)).toEqual([
-      'undone',
-      'undone',
-      'undone',
+    // The file is new again, so it can be imported another way.
+    expect(states(await preview(file))).toEqual([
+      ['new', 'add', null],
+      ['new', 'add', null],
+      ['new', 'add', null],
     ]);
+    expect(await importFile(file)).toMatchObject({ added: 3 });
+  });
+
+  it('remembers what was deleted alone or kept', async () => {
+    const file = csvFile(lines);
+    const done = await importFile(file);
+    const [a, b] = await entries();
+    await ok(h.alice.post(`/v1/transactions/${a?.id ?? ''}/reverse`, {}));
+    await ok(
+      h.alice.post(`/v1/transactions/${b?.id ?? ''}/edit`, {
+        kind: b?.kind,
+        accountId: everyday,
+        amount: eur(2_000),
+        categoryId: b?.kind === 'income' ? other : food,
+      }),
+    );
+    await ok(
+      h.alice.post(`/v1/statements/imports/${done.importId ?? ''}/undo`),
+    );
+    const review = await preview(file);
+    expect(review.rows.map((r) => r.status).sort()).toEqual([
+      'left-out',
+      'logged',
+      'new',
+    ]);
+    expect(review.rows.find((r) => r.status === 'left-out')?.reason).toBe(
+      'undone',
+    );
   });
 
   it('counts an edited entry and leaves it', async () => {
@@ -567,6 +663,29 @@ describe('undo', () => {
     expect(await entries()).toHaveLength(1);
   });
 
+  it('keeps a purchase that has been refunded since', async () => {
+    const file = csvFile(lines);
+    const done = await importFile(file);
+    const [bought] = (await entries()).filter((t) => t.kind === 'expense');
+    await ok(
+      h.alice.post('/v1/refunds', {
+        purchaseId: bought?.id,
+        accountId: everyday,
+        amount: eur(100),
+      }),
+    );
+    const got = await ok(
+      h.alice.post(`/v1/statements/imports/${done.importId ?? ''}/undo`),
+    );
+    expect(got.body).toEqual({ undone: 2, kept: 1 });
+    expect(await balance()).toBe(100_000 - 450 + 100);
+    expect((await preview(file)).rows.map((r) => r.status).sort()).toEqual([
+      'logged',
+      'new',
+      'new',
+    ]);
+  });
+
   it('is only the owner’s', async () => {
     const done = await importFile(csvFile(lines));
     const got = await h.bob.post(
@@ -578,6 +697,46 @@ describe('undo', () => {
       request(csvFile(lines)),
     );
     expect(preview.status).toBe(404);
+  });
+});
+
+// Counted in rows read, not in time: reading the ledger again for every
+// entry would read four times as much for twice the entries.
+describe('the cost of an undo', () => {
+  async function rowsRead(count: number): Promise<number> {
+    const file = csvFile(
+      Array.from({ length: count }, (_, i): Line => [
+        `2026-03-${String(2 + (i % 25)).padStart(2, '0')}`,
+        -100 - i,
+        `Stall ${String(i)}`,
+      ]),
+    );
+    const done = await importFile(file);
+    let read = 0;
+    const counting = h.db.withPlugin({
+      transformQuery: (args) => args.node,
+      transformResult: ({ result }) => {
+        read += result.rows.length;
+        return Promise.resolve(result);
+      },
+    });
+    const { userId } = await h.db
+      .selectFrom('statement_imports')
+      .select('user_id as userId')
+      .where('id', '=', done.importId ?? '')
+      .executeTakeFirstOrThrow();
+    expect(
+      await undoStatementImport(counting, userId, done.importId ?? '', now()),
+    ).toEqual({ undone: count, kept: 0 });
+    return read;
+  }
+
+  it('grows with the entries, not with their square', async () => {
+    const small = await rowsRead(100);
+    await h.close();
+    await setUp();
+    const large = await rowsRead(200);
+    expect(large / small).toBeLessThan(2.6);
   });
 });
 
@@ -607,6 +766,9 @@ describe('the JSON bundle', () => {
       statementKeys: unknown[];
     };
     expect(bundle.statementKeys).toHaveLength(4);
+    expect(bundle.statementKeys).toContainEqual(
+      expect.objectContaining({ bankId: 'A1', date: '2026-03-20' }),
+    );
     await ok(h.bob.post('/v1/import', bundle));
     const accounts = (await ok(h.bob.get('/v1/accounts'))).body as {
       accounts: { id: string; name: string }[];

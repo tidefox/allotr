@@ -632,7 +632,8 @@ leaves alone every date the bundle lists.
 
 What [statement imports](domain.md#statement-import) know entries by is in
 `statementKeys`, written only when there are any:
-`{account, transaction?, bankId? | print?}`, where `transaction` is an entry's
+`{account, transaction?, date, bankId? | print?}` with the day of the
+statement's row, where `transaction` is an entry's
 `ref` and its absence means the entry was deleted. Importing them lets a
 restored ledger recognise the same statement. The list of imports and the
 remembered CSV columns are not in a bundle.

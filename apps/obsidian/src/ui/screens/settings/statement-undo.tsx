@@ -9,6 +9,7 @@ export function UndoResult({ result }: { result: StatementUndo }) {
       {result.kept === 0
         ? null
         : ` ${t('statements.kept', { count: result.kept })}`}
+      {result.undone === 0 ? null : ` ${t('statements.again')}`}
     </p>
   );
 }

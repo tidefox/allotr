@@ -611,6 +611,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
     ...(k.transactionId !== null && liveIds.has(k.transactionId)
       ? { transaction: k.transactionId }
       : {}),
+    date: k.rowDate,
     ...(k.kind === 'bank' ? { bankId: k.key } : { print: k.key }),
   }));
 

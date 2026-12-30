@@ -20,7 +20,9 @@ CREATE INDEX statement_imports_user_id_idx
 -- tied to; later versions of it are followed when read, and an undone one
 -- leaves the row out. It is null only for a row whose entry was already
 -- undone in the ledger a bundle came from. import_id is the import that
--- wrote the key, null for one from a bundle.
+-- wrote the key, null for one from a bundle. row_date is the day the row
+-- itself gave: a file that covers it and lacks the key has the row worded or
+-- numbered otherwise. An entry may have several keys of one kind.
 CREATE TABLE statement_keys (
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   account_id TEXT NOT NULL,
@@ -28,6 +30,7 @@ CREATE TABLE statement_keys (
   key TEXT NOT NULL CHECK (length(key) BETWEEN 1 AND 255),
   transaction_id TEXT,
   import_id TEXT,
+  row_date TEXT NOT NULL,
   PRIMARY KEY (user_id, account_id, kind, key),
   FOREIGN KEY (account_id, user_id) REFERENCES accounts (id, user_id),
   FOREIGN KEY (transaction_id, user_id) REFERENCES transactions (id, user_id)

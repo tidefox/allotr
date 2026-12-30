@@ -140,6 +140,8 @@ export const statementPreviewRowSchema = z.object({
   status: statementStatusSchema,
   /** Of `logged`: true when this row was imported before. */
   certain: z.boolean(),
+  /** Of `logged`: a row imported before, worded or numbered otherwise now. */
+  changed: z.boolean(),
   reason: leftOutReasonSchema.nullable(),
   /** Whether `add` is allowed. */
   includable: z.boolean(),

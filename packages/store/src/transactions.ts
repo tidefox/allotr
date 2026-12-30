@@ -51,7 +51,7 @@ import {
   refuseUndoWithPayments,
   restoreIouRows,
 } from './iou-links.ts';
-import { moveInDay } from './entry-order.ts';
+import { moveInDay, type DayCache } from './entry-order.ts';
 import {
   entryPayee,
   findOrCreatePayee,
@@ -64,6 +64,7 @@ import {
   refundOfByEntry,
   refuseCrossRevert,
   refuseUndoWithRefunds,
+  standingRefunds,
 } from './refunds.ts';
 import { carryWithdrawalLinks, linkViewsByEntry } from './withdrawal-links.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
@@ -1038,12 +1039,14 @@ export async function storeTransaction(
   source: TransactionSource,
   placeAfter?: TransactionId,
   funding?: Funding,
+  days?: DayCache,
 ): Promise<void> {
   await appendTransaction(db, userId, transaction, {
     source,
     idempotencyKey,
     ...(placeAfter === undefined ? {} : { placeAfter }),
     ...(funding === undefined ? {} : { funding }),
+    ...(days === undefined ? {} : { days }),
   });
   if (transaction.reversesId !== null) {
     await releaseImpliedRate(db, userId, transaction.reversesId);
@@ -1204,6 +1207,58 @@ export async function insertReversal(
   });
   await storeTransaction(db, userId, reversal, [], null, 'api');
   return reversal.id;
+}
+
+/**
+ * `insertReversal` for many entries in the caller's database transaction:
+ * the ledger and each day are read once. The same checks apply to each
+ * entry. Entries must have stood when this was made. After writing entries
+ * any other way, call `forgetDays`.
+ */
+export async function batchReversal(
+  trx: Db,
+  userId: string,
+  now: Date,
+): Promise<
+  Readonly<{
+    reverse: (id: string) => Promise<void>;
+    forgetDays: () => void;
+  }>
+> {
+  const chart = await loadChart(trx, userId);
+  const ledger = await loadLedger(trx, userId, chart);
+  const byId = new Map(ledger.map((t) => [t.id as string, t]));
+  const refunds = await standingRefunds(trx, userId);
+  const days: DayCache = new Map();
+  const reverseOne = async (id: string) => {
+    if (refunds.hasAny(id)) throw refunds.refusal();
+    await refuseUndoWithPayments(trx, userId, id);
+    const original = byId.get(id);
+    const reversal = reverse(
+      chart,
+      original === undefined ? [] : [original],
+      transactionId(id),
+      { id: newTransactionId(), createdAt: now.toISOString(), note: null },
+    );
+    await storeTransaction(
+      trx,
+      userId,
+      reversal,
+      [],
+      null,
+      'api',
+      undefined,
+      undefined,
+      days,
+    );
+    refunds.undone(id);
+  };
+  return {
+    reverse: reverseOne,
+    forgetDays: () => {
+      days.clear();
+    },
+  };
 }
 
 /** Undoes an entry with a reversal that carries its date (FR-L4). */

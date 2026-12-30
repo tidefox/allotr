@@ -520,6 +520,8 @@ const statementKeySchema = z
   .strictObject({
     account: nameSchema,
     transaction: refSchema.optional(),
+    /** The day the statement's row gave. */
+    date: localDateSchema,
     bankId: z.string().min(1).max(statementLimits.bankId).optional(),
     print: z.string().min(1).max(statementLimits.bankId).optional(),
   })

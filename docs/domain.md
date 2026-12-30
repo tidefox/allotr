@@ -911,9 +911,10 @@ a refund and an auto-posted recurring entry all count; the opening balance and
    left out, and the user can include it.
 2. **Zero, or dated after today.** Left out.
 3. **Already logged.** An entry with the same amount in this account, dated at
-   most **4 days** away, that has no key of the row's kind yet. Rows and entries
-   are paired one to one, nearest first. The user can say it is a different one;
-   otherwise confirming stores the row's key on that entry.
+   most **4 days** away, that nothing shows to be another transaction (below).
+   Rows and entries are paired one to one, nearest first. The user can say it
+   is a different one; otherwise confirming stores the row's key on that entry
+   too.
 4. **Left out, unless the user includes it:** a bank id that an earlier line of
    the same file already used, a date before the account's opening day, or a
    date on or before its last reconciled day.
@@ -921,12 +922,28 @@ a refund and an auto-posted recurring entry all count; the opening balance and
 
 A key is the bank's id, or without one a fingerprint of date, amount and
 description together with its count in the file, so two equal rows on one day
-are two entries and an overlapping file adds neither again. A key stays with
-its entry through edits, reverts and restores.
+are two entries and an overlapping file adds neither again. It is stored with
+the row's own date, stays with its entry through edits, reverts and restores,
+and an entry may have several.
+
+**A row the bank has changed.** Banks reword a payment once it clears, and
+some number it anew on every download. An entry that has keys of the row's
+kind, none of them in this file, is:
+
+- another transaction, when no key's date is within the file's first to last
+  row dates: the file does not cover it;
+- possibly this row, worded or numbered otherwise, when a key's date is inside
+  that range: the file should hold the old row and does not. The distance is
+  measured from that date, and the review says the wording differs. On the
+  file's first and last day, which a download may hold only part of, only a
+  row of that same day can be the changed one.
 
 Example. The user typed 4.50 on 3 March. A statement has two rows of 4.50 on
 5 March: the first pairs with the typed entry (2 days), the second is new.
-Importing that file again finds both keys and adds nothing.
+Importing that file again finds both keys and adds nothing. A later download
+that calls the second one something else finds it as already logged. A file
+that starts on 7 March and has 4.50 on the 8th adds it: it does not cover the
+5th.
 
 ### What is recorded
 
@@ -952,8 +969,10 @@ import links nothing.
 
 An import is undone as a whole: its entries are deleted, and an entry it turned
 into a transfer goes back. An entry changed since stays, and so does one that a
-later repayment or refund depends on; the message counts them. The keys of the
-undone entries stay, so importing the file again shows them as undone.
+later repayment or refund depends on; the message counts them. The keys the
+import stored are forgotten, so the file is new again and can be imported
+another way. Entries that stay keep theirs, and so does one deleted on its own
+before the undo, which is still shown as undone.
 
 ## Cycles
 
@@ -1426,7 +1445,7 @@ recurring_dates(user_id, recurring_id, due_on, outcome, transaction_id, auto)
 statement_imports(id, user_id, account_id, created_at, undone_at)
 statement_import_entries(user_id, import_id, transaction_id, original_id)
 statement_keys(user_id, account_id, kind[bank|print], key, transaction_id,
-               import_id)        # how a statement row is known again
+               import_id, row_date)   # how a statement row is known again
 statement_mappings(user_id, account_id, columns_key, mapping, updated_at)
 goals(id, user_id, name, pool_id | account_id, target_minor, currency,
       target_on, archived)   -- progress is derived, never stored

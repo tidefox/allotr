@@ -25,16 +25,19 @@ export type AccountEntry = Readonly<{
   id: string;
   date: LocalDate;
   amountMinor: number;
-  /** The kinds of key it already has for this account. */
-  keys: ReadonlySet<KeyKind>;
+  /** The days of the rows it has keys for in this account, by kind. */
+  keys: ReadonlyMap<KeyKind, readonly LocalDate[]>;
 }>;
 
 export type RowMatch = Readonly<
   | { kind: 'new' }
   /** Imported before. */
   | { kind: 'imported'; entryId: string }
-  /** An entry nobody imported looks to be this row. */
-  | { kind: 'probable'; entryId: string }
+  /**
+   * An entry looks to be this row. `changed`: it was tied to a row the file
+   * should hold and does not, so the bank words or numbers it otherwise now.
+   */
+  | { kind: 'probable'; entryId: string; changed: boolean }
   | { kind: 'left-out'; reason: LeftOutReason; includable: boolean }
 >;
 
@@ -80,19 +83,18 @@ export function rowKeys(
 /**
  * Pairs rows with entries of the same amount dated within the window, one to
  * one, the nearest dates first; row order and then entry order settle ties.
+ * `dayOf` is the day an entry counts as for a row, or null to keep them apart.
  */
-export function pairByDate(
+export function pairByDate<
+  E extends Readonly<{ id: string; date: LocalDate; amountMinor: number }>,
+>(
   rows: readonly Readonly<{
     index: number;
     date: LocalDate;
     amountMinor: number;
   }>[],
-  entries: readonly Readonly<{
-    id: string;
-    date: LocalDate;
-    amountMinor: number;
-  }>[],
-  fits: (row: number, entry: number) => boolean = () => true,
+  entries: readonly E[],
+  dayOf: (row: number, entry: E) => LocalDate | null = (_, e) => e.date,
 ): Map<number, string> {
   const byAmount = new Map<number, number[]>();
   entries.forEach((entry, at) => {
@@ -105,8 +107,10 @@ export function pairByDate(
     for (const e of byAmount.get(row.amountMinor) ?? []) {
       const entry = entries[e];
       if (entry === undefined) continue;
-      const distance = Math.abs(daysBetween(row.date, entry.date));
-      if (distance <= STATEMENT_MATCH_DAYS && fits(r, e)) {
+      const day = dayOf(r, entry);
+      if (day === null) continue;
+      const distance = Math.abs(daysBetween(row.date, day));
+      if (distance <= STATEMENT_MATCH_DAYS) {
         pairs.push({ distance, row: r, entry: e });
       }
     }
@@ -177,14 +181,45 @@ export function matchStatement(
     return [{ index, date: row.date, amountMinor: row.amount.amountMinor }];
   });
 
-  // An entry that already has a key of a row's kind is another transaction
-  // of the bank's, however alike.
+  // A key this file does not hold, for a day the file covers, is a row the
+  // bank has changed: its entry may be one of the rows left. A key for a day
+  // outside the file is another transaction, however alike. On the file's
+  // first and last day only a row of that day can be the changed one.
+  const dates = rows.map((row) => row.date).sort();
+  const first = dates[0] ?? context.today;
+  const last = dates.at(-1) ?? context.today;
   const candidates = context.entries.filter((e) => !used.has(e.id));
-  const pairs = pairByDate(open, candidates, (r, e) => {
+  const changed = new Set<number>();
+  const pairs = pairByDate(open, candidates, (r, entry) => {
     const index = open[r]?.index ?? -1;
     const kind = keys[index]?.key.kind;
-    return kind !== undefined && candidates[e]?.keys.has(kind) === false;
+    const row = rows[index];
+    if (kind === undefined || row === undefined) return null;
+    const keyed = entry.keys.get(kind);
+    if (keyed === undefined) return entry.date;
+    // Measured from the row the key came from: the entry may have moved.
+    let nearest: LocalDate | null = null;
+    for (const day of keyed) {
+      if (day < first || day > last) continue;
+      // The file may hold only part of its first and last day.
+      if ((day === first || day === last) && day !== row.date) continue;
+      if (
+        nearest === null ||
+        Math.abs(daysBetween(row.date, day)) <
+          Math.abs(daysBetween(row.date, nearest))
+      ) {
+        nearest = day;
+      }
+    }
+    return nearest;
   });
+  const byId = new Map(candidates.map((e) => [e.id, e]));
+  for (const [index, entryId] of pairs) {
+    const kind = keys[index]?.key.kind;
+    if (kind !== undefined && byId.get(entryId)?.keys.has(kind) === true) {
+      changed.add(index);
+    }
+  }
 
   return rows.map((row, index): MatchedRow => {
     const { key, repeatedId } = keys[index] ?? {
@@ -195,7 +230,12 @@ export function matchStatement(
     if (done !== undefined) return { key, match: done };
     const entryId = pairs.get(index);
     if (entryId !== undefined) {
-      return { key, match: { kind: 'probable', entryId } };
+      const match = {
+        kind: 'probable' as const,
+        entryId,
+        changed: changed.has(index),
+      };
+      return { key, match };
     }
     const reason: LeftOutReason | null = repeatedId
       ? 'repeated-id'

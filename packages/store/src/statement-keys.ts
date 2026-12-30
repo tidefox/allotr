@@ -1,4 +1,5 @@
 import type { KeyKind } from '@allotr/core';
+import type { LocalDate } from '@allotr/shared';
 import { previousVersions } from './adjustments.ts';
 import type { Db } from './store.ts';
 
@@ -14,6 +15,8 @@ export type StoredKey = Readonly<{
   /** As stored. */
   transactionId: string | null;
   importId: string | null;
+  /** The day the statement's row gave. */
+  rowDate: LocalDate;
 }>;
 
 /** The version of an entry that stands, and whether it was deleted. */
@@ -57,7 +60,14 @@ export async function loadStatementKeys(
 ): Promise<StoredKey[]> {
   let query = db
     .selectFrom('statement_keys')
-    .select(['account_id', 'kind', 'key', 'transaction_id', 'import_id'])
+    .select([
+      'account_id',
+      'kind',
+      'key',
+      'transaction_id',
+      'import_id',
+      'row_date',
+    ])
     .where('user_id', '=', userId);
   if (accountId !== undefined) {
     query = query.where('account_id', '=', accountId);
@@ -73,6 +83,7 @@ export async function loadStatementKeys(
     key: row.key,
     transactionId: row.transaction_id,
     importId: row.import_id,
+    rowDate: row.row_date as LocalDate,
   }));
 }
 
@@ -85,6 +96,7 @@ export async function saveStatementKey(
   const values = {
     transaction_id: key.transactionId,
     import_id: key.importId,
+    row_date: key.rowDate,
   };
   await db
     .insertInto('statement_keys')

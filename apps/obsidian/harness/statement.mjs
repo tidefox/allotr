@@ -208,10 +208,39 @@ async function run(size, options) {
   await press(app.getByRole('button', { name: 'Done' }).last());
   await settle();
 
+  // A later download that words one payment otherwise: still nothing new.
+  await choose(
+    'later.csv',
+    statement.replace('12/10/2026,Corner grocer', '12/10/2026,CRN GROCER 0042'),
+  );
+  await group(/^logged/).waitFor();
+  c(
+    'a reworded row is not new',
+    (await counts()) === 'new 0, logged 8, left out 1',
+    await counts(),
+  );
+  await press(group(/^logged/));
+  const reworded = app.getByText('worded differently now');
+  await reworded.scrollIntoViewIfNeeded();
+  c('and the review says why', await reworded.isVisible());
+  await shot('5-reworded');
+  await fits('reworded');
+  await press(app.getByRole('button', { name: 'Cancel' }));
+  await settle();
+
   await press(app.getByRole('button', { name: /^undo the import into/ }));
   await app.getByText('6 entries undone.').waitFor();
   c('undo restores the balance', (await balance()) === before);
   await shot('6-undone');
+  await choose('october.csv', statement);
+  await group(/^new/).waitFor();
+  c(
+    'after undo the file is new again',
+    (await counts()) === 'new 6, logged 2, left out 1',
+    await counts(),
+  );
+  await press(app.getByRole('button', { name: 'Cancel' }));
+  await settle();
 
   // A long file stays usable.
   const started = Date.now();

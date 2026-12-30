@@ -80,8 +80,8 @@ it('adds the statement tables and leaves the ledger as it was', () => {
   const key = (user: string, entry: string | null, kind = 'bank', k = 'A1') =>
     run(
       `INSERT INTO statement_keys
-         (user_id, account_id, kind, key, transaction_id)
-       VALUES (?, 'a', ?, ?, ?)`,
+         (user_id, account_id, kind, key, transaction_id, row_date)
+       VALUES (?, 'a', ?, ?, ?, '2026-01-02')`,
       user,
       kind,
       k,

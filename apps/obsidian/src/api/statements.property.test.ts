@@ -45,6 +45,8 @@ const statementArb = fc.record({
   a: fc.nat(10),
   b: fc.nat(10),
   ids: fc.boolean(),
+  // Which rows the second download words or numbers otherwise.
+  reworded: fc.array(fc.boolean(), { minLength: 1, maxLength: 13 }),
 });
 
 type Statement = {
@@ -53,6 +55,7 @@ type Statement = {
   a: number;
   b: number;
   ids: boolean;
+  reworded: boolean[];
 };
 
 function files(statement: Statement) {
@@ -87,7 +90,18 @@ function files(statement: Statement) {
   let from = statement.b % Math.min(end + 1, union.length);
   while (from > 0 && union[from - 1]?.[0] === union[from]?.[0]) from -= 1;
   const write = (lines: Line[]) => (ids ? ofxFile(lines) : csvFile(lines));
+  // The bank changes the text, or with ids the id, of some rows.
+  const { reworded } = statement;
+  const otherwise = (lines: Line[]): Line[] =>
+    lines.map((line, i): Line => {
+      const [date, minor, text, id] = line;
+      if (reworded[i % reworded.length] !== true) return line;
+      return id === undefined
+        ? [date, minor, `${text} posted`]
+        : [date, minor, text, `N${id}`];
+    });
   return {
+    later: write(otherwise(union.slice(from))),
     union: write(union),
     first: write(union.slice(0, end)),
     second: write(union.slice(from)),
@@ -195,9 +209,12 @@ describe('statement imports', () => {
         expect(await reach([made.first, made.second, made.union])).toEqual(
           once,
         );
+        expect(await reach([made.first, made.later, made.union])).toEqual(once);
         if (made.covers) {
-          const forward = await reach([made.first, made.second]);
-          expect(await reach([made.second, made.first])).toEqual(forward);
+          for (const second of [made.second, made.later]) {
+            expect(await reach([made.first, second])).toEqual(once);
+            expect(await reach([second, made.first])).toEqual(once);
+          }
         }
       }),
       { numRuns: 25 },
