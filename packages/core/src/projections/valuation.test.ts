@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { expense, income, opening, refund } from '../ledger/build.ts';
 import { lend, repayment, writeOffReceivable } from '../ledger/ious.ts';
 import { food, meta, salary } from '../ledger/testing.ts';
-import { categoryId, type Transaction } from '../ledger/types.ts';
+import { accountId, categoryId, type Transaction } from '../ledger/types.ts';
 import { cycleAllocation } from './allocation.ts';
 import { budgetStatus } from './budget-status.ts';
 import { budgetId } from './budgets.ts';
@@ -423,5 +423,56 @@ describe('repayments of a loan', () => {
     expect(reported(v).totals).toEqual([
       { categoryId: fun, amount: dollars(551) },
     ]);
+  });
+});
+
+describe('an entry two accounts paid', () => {
+  it('shares its cost per account, however many postings say it', () => {
+    // KWD 3,408.951 at 3.25, part of it from savings in three amounts. Shared
+    // out posting by posting, the card's part would differ by a cent.
+    const dinar = (n: number) => money(n, 'KWD');
+    const whole = expense(chart, meta('2026-03-05'), {
+      accountId: accountId('card-KWD'),
+      amount: dinar(3_408_951),
+      categoryId: food,
+    });
+    const paidWith = (savings: readonly number[]): Transaction => ({
+      ...whole,
+      postings: [
+        ...whole.postings.map((p, i) =>
+          i === 0
+            ? {
+                ...p,
+                amount: dinar(savings.reduce((a, b) => a + b, -3_408_951)),
+              }
+            : p,
+        ),
+        ...savings.map((n) => ({
+          accountId: accountId('savings-KWD'),
+          amount: dinar(-n),
+          categoryId: null,
+        })),
+      ],
+    });
+    const values = (entry: Transaction) =>
+      valuationOf(
+        view([entry], {
+          rates: [
+            {
+              base: 'KWD' as CurrencyCode,
+              quote: usd,
+              rate: parseRate('3.25'),
+              asOf: day('2026-03-01'),
+            },
+          ],
+        }),
+        today,
+      ).values(entry);
+    const one = values(paidWith([1_257_614]));
+    const three = values(paidWith([1_154_532, 20_616, 82_466]));
+    expect(three[0]).toBe(one[0]);
+    expect(three.slice(2).reduce((sum: bigint, v) => sum + (v ?? 0n), 0n)).toBe(
+      one[2],
+    );
   });
 });
