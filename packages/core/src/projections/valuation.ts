@@ -240,7 +240,25 @@ function build(view: LedgerView, asOf: LocalDate): Valuation {
         values[i] = shares[at] ?? 0n;
       });
     };
-    put(user, value);
+    // Each account's share first, then its postings', so that what an account
+    // paid does not depend on how many postings say it.
+    const byAccount = new Map<string, number[]>();
+    for (const i of user) {
+      const id = t.postings[i]?.accountId ?? '';
+      byAccount.set(id, [...(byAccount.get(id) ?? []), i]);
+    }
+    const accounts = [...byAccount.values()];
+    const shares = shareOut(
+      value,
+      accounts.map((list) =>
+        list.reduce((sum, i) => sum + abs(amountOf(i)), 0n),
+      ),
+    );
+    accounts.forEach((list, at) => {
+      // A posting of nothing, such as one paid wholly from savings, is worth
+      // nothing and has no share to divide.
+      if (list.some((i) => amountOf(i) !== 0n)) put(list, shares[at] ?? 0n);
+    });
     put(counter, -value);
     return values;
   };
