@@ -111,7 +111,7 @@ async function state(db: Db, userId: string, now: Date): Promise<LedgerState> {
  * difference was adjusted and the adjustment not taken back since, or
  * explained by giving it a category (ADR 0043).
  */
-async function lastReconciled(
+export async function lastReconciled(
   db: Db,
   userId: string,
 ): Promise<Map<string, LocalDate>> {

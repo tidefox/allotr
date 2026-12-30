@@ -51,7 +51,7 @@ import {
   refuseUndoWithPayments,
   restoreIouRows,
 } from './iou-links.ts';
-import { moveInDay } from './entry-order.ts';
+import { moveInDay, type DayCache } from './entry-order.ts';
 import {
   entryPayee,
   findOrCreatePayee,
@@ -64,6 +64,7 @@ import {
   refundOfByEntry,
   refuseCrossRevert,
   refuseUndoWithRefunds,
+  standingRefunds,
 } from './refunds.ts';
 import { carryWithdrawalLinks, linkViewsByEntry } from './withdrawal-links.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
@@ -1038,12 +1039,14 @@ export async function storeTransaction(
   source: TransactionSource,
   placeAfter?: TransactionId,
   funding?: Funding,
+  days?: DayCache,
 ): Promise<void> {
   await appendTransaction(db, userId, transaction, {
     source,
     idempotencyKey,
     ...(placeAfter === undefined ? {} : { placeAfter }),
     ...(funding === undefined ? {} : { funding }),
+    ...(days === undefined ? {} : { days }),
   });
   if (transaction.reversesId !== null) {
     await releaseImpliedRate(db, userId, transaction.reversesId);
@@ -1206,6 +1209,58 @@ export async function insertReversal(
   return reversal.id;
 }
 
+/**
+ * `insertReversal` for many entries in the caller's database transaction:
+ * the ledger and each day are read once. The same checks apply to each
+ * entry. Entries must have stood when this was made. After writing entries
+ * any other way, call `forgetDays`.
+ */
+export async function batchReversal(
+  trx: Db,
+  userId: string,
+  now: Date,
+): Promise<
+  Readonly<{
+    reverse: (id: string) => Promise<void>;
+    forgetDays: () => void;
+  }>
+> {
+  const chart = await loadChart(trx, userId);
+  const ledger = await loadLedger(trx, userId, chart);
+  const byId = new Map(ledger.map((t) => [t.id as string, t]));
+  const refunds = await standingRefunds(trx, userId);
+  const days: DayCache = new Map();
+  const reverseOne = async (id: string) => {
+    if (refunds.hasAny(id)) throw refunds.refusal();
+    await refuseUndoWithPayments(trx, userId, id);
+    const original = byId.get(id);
+    const reversal = reverse(
+      chart,
+      original === undefined ? [] : [original],
+      transactionId(id),
+      { id: newTransactionId(), createdAt: now.toISOString(), note: null },
+    );
+    await storeTransaction(
+      trx,
+      userId,
+      reversal,
+      [],
+      null,
+      'api',
+      undefined,
+      undefined,
+      days,
+    );
+    refunds.undone(id);
+  };
+  return {
+    reverse: reverseOne,
+    forgetDays: () => {
+      days.clear();
+    },
+  };
+}
+
 /** Undoes an entry with a reversal that carries its date (FR-L4). */
 export async function reverseTransaction(
   db: Kysely<DB>,
@@ -1365,6 +1420,67 @@ async function refuseRefundEdit(
   }
 }
 
+/**
+ * An edit inside the caller's database transaction: the reversal's id, the
+ * replacement's, and what the user should be told.
+ */
+export async function editTransactionIn(
+  trx: Db,
+  userId: string,
+  id: string,
+  body: EditTransactionBody,
+  now: Date,
+): Promise<readonly [string, string, EntryNotice[]]> {
+  await refuseIouEdit(trx, userId, id, 'edit');
+  await refuseRefundEdit(trx, userId, id);
+  const adjusting = (await loadAdjustments(trx, userId)).has(transactionId(id));
+  const built = await build(
+    trx,
+    userId,
+    body,
+    now,
+    await timeOf(trx, userId, id),
+    adjusting,
+    await payeeOf(trx, userId, id),
+  );
+  const ledger = await loadLedger(trx, userId, built.chart);
+  const [reversal, replacement] = edit(
+    built.chart,
+    ledger,
+    transactionId(id),
+    { id: newTransactionId(), createdAt: now.toISOString() },
+    built.transaction,
+  );
+  if (adjusting && isUncategorised(replacement)) {
+    checkSameAdjustment(ledger, id, replacement);
+  }
+  await storeTransaction(trx, userId, reversal, [], null, 'api');
+  // An edit that does not say keeps the entry's funding.
+  const funding =
+    replacement.kind === 'expense' && !isUncategorised(replacement)
+      ? (built.funding ?? (await fundingOf(trx, userId, id)))
+      : undefined;
+  await storeTransaction(
+    trx,
+    userId,
+    replacement,
+    built.tagIds,
+    null,
+    'api',
+    transactionId(id),
+    funding,
+  );
+  await recordReplacement(trx, userId, id, replacement.id, reversal.id, now);
+  const notices = [
+    ...(await carryBillPayment(trx, userId, id, replacement.id)),
+    ...(await carryRecurring(trx, userId, id, replacement.id)),
+    ...(await carryWithdrawalLinks(trx, userId, id, replacement.id, now)),
+  ];
+  await carryAdjustment(trx, userId, id, replacement.id);
+  await carryRefunds(trx, userId, id, replacement.id, now);
+  return [reversal.id, replacement.id, notices] as const;
+}
+
 /** Replaces an entry: its reversal plus a new entry (FR-L4). */
 export async function editTransaction(
   db: Kysely<DB>,
@@ -1375,71 +1491,71 @@ export async function editTransaction(
 ): Promise<EditedTransaction> {
   const [reversalId, replacementId, notices] = await db
     .transaction()
-    .execute(async (trx) => {
-      await refuseIouEdit(trx, userId, id, 'edit');
-      await refuseRefundEdit(trx, userId, id);
-      const adjusting = (await loadAdjustments(trx, userId)).has(
-        transactionId(id),
-      );
-      const built = await build(
-        trx,
-        userId,
-        body,
-        now,
-        await timeOf(trx, userId, id),
-        adjusting,
-        await payeeOf(trx, userId, id),
-      );
-      const ledger = await loadLedger(trx, userId, built.chart);
-      const [reversal, replacement] = edit(
-        built.chart,
-        ledger,
-        transactionId(id),
-        { id: newTransactionId(), createdAt: now.toISOString() },
-        built.transaction,
-      );
-      if (adjusting && isUncategorised(replacement)) {
-        checkSameAdjustment(ledger, id, replacement);
-      }
-      await storeTransaction(trx, userId, reversal, [], null, 'api');
-      // An edit that does not say keeps the entry's funding.
-      const funding =
-        replacement.kind === 'expense' && !isUncategorised(replacement)
-          ? (built.funding ?? (await fundingOf(trx, userId, id)))
-          : undefined;
-      await storeTransaction(
-        trx,
-        userId,
-        replacement,
-        built.tagIds,
-        null,
-        'api',
-        transactionId(id),
-        funding,
-      );
-      await recordReplacement(
-        trx,
-        userId,
-        id,
-        replacement.id,
-        reversal.id,
-        now,
-      );
-      const notices = [
-        ...(await carryBillPayment(trx, userId, id, replacement.id)),
-        ...(await carryRecurring(trx, userId, id, replacement.id)),
-        ...(await carryWithdrawalLinks(trx, userId, id, replacement.id, now)),
-      ];
-      await carryAdjustment(trx, userId, id, replacement.id);
-      await carryRefunds(trx, userId, id, replacement.id, now);
-      return [reversal.id, replacement.id, notices] as const;
-    });
+    .execute((trx) => editTransactionIn(trx, userId, id, body, now));
   const [reversal, replacement] = await viewsByIds(db, userId, [
     reversalId,
     replacementId,
   ]);
   if (reversal === undefined || replacement === undefined) throw notFound();
   return { reversal, replacement, notices };
+}
+
+/** A revert inside the caller's database transaction, as `editTransactionIn`. */
+export async function revertTransactionIn(
+  trx: Db,
+  userId: string,
+  versionId: string,
+  now: Date,
+): Promise<readonly [string, string, EntryNotice[]]> {
+  const version = await getTransaction(trx, userId, versionId);
+  if (version.replacedById === null)
+    throw new RequestProblem(
+      409,
+      'not_replaced',
+      'This is not an earlier version of an edited entry.',
+    );
+  // The version that stands now: follow the edits forward.
+  let current = await getTransaction(trx, userId, version.replacedById);
+  for (let hops = 0; current.replacedById !== null; hops += 1) {
+    if (hops > 10_000) throw new Error('edit chain does not end');
+    current = await getTransaction(trx, userId, current.replacedById);
+  }
+  if (current.reversedById !== null)
+    throw new RequestProblem(
+      409,
+      'entry_deleted',
+      'The entry has been deleted since. Restore it first.',
+    );
+  await refuseIouEdit(trx, userId, current.id, 'edit');
+  await refuseCrossRevert(trx, userId, current.id, versionId);
+  const chart = await loadChart(trx, userId);
+  const ledger = await loadLedger(trx, userId, chart);
+  const meta = { id: newTransactionId(), createdAt: now.toISOString() };
+  const reversal = reverse(chart, ledger, transactionId(current.id), meta);
+  const copy = reinstate(chart, ledger, transactionId(versionId), {
+    id: newTransactionId(),
+    createdAt: meta.createdAt,
+  });
+  await storeTransaction(trx, userId, reversal, [], null, 'api');
+  await storeTransaction(
+    trx,
+    userId,
+    copy,
+    version.tagIds,
+    null,
+    'api',
+    transactionId(current.id),
+    version.funding,
+  );
+  await recordReplacement(trx, userId, current.id, copy.id, reversal.id, now);
+  const notices = [
+    ...(await carryBillPayment(trx, userId, current.id, copy.id, versionId)),
+    ...(await carryRecurring(trx, userId, current.id, copy.id, versionId)),
+    ...(await carryWithdrawalLinks(trx, userId, current.id, copy.id, now)),
+  ];
+  await carryAdjustment(trx, userId, current.id, copy.id);
+  const standing = await carryRefunds(trx, userId, current.id, copy.id, now);
+  return [reversal.id, standing, notices] as const;
 }
 
 /**
@@ -1455,76 +1571,7 @@ export async function revertTransaction(
 ): Promise<EditedTransaction> {
   const [reversalId, copyId, notices] = await db
     .transaction()
-    .execute(async (trx) => {
-      const version = await getTransaction(trx, userId, versionId);
-      if (version.replacedById === null)
-        throw new RequestProblem(
-          409,
-          'not_replaced',
-          'This is not an earlier version of an edited entry.',
-        );
-      // The version that stands now: follow the edits forward.
-      let current = await getTransaction(trx, userId, version.replacedById);
-      for (let hops = 0; current.replacedById !== null; hops += 1) {
-        if (hops > 10_000) throw new Error('edit chain does not end');
-        current = await getTransaction(trx, userId, current.replacedById);
-      }
-      if (current.reversedById !== null)
-        throw new RequestProblem(
-          409,
-          'entry_deleted',
-          'The entry has been deleted since. Restore it first.',
-        );
-      await refuseIouEdit(trx, userId, current.id, 'edit');
-      await refuseCrossRevert(trx, userId, current.id, versionId);
-      const chart = await loadChart(trx, userId);
-      const ledger = await loadLedger(trx, userId, chart);
-      const meta = { id: newTransactionId(), createdAt: now.toISOString() };
-      const reversal = reverse(chart, ledger, transactionId(current.id), meta);
-      const copy = reinstate(chart, ledger, transactionId(versionId), {
-        id: newTransactionId(),
-        createdAt: meta.createdAt,
-      });
-      await storeTransaction(trx, userId, reversal, [], null, 'api');
-      await storeTransaction(
-        trx,
-        userId,
-        copy,
-        version.tagIds,
-        null,
-        'api',
-        transactionId(current.id),
-        version.funding,
-      );
-      await recordReplacement(
-        trx,
-        userId,
-        current.id,
-        copy.id,
-        reversal.id,
-        now,
-      );
-      const notices = [
-        ...(await carryBillPayment(
-          trx,
-          userId,
-          current.id,
-          copy.id,
-          versionId,
-        )),
-        ...(await carryRecurring(trx, userId, current.id, copy.id, versionId)),
-        ...(await carryWithdrawalLinks(trx, userId, current.id, copy.id, now)),
-      ];
-      await carryAdjustment(trx, userId, current.id, copy.id);
-      const standing = await carryRefunds(
-        trx,
-        userId,
-        current.id,
-        copy.id,
-        now,
-      );
-      return [reversal.id, standing, notices] as const;
-    });
+    .execute((trx) => revertTransactionIn(trx, userId, versionId, now));
   const [reversal, replacement] = await viewsByIds(db, userId, [
     reversalId,
     copyId,

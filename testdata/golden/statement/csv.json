@@ -1,0 +1,96 @@
+[
+  {
+    "name": "comma, one signed column, ISO dates, quoted fields",
+    "currency": "USD",
+    "text": "Date,Description,Amount,Balance\r\n2026-03-02,\"Coffee, beans \"\"dark\"\"\",-4.50,995.50\r\n2026-03-03,Refund,12.00,1007.50\r\n",
+    "rows": [
+      [2, "2026-03-02", -450, "Coffee, beans \"dark\""],
+      [3, "2026-03-03", 1200, "Refund"]
+    ]
+  },
+  {
+    "name": "semicolon, comma decimals, day first, in and out columns",
+    "currency": "EUR",
+    "text": "Booking date;Details;Paid out;Paid in\n13.03.2026;Rent;1.200,00;\n14.03.2026;Salary;;2.500,50\n",
+    "rows": [
+      [2, "2026-03-13", -120000, "Rent"],
+      [3, "2026-03-14", 250050, "Salary"]
+    ]
+  },
+  {
+    "name": "tab, amount with a debit or credit marker, month first",
+    "currency": "USD",
+    "text": "Posted\tMemo\tAmount\tType\n3/14/2026\tBook shop\t18.99\tDR\n3/15/2026\tCash in\t40.00\tCR\n",
+    "rows": [
+      [2, "2026-03-14", -1899, "Book shop"],
+      [3, "2026-03-15", 4000, "Cash in"]
+    ]
+  },
+  {
+    "name": "no header, parentheses, currency symbol, spaces in thousands",
+    "currency": "EUR",
+    "text": "2026/04/01;Sofa;(1 249,00 €)\n2026/04/02;Sale;€ 30,00\n",
+    "rows": [
+      [1, "2026-04-01", -124900, "Sofa"],
+      [2, "2026-04-02", 3000, "Sale"]
+    ]
+  },
+  {
+    "name": "windows-1252",
+    "encoding": "windows-1252",
+    "currency": "EUR",
+    "text": "Date,Description,Amount\n2026-05-01,Café – crêpes,-7.00\n",
+    "rows": [[2, "2026-05-01", -700, "Café – crêpes"]]
+  },
+  {
+    "name": "utf-16 little endian with a BOM, a currency without decimals",
+    "encoding": "utf-16le",
+    "currency": "JPY",
+    "text": "Date,Description,Amount\n2026-05-01,ラーメン,\"-1,200\"\n",
+    "rows": [[2, "2026-05-01", -1200, "ラーメン"]]
+  },
+  {
+    "name": "utf-16 big endian with a BOM, three decimals",
+    "encoding": "utf-16be",
+    "currency": "KWD",
+    "text": "Date,Description,Amount\n2026-05-01,Dates,-1.250\n2026-05-02,Figs,-0.5\n",
+    "rows": [
+      [2, "2026-05-01", -1250, "Dates"],
+      [3, "2026-05-02", -500, "Figs"]
+    ]
+  },
+  {
+    "name": "utf-8 with a BOM, month names, lines above the table",
+    "encoding": "utf-8-bom",
+    "currency": "USD",
+    "text": "Account,Everyday\n\nDate,Description,Amount\n4 Mar 2026,Stamps,-3.00\n\"Mar 5, 2026\",Stamps,-3.00\n",
+    "rows": [
+      [4, "2026-03-04", -300, "Stamps"],
+      [5, "2026-03-05", -300, "Stamps"]
+    ],
+    "errors": [[1, "Above the table, so not read."]]
+  },
+  {
+    "name": "bad rows are listed and do not stop the others",
+    "currency": "USD",
+    "text": "Date,Description,Amount\n2026-02-30,No such day,-1.00\n2026-03-01,Words,one\n2026-03-02,Too fine,-1.005\n2026-03-03\n2026-03-04,\"Open quote,-2.00\n2026-03-05,Good,-2.00\n2026-03-06,Empty,\n",
+    "rows": [[7, "2026-03-05", -200, "Good"]],
+    "errors": [
+      [2, "The date cannot be read."],
+      [3, "The amount is not a number."],
+      [4, "USD amounts have at most 2 decimal places."],
+      [5, "The row is too short."],
+      [6, "A quoted field is not closed."],
+      [8, "The row has no amount."]
+    ]
+  },
+  {
+    "name": "a quoted field over two lines keeps the later line numbers",
+    "currency": "USD",
+    "text": "Date,Description,Amount\n2026-03-01,\"Two\nlines\",-1.00\n2026-03-02,Next,-2.00\n",
+    "rows": [
+      [2, "2026-03-01", -100, "Two lines"],
+      [4, "2026-03-02", -200, "Next"]
+    ]
+  }
+]

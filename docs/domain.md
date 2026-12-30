@@ -874,6 +874,106 @@ the entry, logs another anyway or skips. A link follows the entry as a bill
 mark does ([A mark and its entry](#a-mark-and-its-entry)): deleting the entry
 opens the date, and an edit that changes the kind or the accounts does too.
 
+## Statement import
+
+A CSV, OFX or QIF file from a bank is added to **one open account** of a ledger
+in use (FR-I8, [ADR 0049](adr/0049-statement-import.md)). Every row is shown
+first; nothing is written until the user confirms, and then all of it is
+written in one database transaction or none of it is.
+
+### Reading the file
+
+| | |
+|---|---|
+| CSV | Comma, semicolon or tab, quoted fields, with or without column names. One signed amount, money in and money out, or an amount with a debit or credit marker. |
+| OFX | 1.x (tags may be unclosed) and 2.x (XML); bank and card statements. `FITID` is the bank id. |
+| QIF | Bank, cash and card sections. A split line is one entry with its total. |
+| Encodings | UTF-8, UTF-16 with a byte order mark, Windows-1252. |
+| Limits | 2 MB, 5,000 rows, 50 columns, 2,000 characters a field; a description is cut at 500. |
+
+Amounts are parsed from text to minor units, never through floating point. The
+columns of a CSV are proposed and confirmed by the user once, then remembered
+for files with the same columns into the same account. Day or month first, and
+the decimal mark, are asked when the file does not show which. A file that
+states another currency than the account's, or holds several accounts, is
+refused. A line that cannot be read is listed with its number and reason and
+does not stop the others.
+
+### What is already there
+
+A row is compared with what every entry in effect did to the account: the sum
+of its postings there, whatever the entry's kind. A transfer, a split, an IOU,
+a refund and an auto-posted recurring entry all count; the opening balance and
+[balance adjustments](#balance-adjustments) do not. In this order:
+
+1. **Imported before.** The row's key is stored for this account. Certain, left
+   out. If its entry has since been deleted, the row is shown as *undone* and
+   left out, and the user can include it.
+2. **Zero, or dated after today.** Left out.
+3. **Already logged.** An entry with the same amount in this account, dated at
+   most **4 days** away, that nothing shows to be another transaction (below).
+   Rows and entries are paired one to one, nearest first. The user can say it
+   is a different one; otherwise confirming stores the row's key on that entry
+   too.
+4. **Left out, unless the user includes it:** a bank id that an earlier line of
+   the same file already used, a date before the account's opening day, or a
+   date on or before its last reconciled day.
+5. Otherwise **new**.
+
+A key is the bank's id, or without one a fingerprint of date, amount and
+description together with its count in the file, so two equal rows on one day
+are two entries and an overlapping file adds neither again. It is stored with
+the row's own date, stays with its entry through edits, reverts and restores,
+and an entry may have several.
+
+**A row the bank has changed.** Banks reword a payment once it clears, and
+some number it anew on every download. An entry that has keys of the row's
+kind, none of them in this file, is:
+
+- another transaction, when no key's date is within the file's first to last
+  row dates: the file does not cover it;
+- possibly this row, worded or numbered otherwise, when a key's date is inside
+  that range: the file should hold the old row and does not. The distance is
+  measured from that date, and the review says the wording differs. On the
+  file's first and last day, which a download may hold only part of, only a
+  row of that same day can be the changed one.
+
+Example. The user typed 4.50 on 3 March. A statement has two rows of 4.50 on
+5 March: the first pairs with the typed entry (2 days), the second is new.
+Importing that file again finds both keys and adds nothing. A later download
+that calls the second one something else finds it as already logged. A file
+that starts on 7 March and has 4.50 on the 8th adds it: it does not cover the
+5th.
+
+### What is recorded
+
+An expense or income per row, dated as the file says, with the description as
+its note ([ADR 0044](adr/0044-payees-and-notes.md)), no payee, and source
+`import`. An expense or income needs a category: the one an earlier entry with
+that note used, else the user chooses, for one row or for all rows that read
+the same. Income is never suggested into the paycheck category; a user who
+chooses it is told it starts a cycle.
+
+A row can instead be a **transfer** with another open account of the same
+currency. When that account already holds the opposite amount as a plain
+expense or income within 4 days, it is offered: taking it edits that entry
+into the transfer, keeping its date, note and tags. Importing the other
+account's statement then finds the transfer as already logged.
+
+A statement's **closing balance** is shown beside the balance the account would
+have on that day, with the difference. No adjustment is made. Bills and
+recurring entries see imported entries through their usual suggestions; the
+import links nothing.
+
+### Undo
+
+An import is undone as a whole: its entries are deleted, and an entry it turned
+into a transfer goes back. An entry changed since stays, and so does one that a
+later repayment or refund depends on; the message counts them. The keys the
+import stored are forgotten, so the file is new again and can be imported
+another way. Entries that stay keep theirs, and so does one deleted on its own
+before the undo, which is still shown as undone.
+
 ## Cycles
 
 - A transaction in a *paycheck* income category opens a new cycle and closes
@@ -1342,6 +1442,11 @@ recurring(id, user_id, kind, mode, account_id, to_account_id, amount_minor,
           payee_id, schedule, since, auto_from)
 recurring_tags(user_id, recurring_id, tag_id)
 recurring_dates(user_id, recurring_id, due_on, outcome, transaction_id, auto)
+statement_imports(id, user_id, account_id, created_at, undone_at)
+statement_import_entries(user_id, import_id, transaction_id, original_id)
+statement_keys(user_id, account_id, kind[bank|print], key, transaction_id,
+               import_id, row_date)   # how a statement row is known again
+statement_mappings(user_id, account_id, columns_key, mapping, updated_at)
 goals(id, user_id, name, pool_id | account_id, target_minor, currency,
       target_on, archived)   -- progress is derived, never stored
 counterparties(id, user_id, name)

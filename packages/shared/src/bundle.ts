@@ -5,6 +5,7 @@ import { localDateSchema, localTimeSchema } from './dates.ts';
 import { iouDirectionSchema } from './ious.ts';
 import { recurringModeSchema } from './recurring.ts';
 import { billScheduleSchema } from './schedule.ts';
+import { statementLimits } from './statements.ts';
 import { fundingSchema } from './ledger.ts';
 import {
   budgetGroupSchema,
@@ -510,6 +511,25 @@ const goalItemSchema = z
     },
   );
 
+/**
+ * How a row of an imported bank statement is known again (ADR 0049): the
+ * bank's id or a fingerprint, for an account. Without `transaction`, its
+ * entry was deleted, and the row stays left out.
+ */
+const statementKeySchema = z
+  .strictObject({
+    account: nameSchema,
+    transaction: refSchema.optional(),
+    /** The day the statement's row gave. */
+    date: localDateSchema,
+    bankId: z.string().min(1).max(statementLimits.bankId).optional(),
+    print: z.string().min(1).max(statementLimits.bankId).optional(),
+  })
+  .refine((key) => (key.bankId === undefined) !== (key.print === undefined), {
+    error: 'Give either a bank id or a fingerprint',
+    path: ['bankId'],
+  });
+
 function list<T extends z.ZodType>(item: T, max: number = bundleLimits.items) {
   return z.array(item).max(max).default([]);
 }
@@ -537,6 +557,11 @@ export const bundleSchema = z.strictObject({
   withdrawalLinks: list(withdrawalLinkSchema, bundleLimits.transactions),
   // Left out of an export that has none, as the settings above.
   goals: z.array(goalItemSchema).max(bundleLimits.items).optional(),
+  // Left out of an export that has none.
+  statementKeys: z
+    .array(statementKeySchema)
+    .max(bundleLimits.transactions)
+    .optional(),
   /** The theme mode and the theme for each scheme. */
   appearance: appearanceSchema.optional(),
   /** The user's own themes, by the id `appearance` names them with. */

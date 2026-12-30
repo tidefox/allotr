@@ -752,7 +752,7 @@ setup too.
 money (default currency, language, time zone, payday rule, budget period,
 daily number, exchange rates) · categories (a tree with fold, drag, `+ sub`,
 rename, icon & colour, move under, merge, archive; tags; payees) · policies · app
-(interface and palette) · data (export, import).
+(interface and palette) · data (export, statement import, import).
 
 Every sub-tab is two panes: side by side from 1000 px, one above the other
 below. The first holds the tab's own settings, the second what goes with them
@@ -791,6 +791,18 @@ failure with what it needs; the rest folds behind `+3 ›`.
 
 `data` saves each export format as a file: through the share sheet on a
 phone, as a download elsewhere.
+
+**Statement import** ([domain.md](domain.md#statement-import)) is a tile above
+the bundle import, with the last five imports and their undo. Choosing a file
+opens one sheet: the account; then, only when needed, how the file is read
+(value rows over the first three rows of the file); then the review; then the
+result, with undo. The review lists the unreadable lines, the closing balance,
+the rows still needing a category grouped by description (one choice for each
+group, or for all spending or income), and the rows as *new*, *logged* and
+*left out*, 50 at a time. A row is its description and amount, its date and one
+menu: skip or include, a transfer, a category. A row found again with another
+wording says so. The count and the import button
+stay at the foot.
 
 The **accent** is a device preference: `theme` (the palette's own), one of
 the palette's eight hues as a swatch, or a typed `#rrggbb`. It moves

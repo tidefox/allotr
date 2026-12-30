@@ -37,7 +37,7 @@ import {
 import type { Kysely, Transaction as KyselyTransaction } from 'kysely';
 import type { DB } from './schema.ts';
 import { currentClient } from './client.ts';
-import { placeNewEntry } from './entry-order.ts';
+import { placeNewEntry, type DayCache } from './entry-order.ts';
 import { appendFactEvent, atomically } from './events.ts';
 import { newId } from './ids.ts';
 import { cachedLoad } from './ledger-cache.ts';
@@ -304,6 +304,8 @@ export type AppendOptions = Readonly<{
   placeAfter?: TransactionId;
   /** Whose money paid for an expense; `own` when omitted (migration 0023). */
   funding?: Funding;
+  /** Days already read, for a caller that appends many (entry-order.ts). */
+  days?: DayCache;
 }>;
 
 /** Inserts a committed transaction, its postings and its place in the day. */
@@ -362,6 +364,7 @@ async function appendTransactionRows(
     transaction,
     new Date(transaction.createdAt),
     options.placeAfter ?? transaction.reversesId ?? undefined,
+    options.days,
   );
   if (postings.length > 0) {
     await db

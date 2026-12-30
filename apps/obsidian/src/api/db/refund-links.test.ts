@@ -78,6 +78,7 @@ it('adds refund links beside the entries already there', () => {
     '0032_bill_schedules',
     '0033_bill_matches',
     '0034_recurring',
+    '0035_statement_import',
   ]);
   expect(entries()).toEqual(kept);
 

@@ -52,3 +52,4 @@ export {
   dismissBillMatch,
   listBillMatches,
 } from './bill-matches.ts';
+export * from './statements.ts';

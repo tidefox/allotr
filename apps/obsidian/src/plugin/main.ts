@@ -293,6 +293,9 @@ export default class AllotrPlugin extends Plugin {
           store: indexedDbBlobStore(this.vaultKey()),
           log: (m) => console.warn('[allotr]', m),
         });
+        // An import waits, as the scheduled job does.
+        runtime.importHeld = () =>
+          this.replacing || this.divergenceOpen || this.backup.isHeld;
         this.runtime = runtime;
         setApiTransport(runtime.fetch);
         this.backup.attach(runtime);

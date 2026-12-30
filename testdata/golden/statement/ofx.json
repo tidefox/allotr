@@ -1,0 +1,42 @@
+[
+  {
+    "name": "1.x SGML with unclosed tags, bank",
+    "currency": "USD",
+    "text": "OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nENCODING:USASCII\nCHARSET:1252\n\n<OFX>\n<BANKMSGSRSV1>\n<STMTTRNRS>\n<STMTRS>\n<CURDEF>USD\n<BANKTRANLIST>\n<STMTTRN>\n<TRNTYPE>DEBIT\n<DTPOSTED>20260302120000.000[-5:EST]\n<TRNAMT>-4.50\n<FITID>A001\n<NAME>Coffee &amp; Co\n<MEMO>\n</STMTTRN>\n<STMTTRN>\n<TRNTYPE>CREDIT\n<DTPOSTED>20260303\n<TRNAMT>12\n<FITID>A002\n<NAME>Interest\n<MEMO>March\n</STMTTRN>\n</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>1007.50\n<DTASOF>20260331\n</LEDGERBAL>\n</STMTRS>\n</STMTTRNRS>\n</BANKMSGSRSV1>\n</OFX>\n",
+    "rows": [
+      [13, "2026-03-02", -450, "Coffee & Co", "A001"],
+      [21, "2026-03-03", 1200, "Interest March", "A002"]
+    ],
+    "closing": ["2026-03-31", 100750]
+  },
+  {
+    "name": "2.x XML, card statement with a comma decimal and CDATA",
+    "currency": "EUR",
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<?OFX OFXHEADER=\"200\" VERSION=\"211\"?>\n<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>EUR</CURDEF><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20260410</DTPOSTED><TRNAMT>-9,90</TRNAMT><FITID>C-1</FITID><NAME><![CDATA[Books <new> & used]]></NAME></STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>-9.90</BALAMT><DTASOF>20260430</DTASOF></LEDGERBAL></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>\n",
+    "rows": [[3, "2026-04-10", -990, "Books <new> & used", "C-1"]],
+    "closing": ["2026-04-30", -990]
+  },
+  {
+    "name": "a declared entity is not expanded",
+    "currency": "USD",
+    "text": "<?xml version=\"1.0\"?>\n<!DOCTYPE OFX [<!ENTITY boom \"ha ha ha\">]>\n<OFX><STMTRS><STMTTRN><DTPOSTED>20260101</DTPOSTED><TRNAMT>-1.00</TRNAMT><NAME>&boom;</NAME></STMTTRN></STMTRS></OFX>\n",
+    "rows": [[3, "2026-01-01", -100, "&boom;"]]
+  },
+  {
+    "name": "broken transactions are listed",
+    "currency": "USD",
+    "text": "<OFX>\n<STMTRS>\n<STMTTRN>\n<DTPOSTED>2026\n<TRNAMT>-1.00\n</STMTTRN>\n<STMTTRN>\n<DTPOSTED>20260105\n</STMTTRN>\n<STMTTRN>\n<DTPOSTED>20260106\n<TRNAMT>-2.00\n",
+    "rows": [[10, "2026-01-06", -200, ""]],
+    "errors": [
+      [3, "The date cannot be read."],
+      [7, "The row has no amount."]
+    ]
+  },
+  {
+    "name": "windows-1252",
+    "encoding": "windows-1252",
+    "currency": "EUR",
+    "text": "OFXHEADER:100\nCHARSET:1252\n\n<OFX><STMTRS><CURDEF>EUR<BANKTRANLIST><STMTTRN><DTPOSTED>20260105<TRNAMT>-3.20<FITID>9<NAME>Bäckerei “Süd”</STMTTRN></BANKTRANLIST></STMTRS></OFX>\n",
+    "rows": [[4, "2026-01-05", -320, "Bäckerei “Süd”", "9"]]
+  }
+]

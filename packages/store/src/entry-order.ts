@@ -74,17 +74,25 @@ async function renumber(
 }
 
 // Works out a rank, renumbering the day first if the key would be too long.
+// Returns the day as it then stands.
 async function withRoom(
   db: Db,
   userId: string,
   day: DaySlot[],
   now: Date,
   rankIn: (day: readonly DaySlot[]) => string,
-): Promise<string> {
+): Promise<readonly [string, DaySlot[]]> {
   const rank = rankIn(day);
-  if (rank.length <= RANK_MAX_LENGTH) return rank;
-  return rankIn(await renumber(db, userId, day, now));
+  if (rank.length <= RANK_MAX_LENGTH) return [rank, day];
+  const renumbered = await renumber(db, userId, day, now);
+  return [rankIn(renumbered), renumbered];
 }
+
+/**
+ * The days read so far by a caller that places many entries in one database
+ * transaction and moves none, so that each day is read once.
+ */
+export type DayCache = Map<LocalDate, DaySlot[]>;
 
 /**
  * Gives a newly stored entry its place in its day, inside the caller's
@@ -100,9 +108,12 @@ export async function placeNewEntry(
   }>,
   now: Date,
   after?: TransactionId,
+  days?: DayCache,
 ): Promise<void> {
-  const day = await loadDay(db, userId, entry.occurredOn);
-  const sortRank = await withRoom(db, userId, day, now, (d) =>
+  const loaded =
+    days?.get(entry.occurredOn) ??
+    (await loadDay(db, userId, entry.occurredOn));
+  const [sortRank, day] = await withRoom(db, userId, loaded, now, (d) =>
     placeEntry(d, entry, after),
   );
   await db
@@ -115,6 +126,10 @@ export async function placeNewEntry(
       updated_at: now.toISOString(),
     })
     .execute();
+  days?.set(entry.occurredOn, [
+    ...day,
+    { id: entry.id, sortRank, occurredTime: entry.occurredTime },
+  ]);
 }
 
 /**
@@ -131,7 +146,7 @@ export async function moveInDay(
   now: Date,
 ): Promise<TransactionId[]> {
   const day = await loadDay(db, userId, occurredOn);
-  const sortRank = await withRoom(db, userId, day, now, (d) =>
+  const [sortRank] = await withRoom(db, userId, day, now, (d) =>
     moveEntry(d, id, afterId),
   );
   await db

@@ -1,0 +1,30 @@
+[
+  {
+    "name": "bank section with an opening balance line and a split",
+    "currency": "USD",
+    "text": "!Type:Bank\nD3/1'26\nT1,000.00\nPOpening Balance\nL[Everyday]\n^\nD3/14'26\nT-30.00\nPMarket\nMweekly shop\nSFood\n$-20.00\nSHome\n$-10.00\n^\nD 3/15' 26\nU-5.00\nT-5.00\nPKiosk\nC*\n^\n",
+    "rows": [
+      [7, "2026-03-14", -3000, "Market weekly shop"],
+      [16, "2026-03-15", -500, "Kiosk"]
+    ]
+  },
+  {
+    "name": "cash and card sections, day first, comma decimals",
+    "currency": "EUR",
+    "text": "!Type:Cash\r\nD25/12/2026\r\nT-1.234,50\r\nPGifts\r\n^\r\n!Type:CCard\r\nD26/12/2026\r\nT10,00\r\nMreturn\r\n^\r\n",
+    "rows": [
+      [2, "2026-12-25", -123450, "Gifts"],
+      [7, "2026-12-26", 1000, "return"]
+    ]
+  },
+  {
+    "name": "account block, then its section, broken records listed",
+    "currency": "USD",
+    "text": "!Account\nNEveryday\nTBank\n^\n!Type:Bank\nD13/13/2026\nT-1.00\n^\nD1/20/2026\nPNo amount\n^\nD1/21/2026\nT-2.00",
+    "rows": [[12, "2026-01-21", -200, ""]],
+    "errors": [
+      [6, "The date cannot be read."],
+      [9, "The row has no amount."]
+    ]
+  }
+]

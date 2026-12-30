@@ -132,6 +132,7 @@ it('moves a mark to the version that stands, and adds dismissals', () => {
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0033_bill_matches',
     '0034_recurring',
+    '0035_statement_import',
   ]);
   expect(
     sqlite

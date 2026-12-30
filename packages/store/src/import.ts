@@ -51,6 +51,7 @@ import {
   type Db,
 } from './store.ts';
 import { createTag, listTags } from './tags.ts';
+import { saveStatementKey } from './statement-keys.ts';
 import { recordTransaction, storeTransaction } from './transactions.ts';
 import { newId } from './ids.ts';
 import { recordRefundIn } from './refunds.ts';
@@ -916,6 +917,22 @@ export async function importBundle(
           adjustment,
           now,
         ),
+      );
+    }
+
+    for (const [index, item] of (bundle.statementKeys ?? []).entries()) {
+      await at(`/statementKeys/${String(index)}`, () =>
+        saveStatementKey(trx, userId, {
+          accountId: account(item.account),
+          kind: item.bankId === undefined ? 'print' : 'bank',
+          key: item.bankId ?? item.print ?? '',
+          transactionId:
+            item.transaction === undefined
+              ? null
+              : lookup(refs, item.transaction),
+          importId: null,
+          rowDate: item.date,
+        }),
       );
     }
 

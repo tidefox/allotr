@@ -442,6 +442,15 @@ is not built yet; devices exchange whole exports as above.
   spending and dues layers and shows a table of the same days.
 - `GET /v1/accounts/{id}/history?days=30` gives an account's end-of-day
   balance for the last 7 to 365 days, in its own currency.
+- `POST /v1/statements/preview` and `/commit` read a bank statement into one
+  account ([domain.md](domain.md#statement-import)). Both take the file as
+  base64 (request up to 5 MB) with the column choices and the decision per row;
+  the file is parsed on each request and nothing of it is logged or kept.
+  `packages/parser` turns it into rows, `packages/core` pairs them with the
+  ledger and `packages/store` writes them. `GET /v1/statements/imports` and
+  `POST /v1/statements/imports/{id}/undo` take an import back. Commit and undo
+  answer `409 import_held` while data is being replaced or another device's
+  data waits for a choice.
 - `POST /v1/import` fills an empty ledger from a JSON bundle (see
   [§5.1](#51-import-bundle)): validated as a whole, then applied in one
   database transaction through the same writes as the API. A ledger that
@@ -620,6 +629,14 @@ leaves alone every date the bundle lists.
   }
 ]
 ```
+
+What [statement imports](domain.md#statement-import) know entries by is in
+`statementKeys`, written only when there are any:
+`{account, transaction?, date, bankId? | print?}` with the day of the
+statement's row, where `transaction` is an entry's
+`ref` and its absence means the entry was deleted. Importing them lets a
+restored ledger recognise the same statement. The list of imports and the
+remembered CSV columns are not in a bundle.
 
 Errors are problem details whose `errors[].path` is a JSON Pointer into the
 bundle: `invalid_bundle`, `unsupported_bundle_version`, `invalid_reference`

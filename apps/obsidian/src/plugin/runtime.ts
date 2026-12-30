@@ -89,6 +89,8 @@ export class Runtime {
   readonly app: { fetch(request: Request): Response | Promise<Response> };
   /** Shared by every view of this runtime (set by the mount code). */
   shared: Record<string, unknown> = {};
+  /** Set by the plugin: true while nothing may be imported. */
+  importHeld: () => boolean = () => false;
   dbBytes = 0;
   lastError: string | null = null;
   /** Number of API requests currently running; a save waits for zero. */
@@ -117,6 +119,7 @@ export class Runtime {
       currentUser: () => Promise.resolve(LOCAL_USER),
       logger,
       now: () => new Date(),
+      importHeld: () => this.importHeld(),
     });
   }
 
