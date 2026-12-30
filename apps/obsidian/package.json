@@ -22,6 +22,7 @@
     "harness:phone": "node harness/phone.mjs",
     "harness:popout": "node harness/popout-layout.mjs",
     "harness:recurring": "node harness/recurring.mjs",
+    "harness:saving": "node harness/saving.mjs",
     "harness:settings": "node harness/settings.mjs",
     "harness:sqljs": "node harness/sqljs-compat.mjs",
     "harness:statement": "node harness/statement.mjs",
