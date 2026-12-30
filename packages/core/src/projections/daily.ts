@@ -27,6 +27,7 @@ import {
 import { adjustmentEntries } from './adjustments.ts';
 import { foldBudgets, heldBy, leftOf, type BudgetFold } from './budgets.ts';
 import { outsideEntries } from './funding.ts';
+import { isRefund, liveRefunds } from './refunds.ts';
 import { budgetView } from './withdrawal-links.ts';
 import { groupsOn } from './pools.ts';
 import { totalOn } from './rates.ts';
@@ -222,6 +223,11 @@ export function adjustedSums(
  * its undo; balance adjustments are not spending and never count. Each
  * entry counts by the budget groups of its own day. `kept`
  * is the same without the `excluded` entries, found in the same pass.
+ *
+ * A refund (ADR 0045) only takes back spending of its own day: it lowers
+ * both by what came back on the day of its purchase, at most what the
+ * purchase counted. The rest is money coming in, like income, and is
+ * `returned`, so neither figure is ever below zero because of a refund.
  */
 export function spentSums(
   input: LedgerView,
@@ -230,7 +236,7 @@ export function spentSums(
   excluded: ReadonlySet<TransactionId> = new Set(),
   /** Only entries it accepts count: a cycle's part of its paycheck's day. */
   within: (t: Transaction) => boolean = () => true,
-): { spent: Sums; kept: Sums } {
+): { spent: Sums; kept: Sums; returned: Sums } {
   const view = budgetView(input);
   const groupsByDay = new Map<LocalDate, ReturnType<typeof groupsOn>>();
   const groupsByDate = (date: LocalDate) => {
@@ -254,9 +260,20 @@ export function spentSums(
   const spent: Sums = new Map();
   const kept: Sums = new Map();
   const adjustments = adjustmentEntries(view);
+  // A refund and its undo are left out here and read below.
+  const refundIds = new Set(
+    view.ledger.filter((t) => isRefund(view.chart, t)).map((t) => t.id),
+  );
+  // What each entry counted, for its refunds of the same day to take back.
+  const counted = new Map<
+    TransactionId,
+    { on: LocalDate; spent: Sums; kept: Sums }
+  >();
   for (const t of view.ledger) {
     if (t.occurredOn < from || t.occurredOn > to || !within(t)) continue;
     if (adjustments.has(t.id)) continue;
+    if (refundIds.has(t.id)) continue;
+    if (t.reversesId !== null && refundIds.has(t.reversesId)) continue;
     if (!t.postings.some((p) => expenseAccounts.has(p.accountId))) continue;
     const groups = groupsByDate(t.occurredOn);
     const keep = !excluded.has(t.id);
@@ -273,13 +290,50 @@ export function spentSums(
         add(lent, p.amount.currency, amount);
       }
     }
+    const own = {
+      on: t.occurredOn,
+      spent: new Map() as Sums,
+      kept: new Map() as Sums,
+    };
+    counted.set(t.id, own);
     for (const [currency, paid] of cash) {
       const amount = paid === 0n ? 0n : paid - (lent.get(currency) ?? 0n);
       add(spent, currency, amount);
-      if (keep) add(kept, currency, amount);
+      add(own.spent, currency, amount);
+      if (keep) {
+        add(kept, currency, amount);
+        add(own.kept, currency, amount);
+      }
     }
   }
-  return { spent, kept };
+  const returned: Sums = new Map();
+  if (refundIds.size > 0) {
+    for (const { refund, purchaseId } of liveRefunds(view)) {
+      const on = refund.occurredOn;
+      if (on < from || on > to || !within(refund)) continue;
+      const groups = groupsByDate(on);
+      const purchase =
+        purchaseId === null ? undefined : counted.get(purchaseId);
+      for (const p of refund.postings) {
+        if (groups.get(p.accountId) !== 'on') continue;
+        const { currency } = p.amount;
+        const back = BigInt(p.amount.amountMinor);
+        const taken = (from: Sums | undefined, sums: Sums) => {
+          if (from === undefined) return 0n;
+          const left = from.get(currency) ?? 0n;
+          const give = left < back ? left : back;
+          if (give <= 0n) return 0n;
+          from.set(currency, left - give);
+          add(sums, currency, -give);
+          return give;
+        };
+        const sameDay = purchase?.on === on ? purchase : undefined;
+        add(returned, currency, back - taken(sameDay?.spent, spent));
+        taken(sameDay?.kept, kept);
+      }
+    }
+  }
+  return { spent, kept, returned };
 }
 
 /**
@@ -521,7 +575,17 @@ function dailyBase(
       !line.loan &&
       figures.todaysEntries.has(line.entryId),
   );
-  const fromHolds = todays.reduce((sum, line) => sum + line.fromHold, 0n);
+  // Today's refunds of today's purchases take their spending back.
+  const returned = (fold?.refills ?? []).filter(
+    (refill) =>
+      refill.refund !== undefined &&
+      refill.refund.on === today &&
+      figures.todaysEntries.has(refill.refund.entryId) &&
+      todays.some((line) => line.entryId === refill.refund?.purchaseId),
+  );
+  const fromHolds =
+    todays.reduce((sum, line) => sum + line.fromHold, 0n) -
+    returned.reduce((sum, r) => sum + (r.refund?.toHold ?? 0n), 0n);
   const common = { mode, fold, held: money(Number(held), currency), free };
   if (mode === 'pool-minus-bills') {
     return {
@@ -555,6 +619,10 @@ function dailyBase(
     .reduce((sum, line) => sum + leftOf(line), 0n);
   // Spending in a daily budget counts against it, and so does what its
   // shortfall took from another daily budget.
+  const takenBack = returned.reduce(
+    (sum, r) => sum + (r.refund?.toDaily ?? 0n),
+    0n,
+  );
   const spent = todays.reduce((sum, line) => {
     const ownDaily =
       line.budgetId !== null && daily.has(line.budgetId) ? line.own : 0n;
@@ -566,7 +634,7 @@ function dailyBase(
       0n,
     );
     return sum + ownDaily + coveredByDaily;
-  }, 0n);
+  }, -takenBack);
   return {
     ...common,
     available: money(Number(left), currency),

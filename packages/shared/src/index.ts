@@ -76,6 +76,8 @@ export * from './transaction-detail.ts';
 export * from './ious.ts';
 export * from './withdrawal-links.ts';
 export * from './withdrawal-link-requests.ts';
+export * from './refunds.ts';
+export * from './refund-requests.ts';
 export * from './payees.ts';
 export * from './parsed-line.ts';
 export * from './plan.ts';

@@ -1,3 +1,4 @@
+import { refundOfSchema } from './refunds.ts';
 import { z } from 'zod';
 import { categoryColourSchema, categoryIconSchema } from './category-style.ts';
 import { localDateSchema, localTimeSchema } from './dates.ts';
@@ -439,6 +440,8 @@ export const transactionSchema = z.object({
    * `valid: false` and its `reason`.
    */
   withdrawalLinks: z.array(withdrawalLinkSchema),
+  /** Set on a refund (ADR 0045): the purchase it gives money back for. */
+  refundOf: refundOfSchema.optional(),
 });
 export type TransactionView = z.infer<typeof transactionSchema>;
 

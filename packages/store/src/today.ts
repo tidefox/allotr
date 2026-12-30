@@ -27,6 +27,7 @@ import { cachedLoad } from './ledger-cache.ts';
 import { loadRates } from './rates.ts';
 import { loadBudgetSetup } from './budgets.ts';
 import { loadIouSetup } from './iou-setup.ts';
+import { loadRefundLinks } from './refund-rows.ts';
 import { loadWithdrawalLinks } from './withdrawal-link-rows.ts';
 import { loadChart, loadLedger, loadPoolSetup, type Db } from './store.ts';
 
@@ -133,6 +134,7 @@ async function readView(
     pools,
     budgets,
     withdrawalLinks,
+    refundLinks,
   ] = await Promise.all([
     loadChart(db, userId),
     readLedgerSettings(db, userId),
@@ -151,6 +153,7 @@ async function readView(
     loadPoolSetup(db, userId),
     loadBudgetSetup(db, userId),
     loadWithdrawalLinks(db, userId),
+    loadRefundLinks(db, userId),
   ]);
   const ious = await loadIouSetup(db, userId, settings.iouWriteOffAfterDays);
   const joinedOn = localDateIn(new Date(user.created_at), settings.timeZone);
@@ -186,6 +189,7 @@ async function readView(
     reconcileAdjustments: adjustments,
     outsideFunded: outside,
     withdrawalLinks,
+    refundLinks,
   };
   return { view, timeZone: settings.timeZone };
 }

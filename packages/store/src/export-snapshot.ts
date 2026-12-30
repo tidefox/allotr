@@ -3,6 +3,7 @@ import {
   validLinks,
   type ExchangeRate,
   type Transaction,
+  payeeId,
   type WithdrawalLink,
 } from '@allotr/core';
 import {
@@ -26,6 +27,7 @@ import { loadRates } from './rates.ts';
 import { entryPayee, payeeBookOf, payeeRows } from './payees.ts';
 import { loadView } from './today.ts';
 import { adjustmentOnlyCategories, loadAdjustments } from './adjustments.ts';
+import { refundRowsOf } from './refund-rows.ts';
 
 // Everything an export writes, read once in one database transaction so
 // the three formats see the same ledger. The formatters are pure functions
@@ -140,6 +142,28 @@ export type SnapshotPayee = Readonly<{
   archived: boolean;
 }>;
 
+/** A refund by the shape of its postings, as core's `isRefund` says. */
+export function isRefundEntry(
+  entry: Transaction,
+  systemRoles: ReadonlyMap<string, SystemRole>,
+): boolean {
+  const legs = entry.postings.filter(
+    (p) => systemRoles.get(p.accountId) === 'expenses',
+  );
+  return (
+    entry.kind === 'expense' &&
+    legs.length > 0 &&
+    legs.every((p) => p.amount.amountMinor < 0)
+  );
+}
+
+export type SnapshotRefundLink = Readonly<{
+  purchaseId: string;
+  /** Of an income linked as a refund: what it was. */
+  incomeCategoryId: string | null;
+  incomePayee: string | null;
+}>;
+
 export type Snapshot = Readonly<{
   /** Payees that are not merged away, by name. */
   payees: readonly SnapshotPayee[];
@@ -169,6 +193,8 @@ export type Snapshot = Readonly<{
    * not fit their entries are left out: an import would refuse them.
    */
   withdrawalLinks: readonly WithdrawalLink[];
+  /** The purchase each refund entry refunds (ADR 0045), by refund id. */
+  refundLinks: ReadonlyMap<string, SnapshotRefundLink>;
   /** Tag names by entry id. */
   tags: ReadonlyMap<string, readonly string[]>;
   rates: readonly ExchangeRate[];
@@ -531,6 +557,26 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     adjustments: await loadAdjustments(db, userId),
     adjustmentCategories: await adjustmentOnlyCategories(db, userId),
     withdrawalLinks: validLinks((await loadView(db, userId)).view),
+    refundLinks: new Map(
+      (
+        await refundRowsOf(
+          db,
+          userId,
+          entries.map((e) => e.id),
+        )
+      ).map((row): [string, SnapshotRefundLink] => [
+        row.refundId,
+        {
+          purchaseId: row.purchaseId,
+          incomeCategoryId: row.incomeCategoryId,
+          incomePayee:
+            entryPayee(
+              book,
+              row.incomePayeeId === null ? null : payeeId(row.incomePayeeId),
+            )?.name ?? null,
+        },
+      ]),
+    ),
     tags,
     rates,
     bills,

@@ -159,7 +159,8 @@ append-only facts are events so far; configuration entities follow.
 - **Fact events.** Four types carry the facts of the ledger, each with the
   full payload and a `schema` (`packages/shared` `fact-events.ts`). It is 1,
   or 2 for an entry with a payee, whose payload has `payeeId`; without a payee
-  the field is left out.
+  the field is left out. A [refund](#refunds) is 3. The link from a refund to
+  its purchase is not an event.
   Field names are the column names in camelCase (`impliedRate` is
   `fx_rate_implied`), and every amount is an integer in minor units with its
   currency.
@@ -248,7 +249,8 @@ Users may add more, such as *Emergency*.
 - **Cycle figures.** For a pool that counts today, the API gives `start`
   (what its open accounts held just before the open cycle's first entry, accounts opened during the cycle included, as in a cycle snapshot's
   opening balances, plus the income they have received since, as the cycle
-  allocation's start counts it) and `left` (what they hold now, ignoring
+  allocation's start counts it; money back for an earlier day's purchase
+  counts as income here) and `left` (what they hold now, ignoring
   entries dated after today). Both read the accounts in the pool today, so
   moving an account mid-cycle never looks like spending. The paycheck that
   opens a cycle is in both, so spending is what separates them; `left`
@@ -510,6 +512,16 @@ the cover order each time it is read; it is never stored, and no money moves.
   budget's own part only shrinks once that is gone. Spent plus refunds is the
   net expense. An undone entry is simply gone: neither it nor its cover
   counts.
+- **Refunds and periods.** A [refund](#refunds) into a counted account refills
+  as above when it is dated in the same budget period as its purchase. In a
+  later period nothing already counted changes, and `spent` of the current
+  period stays. A budget that carries over gets back what it gave the purchase;
+  a budget that does not gets nothing, and the money is free. A refund into an
+  account that does not count refills nothing. Two examples, monthly periods:
+  a daily Food budget of 300 that does not carry, 30 spent in March and
+  refunded in April after 5 April spending, shows April spent 5 and 295 left;
+  a set-aside budget of 300 that carries, 200 spent in March and 50 refunded
+  in April, shows 450 left and nothing spent.
 - **Preview.** Before saving, the log panel asks what an entry would take
   (`POST /v1/budgets/cover-preview`). Cover that reaches a set-aside budget or
   the Buffer, or is uncovered, is shown in a warning colour and needs a second
@@ -606,6 +618,13 @@ live_daily       = available(now) / days_left
   `spent_today` (and so out of `start_of_day`), the same entries pace
   leaves out. The bill's reserve already left `available`, so paying it
   changes neither `today_allowance` nor `left_today`.
+- A [refund](#refunds) of a purchase dated the same day lowers `spent_today`
+  (and `cycle_spent` and `pace_spent`) by its part, never below what the
+  purchase counted: spending 30 and getting 10 back the same day is 20 spent.
+  Any other refund is money coming in, like income dated today: it is in
+  `available` and in the start of the day, and `spent_today` does not move.
+  With 22 days left, 220 back for a purchase of last week raises today's
+  allowance by 10, not by 220.
 - Overspending today lowers tomorrow's allowance automatically.
 - Daily figures round down, so they never promise more than is there; the
   spare minor units show up in later days.
@@ -778,14 +797,45 @@ any income category. A merged category counts as the one it merged into.
 
 - A cycle's `income`, the category summary's `incomeTotal` and the savings
   rate count earnings only. `otherInflows` and `otherInflowsTotal` carry the
-  rest, and the summary lists their categories apart. A refund is an other
-  inflow; it is not netted against the spending it reverses (budget cover
-  does that for budgets).
+  rest, and the summary lists their categories apart. The class
+  `refund` is for money with no purchase in the ledger, such as a tax refund:
+  it is an other inflow and is netted against nothing. Money back for a
+  recorded purchase is a [refund](#refunds) of it instead.
 - Balances, net worth, available money and the daily number never read the
   class: money is money. The extra-income policy is unaffected.
 - The cycle allocation is a view of cash, so its `start` and `paycheck`
   still count every inflow ([Cycle allocation](#cycle-allocation)).
 - An entry with no category is `earned`.
+
+## Refunds
+
+Money back for a purchase ([ADR 0045](adr/0045-linked-refunds.md)). It is an
+`expense` entry whose Expenses postings are all negative, linked to its
+purchase in `refund_links`; core's `isRefund` is the rule for what one is.
+
+- **The cap.** Live refunds of a purchase never add up to more than the user's
+  own cost of it (a split bill's share; never what people owe). An undone
+  refund counts nowhere, and restoring it takes its amount again.
+- **What it needs.** The purchase's currency, a day on or after the
+  purchase's, and a purchase that was not priced in another currency than the
+  account paid. Balance adjustments cannot be refunded. The refund takes the
+  purchase's payee and funding; over a split it is shared in proportion to
+  what is left on each line, by largest remainder, unless lines are given.
+- **Spending.** It lowers its category on its own day: category reports,
+  trends, cycle and month summaries, transaction totals and the payee report
+  (which counts no extra entry for it). It is not income and never opens a
+  cycle. A later period's category total may be below zero; the payday plan's
+  averages and the weekly review's figures stop at zero.
+- **Bills.** A refunded bill payment stays a payment; the bill is not due
+  again.
+- **Budgets.** See [Cover and refill](#cover-and-refill).
+- **Daily number.** See [Daily usable](#daily-usable).
+- **Keeping them together.** A purchase with a live refund cannot be deleted,
+  or changed so that less than what was refunded is left; delete the refunds
+  first. Other edits, splits, restores and reverts carry the link along, and
+  replace a refund that no longer matches its purchase.
+- **Income linked as a refund** is replaced by a refund with the same amount,
+  day, account, note and tags, and can be unlinked into income again.
 
 ## Funding
 

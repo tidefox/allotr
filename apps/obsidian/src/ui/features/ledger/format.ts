@@ -60,6 +60,7 @@ export function rowTitle(row: LedgerRow): string {
     return row.budgetGroup === 'on'
       ? t('ledger.budgetOn')
       : t('ledger.budgetOff');
+  if (row.refund !== undefined) return refundTitle(row.refund);
   return row.title ?? row.note ?? t(`ledger.kinds.${row.kind}`);
 }
 
@@ -83,14 +84,21 @@ export function rateText(entry: TransactionView): string | null {
   });
 }
 
+const refundTitle = (title: string) =>
+  title === '' ? t('refunds.title') : t('refunds.of', { title });
+
 /**
  * A row's two texts: the payee, else the note, else `fallback`; and the note
  * again under a payee, when there is one.
  */
 export function rowTexts(
-  row: { payee: string | null; note: string | null },
+  row: { payee: string | null; note: string | null; refund?: string },
   fallback: string,
 ): { title: string; detail: string | null } {
+  // A refund is named for its purchase, whoever paid it back.
+  if (row.refund !== undefined) {
+    return { title: refundTitle(row.refund), detail: row.note };
+  }
   return row.payee === null
     ? { title: row.note ?? fallback, detail: null }
     : { title: row.payee, detail: row.note };

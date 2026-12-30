@@ -215,13 +215,23 @@ export function cycleAllocation(
   for (const [currency, amount] of free) add(reserved, currency, -amount);
 
   const span = cycleSpan(view.ledger, cycles, cycle, today);
-  const { spent: all, kept: spent } = spentSums(
+  const {
+    spent: all,
+    kept: spent,
+    returned,
+  } = spentSums(
     view,
     cycle.openedOn,
     today,
     billPaymentEntries(view),
     span.has,
   );
+  // Refunds that are not the taking back of the day's spending are money in,
+  // as income is.
+  for (const [currency, amount] of returned) {
+    add(startNative, currency, amount);
+    add(incomeNative, currency, amount);
+  }
   const paid: Sums = new Map(all);
   for (const [currency, amount] of spent) add(paid, currency, -amount);
 

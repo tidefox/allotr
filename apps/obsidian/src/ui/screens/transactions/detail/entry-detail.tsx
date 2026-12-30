@@ -52,6 +52,7 @@ import {
   todayQuery,
 } from '@/lib/ledger';
 import { formatMoney } from '@/lib/format-money';
+import { describeProblem } from '@/lib/problem';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { CoverSheet } from './cover-sheet.tsx';
@@ -70,6 +71,7 @@ import {
   WithdrawalLinksSection,
 } from './withdrawal-links-section.tsx';
 import { IouSheet } from './iou-sheet.tsx';
+import { RefundsSection, useRefunds } from './refunds-section.tsx';
 import { entryDay, relativeDay } from '../list-model.ts';
 import type { Move } from '../reorder-model.ts';
 import { barFraction } from '@/shell/summary-math';
@@ -231,6 +233,7 @@ function DetailBody({
   const today = useQuery(todayQuery).data?.today;
   const editable = isEditable(entry);
   const links = useWithdrawalLinks(entry);
+  const refunds = useRefunds(entry, onOpen);
   const edit = () => {
     setSheet('edit');
   };
@@ -333,6 +336,7 @@ function DetailBody({
             {t('transactionDetail.actions.cover')}
           </Button>
         ) : null}
+        {refunds.actions}
         {links.add === null ? null : (
           <Button onPress={links.add}>
             {t(`withdrawalLinks.${links.role}.action`)}
@@ -355,9 +359,17 @@ function DetailBody({
       </div>
       {remove.isError || restore.isError ? (
         <p role="alert" className="pt-2 text-negative">
-          {t('transactionDetail.actionFailed')}
+          {describeProblem(remove.error ?? restore.error).message}
         </p>
       ) : null}
+
+      {refunds.error === null ? null : (
+        <p role="alert" className="pt-2 text-negative">
+          {refunds.error}
+        </p>
+      )}
+
+      <RefundsSection entry={entry} info={refunds.info} onOpen={onOpen} />
 
       <WithdrawalLinksSection entry={entry} links={links} onOpen={onOpen} />
 
@@ -398,6 +410,7 @@ function DetailBody({
           }}
         />
       ) : null}
+      {refunds.sheets}
       {sheet === 'cover' ? (
         <CoverSheetLoader
           entryId={entry.id}

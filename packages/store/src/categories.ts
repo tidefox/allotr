@@ -2,6 +2,7 @@ import type { CategoryView, IncomeClass } from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { adjustmentOnlyCategories } from './adjustments.ts';
+import { forgetRefundIncome } from './refund-rows.ts';
 import { endCategoryBudget } from './budgets.ts';
 import { RequestProblem } from './domain-errors.ts';
 import { uniquely } from './sqlite-errors.ts';
@@ -450,6 +451,7 @@ export async function deleteCategory(
         );
       }
       await forgetPayeeDefaults(trx, userId, id);
+      await forgetRefundIncome(trx, userId, 'income_category_id', id);
       await trx
         .deleteFrom('categories')
         .where('user_id', '=', userId)

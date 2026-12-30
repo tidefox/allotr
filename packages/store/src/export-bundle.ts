@@ -121,6 +121,29 @@ function payeeOfEntry(snapshot: Snapshot, id: string) {
   return payee === undefined ? {} : { payee };
 }
 
+// An import records a refund after its purchase, so one that the user moved
+// before it within their day is written right after it.
+function purchasesFirst(
+  entries: readonly Transaction[],
+  snapshot: Snapshot,
+): Transaction[] {
+  const written = new Set<string>();
+  const waiting = new Map<string, Transaction[]>();
+  const ordered: Transaction[] = [];
+  const write = (entry: Transaction) => {
+    ordered.push(entry);
+    written.add(entry.id);
+    for (const held of waiting.get(entry.id) ?? []) write(held);
+    waiting.delete(entry.id);
+  };
+  for (const entry of entries) {
+    const of = snapshot.refundLinks.get(entry.id)?.purchaseId;
+    if (of === undefined || written.has(of)) write(entry);
+    else waiting.set(of, [...(waiting.get(of) ?? []), entry]);
+  }
+  return [...ordered, ...[...waiting.values()].flat()];
+}
+
 export function toBundle(snapshot: Snapshot): Bundle {
   const accountNames = bundleAccountNames(snapshot.accounts);
   const accountName = (id: string): string => {
@@ -159,7 +182,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
         ? { budget: budgetNames.get(source) ?? '' }
         : undefined;
 
-  const live = liveEntries(snapshot.entries);
+  const live = purchasesFirst(liveEntries(snapshot.entries), snapshot);
   const liveIds = new Set<string>(live.map((t) => t.id));
   // Only entries something links to carry a ref.
   const linked = new Set<string>();
@@ -186,6 +209,11 @@ export function toBundle(snapshot: Snapshot): Bundle {
     if (kept.length === 0) continue;
     linked.add(entryId);
     overrides.push({ transaction: entryId, covers: kept });
+  }
+
+  for (const entry of live) {
+    const link = snapshot.refundLinks.get(entry.id);
+    if (link !== undefined) linked.add(link.purchaseId);
   }
 
   // Only links whose entries both stand: core counts no others.
@@ -253,6 +281,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
     account.poolMoves = [...(account.poolMoves ?? []), { on: move.on, pool }];
   }
 
+  const byId = new Map(live.map((t) => [t.id as string, t]));
   const transactions: BundleTransaction[] = [];
   for (const entry of live) {
     const own = entry.postings.filter((p) => isUser(p.accountId));
@@ -264,6 +293,42 @@ export function toBundle(snapshot: Snapshot): Bundle {
       ...payeeOfEntry(snapshot, entry.id),
       ...tagsOf(snapshot, entry.id),
     };
+    const refunded = snapshot.refundLinks.get(entry.id);
+    if (refunded !== undefined) {
+      const [leg] = own;
+      const bought = byId.get(refunded.purchaseId);
+      if (leg === undefined || bought === undefined) continue;
+      const lines = entry.postings.flatMap((p) =>
+        p.categoryId === null
+          ? []
+          : [{ category: path(p.categoryId), amount: negate(p.amount) }],
+      );
+      const boughtSplit =
+        bought.postings.filter((p) => p.categoryId !== null).length > 1;
+      // A refund's payee is its purchase's, which an import takes from there.
+      const rest = Object.fromEntries(
+        Object.entries(common).filter(([key]) => key !== 'payee'),
+      ) as Omit<typeof common, 'payee'>;
+      transactions.push({
+        kind: 'refund',
+        purchase: refunded.purchaseId,
+        account: accountName(leg.accountId),
+        amount: leg.amount,
+        ...(boughtSplit ? { lines } : {}),
+        ...(refunded.incomeCategoryId === null
+          ? {}
+          : {
+              wasIncome: {
+                category: path(refunded.incomeCategoryId),
+                ...(refunded.incomePayee === null
+                  ? {}
+                  : { payee: refunded.incomePayee }),
+              },
+            }),
+        ...rest,
+      });
+      continue;
+    }
     const lent = iousByOrigin.get(entry.id);
     const settled = settlements.get(entry.id);
     const [first] = lent ?? [];

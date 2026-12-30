@@ -14,6 +14,7 @@ import {
 } from '@allotr/shared';
 import type { Kysely } from 'kysely';
 import type { DB } from './schema.ts';
+import { forgetRefundIncome } from './refund-rows.ts';
 import { RequestProblem } from './domain-errors.ts';
 import { newId } from './ids.ts';
 import type { Db } from './store.ts';
@@ -415,6 +416,14 @@ export async function deletePayee(
         'payee_in_use',
         'Entries name this payee. Merge it into another, or archive it.',
       );
+    }
+    for (const alias of await trx
+      .selectFrom('payees')
+      .select('id')
+      .where('user_id', '=', userId)
+      .where((eb) => eb.or([eb('id', '=', id), eb('merged_into_id', '=', id)]))
+      .execute()) {
+      await forgetRefundIncome(trx, userId, 'income_payee_id', alias.id);
     }
     // Its unused aliases go first: they point at it.
     await trx

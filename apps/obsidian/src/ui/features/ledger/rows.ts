@@ -8,6 +8,7 @@ import {
 } from '@allotr/shared';
 import { categoryStyles, type CategoryStyle } from '@/lib/category-style';
 import { categoryTitle, entryCategoryIds } from '@/lib/entry-categories';
+import { purchaseTitle } from '@/lib/refunds';
 
 // The ledger as rows. Unlike Today, undos are rows of their own: the
 // ledger shows what was recorded, and an edit is an undo plus a new entry.
@@ -25,6 +26,8 @@ export interface LedgerRow {
   note: string | null;
   /** The payee's name now, when the entry has one. */
   payee: string | null;
+  /** Of a refund, what its purchase is called (ADR 0045). */
+  refund?: string;
   /** Account names, from and to for a transfer. */
   accounts: string[];
   /** Signed from the user's side; unsigned for a transfer and its undo. */
@@ -99,6 +102,11 @@ export function ledgerRows(
       title: category ?? original?.payee?.name ?? original?.note ?? null,
       note: entry.note,
       payee: entry.payee?.name ?? null,
+      ...(entry.refundOf === undefined
+        ? {}
+        : {
+            refund: purchaseTitle(entry.refundOf, categoryName, category ?? ''),
+          }),
       accounts:
         entry.budgetSwitch === null
           ? ordered.map((p) => name(p.accountId))

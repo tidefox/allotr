@@ -57,3 +57,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0042 One trunk: `main`, with releases as tags](0042-trunk-based-main.md)
 - [0043 Balance adjustments are never spending or income](0043-balance-adjustments.md)
 - [0044 A note and a payee are separate things](0044-payees-and-notes.md)
+- [0045 A refund belongs to its purchase and lowers that category's spending](0045-linked-refunds.md)

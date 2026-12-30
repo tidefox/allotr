@@ -14,6 +14,7 @@ import { cycleEndOn, cycleOn, cycleSpan, cyclesOf } from './cycles.ts';
 import { iouReturns, loanKey } from './ious.ts';
 import { groupsOn } from './pools.ts';
 import { convertOn } from './rates.ts';
+import { liveRefunds, refundAccount } from './refunds.ts';
 import type { LedgerView } from './types.ts';
 
 // Budgets (ADR 0021, docs/domain.md "Budgets"): a planned amount per period
@@ -114,6 +115,8 @@ export type BudgetReturn = Readonly<{
   on: LocalDate;
   /** ISO 8601 UTC instant; orders returns made on the same day. */
   at: string;
+  /** Set for a refund entry (ADR 0045): it counts in its own period. */
+  refund?: TransactionId;
 }>;
 
 /** The days a budget period covers: `from` up to, not including, `to`. */
@@ -268,6 +271,14 @@ export type Refill = Readonly<{
   returnId: string;
   restored: readonly CoverTake[];
   toFree: bigint;
+  /** For a refund: what went back to set-aside and to daily budgets. */
+  refund?: Readonly<{
+    entryId: TransactionId;
+    purchaseId: TransactionId;
+    on: LocalDate;
+    toHold: bigint;
+    toDaily: bigint;
+  }>;
 }>;
 
 export type BudgetFold = Readonly<{
@@ -575,7 +586,54 @@ type Counted = {
   overflow: bigint;
   /** The whole line, less what was refunded. */
   net: bigint;
+  /** The start of the period it counted in. */
+  period: LocalDate;
 };
+
+// What each live refund gave back to the counted accounts, as a return
+// against its purchase. Money refunded into savings left the budget's reach,
+// so it changes no budget.
+function refundReturns(
+  view: LedgerView,
+  today: LocalDate,
+  missing: Set<CurrencyCode>,
+): BudgetReturn[] {
+  const byId = new Map(view.ledger.map((t) => [t.id, t]));
+  return liveRefunds(view).flatMap(({ refund, purchaseId }) => {
+    const purchase = purchaseId === null ? undefined : byId.get(purchaseId);
+    const own = refundAccount(view.chart, refund);
+    if (purchase === undefined || own === null || refund.occurredOn > today) {
+      return [];
+    }
+    if (groupsOn(view, refund.occurredOn).get(own.accountId) !== 'on') {
+      return [];
+    }
+    const converted = convertOn(
+      view.rates,
+      own.amount,
+      view.settings.defaultCurrency,
+      today,
+    );
+    if (converted === null) {
+      missing.add(own.amount.currency);
+      return [];
+    }
+    return [
+      {
+        id: refund.id,
+        against: purchase.id,
+        refund: refund.id,
+        amount: converted,
+        on: refund.occurredOn,
+        // Never before its purchase, however late that was last edited.
+        at:
+          refund.createdAt > purchase.createdAt
+            ? refund.createdAt
+            : purchase.createdAt,
+      },
+    ];
+  });
+}
 
 /**
  * Folds the ledger into budget figures for every period up to the one that
@@ -587,7 +645,9 @@ type Counted = {
  * the entry already cost it), and what nothing covers is `uncovered`, which
  * lowers the daily number. Spending counted by no budget is all shortfall.
  * Money coming back restores what the entry's cover took, in reverse order,
- * and the rest goes to free money. A leftover either returns to free money at
+ * and the rest goes to free money. A refund in a later period than its
+ * purchase rewrites nothing: only budgets that carry over get back what they
+ * paid, and the rest is free money. A leftover either returns to free money at
  * the period's end or carries into the next period; carrying one never goes
  * below zero.
  */
@@ -617,7 +677,11 @@ export function foldBudgets(
   const periods = budgetPeriods(view, since, today);
   const has = periodHas(view, today);
   // Repayments of loans refill what the loan's cover took (ADR 0024).
-  const returns = [...(setup.returns ?? []), ...iouReturns(view)]
+  const returns = [
+    ...(setup.returns ?? []),
+    ...iouReturns(view),
+    ...refundReturns(view, today, missing),
+  ]
     .filter((r) => r.on <= today)
     .sort(
       (a, b) =>
@@ -687,7 +751,7 @@ export function foldBudgets(
           line,
         })),
       ...returns
-        .filter((r) => has(period, r.against, r.on))
+        .filter((r) => has(period, r.refund ?? r.against, r.on))
         .map((ret): Event => ({
           kind: 'return',
           date: ret.on,
@@ -705,28 +769,57 @@ export function foldBudgets(
     for (const event of events) {
       if (event.kind === 'return') {
         const { ret } = event;
+        const lines = [...(countedBy.get(ret.against) ?? [])].reverse();
+        // A refund of an earlier period's purchase: that period is over, so
+        // only what a budget carries over can go back to it.
+        const later =
+          ret.refund !== undefined &&
+          lines.some((line) => line.period !== period.from);
         let rest = BigInt(ret.amount.amountMinor);
+        let toHold = 0n;
+        let toDaily = 0n;
+        const gaveBack = (target: Mutable, amount: bigint) => {
+          if (target.budget.mode === 'set-aside') toHold += amount;
+          else toDaily += amount;
+        };
         const restored: CoverTake[] = [];
         for (const take of [...(takesBy.get(ret.against) ?? [])].reverse()) {
           if (take.source === 'free' || rest <= 0n) continue;
           const target = state.get(take.source);
           const give = min(rest, take.amount - take.refilled);
           if (target === undefined || give <= 0n) continue;
+          if (later && target.budget.leftover !== 'carry') continue;
           target.restored += give;
           take.refilled += give;
           rest -= give;
+          gaveBack(target, give);
           restored.push({ source: take.source, amount: give });
         }
-        refills.push({ returnId: ret.id, restored, toFree: rest });
+        if (later) {
+          for (const counted of lines) {
+            const target =
+              counted.budgetId === null
+                ? undefined
+                : state.get(counted.budgetId);
+            if (target?.budget.leftover !== 'carry') continue;
+            const give = min(rest, positive(counted.net - counted.overflow));
+            if (give <= 0n) continue;
+            target.restored += give;
+            counted.net -= give;
+            rest -= give;
+            restored.push({ source: target.budget.id, amount: give });
+          }
+          refills.push({ returnId: ret.id, restored, toFree: rest });
+          continue;
+        }
+        const refill = { returnId: ret.id, restored, toFree: rest };
 
         // A refund also lowers what the entry counted as spent, latest line
         // first. What went past the budget is taken back first, which is
         // what the cover restored above, so the budget's own part only
         // shrinks by the remainder.
         let back = BigInt(ret.amount.amountMinor);
-        for (const counted of [
-          ...(countedBy.get(ret.against) ?? []),
-        ].reverse()) {
+        for (const counted of lines) {
           const give = min(back, counted.net);
           if (give <= 0n) continue;
           const past = min(give, counted.overflow);
@@ -738,10 +831,25 @@ export function foldBudgets(
           if (target !== undefined) {
             target.spent -= give;
             target.overflow -= past;
+            gaveBack(target, give - past);
           } else if (counted.budgetId === null) {
             unbudgeted = positive(unbudgeted - give);
           }
         }
+        refills.push(
+          ret.refund === undefined
+            ? refill
+            : {
+                ...refill,
+                refund: {
+                  entryId: ret.refund,
+                  purchaseId: ret.against,
+                  on: ret.on,
+                  toHold,
+                  toDaily,
+                },
+              },
+        );
         continue;
       }
 
@@ -820,6 +928,7 @@ export function foldBudgets(
           budgetId: budget === null ? null : budget.id,
           overflow: line.amount - ownPart,
           net: line.amount,
+          period: period.from,
         });
         countedBy.set(line.entryId, counted);
       }

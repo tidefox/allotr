@@ -8,6 +8,7 @@ import {
   income,
   payeeId,
   balanceAdjustment,
+  isRefund,
   reinstate,
   reverse,
   transactionId,
@@ -55,6 +56,12 @@ import {
   payeeFamily,
 } from './payees.ts';
 import { appendFactEvent, atomically } from './events.ts';
+import {
+  carryRefunds,
+  refundOfByEntry,
+  refuseCrossRevert,
+  refuseUndoWithRefunds,
+} from './refunds.ts';
 import { carryWithdrawalLinks, linkViewsByEntry } from './withdrawal-links.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
 import { aggregateGroups, aggregateTotals } from './transaction-totals.ts';
@@ -142,6 +149,9 @@ function selectEntries(db: Db, userId: string) {
     .where('transactions.user_id', '=', userId);
 }
 
+const refundOf = (found: TransactionView['refundOf']) =>
+  found === undefined ? {} : { refundOf: found };
+
 /** Views for transaction rows, with their postings, tags and undo. */
 async function views(
   db: Db,
@@ -160,6 +170,7 @@ async function views(
     links,
     adjustments,
     payees,
+    refunds,
   ] = await Promise.all([
     db
       .selectFrom('postings')
@@ -218,6 +229,7 @@ async function views(
     linkViewsByEntry(db, userId, ids),
     loadAdjustments(db, userId),
     payeeBook(db, userId),
+    refundOfByEntry(db, userId, ids),
   ]);
   const group = <T extends { transaction_id: string }>(items: T[]) => {
     const map = new Map<string, T[]>();
@@ -279,6 +291,7 @@ async function views(
     billId: paid.get(row.id)?.bill_id ?? null,
     billName: paid.get(row.id)?.name ?? null,
     withdrawalLinks: links.get(row.id) ?? [],
+    ...refundOf(refunds.get(row.id)),
   }));
 }
 
@@ -1155,7 +1168,10 @@ export async function insertReversal(
   id: string,
   note: string | undefined,
   now: Date,
+  /** Set by a change that records a new version and carries the refunds. */
+  carriesRefunds = false,
 ): Promise<string> {
+  if (!carriesRefunds) await refuseUndoWithRefunds(db, userId, id);
   await refuseUndoWithPayments(db, userId, id);
   const chart = await loadChart(db, userId);
   const ledger = await loadLedger(db, userId, chart);
@@ -1228,7 +1244,7 @@ export async function restoreTransaction(
     // The copy has a new id; the links follow it (ADR 0038).
     await carryWithdrawalLinks(trx, userId, id, copy.id, now);
     await carryAdjustment(trx, userId, id, copy.id);
-    return copy.id;
+    return carryRefunds(trx, userId, id, copy.id, now);
   });
   return getTransaction(db, userId, copyId);
 }
@@ -1305,6 +1321,25 @@ type EditedTransaction = {
   notices: EntryNotice[];
 };
 
+// A refund's amount is money back, which this request would record as money
+// spent; it has its own edit.
+async function refuseRefundEdit(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<void> {
+  const chart = await loadChart(db, userId);
+  const ledger = await loadLedger(db, userId, chart);
+  const entry = ledger.find((t) => t.id === id);
+  if (entry !== undefined && isRefund(chart, entry)) {
+    throw new RequestProblem(
+      409,
+      'is_refund',
+      'This entry is a refund. Edit it as a refund, or delete it.',
+    );
+  }
+}
+
 /** Replaces an entry: its reversal plus a new entry (FR-L4). */
 export async function editTransaction(
   db: Kysely<DB>,
@@ -1317,6 +1352,7 @@ export async function editTransaction(
     .transaction()
     .execute(async (trx) => {
       await refuseIouEdit(trx, userId, id, 'edit');
+      await refuseRefundEdit(trx, userId, id);
       const adjusting = (await loadAdjustments(trx, userId)).has(
         transactionId(id),
       );
@@ -1372,6 +1408,7 @@ export async function editTransaction(
         now,
       );
       await carryAdjustment(trx, userId, id, replacement.id);
+      await carryRefunds(trx, userId, id, replacement.id, now);
       return [reversal.id, replacement.id, notices] as const;
     });
   const [reversal, replacement] = await viewsByIds(db, userId, [
@@ -1416,6 +1453,7 @@ export async function revertTransaction(
           'The entry has been deleted since. Restore it first.',
         );
       await refuseIouEdit(trx, userId, current.id, 'edit');
+      await refuseCrossRevert(trx, userId, current.id, versionId);
       const chart = await loadChart(trx, userId);
       const ledger = await loadLedger(trx, userId, chart);
       const meta = { id: newTransactionId(), createdAt: now.toISOString() };
@@ -1451,7 +1489,14 @@ export async function revertTransaction(
         now,
       );
       await carryAdjustment(trx, userId, current.id, copy.id);
-      return [reversal.id, copy.id, notices] as const;
+      const standing = await carryRefunds(
+        trx,
+        userId,
+        current.id,
+        copy.id,
+        now,
+      );
+      return [reversal.id, standing, notices] as const;
     });
   const [reversal, replacement] = await viewsByIds(db, userId, [
     reversalId,

@@ -1,0 +1,170 @@
+{
+  "description": "Schema 3 fact events (ADR 0035, ADR 0045): a refund, whose expense posting is negative, is written as schema 3. The link to its purchase is not a fact event.",
+  "events": [
+    {
+      "ledgerId": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "eventId": "00000000-0000-4000-8000-000000000031",
+      "author": "phone",
+      "seq": 31,
+      "hlc": "000000002031-0000-phone",
+      "schema": 1,
+      "enc": null,
+      "type": "transaction.recorded",
+      "payload": {
+        "id": "tx-30",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "kettle",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null,
+        "postings": [
+          {
+            "id": "tx-30-p0",
+            "accountId": "acc-card",
+            "amountMinor": -5000,
+            "currency": "USD",
+            "categoryId": null
+          },
+          {
+            "id": "tx-30-p1",
+            "accountId": "acc-expenses",
+            "amountMinor": 5000,
+            "currency": "USD",
+            "categoryId": "cat-food"
+          }
+        ]
+      }
+    },
+    {
+      "ledgerId": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "eventId": "00000000-0000-4000-8000-000000000032",
+      "author": "phone",
+      "seq": 32,
+      "hlc": "000000002032-0000-phone",
+      "schema": 3,
+      "enc": null,
+      "type": "transaction.recorded",
+      "payload": {
+        "id": "tx-31",
+        "kind": "expense",
+        "occurredOn": "2026-03-12",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "kettle back",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null,
+        "postings": [
+          {
+            "id": "tx-31-p0",
+            "accountId": "acc-card",
+            "amountMinor": 2000,
+            "currency": "USD",
+            "categoryId": null
+          },
+          {
+            "id": "tx-31-p1",
+            "accountId": "acc-expenses",
+            "amountMinor": -2000,
+            "currency": "USD",
+            "categoryId": "cat-food"
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "transactions": [
+      {
+        "id": "tx-30",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "kettle",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null
+      },
+      {
+        "id": "tx-31",
+        "kind": "expense",
+        "occurredOn": "2026-03-12",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "kettle back",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null
+      }
+    ],
+    "postings": [
+      {
+        "id": "tx-30-p0",
+        "accountId": "acc-card",
+        "amountMinor": -5000,
+        "currency": "USD",
+        "categoryId": null,
+        "transactionId": "tx-30",
+        "position": 0
+      },
+      {
+        "id": "tx-30-p1",
+        "accountId": "acc-expenses",
+        "amountMinor": 5000,
+        "currency": "USD",
+        "categoryId": "cat-food",
+        "transactionId": "tx-30",
+        "position": 1
+      },
+      {
+        "id": "tx-31-p0",
+        "accountId": "acc-card",
+        "amountMinor": 2000,
+        "currency": "USD",
+        "categoryId": null,
+        "transactionId": "tx-31",
+        "position": 0
+      },
+      {
+        "id": "tx-31-p1",
+        "accountId": "acc-expenses",
+        "amountMinor": -2000,
+        "currency": "USD",
+        "categoryId": "cat-food",
+        "transactionId": "tx-31",
+        "position": 1
+      }
+    ],
+    "tags": [],
+    "replacements": [],
+    "held": []
+  }
+}

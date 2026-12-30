@@ -7,6 +7,7 @@ import {
 } from '@allotr/shared';
 import { singleStyle } from '@/features/ledger/rows';
 import { categoryStyles, type CategoryStyle } from '@/lib/category-style';
+import { purchaseTitle } from '@/lib/refunds';
 import { categoryTitle } from '@/lib/entry-categories';
 
 // Today's entries as rows: what was logged today, with delete. A deleted
@@ -24,6 +25,8 @@ export interface EntryRow {
   note: string | null;
   /** The payee's name now, when the entry has one. */
   payee: string | null;
+  /** Of a refund, what its purchase is called (ADR 0045). */
+  refund?: string;
   /** Account names: one for a spend, from and to for a transfer. */
   accounts: string[];
   /** Signed from the user's side: money out is negative. */
@@ -70,6 +73,11 @@ export function entryRows(
       title: category ?? null,
       note: entry.note,
       payee: entry.payee?.name ?? null,
+      ...(entry.refundOf === undefined
+        ? {}
+        : {
+            refund: purchaseTitle(entry.refundOf, categoryName, category ?? ''),
+          }),
       accounts: ordered.map((p) => accountName.get(p.accountId) ?? ''),
       // A move between the user's own accounts shows what was sent,
       // unsigned. Any other entry is signed from the user's side.

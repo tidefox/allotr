@@ -53,6 +53,7 @@ import {
 import { createTag, listTags } from './tags.ts';
 import { recordTransaction, storeTransaction } from './transactions.ts';
 import { newId } from './ids.ts';
+import { recordRefundIn } from './refunds.ts';
 import { importWithdrawalLinks } from './withdrawal-links.ts';
 
 // Fills an empty ledger from a bundle (docs/architecture.md "Import
@@ -135,7 +136,7 @@ function earliestDay(bundle: Bundle): LocalDate | undefined {
 
 type SpendOrTransfer = Exclude<
   BundleTransaction,
-  { kind: 'write_off' | 'iou' | 'iou_payment' | 'iou_write_off' }
+  { kind: 'write_off' | 'iou' | 'iou_payment' | 'iou_write_off' | 'refund' }
 >;
 
 function toBody(
@@ -603,6 +604,48 @@ export async function importBundle(
           });
           ious += entry.people.length;
           return created.id;
+        }
+        if (entry.kind === 'refund') {
+          const was = entry.wasIncome;
+          return recordRefundIn(
+            trx,
+            userId,
+            {
+              purchaseId: lookup(refs, entry.purchase),
+              accountId: account(entry.account),
+              amount: entry.amount,
+              occurredOn: entry.occurredOn,
+              ...(entry.note === undefined ? {} : { note: entry.note }),
+              tagIds: tags,
+              ...(entry.lines === undefined
+                ? {}
+                : {
+                    lines: entry.lines.map((line) => ({
+                      categoryId: category(line.category),
+                      amount: line.amount,
+                    })),
+                  }),
+              ...(entry.time === undefined ? {} : { importedTime: entry.time }),
+              ...(was === undefined
+                ? {}
+                : {
+                    wasIncome: {
+                      categoryId: category(was.category),
+                      payeeId:
+                        was.payee === undefined
+                          ? null
+                          : await findOrCreatePayee(
+                              trx,
+                              userId,
+                              was.payee,
+                              now,
+                            ),
+                    },
+                  }),
+            },
+            { key: null, source: 'import', placeAfter },
+            now,
+          );
         }
         if (entry.kind === 'iou_payment') {
           return (
