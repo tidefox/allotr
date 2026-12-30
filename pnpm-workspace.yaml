@@ -15,6 +15,12 @@ peerDependencyRules:
   allowedVersions:
     kysely-codegen>better-sqlite3: '13'
 
+# Lint tooling only. eslint-plugin-n, under Obsidian's ESLint rules, asks for
+# minimatch 9, which has open advisories and no fixed 9.x release. It uses only
+# the Minimatch class, which 11 keeps. Drop this once it asks for 11 itself.
+overrides:
+  minimatch@9: 11.0.25
+
 catalog:
   '@eslint/js': 10.0.1
   '@tanstack/react-query': 5.108.9
