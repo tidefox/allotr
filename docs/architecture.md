@@ -84,6 +84,11 @@ Allotr/devices/<id>/backups/       one dated copy per day, newest 7
 Each device writes only its own folder, so a sync tool never sees two writers
 for one file. Files are written aside, read back, then renamed.
 
+About once a day, and after an update, the newest export is imported into a
+throwaway database, and its balances and counts are compared with the ledger's.
+If that fails, the user is told, the check runs again after every change, and
+no dated copy is removed until it passes. Diagnostics shows the last result.
+
 ### 4.3 Another device's data
 
 On start, every 15 minutes and when such a file changes, the plugin compares

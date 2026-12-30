@@ -196,7 +196,11 @@ export default class AllotrPlugin extends Plugin {
       name: 'Restore data from vault backup',
       callback: () => void this.restoreFromBackup(),
     });
-    this.backup = new VaultBackup(this.app, () => this.device());
+    this.backup = new VaultBackup(
+      this.app,
+      () => this.device(),
+      __PLUGIN_VERSION__,
+    );
     // The server's scheduler (reminders) every 15 minutes while the plugin is loaded.
     this.registerInterval(
       window.setInterval(() => void this.periodic(), 15 * 60 * 1000),
