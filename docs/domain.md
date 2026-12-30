@@ -427,7 +427,8 @@ with autocomplete from earlier ones, not contacts.
   Buffer, then budgets, see Cover and refill), as spending counted by no
   budget. A repayment is a refill against the loan: it restores what the loan
   took from budgets in reverse order, never more than was taken or repaid,
-  and the rest is free money again. A refund of the expense share never
+  and the rest is free money again. It is converted at the same day's rate as
+  the loan, so the two agree, and flagged when there is no rate. A refund of the expense share never
   refills a loan's cover, and a repayment never refills the share's.
 - **Owed by the user** is reserved like a bill from the day it is recorded
   until it is paid: `available` is also reduced by the Payables balance, so

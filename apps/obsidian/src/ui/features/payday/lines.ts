@@ -1,5 +1,6 @@
 import {
   formatMoneyInput,
+  money,
   MoneyError,
   parseMoney,
   type ConfirmPlanBody,
@@ -8,7 +9,7 @@ import {
 } from '@allotr/shared';
 
 // The payday sheet's text fields and their translation into the confirm
-// request. Nothing is summed: each line is its own amount.
+// request. Only `overPlanned` adds up, what the user is typing (ADR 0030).
 
 type Line = PaydayPlanView['lines'][number];
 
@@ -44,6 +45,30 @@ function parseAmount(
     if (error instanceof MoneyError) return null;
     throw error;
   }
+}
+
+/**
+ * How much more the budgets add up to than there is to plan, or null. An
+ * empty line counts what its budget has already, since it stays so. Nothing
+ * is said while an amount cannot be read, or when a rate is missing and the
+ * paycheck may be more than it looks.
+ */
+export function overPlanned(
+  plan: Pick<PaydayPlanView, 'lines' | 'toPlan' | 'missingRates'>,
+  texts: Readonly<Record<string, string>>,
+  locale: string,
+): Money | null {
+  if (plan.missingRates.length > 0) return null;
+  const { currency } = plan.toPlan;
+  let over = -plan.toPlan.amountMinor;
+  for (const line of plan.lines) {
+    const text = (texts[lineKey(line)] ?? '').trim();
+    const amount =
+      text === '' ? line.current : parseAmount(text, currency, locale);
+    if (amount === null) return null;
+    over += amount.amountMinor;
+  }
+  return over > 0 ? money(over, currency) : null;
 }
 
 export type ConfirmResult =

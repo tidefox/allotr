@@ -10,7 +10,12 @@ import type {
 import { ChoiceField, fieldClass } from '@/components/form-fields';
 import { Sheet } from '@/components/sheet';
 import { KeyFigures } from '@/components/stats';
-import { initialTexts, lineKey, toConfirmBody } from '@/features/payday/lines';
+import {
+  initialTexts,
+  lineKey,
+  overPlanned,
+  toConfirmBody,
+} from '@/features/payday/lines';
 import { budgetQueryKeys, budgetsQuery } from '@/lib/budgets';
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
@@ -27,7 +32,8 @@ type Line = PaydayPlanView['lines'][number];
 /**
  * The payday sheet (ADR 0021): where the paycheck goes, then one amount per
  * budget, confirmed in one request. The server suggests every figure and
- * does the posting; nothing is summed here.
+ * does the posting; only the amounts being typed are added up, to say when
+ * they pass what there is to plan.
  */
 export function PaydaySheet({
   open,
@@ -122,6 +128,8 @@ function PlanForm({
       : (categories.find((c) => c.id === line.categoryId)?.name ?? '');
   const accountName = (id: string) =>
     accounts.find((a) => a.id === id)?.name ?? '';
+
+  const over = overPlanned(plan, texts, locale);
 
   const submit = () => {
     const result = toConfirmBody(
@@ -224,6 +232,13 @@ function PlanForm({
           })}
         </div>
       )}
+      <p role="status" className="font-ui text-warning empty:hidden">
+        {over === null
+          ? null
+          : t('budgetGoalsIous.payday.over', {
+              amount: formatMoney(over, 'symbol', locale),
+            })}
+      </p>
     </SheetForm>
   );
 }
