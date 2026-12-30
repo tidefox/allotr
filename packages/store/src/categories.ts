@@ -1,6 +1,7 @@
 import type { CategoryView, IncomeClass } from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
+import { endCategoryBudget } from './budgets.ts';
 import { RequestProblem } from './domain-errors.ts';
 import { uniquely } from './sqlite-errors.ts';
 import type { Db } from './store.ts';
@@ -403,7 +404,7 @@ async function inUse(db: Db, userId: string, id: string): Promise<boolean> {
 
 /**
  * Deletes an unused category, or merges it into `mergeInto`. A category in
- * use must be merged (docs/domain.md "Edge cases").
+ * use must be merged (docs/domain.md "Edge cases"), which ends its budget.
  */
 export async function deleteCategory(
   db: Kysely<DB>,
@@ -451,6 +452,7 @@ export async function deleteCategory(
         `Merge it into another ${row.kind} category.`,
       );
     }
+    await endCategoryBudget(trx, userId, id, now);
     const at = now.toISOString();
     // Earlier merges into this category follow it, so every redirect is a
     // single step.

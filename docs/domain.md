@@ -955,7 +955,7 @@ shown for information; nothing depends on it.
 | Archiving an account with a balance | Not allowed; the user transfers the balance or writes it off first. A write-off from an on-budget account counts as spending and a transfer to an off-budget account lowers the allowance, like any other entry; before either, the user is told how much today's figure drops, worked out by the same projection with the entry added. |
 | Switching an account on/off-budget | Effective today, recorded as a dated system transaction; the account moves into the default Budget or Savings pool. |
 | Moving an account into a pool | Effective from the chosen date (today by default), recorded as a dated row. No entry changes. |
-| Deleting a category in use | Must be merged into another category. |
+| Deleting a category in use | Must be merged into another category. A budget on it ends with the period before; the budget of the other category, if any, counts its entries. |
 | Editing any past entry | Reversal plus a new entry. A change of date or time is an edit too. The new entry records which one it replaced (`transaction_replacements`), so an edit is not a delete: the earlier version and its reversal are left out of lists, deleted entries shown or not, and are reached from the entry ("Edited", "Show the earlier version"). |
 | Going back to an earlier version | An edit of the entry as it stands now, whose replacement is a copy of that version: same kind, date, category, note, tags and postings. Refused once the entry has been deleted; restore it first. |
 | Deleting an entry | A reversal. The app calls it delete and hides the entry and its reversal from lists unless the user asks to see deleted entries. |
