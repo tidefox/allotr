@@ -6,26 +6,18 @@ financial or personal data. Use made-up amounts and accounts.
 
 ## Workflow
 
-Branches flow one way: **feature → `dev` → `staging` → `main`**.
+`main` is the default branch and the only long-lived one (ADR 0042).
 
-| Branch | Purpose | Receives changes from | Merge method |
-|---|---|---|---|
-| `dev` | Integration; default branch | Feature branches | **Squash** |
-| `staging` | Release candidate, deployed for testing | `dev` only | **Merge commit** |
-| `main` | Released code; every commit is tagged `vX.Y.Z` | `staging` only (or `hotfix/*`) | **Merge commit** |
-
-- Branch from `dev`, named `<type>/<short-description>`, e.g. `feat/thai-numerals`.
+- Branch from `main`, named `<type>/<short-description>`, e.g. `feat/thai-numerals`.
   Keep branches short-lived (a couple of days).
 - **Every PR links an issue.** Open or find one first for anything non-trivial.
-- Feature PRs are squash-merged, so the **PR title becomes the commit on `dev`**
-  and must follow Conventional Commits (below).
-- Promotions (`dev → staging`, `staging → main`) are opened as PRs titled
-  `chore(release): promote dev to staging` and use a merge commit. Never squash
-  a promotion — the branches would diverge.
-- **Hotfixes:** branch `hotfix/*` from `main`, PR into `main`, then merge `main`
-  back into `staging` and `dev`.
-- All three branches are protected: changes only through PRs, no force pushes,
-  no deletion.
+- PRs are squash-merged, so the **PR title becomes the commit on `main`** and
+  must follow Conventional Commits (below).
+- `main` is protected: changes only through PRs with passing checks, no force
+  pushes, no deletion.
+- **Releases** are tags on `main`, named exactly like the plugin's manifest
+  version: `0.2.0`, or `0.2.0-beta.1` for a pre-release. A fix to a released
+  version is a normal PR followed by a new release.
 - **Hard-to-reverse decisions need an ADR** in `docs/adr/` — data model, ledger
   rules, API contract, storage/export formats, dependencies with lock-in.
 
@@ -111,7 +103,7 @@ A CI check fails PRs that contain unsigned commits. To fix them:
 
 ```sh
 git commit --amend -s --no-edit              # last commit only
-git rebase --signoff dev                     # every commit on the branch
+git rebase --signoff main                    # every commit on the branch
 git push --force-with-lease
 ```
 

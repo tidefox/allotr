@@ -42,8 +42,8 @@ These always apply. Details are in `.agent/rules/`.
    messages, PR or issue text. Use made-up amounts, accounts and names.
    Describe prior art as patterns, not product names.
    → [.agent/rules/public-repo.md](.agent/rules/public-repo.md)
-2. **Never push to `dev`, `staging` or `main`.** Branch from `dev`, open a PR.
-   Feature PRs are squash-merged into `dev`; promotions use merge commits.
+2. **Never push to `main`.** Branch from it and open a PR, which is
+   squash-merged. Releases are tags on `main`.
    → [.agent/rules/git-workflow.md](.agent/rules/git-workflow.md)
 3. **Conventional Commits, signed off** (`git commit -s`) for every commit;
    Conventional Commit titles for feature PRs.
@@ -108,7 +108,7 @@ make e2e      build and drive it in a fake Obsidian
 
 - Diff contains no secrets, real data or product names used as comparisons
   (see the public-repo checklist).
-- Work is on a feature branch, not `dev`/`staging`/`main`.
+- Work is on a feature branch, not `main`.
 - Commits follow Conventional Commits and are signed off.
 - Tests cover the change; invariant and property tests are not skipped.
 - Docs (`docs/*.md`, OpenAPI) match the behaviour you changed.

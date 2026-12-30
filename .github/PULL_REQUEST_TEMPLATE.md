@@ -1,9 +1,8 @@
 <!--
-Feature PRs target `dev` and are squash-merged. The title must follow
+PRs target `main` and are squash-merged. The title must follow
 Conventional Commits — it becomes the commit:
   feat(parser): accept Thai numerals
   fix(core)!: round satang half-even   (! = breaking change)
-Promotion PRs (dev→staging, staging→main) use a merge commit, never squash.
 -->
 
 ## Summary
