@@ -525,6 +525,38 @@ export async function endBudget(
   });
 }
 
+/**
+ * Ends the budget in use on a category that is being merged away, from the
+ * current period on, as `endBudget` does. The category will count as the one
+ * it is merged into, so its budget would count nothing.
+ */
+export async function endCategoryBudget(
+  trx: Db,
+  userId: string,
+  category: string,
+  now: Date,
+): Promise<void> {
+  const row = await trx
+    .selectFrom('budgets')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('category_id', '=', category)
+    .where('ended_on', 'is', null)
+    .executeTakeFirst();
+  if (row === undefined) return;
+  const today = await userToday(trx, userId, now);
+  const { view } = await loadView(trx, userId);
+  await trx
+    .updateTable('budgets')
+    .set({
+      ended_on: addDays(budgetPeriodOn(view, today, today).from, -1),
+      updated_at: now.toISOString(),
+    })
+    .where('user_id', '=', userId)
+    .where('id', '=', row.id)
+    .execute();
+}
+
 // Nothing else points at a budget but the cover overrides and the stored cover
 // order, which name it by ID without a foreign key.
 async function removeBudget(

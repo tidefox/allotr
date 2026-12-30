@@ -93,7 +93,8 @@ export const settingsCategories = {
     intro:
       'It leaves the lists. Entries that use it need a category to move to.',
     inUse: 'Entries use {name}. Choose the category they move to.',
-    mergeIntro: 'Its entries move to the category you choose.',
+    mergeIntro:
+      'Its entries move to the category you choose. If it has a budget, that budget ends.',
     hasChildren: 'It has subcategories. Move or archive them first.',
     into: 'Merge into',
     choose: 'Choose a category',
