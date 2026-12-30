@@ -20,7 +20,7 @@ import {
 const signedIn = { 401: unauthenticated, 403: forbidden };
 
 const figures =
-  "Computed from the ledger on each read, so a back-dated entry changes a past cycle at once. Amounts are in the default currency at the rate on the cycle's last day; currencies without a rate are left out and listed in `missingRates`.";
+  "Computed from the ledger on each read, so a back-dated entry changes a past cycle at once. Amounts are in the default currency: balances at the rate on the cycle's last day, spending and income at the rate of each entry's own day; currencies without a rate are left out and listed in `missingRates`.";
 
 const listRoute = createRoute({
   method: 'get',

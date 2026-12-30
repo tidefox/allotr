@@ -120,20 +120,20 @@ export async function categorySummary(
   );
   const spending = categoryTotalsBetween(
     loaded.view,
-    { from, to, within },
+    { from, to, within, asOf: today },
     'expenses',
     merged,
   );
   const outside = categoryTotalsBetween(
     loaded.view,
-    { from, to, within },
+    { from, to, within, asOf: today },
     'expenses',
     merged,
     'outside',
   );
   const income = categoryTotalsBetween(
     loaded.view,
-    { from, to, within },
+    { from, to, within, asOf: today },
     'income',
     merged,
   );
@@ -186,7 +186,7 @@ export async function categorySummary(
       ? {}
       : {
           series: seriesView(
-            categorySeries(loaded.view, periods, parentOf, merged),
+            categorySeries(loaded.view, periods, parentOf, merged, today),
           ),
         }),
   };

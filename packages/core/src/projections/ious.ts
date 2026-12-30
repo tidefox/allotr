@@ -10,7 +10,8 @@ import {
 import type { IouDirection } from '../ledger/ious.ts';
 import type { TransactionId } from '../ledger/types.ts';
 import type { BudgetReturn } from './budgets.ts';
-import { convertOn, totalOn } from './rates.ts';
+import { totalOn } from './rates.ts';
+import { valuationOf } from './valuation.ts';
 import type { LedgerView } from './types.ts';
 
 // IOUs (ADR 0024, docs/domain.md "IOUs"). The ledger holds the money: what
@@ -241,8 +242,9 @@ export function iouTotals(
  * Repayments of what the user lent, as returns against the loan's cover: a
  * repayment refills what the loan took, in reverse order, and the rest is
  * free money again (ADR 0021). Write-offs bring nothing back. Amounts are in
- * the default currency, converted on the same day as the loan's; a currency
- * without a rate is left out and added to `missing`.
+ * the default currency at the loan's own value (ADR 0050), so repaying it all
+ * gives back exactly what it cost; a currency without a rate is left out and
+ * added to `missing`.
  */
 export function iouReturns(
   view: LedgerView,
@@ -250,6 +252,7 @@ export function iouReturns(
   missing: Set<CurrencyCode>,
 ): BudgetReturn[] {
   const reversed = reversedIds(view.ledger);
+  const valuation = valuationOf(view, today);
   return iousOf(view).ious.flatMap((iou) =>
     iou.direction !== 'owed-to-me' || reversed.has(iou.originId)
       ? []
@@ -261,13 +264,8 @@ export function iouReturns(
               !reversed.has(s.transactionId),
           )
           .flatMap((s): BudgetReturn[] => {
-            const amount = convertOn(
-              view.rates,
-              s.amount,
-              view.settings.defaultCurrency,
-              today,
-            );
-            if (amount === null) {
+            const worth = valuation.settlement(s.id);
+            if (worth === null) {
               missing.add(s.amount.currency);
               return [];
             }
@@ -275,7 +273,7 @@ export function iouReturns(
               {
                 id: s.id,
                 against: loanKey(iou.originId),
-                amount,
+                amount: money(Number(worth), view.settings.defaultCurrency),
                 on: s.on,
                 at: s.at,
               },

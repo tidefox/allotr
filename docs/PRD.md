@@ -184,6 +184,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-X2 | Per-user default (reporting) currency; USD for new installs; switchable without rewriting the ledger. | M | Built |
 | FR-X3 | Cross-currency transfers and purchases record both real amounts. | M | Built |
 | FR-X4 | Exchange rates entered manually (built) or fetched from an opt-in provider (planned); missing rates are flagged, never guessed. | M | Planned |
+| FR-X5 | Spending and income are converted once, at the rate of the day they happened; balances and plans at the day asked about ([ADR 0050](adr/0050-entry-day-rates.md)). | M | Built |
 
 ### 6.7 Data and reminders
 

@@ -65,8 +65,9 @@ transfer $100.00 from USD Card to EUR Wallet, received €91.50
 ```
 
 - Exchange rates are exact decimals, only used to **report** foreign amounts.
-  Conversion rounds half to even at the target minor unit, once, at display
-  time. A missing rate is flagged, never guessed.
+  Conversion rounds half to even at the target minor unit, once, when a figure
+  is computed. A missing rate is flagged, never guessed. Which day's rate
+  applies is in [What an entry cost](#what-an-entry-cost).
 - A payment that states both amounts says what the rate was. When an expense
   or income with a foreign amount is saved and no rate between its two
   currencies is stored for its day (quoted either way round), that implied
@@ -79,6 +80,46 @@ transfer $100.00 from USD Card to EUR Wallet, received €91.50
   currency one unit of the source currency buys (`0.915` turns USD into
   EUR). `packages/shared` is the only code that parses, formats or converts
   money.
+
+### What an entry cost
+
+Spending and income are fixed on the day they happened; what is held or
+planned is converted on the day asked about
+([ADR 0050](adr/0050-entry-day-rates.md)).
+
+| Figure | Rate |
+|---|---|
+| Spent, income, cost of an entry: budgets' spent, spent today, cycle spent, pace, weekly review, category reports and trends, calendar, day totals, cycle reports, payday income and suggestions, average expenses, paid bills | The entry's own day |
+| Balances: available, free money, net worth, savings, goals, emergency fund saved, pools, credit, outstanding IOUs | The day asked about |
+| Plans: budget amounts, reserved unpaid bills | The day asked about |
+
+An entry's cost is decided by the money that left (or reached) the user's
+account, in this order:
+
+1. **The account is in the default currency:** the exact amount. No rate is
+   looked up. A price in another currency does not change it.
+2. **Otherwise** the latest rate dated on or before the entry's day.
+3. **No rate that old, but a later one up to the day asked about:** the
+   earliest later one, so a first rate added afterwards does not leave the
+   spending out.
+4. **No rate:** left out and flagged.
+
+The category lines of a split, and what people owe of a split bill, share the
+entry's cost in proportion, exact to the minor unit: shares round down and
+the units left go to the largest remainders, ties to the earlier line. An
+undo is worth exactly what it undoes. Money that comes back follows what it
+reverses:
+
+- A **refund** takes back its share of what the purchase cost, per category,
+  at the purchase's effective rate. A refund into an account in the default
+  currency is the exact amount that arrived.
+- A **repayment or write-off** of an IOU is worth its share of what the loan
+  cost, so repaying it all, in one go or in parts, gives back exactly what
+  the loan took.
+
+So 100 EUR of dinner paid from a USD card that took $110 costs $110 for
+good, and a 100 EUR purchase from a EUR wallet at 1.10 stays $110 when the
+rate is 1.20; the wallet's balance is what moves.
 
 ## Accounts and double-entry
 
@@ -257,7 +298,9 @@ Users may add more, such as *Emergency*.
   exceeds `start` only when money came in another way, such as a transfer
   from savings or a refund, and a "left of" bar shows full then.
   Core gives them per currency; the API converts each once at today's
-  rates, and lists currencies without a rate. Pools that do not count
+  rates, and lists currencies without a rate. Both are balances, so with
+  foreign accounts they can differ from the cycle allocation, whose spending
+  is at entry-day rates. Pools that do not count
   (savings by default) get `cycle: null`, so savings never appear as
   usable money.
 
@@ -338,9 +381,10 @@ corrects past and present figures through the same function.
 - **What counts.** Spending counted by a budget is the expense side of an
   entry paid from a counted account, less its undo (an undone entry counts as
   if it never happened). Spending paid from a savings account is a withdrawal,
-  not budget spending. Foreign amounts are converted to the default currency
-  at the rate of the day asked about, as for the daily number, and a currency
-  without a rate is left out and flagged. Entries that pace leaves out (linked
+  not budget spending. An entry counts what it
+  [cost](#what-an-entry-cost), as for the daily number, and a currency without
+  a rate is left out and flagged; the planned amounts are converted at the
+  rate of the day asked about. Entries that pace leaves out (linked
   bill payments, balance adjustments) do not count: a bill was already
   reserved, and an adjustment is not spending.
 - **Daily or set aside.** A daily budget stays in the daily number; its
@@ -427,8 +471,9 @@ with autocomplete from earlier ones, not contacts.
   Buffer, then budgets, see Cover and refill), as spending counted by no
   budget. A repayment is a refill against the loan: it restores what the loan
   took from budgets in reverse order, never more than was taken or repaid,
-  and the rest is free money again. It is converted at the same day's rate as
-  the loan, so the two agree, and flagged when there is no rate. A refund of the expense share never
+  and the rest is free money again. It is worth its share of what the loan
+  [cost](#what-an-entry-cost), so the two agree, and flagged when there is no
+  rate. A refund of the expense share never
   refills a loan's cover, and a repayment never refills the share's.
 - **Owed by the user** is reserved like a bill from the day it is recorded
   until it is paid: `available` is also reduced by the Payables balance, so
@@ -489,7 +534,10 @@ the cover order each time it is read; it is never stored, and no money moves.
 - **Per line, in time order.** A line first takes what its own budget has
   left. The shortfall goes down the cover order. Each source gives at most
   what it has: a budget its left (never below zero), free money what was free
-  just before the entry, less what the entry already cost it. What no source
+  just before the entry, less what the entry already cost it. That is what
+  the counted accounts hold after the entry, at today's rate, plus what the
+  entry [cost](#what-an-entry-cost), so an entry is only short for what it
+  left the accounts short, however rates moved since. What no source
   covers is *uncovered*: the daily number goes negative and the overspend
   policy applies (default: carry the deficit). Spending counted by no budget
   is all shortfall and goes down the same order.
@@ -550,7 +598,8 @@ All of these are computed from the ledger and settings when read.
   opened, at the amount it took (or the bill's amount when it was marked paid
   without an entry). Each due date counts once, in the cycle that gave its
   money: a skipped one, one paid before the cycle opened and one paid from
-  savings count nothing. Converted at today's rate. `income = savings + bills +
+  savings count nothing. What is reserved is converted at today's rate, what
+  was paid at the rate of the day it was paid. `income = savings + bills +
   toPlan`, and `toPlan` is below zero when savings and bills are more than the
   paycheck. The sheet then says by how much the plan passes the paycheck.
 - **Payday sheet.** After the savings line and the bills, each budget in use is
@@ -558,8 +607,8 @@ All of these are computed from the ledger and settings when read.
   suggestion. Every
   expense category without a budget that has been spending is offered with a
   suggestion. A suggestion is the average spending of the category per cycle
-  over up to the last three closed cycles, each converted at the rate of its
-  last day and rounded down. Linked bill payments, and refunds of them, are
+  over up to the last three closed cycles, each entry at what it
+  [cost](#what-an-entry-cost), rounded down. Linked bill payments, and refunds of them, are
   left out as budgets leave them out. Confirming sets the amounts from the current
   period on and plans the new budgets. Repeating the confirmation moves no
   second transfer: it carries an idempotency key for the cycle.
@@ -587,8 +636,8 @@ All of these are computed from the ledger and settings when read.
 
 `calendar(view, from, to, today)` gives one row per day. `spent` is the
 pace spending of the day (linked bill payments, balance adjustments and
-outside-funded expenses are left out, as in the cycle charts), in the default currency at the rate of
-that day, and null after today. `heat` is `ceil(4 * spent / peak)` clamped to
+outside-funded expenses are left out, as in the cycle charts), in the default currency as each
+entry [cost](#what-an-entry-cost), and null after today. `heat` is `ceil(4 * spent / peak)` clamped to
 1 to 4 for a day with spending, 0 for none, where `peak` is the most spent on
 one day of the range. Bills are the due dates of each bill with whether that
 due date was paid, skipped ones left out; payday is the day a paycheck opened a cycle and the open
@@ -642,7 +691,10 @@ live_daily       = available(now) / days_left
 - Accounts and bills in other currencies are converted to the default
   currency, each currency's total once, with the latest rate dated on or
   before the day (quoted either way round). A currency without a rate is
-  left out and flagged.
+  left out and flagged. Spending is not summed this way: `spent_today`,
+  `cycle_spent` and `pace_spent` add up what each entry
+  [cost](#what-an-entry-cost). The identities above hold in the default
+  currency.
 - A bill is reserved from the day its cycle opens until the day it is
   paid or skipped; payments name the due date they settle. A payment mark is not a
   ledger entry, but it always comes with one, so the reserve and the
@@ -1044,9 +1096,12 @@ before the undo, which is still shown as undone.
 - A snapshot's opening balances include accounts opened during the cycle.
   An opening balance is money that was already there, so it is never
   counted as income or as savings.
-- Snapshot figures are in the default currency at the rate on the cycle's
-  last day (the day it closed, for a closed cycle). Spending by category
-  counts every expense, whichever account paid it.
+- A snapshot's balances, leftover, savings change and adjustments are in the
+  default currency at the rate on the cycle's last day (the day it closed,
+  for a closed cycle). Its spending and income are what each entry
+  [cost](#what-an-entry-cost). Spending by category counts every expense,
+  whichever account paid it. Category reports and their trends follow the
+  same rule.
 
 ## Income classes
 
@@ -1084,6 +1139,9 @@ purchase in `refund_links`; core's `isRefund` is the rule for what one is.
   account paid. Balance adjustments cannot be refunded. The refund takes the
   purchase's payee and funding; over a split it is shared in proportion to
   what is left on each line, by largest remainder, unless lines are given.
+- **Value.** It takes back its share of what the purchase
+  [cost](#what-an-entry-cost); into an account in the default currency, what
+  arrived.
 - **Spending.** It lowers its category on its own day: category reports,
   trends, cycle and month summaries, transaction totals and the payee report
   (which counts no extra entry for it). It is not income and never opens a
@@ -1196,7 +1254,7 @@ an amount with its currency, and never changes their postings.
 
 How the open cycle's on-budget money divides, for the Today view's
 allocation bar. Computed on every request from the ledger (`cycleAllocation`
-in `core`), per currency and converted once to the default currency.
+in `core`), in the default currency.
 
 ```
 start     = on_budget(just before the opening paycheck) + income since it opened
@@ -1215,8 +1273,8 @@ other      = start − paid_bills − savings − spent − reserved − free
   income. Income counts whichever account it lands in.
 - `paycheck` and `carried` split `start` for the allocation tile's subtitle.
   `carried` is `start − paycheck`, so the two always add up to `start`
-  exactly and conversion rounding lands in `carried`. `carried` is negative
-  when the accounts were overdrawn when the cycle opened.
+  exactly. `carried` is negative when the accounts were overdrawn when the
+  cycle opened.
 - `savings` is money actually moved to savings: what on-budget accounts gave
   to transfers that reach an off-budget account (entries that also touch
   Expenses or Income are spending or income, not savings), plus the balance
@@ -1236,8 +1294,11 @@ other      = start − paid_bills − savings − spent − reserved − free
   (the Payables balances turned positive); `reservedBills` is
   `reserved − reservedIous`, so the two add up to `reserved` exactly.
 - `free` is `available`: budget holds are not taken off.
-- The parts are converted one by one and `start` is their sum, so the six
-  always add up to `start` exactly. Currencies without a rate are left out
+- `paycheck`, `paid_bills` and `spent` are what each entry
+  [cost or brought in](#what-an-entry-cost); the other parts are converted
+  one by one at today's rate. `start` is the sum of the parts, so they always
+  add up to it exactly. What rates did to money held since it was spent or
+  received, and conversion rounding, lands in `carried`. Currencies without a rate are left out
   and listed in `missingRates`. Any part can be negative (overspending).
 
 ## Policies

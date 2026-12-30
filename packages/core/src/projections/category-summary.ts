@@ -10,7 +10,14 @@ import { perDay } from './daily.ts';
 import { adjustmentEntries } from './adjustments.ts';
 import { outsideEntries } from './funding.ts';
 import { totalOn } from './rates.ts';
-import { byCategory, type CategoryTotal } from './snapshot.ts';
+import {
+  count,
+  figureOf,
+  valuationOf,
+  valued,
+  type Valued,
+} from './valuation.ts';
+import type { CategoryTotal } from './snapshot.ts';
 import type { LedgerView } from './types.ts';
 
 // Category summaries (FR-W2): what a period spent or earned per category,
@@ -69,7 +76,8 @@ export function rollUpCategories(
 
 /**
  * Spending (`expenses`) or income per category for entries dated from
- * `from` to `to`, in the default currency at the rate of `to`. A merged
+ * `from` to `to`, in the default currency at what each entry cost or brought
+ * in as seen on `asOf`, the day asked about (ADR 0050). A merged
  * category counts as the one it merged into. Currencies without a rate are
  * left out and named. Entries paid with outside money (docs/domain.md
  * "Funding") are apart: `own`, the default, leaves them out and `outside`
@@ -80,6 +88,8 @@ export function categoryTotalsBetween(
   range: Readonly<{
     from: LocalDate;
     to: LocalDate;
+    /** The day asked about; the end of the range when omitted. */
+    asOf?: LocalDate | undefined;
     /** Only entries it accepts count: a cycle cut mid-day (ADR 0039). */
     within?: ((t: Transaction) => boolean) | undefined;
   }>,
@@ -90,40 +100,41 @@ export function categoryTotalsBetween(
   const outside = outsideEntries(view);
   const adjustments = adjustmentEntries(view);
   const roleOf = (id: AccountId) => view.chart.get(id)?.systemRole ?? null;
-  const sign = role === 'expenses' ? 1 : -1;
-  const native = byCategory(
-    view.ledger
-      .filter(
-        (t) =>
-          t.occurredOn >= range.from &&
-          t.occurredOn <= range.to &&
-          (range.within?.(t) ?? true) &&
-          !adjustments.has(t.id) &&
-          outside.has(t.id) === (funding === 'outside'),
-      )
-      .flatMap((t) =>
-        t.postings
-          .filter((p) => roleOf(p.accountId) === role)
-          .map(
-            (p) =>
-              [
-                p.categoryId,
-                money(sign * p.amount.amountMinor, p.amount.currency),
-              ] as const,
-          ),
-      ),
-  );
+  const sign = role === 'expenses' ? 1n : -1n;
+  const valuation = valuationOf(view, range.asOf ?? range.to);
   const target = view.settings.defaultCurrency;
-  const missing = new Set<CurrencyCode>();
-  const merged = new Map<CategoryId | null, Money[]>();
-  for (const { categoryId, amount } of native) {
-    const key =
-      categoryId === null ? null : (mergedInto.get(categoryId) ?? categoryId);
-    merged.set(key, [...(merged.get(key) ?? []), amount]);
+  const byKey = new Map<CategoryId | null, Valued>();
+  for (const t of view.ledger) {
+    if (
+      t.occurredOn < range.from ||
+      t.occurredOn > range.to ||
+      !(range.within?.(t) ?? true) ||
+      adjustments.has(t.id) ||
+      outside.has(t.id) !== (funding === 'outside')
+    ) {
+      continue;
+    }
+    for (const [i, p] of t.postings.entries()) {
+      if (roleOf(p.accountId) !== role) continue;
+      const key =
+        p.categoryId === null
+          ? null
+          : (mergedInto.get(p.categoryId) ?? p.categoryId);
+      const total = byKey.get(key) ?? valued();
+      byKey.set(key, total);
+      const worth = valuation.values(t)[i];
+      count(
+        total,
+        worth === null || worth === undefined ? null : sign * worth,
+        p.amount.currency,
+        sign * BigInt(p.amount.amountMinor),
+      );
+    }
   }
-  const totals = [...merged]
-    .map(([categoryId, amounts]) => {
-      const result = totalOn(view.rates, amounts, target, range.to);
+  const missing = new Set<CurrencyCode>();
+  const totals = [...byKey]
+    .map(([categoryId, total]) => {
+      const result = figureOf(total, target);
       for (const currency of result.missingRates) missing.add(currency);
       return { categoryId, amount: result.amount };
     })

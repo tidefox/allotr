@@ -69,7 +69,8 @@ import {
 import { carryWithdrawalLinks, linkViewsByEntry } from './withdrawal-links.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
 import { aggregateGroups, aggregateTotals } from './transaction-totals.ts';
-import { loadRates, recordImpliedRate, releaseImpliedRate } from './rates.ts';
+import { loadView } from './today.ts';
+import { recordImpliedRate, releaseImpliedRate } from './rates.ts';
 import { isUniqueViolation } from './sqlite-errors.ts';
 import {
   appendTransaction,
@@ -662,6 +663,7 @@ export async function listTransactions(
   db: Db,
   userId: string,
   filter: ListFilter,
+  now: Date,
 ): Promise<TransactionListView> {
   const sort = filter.sort ?? 'date-desc';
   const matched = await matching(db, userId, filter);
@@ -703,7 +705,7 @@ export async function listTransactions(
   const ids = matched.clearSelect().select('transactions.id');
   const adjustments = [...(await loadAdjustments(db, userId))];
   const [dayTotals, totals, groups, chart] = await Promise.all([
-    dayTotalsFor(db, userId, filter, page),
+    dayTotalsFor(db, userId, filter, page, now),
     aggregateTotals(db, userId, ids, adjustments),
     grouping === 'none'
       ? Promise.resolve([])
@@ -755,29 +757,22 @@ async function dayTotalsFor(
   userId: string,
   filter: ListFilter,
   page: readonly TransactionView[],
+  now: Date,
 ): Promise<TransactionListView['dayTotals']> {
   const days = [...new Set(page.map((view) => view.occurredOn))];
   if (days.length === 0) return [];
-  const [rows, chart, rates, settings] = await Promise.all([
+  const [rows, { view }, today] = await Promise.all([
     (await matching(db, userId, filter))
       .where('transactions.occurred_on', 'in', days)
       .execute(),
-    loadChart(db, userId),
-    loadRates(db, userId),
-    readLedgerSettings(db, userId),
+    loadView(db, userId),
+    userToday(db, userId, now),
   ]);
-  const entries = (await views(db, userId, rows)).map((view) => ({
-    occurredOn: view.occurredOn,
-    postings: view.postings.map((posting) => ({
-      accountId: accountId(posting.accountId),
-      amount: posting.amount,
-    })),
-  }));
+  const matched = new Set(rows.map((row) => row.id));
   return dayNetTotals(
-    chart,
-    entries,
-    rates,
-    settings.defaultCurrency,
+    view,
+    view.ledger.filter((entry) => matched.has(entry.id)),
+    today,
     // Only the filtered accounts' own postings count; none, the whole ledger.
     filter.accountId?.map(accountId),
   ).map((total) => ({

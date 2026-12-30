@@ -11,7 +11,7 @@ import { accountBalances } from '../ledger/balances.ts';
 import type { AccountId, CategoryId, TransactionId } from '../ledger/types.ts';
 import { budgetStatus } from './budget-status.ts';
 import { adjustmentsBetween } from './category-summary.ts';
-import { categoryAmounts, liveRefunds, refundAccount } from './refunds.ts';
+import { liveRefunds, refundAccount } from './refunds.ts';
 import {
   countedSpendLines,
   type BudgetId,
@@ -26,19 +26,24 @@ import {
   type CycleSpan,
 } from './cycles.ts';
 import {
-  add,
   billPaymentEntries,
   dailyFiguresOn,
   paceExclusions,
   policiesOf,
   toFigure,
-  type Sums,
 } from './daily.ts';
 import { billAmount } from './policies.ts';
 import { groupsOn } from './pools.ts';
-import { cycleSnapshot } from './snapshot.ts';
-import { convertOn, totalOn } from './rates.ts';
-import type { Cycle, LedgerView } from './types.ts';
+import { cycleValues } from './snapshot.ts';
+import { totalOn } from './rates.ts';
+import {
+  count,
+  figureOf,
+  valuationOf,
+  valued,
+  type Valued,
+} from './valuation.ts';
+import type { Cycle, Figure, LedgerView } from './types.ts';
 
 // The payday plan, the emergency fund, net worth and the weekly review
 // (ADR 0021, docs/domain.md "Payday plan and insights"). All are computed from
@@ -84,8 +89,8 @@ type Average = Readonly<{
 }>;
 
 // Average spending per cycle over the last closed cycles (up to three), each
-// converted at the rate of its last day. A cycle with no spending still
-// counts, so a quiet month lowers the average.
+// entry at what it cost. A cycle with no spending still counts, so a quiet
+// month lowers the average.
 function averageSpending(
   view: LedgerView,
   today: LocalDate,
@@ -93,10 +98,6 @@ function averageSpending(
   excluded: ReadonlySet<TransactionId> = new Set(),
 ): Average {
   const cycles = cyclesOf(view, today);
-  const counted =
-    excluded.size === 0
-      ? view
-      : { ...view, ledger: view.ledger.filter((t) => !excluded.has(t.id)) };
   const closed = cycles
     .filter((c) => c.closedOn !== null)
     .slice(-HISTORY_CYCLES);
@@ -104,20 +105,18 @@ function averageSpending(
   const sums = new Map<CategoryId | null, bigint>();
   const missing = new Set<CurrencyCode>();
   for (const cycle of closed) {
-    const snapshot = cycleSnapshot(counted, cycle, today, cycles);
-    const byCategory = new Map<CategoryId | null, Money[]>();
-    for (const row of snapshot.spending) {
-      byCategory.set(row.categoryId, [
-        ...(byCategory.get(row.categoryId) ?? []),
-        row.amount,
-      ]);
-    }
-    for (const [category, amounts] of byCategory) {
-      const figure = totalOn(view.rates, amounts, currency, snapshot.lastDay);
+    for (const { categoryId, total } of cycleValues(
+      view,
+      cycle,
+      today,
+      cycles,
+      excluded,
+    ).spending) {
+      const figure = figureOf(total, currency);
       for (const c of figure.missingRates) missing.add(c);
       sums.set(
-        category,
-        (sums.get(category) ?? 0n) + BigInt(figure.amount.amountMinor),
+        categoryId,
+        (sums.get(categoryId) ?? 0n) + BigInt(figure.amount.amountMinor),
       );
     }
   }
@@ -149,26 +148,31 @@ function billSpending(view: LedgerView): Set<TransactionId> {
 }
 
 /**
- * What the cycle's bills take from it, per currency: what is still reserved,
- * as the daily number reserves it, plus every due date paid since the cycle
- * opened. So each due date counts once, in the cycle that gave its money: a
- * skipped one and one paid before the cycle opened count nothing here. A
- * payment linked to an entry that took nothing from the counted accounts
- * came out of savings, not the paycheck.
+ * What the cycle's bills take from it: what is still reserved, as the daily
+ * number reserves it, plus every due date paid since the cycle opened. So
+ * each due date counts once, in the cycle that gave its money: a skipped one
+ * and one paid before the cycle opened count nothing here. A payment linked
+ * to an entry that took nothing from the counted accounts came out of
+ * savings, not the paycheck. The reserve is a plan, at today's rate; what
+ * was paid is spending, at the rate of the day it was paid (ADR 0050).
  */
-function billSums(
+function billsTake(
   view: LedgerView,
   cycle: Cycle,
   span: CycleSpan,
   today: LocalDate,
-): Sums {
-  const sums: Sums = new Map(
+): Figure {
+  const reserved = toFigure(
+    view,
     policiesOf(view).bills.reserved(
       view.bills,
       billWindow(cycle, today),
       today,
     ),
+    today,
   );
+  const valuation = valuationOf(view, today);
+  const paid = valued();
   const entries = new Map(view.ledger.map((t) => [t.id, t]));
   for (const bill of view.bills) {
     for (const payment of bill.payments) {
@@ -188,11 +192,25 @@ function billSums(
         );
         if (!counted) continue;
       }
-      const { currency, amountMinor } = billAmount(bill, payment.dueOn);
-      add(sums, currency, BigInt(amountMinor));
+      const amount = billAmount(bill, payment.dueOn);
+      count(
+        paid,
+        valuation.convert(amount, entry?.occurredOn ?? payment.paidOn),
+        amount.currency,
+        BigInt(amount.amountMinor),
+      );
     }
   }
-  return sums;
+  const spent = figureOf(paid, view.settings.defaultCurrency);
+  return {
+    amount: money(
+      reserved.amount.amountMinor + spent.amount.amountMinor,
+      view.settings.defaultCurrency,
+    ),
+    missingRates: [
+      ...new Set([...reserved.missingRates, ...spent.missingRates]),
+    ].sort(),
+  };
 }
 
 /** One line of the payday sheet. */
@@ -246,30 +264,31 @@ export function paydayPlan(view: LedgerView, today: LocalDate): PaydayPlan {
   const m = (amount: bigint) => money(Number(amount), currency);
   const paychecks = new Set(view.paycheckCategories);
   const reversed = reversedIds(view.ledger);
-  const income = totalOn(
-    view.rates,
-    view.ledger
-      .filter(
-        (t) =>
-          t.kind === 'income' && !reversed.has(t.id) && span?.has(t) === true,
-      )
-      .flatMap((t) =>
-        t.postings
-          .filter((p) => p.categoryId !== null && paychecks.has(p.categoryId))
-          .map((p) => money(-p.amount.amountMinor, p.amount.currency)),
-      ),
-    currency,
-    today,
-  );
+  const valuation = valuationOf(view, today);
+  const paid: Valued = valued();
+  for (const t of view.ledger) {
+    if (t.kind !== 'income' || reversed.has(t.id) || span?.has(t) !== true) {
+      continue;
+    }
+    const values = valuation.values(t);
+    for (const [i, p] of t.postings.entries()) {
+      if (p.categoryId === null || !paychecks.has(p.categoryId)) continue;
+      const worth = values[i];
+      count(
+        paid,
+        worth === null || worth === undefined ? null : -worth,
+        p.amount.currency,
+        BigInt(-p.amount.amountMinor),
+      );
+    }
+  }
+  const income = figureOf(paid, currency);
   const savings = savingsLine(view.settings.payYourselfFirst, income.amount);
   const budget = budgetView(view);
-  const bills = toFigure(
-    budget,
+  const bills =
     cycle === undefined || span === undefined
-      ? new Map()
-      : billSums(budget, cycle, span, today),
-    today,
-  );
+      ? toFigure(budget, new Map(), today)
+      : billsTake(budget, cycle, span, today);
   const average = averageSpending(view, today, billSpending(view));
   const status = budgetStatus(view, today);
   const planned = new Set<CategoryId>();
@@ -565,6 +584,7 @@ function refundedLines(
   missing: Set<CurrencyCode>,
 ): Pick<CountedSpend, 'date' | 'categoryId' | 'amount'>[] {
   const counted = new Set(spending.map((l) => l.entryId));
+  const valuation = valuationOf(view, today);
   return liveRefunds(view).flatMap(({ refund, purchaseId }) => {
     const own = refundAccount(view.chart, refund);
     if (
@@ -576,22 +596,20 @@ function refundedLines(
     ) {
       return [];
     }
-    return categoryAmounts(view.chart, refund).flatMap((line) => {
-      const converted = convertOn(
-        view.rates,
-        line.amount,
-        view.settings.defaultCurrency,
-        today,
-      );
-      if (converted === null) {
-        missing.add(line.amount.currency);
+    const values = valuation.values(refund);
+    return refund.postings.flatMap((p, i) => {
+      if (view.chart.get(p.accountId)?.systemRole !== 'expenses') return [];
+      const worth = values[i];
+      if (worth === null || worth === undefined) {
+        missing.add(p.amount.currency);
         return [];
       }
       return [
         {
           date: refund.occurredOn,
-          categoryId: line.categoryId,
-          amount: -BigInt(converted.amountMinor),
+          categoryId: p.categoryId,
+          // A refund's legs are negative, and so are their values.
+          amount: worth,
         },
       ];
     });

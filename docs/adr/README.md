@@ -22,7 +22,7 @@ kept in `docs/drafts/`, which git ignores.
 - [0007 Single image, supervised server and gateway processes](0007-deployment-and-gateways.md) (superseded by 0040)
 - [0008 Hono with Zod schemas as the single contract source](0008-api-contract.md) (superseded in part by 0040)
 - [0009 release-please on staging, tag on main](0009-release-on-staging.md) (superseded in part by 0040 and 0042)
-- [0010 Multi-currency ledger with a switchable default currency](0010-multi-currency.md)
+- [0010 Multi-currency ledger with a switchable default currency](0010-multi-currency.md) (amended by 0050)
 - [0011 No telemetry; every outbound call is opt-in and disclosed](0011-no-telemetry.md)
 - [0012 Contribution sign-off policy](0012-contribution-signoff.md)
 - [0013 API versioning and deprecation policy](0013-api-versioning.md) (superseded by 0040)
@@ -62,3 +62,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0047 A bill payment is suggested, and stands only while its entry does](0047-bill-payment-matching.md)
 - [0048 Expected income and transfers are not money until they are logged](0048-recurring-entries.md)
 - [0049 A statement is reviewed, and each movement is recorded once](0049-statement-import.md)
+- [0050 Spending is converted at the rate of its own day](0050-entry-day-rates.md)

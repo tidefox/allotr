@@ -1132,8 +1132,9 @@ export type CategorySeriesView = z.infer<typeof categorySeriesSchema>;
 
 /**
  * Spending and income per top-level category for a period, subcategories
- * rolled up (FR-W2). Amounts are in the default currency at the rate on
- * `to`; groups and their children are largest first.
+ * rolled up (FR-W2). Amounts are in the default currency, each entry at what
+ * it cost on its own day (ADR 0050); groups and their children are largest
+ * first.
  */
 export const categorySummarySchema = z.object({
   period: z.enum(['cycle', 'month']),
@@ -1186,7 +1187,8 @@ const groupTotalsSchema = z.object({ on: moneySchema, off: moneySchema });
 
 /**
  * A cycle's snapshot (FR-C1), computed from the ledger when read. Amounts
- * are in the default currency at the rate on `lastDay`.
+ * are in the default currency: balances at the rate on `lastDay`, spending
+ * and income as each entry cost on its own day (ADR 0050).
  */
 export const cycleSummarySchema = z.object({
   openedOn: localDateSchema,

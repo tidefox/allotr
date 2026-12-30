@@ -44918,7 +44918,7 @@
           "Cycles"
         ],
         "summary": "Every cycle, newest first",
-        "description": "Computed from the ledger on each read, so a back-dated entry changes a past cycle at once. Amounts are in the default currency at the rate on the cycle's last day; currencies without a rate are left out and listed in `missingRates`. A past cycle is `amended` when an entry dated in it was recorded after the paycheck that closed it.",
+        "description": "Computed from the ledger on each read, so a back-dated entry changes a past cycle at once. Amounts are in the default currency: balances at the rate on the cycle's last day, spending and income at the rate of each entry's own day; currencies without a rate are left out and listed in `missingRates`. A past cycle is `amended` when an entry dated in it was recorded after the paycheck that closed it.",
         "responses": {
           "200": {
             "description": "The current cycle, then the past ones.",
@@ -45649,7 +45649,7 @@
           "Cycles"
         ],
         "summary": "One cycle in detail",
-        "description": "Computed from the ledger on each read, so a back-dated entry changes a past cycle at once. Amounts are in the default currency at the rate on the cycle's last day; currencies without a rate are left out and listed in `missingRates`. `amendments` lists the entries that amended it.",
+        "description": "Computed from the ledger on each read, so a back-dated entry changes a past cycle at once. Amounts are in the default currency: balances at the rate on the cycle's last day, spending and income at the rate of each entry's own day; currencies without a rate are left out and listed in `missingRates`. `amendments` lists the entries that amended it.",
         "parameters": [
           {
             "schema": {
@@ -46356,7 +46356,7 @@
           "Reports"
         ],
         "summary": "Spending per day and what falls due",
-        "description": "One row per day from `from` through `to` (at most 62 days; the current calendar month when both are left out). `spent` is the pace spending of the day, in the default currency at the rate of that day, with payments linked to a bill and reconcile adjustments left out; it is null after today. `heat` scales it from 0 to 4 against the busiest day of the range. `bills` lists bills due that day, `payday` marks a paycheck that arrived or is expected, and `ious` lists unsettled IOUs due. Computed from the ledger on each read.",
+        "description": "One row per day from `from` through `to` (at most 62 days; the current calendar month when both are left out). `spent` is the pace spending of the day, in the default currency, each entry at the rate of its own day, with payments linked to a bill and reconcile adjustments left out; it is null after today. `heat` scales it from 0 to 4 against the busiest day of the range. `bills` lists bills due that day, `payday` marks a paycheck that arrived or is expected, and `ious` lists unsettled IOUs due. Computed from the ledger on each read.",
         "parameters": [
           {
             "schema": {
@@ -46759,7 +46759,7 @@
           "Reports"
         ],
         "summary": "Spending and income per category for a period",
-        "description": "Top-level categories with their subcategories rolled up, largest first, for a payday cycle (`period=cycle`, the open one unless `cycle` names the day another opened) or a calendar month (`period=month`, the current one unless `month` is given). Computed from the ledger on each read, in the default currency at the rate on the last day of the period; currencies without a rate are left out and listed in `missingRates`. A merged category counts as the one it was merged into. Every group and child has `shareBp`, its share of the period's total (`spendingTotal` for spending, `incomeTotal` for income) in basis points, 0 when not positive; groups use largest-remainder rounding and a group's children split the group's share. With `series=N` the response also has `series`: spending per top-level category (subcategories counted in their parent, as above) for the N consecutive cycles or months ending with the selected one, oldest first, each in the default currency at the rate on that period's last day. `points` and `totals` line up with `periods`; fewer periods come back when history is shorter.",
+        "description": "Top-level categories with their subcategories rolled up, largest first, for a payday cycle (`period=cycle`, the open one unless `cycle` names the day another opened) or a calendar month (`period=month`, the current one unless `month` is given). Computed from the ledger on each read, in the default currency, each entry at the rate of its own day; currencies without a rate are left out and listed in `missingRates`. A merged category counts as the one it was merged into. Every group and child has `shareBp`, its share of the period's total (`spendingTotal` for spending, `incomeTotal` for income) in basis points, 0 when not positive; groups use largest-remainder rounding and a group's children split the group's share. With `series=N` the response also has `series`: spending per top-level category (subcategories counted in their parent, as above) for the N consecutive cycles or months ending with the selected one, oldest first, each counted the same way. `points` and `totals` line up with `periods`; fewer periods come back when history is shorter.",
         "parameters": [
           {
             "schema": {

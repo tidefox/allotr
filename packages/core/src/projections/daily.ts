@@ -31,6 +31,13 @@ import { isRefund, liveRefunds } from './refunds.ts';
 import { budgetView } from './withdrawal-links.ts';
 import { groupsOn } from './pools.ts';
 import { totalOn } from './rates.ts';
+import {
+  count,
+  figureOf,
+  valuationOf,
+  valued,
+  type Valued,
+} from './valuation.ts';
 import type { DailyMode } from './budgets.ts';
 import type {
   BillDue,
@@ -42,9 +49,11 @@ import type {
 } from './types.ts';
 
 // The daily usable figures (docs/domain.md "Daily usable", FR-C4, FR-C5).
-// Sums stay per currency until the end and each is converted once to the
-// default currency (ADR 0010). Figures for any day come from the same
-// functions, so a back-dated entry corrects past and present alike.
+// Balances and reserved bills are summed per currency and each converted
+// once, at the rate of the day asked about (ADR 0010); spending is added up
+// from what each entry cost on its own day (ADR 0050, valuation.ts).
+// Figures for any day come from the same functions, so a back-dated entry
+// corrects past and present alike.
 
 export type Sums = Map<CurrencyCode, bigint>;
 
@@ -218,16 +227,19 @@ export function adjustedSums(
 }
 
 /**
- * What left the budget as spending from `from` through `to`, per currency:
- * the on-budget side of every entry that reaches an Expenses account, less
- * its undo; balance adjustments are not spending and never count. Each
- * entry counts by the budget groups of its own day. `kept`
- * is the same without the `excluded` entries, found in the same pass.
+ * What left the budget as spending from `from` through `to`: the on-budget
+ * side of every entry that reaches an Expenses account, less its undo;
+ * balance adjustments are not spending and never count. Each entry counts by
+ * the budget groups of its own day. `kept` is the same without the
+ * `excluded` entries, found in the same pass.
  *
  * A refund (ADR 0045) only takes back spending of its own day: it lowers
  * both by what came back on the day of its purchase, at most what the
  * purchase counted. The rest is money coming in, like income, and is
  * `returned`, so neither figure is ever below zero because of a refund.
+ *
+ * The figures come per currency and as `value`, in the default currency:
+ * what each entry cost as seen on `asOf` (ADR 0050).
  */
 export function spentSums(
   input: LedgerView,
@@ -236,8 +248,16 @@ export function spentSums(
   excluded: ReadonlySet<TransactionId> = new Set(),
   /** Only entries it accepts count: a cycle's part of its paycheck's day. */
   within: (t: Transaction) => boolean = () => true,
-): { spent: Sums; kept: Sums; returned: Sums } {
+  /** The day asked about, when `to` is an earlier day. */
+  asOf: LocalDate = to,
+): {
+  spent: Sums;
+  kept: Sums;
+  returned: Sums;
+  value: { spent: Valued; kept: Valued; returned: Valued };
+} {
   const view = budgetView(input);
+  const valuation = valuationOf(view, asOf);
   const groupsByDay = new Map<LocalDate, ReturnType<typeof groupsOn>>();
   const groupsByDate = (date: LocalDate) => {
     let groups = groupsByDay.get(date);
@@ -259,16 +279,20 @@ export function spentSums(
   );
   const spent: Sums = new Map();
   const kept: Sums = new Map();
+  const value = { spent: valued(), kept: valued(), returned: valued() };
   const adjustments = adjustmentEntries(view);
   // A refund and its undo are left out here and read below.
   const refundIds = new Set(
     view.ledger.filter((t) => isRefund(view.chart, t)).map((t) => t.id),
   );
   // What each entry counted, for its refunds of the same day to take back.
-  const counted = new Map<
-    TransactionId,
-    { on: LocalDate; spent: Sums; kept: Sums }
-  >();
+  type Own = {
+    on: LocalDate;
+    spent: Sums;
+    kept: Sums;
+    value: [bigint, bigint];
+  };
+  const counted = new Map<TransactionId, Own>();
   for (const t of view.ledger) {
     if (t.occurredOn < from || t.occurredOn > to || !within(t)) continue;
     if (adjustments.has(t.id)) continue;
@@ -277,32 +301,57 @@ export function spentSums(
     if (!t.postings.some((p) => expenseAccounts.has(p.accountId))) continue;
     const groups = groupsByDate(t.occurredOn);
     const keep = !excluded.has(t.id);
+    const values = valuation.values(t);
     // The cash side of a split bill includes what people owe back; that
     // part is a loan, not spending (ADR 0024). Money paid from savings is
     // not counted at all, so the loan part is only taken off what was.
     const cash: Sums = new Map();
     const lent: Sums = new Map();
-    for (const p of t.postings) {
+    let cashValue = 0n;
+    let lentValue = 0n;
+    let unvalued = false;
+    for (const [i, p] of t.postings.entries()) {
       const amount = BigInt(p.amount.amountMinor);
+      const worth = values[i];
       if (groups.get(p.accountId) === 'on') {
         add(cash, p.amount.currency, -amount);
+        if (worth === null || worth === undefined) unvalued = true;
+        else cashValue -= worth;
       } else if (receivables.has(p.accountId)) {
         add(lent, p.amount.currency, amount);
+        if (worth === null || worth === undefined) unvalued = true;
+        else lentValue += worth;
       }
     }
-    const own = {
+    const own: Own = {
       on: t.occurredOn,
-      spent: new Map() as Sums,
-      kept: new Map() as Sums,
+      spent: new Map(),
+      kept: new Map(),
+      value: [0n, 0n],
     };
     counted.set(t.id, own);
+    let paidAny = false;
     for (const [currency, paid] of cash) {
       const amount = paid === 0n ? 0n : paid - (lent.get(currency) ?? 0n);
+      paidAny ||= paid !== 0n;
       add(spent, currency, amount);
       add(own.spent, currency, amount);
       if (keep) {
         add(kept, currency, amount);
         add(own.kept, currency, amount);
+      }
+      if (unvalued) {
+        count(value.spent, null, currency, amount);
+        if (keep) count(value.kept, null, currency, amount);
+      }
+    }
+    if (!unvalued && paidAny) {
+      const worth = cashValue - lentValue;
+      value.spent.value += worth;
+      own.value[0] = worth;
+      if (keep) {
+        value.kept.value += worth;
+        own.value[1] = worth;
       }
     }
   }
@@ -314,7 +363,9 @@ export function spentSums(
       const groups = groupsByDate(on);
       const purchase =
         purchaseId === null ? undefined : counted.get(purchaseId);
-      for (const p of refund.postings) {
+      const sameDay = purchase?.on === on ? purchase : undefined;
+      const values = valuation.values(refund);
+      for (const [i, p] of refund.postings.entries()) {
         if (groups.get(p.accountId) !== 'on') continue;
         const { currency } = p.amount;
         const back = BigInt(p.amount.amountMinor);
@@ -327,13 +378,30 @@ export function spentSums(
           add(sums, currency, -give);
           return give;
         };
-        const sameDay = purchase?.on === on ? purchase : undefined;
-        add(returned, currency, back - taken(sameDay?.spent, spent));
-        taken(sameDay?.kept, kept);
+        const gave = taken(sameDay?.spent, spent);
+        const gaveKept = taken(sameDay?.kept, kept);
+        add(returned, currency, back - gave);
+        const worth = values[i];
+        if (worth === null || worth === undefined) {
+          count(value.returned, null, currency, back - gave);
+          count(value.spent, null, currency, -gave);
+          count(value.kept, null, currency, -gaveKept);
+          continue;
+        }
+        const takeValue = (at: 0 | 1, total: Valued) => {
+          const left = sameDay?.value[at] ?? 0n;
+          const give = left < worth ? left : worth;
+          if (sameDay === undefined || give <= 0n) return 0n;
+          sameDay.value[at] = left - give;
+          total.value -= give;
+          return give;
+        };
+        value.returned.value += worth - takeValue(0, value.spent);
+        takeValue(1, value.kept);
       }
     }
   }
-  return { spent, kept, returned };
+  return { spent, kept, returned, value };
 }
 
 /**
@@ -446,10 +514,12 @@ export function dailyFigures(
   return dailyFiguresOn(view, localDateIn(now, timeZone));
 }
 
-// What the counted accounts held, less unpaid reserved bills, just before each
-// entry that has an expense line, in the default currency. A cover reads it to
-// tell how much free money an entry found. Entries are taken in time order,
-// the order the budgets are folded in.
+// What was free just before each entry that has an expense line, in the
+// default currency: what the counted accounts hold after it, less unpaid
+// reserved bills, at the rate of today, plus what the entry itself took (its
+// value, ADR 0050). So an entry is only short of free money when it left the
+// accounts short, however rates moved since. A cover reads it. Entries are
+// taken in time order, the order the budgets are folded in.
 function availableBeforeEntries(
   view: LedgerView,
   cycles: readonly Cycle[],
@@ -466,38 +536,46 @@ function availableBeforeEntries(
   const running = new Map<AccountId, bigint>();
   const before = new Map<TransactionId, bigint>();
   const groupsByDate = new Map<LocalDate, ReturnType<typeof groupsOn>>();
+  const valuation = valuationOf(view, today);
   const sorted = entriesInOrder(view.ledger);
   for (const t of sorted) {
     if (t.occurredOn > today) break;
-    if (t.postings.some((p) => expenses.has(p.accountId))) {
-      let groups = groupsByDate.get(t.occurredOn);
-      if (groups === undefined) {
-        groups = groupsOn(view, t.occurredOn);
-        groupsByDate.set(t.occurredOn, groups);
-      }
-      const counted: Sums = new Map();
-      for (const [id, balance] of running) {
-        const currency = view.chart.get(id)?.currency;
-        if (groups.get(id) === 'on' && currency !== undefined) {
-          add(counted, currency, balance);
-        }
-      }
-      const owed: Sums = new Map();
-      for (const [id, balance] of running) {
-        const account = view.chart.get(id);
-        if (account?.systemRole === 'payables') {
-          add(owed, account.currency, -balance);
-        }
-      }
-      const sums = lessReserved(view, cycles, t.occurredOn, counted, owed);
-      before.set(t.id, BigInt(toFigure(view, sums, today).amount.amountMinor));
-    }
     for (const p of t.postings) {
       running.set(
         p.accountId,
         (running.get(p.accountId) ?? 0n) + BigInt(p.amount.amountMinor),
       );
     }
+    if (!t.postings.some((p) => expenses.has(p.accountId))) continue;
+    let groups = groupsByDate.get(t.occurredOn);
+    if (groups === undefined) {
+      groups = groupsOn(view, t.occurredOn);
+      groupsByDate.set(t.occurredOn, groups);
+    }
+    const counted: Sums = new Map();
+    for (const [id, balance] of running) {
+      const currency = view.chart.get(id)?.currency;
+      if (groups.get(id) === 'on' && currency !== undefined) {
+        add(counted, currency, balance);
+      }
+    }
+    const owed: Sums = new Map();
+    for (const [id, balance] of running) {
+      const account = view.chart.get(id);
+      if (account?.systemRole === 'payables') {
+        add(owed, account.currency, -balance);
+      }
+    }
+    let took = 0n;
+    const values = valuation.values(t);
+    for (const [i, p] of t.postings.entries()) {
+      if (groups.get(p.accountId) === 'on') took -= values[i] ?? 0n;
+    }
+    const sums = lessReserved(view, cycles, t.occurredOn, counted, owed);
+    before.set(
+      t.id,
+      BigInt(toFigure(view, sums, today).amount.amountMinor) + took,
+    );
   }
   return before;
 }
@@ -663,30 +741,30 @@ export function dailyFiguresOn(
   // On the day a paycheck opens the cycle, only entries from the paycheck on
   // are the cycle's (ADR 0039).
   const span = cycleSpan(view.ledger, cycles, cycle, today);
-  const spentNative = spentSums(view, today, today, excluded, span.has).kept;
-  const { spent: cycleSpentNative, kept: paceSpentNative } = spentSums(
+  const todays = spentSums(view, today, today, excluded, span.has).value.kept;
+  const cycled = spentSums(
     view,
     cycle.openedOn,
     today,
     excluded,
     span.has,
-  );
-  // The start of the day counts everything the cycle has dated today except
-  // spending, so a paycheck that lands today is in today's allowance.
-  const startNative: Sums = new Map(availableNative);
-  for (const [currency, amount] of spentNative) {
-    add(startNative, currency, amount);
-  }
+  ).value;
+  const currency = view.settings.defaultCurrency;
 
   const onBudget = toFigure(view, onBudgetNative, today);
   const available = toFigure(view, availableNative, today);
-  const startOfDay = toFigure(view, startNative, today);
-  const spentToday = toFigure(view, spentNative, today);
-  const cycleSpent = toFigure(view, cycleSpentNative, today);
-  const paceSpent = toFigure(view, paceSpentNative, today);
+  const spentToday = figureOf(todays, currency);
+  const cycleSpent = figureOf(cycled.spent, currency);
+  const paceSpent = figureOf(cycled.kept, currency);
+  // The start of the day counts everything the cycle has dated today except
+  // spending, so a paycheck that lands today is in today's allowance.
+  const startOfDay = money(
+    available.amount.amountMinor + spentToday.amount.amountMinor,
+    currency,
+  );
   const base = dailyBase(view, today, {
     available: available.amount,
-    startOfDay: startOfDay.amount,
+    startOfDay,
     spentToday: spentToday.amount,
     fold: budgetFold(view, today),
     todaysEntries: new Set(
@@ -727,7 +805,6 @@ export function dailyFiguresOn(
         ...(base.fold?.missingRates ?? []),
         ...onBudget.missingRates,
         ...available.missingRates,
-        ...startOfDay.missingRates,
         ...spentToday.missingRates,
         ...cycleSpent.missingRates,
         ...paceSpent.missingRates,

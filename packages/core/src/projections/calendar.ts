@@ -8,7 +8,8 @@ import {
 } from '@allotr/shared';
 import { budgetView } from './withdrawal-links.ts';
 import { cyclesOf } from './cycles.ts';
-import { paceExclusions, spentSums, toFigure } from './daily.ts';
+import { paceExclusions, spentSums } from './daily.ts';
+import { count as tally, figureOf } from './valuation.ts';
 import { iouStatuses } from './ious.ts';
 import { billAmount, billSchedule } from './policies.ts';
 import { scheduleDates } from './schedule.ts';
@@ -92,6 +93,7 @@ export function calendar(
       `A calendar covers 1 to ${String(MAX_CALENDAR_DAYS)} days.`,
     );
   const excluded = paceExclusions(view);
+  const currency = view.settings.defaultCurrency;
   const missing = new Set<CurrencyCode>();
   const cycles = cyclesOf(view, today);
   const open = cycles.at(-1);
@@ -132,8 +134,8 @@ export function calendar(
   const spent = Array.from({ length: count }, (_, at) => {
     const date = addDays(from, at);
     if (date > today) return null;
-    const { kept } = spentSums(view, date, date, excluded);
-    const figure = toFigure(view, kept, date);
+    const { value } = spentSums(view, date, date, excluded, undefined, today);
+    const figure = figureOf(value.kept, currency);
     for (const code of figure.missingRates) missing.add(code);
     return figure.amount;
   });
@@ -142,13 +144,15 @@ export function calendar(
   const outsideSpent = Array.from({ length: count }, (_, at) => {
     const date = addDays(from, at);
     if (date > today) return null;
-    const own = spentSums(view, date, date, excluded).kept;
-    const all = spentSums(view, date, date, withOutside).kept;
-    const apart = new Map(all);
-    for (const [code, amount] of own) {
-      apart.set(code, (apart.get(code) ?? 0n) - amount);
+    const spentBy = (left: typeof excluded) =>
+      spentSums(view, date, date, left, undefined, today).value.kept;
+    const own = spentBy(excluded);
+    const apart = spentBy(withOutside);
+    apart.value -= own.value;
+    for (const [code, amount] of own.unvalued) {
+      tally(apart, null, code, -amount);
     }
-    const figure = toFigure(view, apart, date);
+    const figure = figureOf(apart, currency);
     for (const code of figure.missingRates) missing.add(code);
     return figure.amount;
   });
@@ -156,7 +160,6 @@ export function calendar(
     (best, s) => Math.max(best, s?.amountMinor ?? 0),
     0,
   );
-  const currency = view.settings.defaultCurrency;
   const days = spent.map((amount, at): CalendarDay => {
     const date = addDays(from, at);
     return {
