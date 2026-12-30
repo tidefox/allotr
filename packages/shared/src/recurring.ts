@@ -103,7 +103,7 @@ export const recurringSchema = z.object({
    * Why nothing is posted by itself: an account is archived (nothing can be
    * recorded), or the category became the paycheck category.
    */
-  blocked: z.enum(['account_archived', 'paycheck']).nullable(),
+  blocked: z.enum(['account_archived', 'paycheck', 'currencies']).nullable(),
   /** Due dates that wait for the user, oldest first. */
   open: z.array(recurringOpenSchema),
   /** The latest dates logged or skipped, newest first. */

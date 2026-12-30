@@ -37,6 +37,9 @@ or name holds the date back. The user links it, logs another anyway or skips.
 payday plan. Nor is a transfer between currencies, whose received amount is
 not known.
 
+Saving such a template is refused, and the job checks again what is stored, so
+an import cannot get around it.
+
 **The job waits** while the database is being replaced, and while another
 device's data waits for the user's choice.
 

@@ -212,7 +212,7 @@ async function loadState(db: Db, userId: string, now: Date) {
         .execute(),
       db
         .selectFrom('accounts')
-        .select(['id', 'archived'])
+        .select(['id', 'archived', 'currency'])
         .where('user_id', '=', userId)
         .execute(),
       categoryFacts(db, userId),
@@ -222,6 +222,12 @@ async function loadState(db: Db, userId: string, now: Date) {
   const archived = new Set(
     accounts.filter((a) => a.archived === 1).map((a) => a.id),
   );
+  const currencies = new Map(accounts.map((a) => [a.id, a.currency]));
+  // What arrives is then not known, whatever was stored.
+  const crossed = (row: Row) =>
+    row.to_account_id !== null &&
+    (row.received_currency !== null ||
+      currencies.get(row.to_account_id) !== currencies.get(row.account_id));
   const states = rows.map((row): State => {
     const schedule = scheduleOf(row.schedule);
     const own = dates.filter((d) => d.recurring_id === row.id);
@@ -238,7 +244,9 @@ async function loadState(db: Db, userId: string, now: Date) {
             row.category_id !== null &&
             categories.isPaycheck(row.category_id)
           ? ('paycheck' as const)
-          : null;
+          : row.mode === 'auto' && crossed(row)
+            ? ('currencies' as const)
+            : null;
     const since = localDate(row.since);
     const open =
       row.mode === 'off'
@@ -720,10 +728,15 @@ export async function updateRecurring(
       open: moved || resumed,
     });
     // Editing something else is not refused for a category that became the
-    // paycheck one meanwhile; auto-posting it is held back anyway.
-    if (body.mode !== undefined || body.categoryId !== undefined) {
-      await checkAuto(trx, userId, next, crossCurrency);
-    }
+    // paycheck one meanwhile; auto-posting it is held back anyway. No change
+    // leaves an auto-posted transfer between currencies.
+    const asked = body.mode !== undefined || body.categoryId !== undefined;
+    await checkAuto(
+      trx,
+      userId,
+      asked ? next : { mode: next.mode, categoryId: null },
+      crossCurrency,
+    );
     const payee =
       body.payee === undefined
         ? row.payee_id

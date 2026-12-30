@@ -39,12 +39,15 @@ export function RecurringTile({ today }: { today: LocalDate }) {
     const date = item.open[0]?.dueOn ?? item.nextDueOn;
     return date === null ? '' : formatDateWithYear(date, today);
   };
+  const blockedText = {
+    account_archived: 'recurring.blockedArchived',
+    paycheck: 'recurring.blockedPaycheck',
+    currencies: 'recurring.blockedCurrencies',
+  } as const;
   const tagOf = (item: RecurringView) =>
     item.blocked === null
       ? t(`recurring.modeTag.${item.mode}`)
-      : item.blocked === 'paycheck'
-        ? t('recurring.blockedPaycheck')
-        : t('recurring.blockedArchived');
+      : t(blockedText[item.blocked]);
   const columns: readonly RowColumn[] = [
     { width: textTrack(items.map(dateOf)) },
     { width: '1rem' },

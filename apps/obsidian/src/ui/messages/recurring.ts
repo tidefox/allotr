@@ -37,6 +37,7 @@ export const recurring = {
   modeTag: { auto: 'auto', remind: 'remind', off: 'paused' },
   blockedArchived: 'account archived',
   blockedPaycheck: 'log it yourself',
+  blockedCurrencies: 'say what arrived',
   errors: {
     account: 'Choose an account.',
     same: 'Choose two different accounts.',

@@ -842,7 +842,9 @@ balance, daily number, budget, report or forecast, and no predicted payday.
 - **Not auto-posted:** an income in a paycheck category, a transfer between
   currencies, a template with an archived account (which also cannot be
   logged), and any date that was ever logged, skipped, held back, undone or
-  unlinked.
+  unlinked. A change that would make an `auto` transfer cross currencies is
+  refused; one that is stored anyway, as an imported bundle can bring, is held
+  back and its dates are asked for, like an imported paycheck template.
 - **A template** can change; open dates log what it says now, and logged ones
   stay. A new schedule keeps open due dates, as for bills. Deleting it keeps
   the entries. Merged categories and payees are followed; a category a

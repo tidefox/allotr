@@ -57368,6 +57368,7 @@
                             "enum": [
                               "account_archived",
                               "paycheck",
+                              "currencies",
                               null
                             ]
                           },
@@ -58013,6 +58014,7 @@
                       "enum": [
                         "account_archived",
                         "paycheck",
+                        "currencies",
                         null
                       ]
                     },
@@ -59037,6 +59039,7 @@
                       "enum": [
                         "account_archived",
                         "paycheck",
+                        "currencies",
                         null
                       ]
                     },

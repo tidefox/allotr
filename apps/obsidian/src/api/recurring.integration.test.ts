@@ -304,6 +304,46 @@ describe('auto-posting', () => {
     ).toBe(refusal);
   });
 
+  const toDollars = () => ({
+    toAccountId: dollars,
+    received: { amountMinor: 11_000, currency: 'USD' },
+  });
+
+  it('cannot be edited into a transfer between currencies', async () => {
+    const { id } = await create(move({ mode: 'auto' }));
+    const refused = await h.alice.patch(`/v1/recurring/${id}`, toDollars());
+    expect(refused.status).toBe(400);
+    expect(code(refused)).toBe('recurring_currencies_auto');
+    expect(await one(id)).toMatchObject({ toAccountId: savings });
+    await ok(
+      h.alice.patch(`/v1/recurring/${id}`, {
+        ...toDollars(),
+        mode: 'remind',
+      }),
+    );
+  });
+
+  it('holds back an imported transfer between currencies', async () => {
+    await create(move({ ...toDollars(), mode: 'remind' }));
+    const bundle = (await ok(h.alice.get('/v1/export?format=json'))).body as {
+      recurring: { mode: string }[];
+    };
+    for (const template of bundle.recurring) template.mode = 'auto';
+    await ok(h.bob.post('/v1/import', bundle));
+    at('2026-03-12');
+    expect(await post()).toEqual({ posted: 0, held: 0 });
+    const theirs = recurringListSchema.parse(
+      (await ok(h.bob.get('/v1/recurring'))).body,
+    ).recurring;
+    expect(theirs).toMatchObject([
+      {
+        mode: 'auto',
+        blocked: 'currencies',
+        open: [{ dueOn: '2026-03-12' }],
+      },
+    ]);
+  });
+
   it('holds back when its category becomes the paycheck one', async () => {
     const { id } = await create(interest({ mode: 'auto' }));
     await ok(
