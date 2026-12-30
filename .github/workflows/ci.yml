@@ -59,23 +59,25 @@ jobs:
 
       - run: make test
 
-  # The rulesets require a check with this name. It runs even when a job above
-  # fails, because a skipped required check counts as passed.
+  # The ruleset on main requires a check with this name. It covers the plugin
+  # harness too, because releases are cut straight from main. It runs even when
+  # a job it needs fails, because a skipped required check counts as passed.
   check:
     name: Lint and test
-    needs: [lint, test]
+    needs: [lint, test, obsidian-plugin]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Lint and Test both passed
+      - name: Lint, Test and Obsidian plugin passed
         env:
           LINT: ${{ needs.lint.result }}
           TEST: ${{ needs.test.result }}
+          PLUGIN: ${{ needs.obsidian-plugin.result }}
         run: |
-          echo "lint: $LINT, test: $TEST"
-          [ "$LINT" = success ] && [ "$TEST" = success ]
+          echo "lint: $LINT, test: $TEST, plugin: $PLUGIN"
+          [ "$LINT" = success ] && [ "$TEST" = success ] && [ "$PLUGIN" = success ]
 
   # The lint job covers the plugin's lint and typecheck; this job builds it and
   # drives the result.
