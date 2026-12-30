@@ -234,8 +234,8 @@ is not built yet; devices exchange whole exports as above.
   (`ledger.unbalanced` → `unbalanced`).
 - `GET /v1/today` returns the daily figures (left today, today's allowance,
   live daily, days left, cycle end, spending so far this cycle, the overdue
-  flag, unpaid bills due by today, every bill due date in the cycle with
-  its payment day, and currencies left out for lack of a rate), computed
+  flag, open bills due by today, every bill due date in the cycle (and those
+  carried over from earlier ones) with its payment or skip day, and currencies left out for lack of a rate), computed
   from the ledger on every request (the loaded ledger is reused until the
   next write; the figures are computed afresh for the current time). `onBudget` and `reserved` split
   `available` for charts; `reserved` is always exactly
@@ -318,7 +318,9 @@ is not built yet; devices exchange whole exports as above.
   `POST /v1/bills/{id}/payments` marks a due date paid and needs either
   `paid`, to record the expense, or `transactionId`, to link one that
   already took money out of the bill's account; `DELETE
-  …/payments/{dueOn}` undoes the mark and any entry it recorded. A bill's optional `price` in another
+  …/payments/{dueOn}` undoes the mark and any entry it recorded.
+  `POST /v1/bills/{id}/skips` skips a due date that will not be paid and
+  `DELETE …/skips/{dueOn}` takes that back. A bill's optional `price` in another
   currency makes it reserve what its latest payment took.
 - `GET /v1/cycles` lists every cycle's snapshot, newest first. Each one has
   income, spending, leftover and savings change in the default currency at
@@ -519,6 +521,13 @@ bundle rather than imported directly.
   ]
 }
 ```
+
+A bill may also have `skips` (`[{ "dueOn", "skippedOn" }]`, the due dates
+that will not be paid) and `carryFrom`, the day from which its open due
+dates carry over into later cycles (docs/domain.md "Daily usable"). Without
+`carryFrom`, import takes the latest day of the bundle's entries, payments
+and skips, but no later than today, and export leaves it out when that would
+say the same.
 
 Errors are problem details whose `errors[].path` is a JSON Pointer into the
 bundle: `invalid_bundle`, `unsupported_bundle_version`, `invalid_reference`

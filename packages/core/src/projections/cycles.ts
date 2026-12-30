@@ -147,12 +147,16 @@ export function cycleOn(cycles: readonly Cycle[], date: LocalDate): Cycle {
   return cycle;
 }
 
-/** The days whose bills a cycle reserves: from opening up to payday. */
-export function billWindow(cycle: Cycle): DateWindow {
-  const to =
-    cycle.closedOn !== null && cycle.closedOn > cycle.payday
-      ? cycle.closedOn
-      : cycle.payday;
+/**
+ * The days whose bills a cycle reserves at the end of `date`: from opening up
+ * to payday, or to its closing paycheck when that came late. While payday is
+ * overdue the open cycle's window grows a day at a time, as the cycle does.
+ */
+export function billWindow(cycle: Cycle, date: LocalDate): DateWindow {
+  if (cycle.closedOn === null) {
+    return { from: cycle.openedOn, to: cycleEndOn(cycle, date) };
+  }
+  const to = cycle.closedOn > cycle.payday ? cycle.closedOn : cycle.payday;
   return { from: cycle.openedOn, to };
 }
 

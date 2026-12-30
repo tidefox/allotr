@@ -91,6 +91,8 @@ export type SnapshotBill = Readonly<{
     transactionId: string | null;
     recorded: boolean;
   }>[];
+  skips: readonly Readonly<{ dueOn: LocalDate; skippedOn: LocalDate }>[];
+  carryFrom: LocalDate | null;
 }>;
 
 export type SnapshotReconciliation = Readonly<{
@@ -191,6 +193,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     rates,
     billRows,
     paymentRows,
+    skipRows,
     reconciliationRows,
     iouRows,
     settlementRows,
@@ -265,6 +268,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         'category_id',
         'due_day',
         'active',
+        'carry_from',
       ])
       .where('user_id', '=', userId)
       .orderBy('created_at')
@@ -274,6 +278,12 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     db
       .selectFrom('bill_payments')
       .select(['bill_id', 'due_on', 'paid_on', 'transaction_id', 'recorded'])
+      .where('user_id', '=', userId)
+      .orderBy('due_on')
+      .execute(),
+    db
+      .selectFrom('bill_skips')
+      .select(['bill_id', 'due_on', 'skipped_on'])
       .where('user_id', '=', userId)
       .orderBy('due_on')
       .execute(),
@@ -427,6 +437,13 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         transactionId: p.transaction_id,
         recorded: p.recorded === 1,
       })),
+    skips: skipRows
+      .filter((s) => s.bill_id === row.id)
+      .map((s) => ({
+        dueOn: s.due_on as LocalDate,
+        skippedOn: s.skipped_on as LocalDate,
+      })),
+    carryFrom: row.carry_from as LocalDate | null,
   }));
 
   const reconciliations = reconciliationRows.map(

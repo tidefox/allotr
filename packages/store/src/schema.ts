@@ -59,6 +59,7 @@ export interface Bills {
   account_id: string;
   active: Generated<number>;
   amount_minor: number;
+  carry_from: string | null;
   category_id: string | null;
   created_at: string;
   currency: string;
@@ -68,6 +69,15 @@ export interface Bills {
   price_currency: string | null;
   price_minor: number | null;
   updated_at: string;
+  user_id: string;
+}
+
+export interface BillSkips {
+  bill_id: string;
+  created_at: string;
+  due_on: string;
+  id: string;
+  skipped_on: string;
   user_id: string;
 }
 
@@ -405,6 +415,7 @@ export interface DB {
   accounts: Accounts;
   auth_accounts: AuthAccounts;
   bill_payments: BillPayments;
+  bill_skips: BillSkips;
   bills: Bills;
   budget_amounts: BudgetAmounts;
   budgets: Budgets;

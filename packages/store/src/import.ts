@@ -19,7 +19,8 @@ import type { DB } from './schema.ts';
 import { finishSetup } from './setup.ts';
 import { atPath, isDomainError, RequestProblem } from './domain-errors.ts';
 import { insertAccount } from './accounts.ts';
-import { insertBill, insertBillPayment } from './bills.ts';
+import { latestDay } from './bill-carry.ts';
+import { insertBill, insertBillPayment, insertBillSkip } from './bills.ts';
 import { insertCategory } from './categories.ts';
 import {
   importBudgets,
@@ -44,6 +45,7 @@ import {
   loadChart,
   loadLedger,
   newEntry,
+  userToday,
   type Db,
 } from './store.ts';
 import { createTag, listTags } from './tags.ts';
@@ -650,6 +652,11 @@ export async function importBundle(
       now,
     );
 
+    // Where a bill does not say from when it carries over, the last day the
+    // bundle records anything stands in, but never a day after today.
+    const today = await userToday(trx, userId, now);
+    const latest = latestDay(bundle) ?? today;
+    const carryDefault = latest < today ? latest : today;
     let billPayments = 0;
     for (const [index, bill] of bundle.bills.entries()) {
       const id = await at(`/bills/${String(index)}`, () =>
@@ -666,6 +673,7 @@ export async function importBundle(
               : { categoryId: category(bill.category) }),
             dueDay: bill.dueDay,
             active: bill.active,
+            carryFrom: bill.carryFrom ?? carryDefault,
           },
           now,
         ),
@@ -688,6 +696,11 @@ export async function importBundle(
           ),
         );
         billPayments += 1;
+      }
+      for (const [s, skip] of (bill.skips ?? []).entries()) {
+        await at(`/bills/${String(index)}/skips/${String(s)}`, () =>
+          insertBillSkip(trx, userId, id, skip, now),
+        );
       }
     }
 

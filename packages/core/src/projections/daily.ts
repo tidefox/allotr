@@ -20,7 +20,8 @@ import {
 import {
   billAmount,
   defaultPolicies,
-  dueDates,
+  billDueDates,
+  isSettled,
   type Policies,
 } from './policies.ts';
 import { foldBudgets, heldBy, leftOf, type BudgetFold } from './budgets.ts';
@@ -112,7 +113,7 @@ export function lessReserved(
   for (const [currency, amount] of owed) add(sums, currency, -amount);
   const reserved = policiesOf(view).bills.reserved(
     view.bills,
-    billWindow(cycle),
+    billWindow(cycle, date),
     date,
   );
   for (const [currency, amount] of reserved) add(sums, currency, -amount);
@@ -251,23 +252,20 @@ export function spentSums(
 }
 
 /**
- * Bill due dates in the cycle's bill window, on or before `date`, that are
- * not paid by the end of it, earliest first.
+ * The due dates reserved on `date` in `cycle`, earlier cycles' carried-over
+ * ones included, that have fallen due: not paid or skipped, earliest first.
  */
 export function billsDueOn(
   view: LedgerView,
   cycle: Cycle,
   date: LocalDate,
 ): BillDue[] {
-  const window = billWindow(cycle);
+  const window = billWindow(cycle, date);
   const due: BillDue[] = [];
   for (const bill of view.bills) {
-    for (const dueOn of dueDates(bill.dueDay, window)) {
+    for (const dueOn of billDueDates(bill, window)) {
       if (dueOn > date) break;
-      const paid = bill.payments.some(
-        (payment) => payment.dueOn === dueOn && payment.paidOn <= date,
-      );
-      if (!paid) {
+      if (!isSettled(bill, dueOn, date)) {
         due.push({ billId: bill.id, dueOn, amount: billAmount(bill, dueOn) });
       }
     }
@@ -278,18 +276,36 @@ export function billsDueOn(
   );
 }
 
-/** Every due date in the cycle's bill window, with its payment day. */
-export function billsInCycle(view: LedgerView, cycle: Cycle): CycleBill[] {
-  const window = billWindow(cycle);
+/**
+ * Every due date of the cycle as seen on `date`, with its payment or skip
+ * day. A carried-over one is listed while it is open, and after that when it
+ * was paid or skipped during this cycle.
+ */
+export function billsInCycle(
+  view: LedgerView,
+  cycle: Cycle,
+  date: LocalDate,
+): CycleBill[] {
+  const window = billWindow(cycle, date);
   const bills: CycleBill[] = [];
   for (const bill of view.bills) {
-    for (const dueOn of dueDates(bill.dueDay, window)) {
-      const payment = bill.payments.find((p) => p.dueOn === dueOn);
+    for (const dueOn of billDueDates(bill, window)) {
+      const paidOn = bill.payments.find((p) => p.dueOn === dueOn)?.paidOn;
+      const skippedOn = bill.skips?.find((s) => s.dueOn === dueOn)?.skippedOn;
+      const settledOn = paidOn ?? skippedOn;
+      if (
+        dueOn < cycle.openedOn &&
+        settledOn !== undefined &&
+        settledOn < cycle.openedOn
+      ) {
+        continue;
+      }
       bills.push({
         billId: bill.id,
         dueOn,
         amount: billAmount(bill, dueOn),
-        paidOn: payment?.paidOn ?? null,
+        paidOn: paidOn ?? null,
+        skippedOn: skippedOn ?? null,
       });
     }
   }
@@ -601,7 +617,7 @@ export function dailyFiguresOn(
     cycleSpent: cycleSpent.amount,
     paceSpent: paceSpent.amount,
     billsDue: billsDueOn(view, cycle, today),
-    cycleBills: billsInCycle(view, cycle),
+    cycleBills: billsInCycle(view, cycle, today),
     held: base.held,
     free: base.free,
     dailyMode: base.mode,

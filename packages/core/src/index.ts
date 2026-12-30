@@ -89,6 +89,7 @@ export {
   type CycleBill,
   type BillId,
   type BillPayment,
+  type BillSkip,
   type Cycle,
   type DailyFigures,
   type ExchangeRate,

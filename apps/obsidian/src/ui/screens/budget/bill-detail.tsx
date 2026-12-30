@@ -33,6 +33,7 @@ export function BillDetail({
   paying,
   onPay,
   onUndo,
+  onSkip,
   onEdit,
   onClose,
 }: {
@@ -44,6 +45,8 @@ export function BillDetail({
   paying: boolean;
   onPay: (item: DueItem) => void;
   onUndo: (item: DueItem) => void;
+  /** Skips an open due date, or takes the skip back. */
+  onSkip: (item: DueItem) => void;
   onEdit: () => void;
   onClose: () => void;
 }) {
@@ -60,8 +63,8 @@ export function BillDetail({
   });
   const amount = due?.amount ?? bill.amount;
   const entry = due?.paymentEntryId ?? null;
-  const late =
-    due?.paidOn === null && dueStatus(due.dueOn, today).state === 'late';
+  const open = due?.paidOn === null && due.skippedOn === null;
+  const late = open && dueStatus(due.dueOn, today).state === 'late';
   const differs =
     bill.reserve.amountMinor !== amount.amountMinor ||
     bill.reserve.currency !== amount.currency;
@@ -98,6 +101,12 @@ export function BillDetail({
             ? t('billDetail.dueEvery', { day: bill.dueDay })
             : t('billForm.pausedHint')}
         </p>
+      ) : due.skippedOn !== null ? (
+        <Tag tone="muted">
+          {t('budgetBills.skipped.on', {
+            date: formatTerminalDate(due.skippedOn, locale),
+          })}
+        </Tag>
       ) : due.paidOn === null ? (
         <p className={late ? 'text-negative' : 'text-text-muted'}>
           {t('billDetail.due', {
@@ -115,20 +124,41 @@ export function BillDetail({
       <FormMessage message={pause.isError ? errorMessage(pause.error) : null} />
       {due === undefined ? null : (
         <div className="my-3 flex flex-wrap gap-2">
-          {due.paidOn === null ? (
+          {due.skippedOn !== null ? (
             <Button
-              kind="primary"
+              kind="plain"
               isDisabled={paying}
               onPress={() => {
-                onPay(due);
+                onSkip(due);
               }}
             >
-              {paying
-                ? t('budgetBills.paying')
-                : t('budgetBills.payAmount', {
-                    amount: formatMoney(due.amount, 'symbol', locale),
-                  })}
+              {t('budgetBills.skipped.undo')}
             </Button>
+          ) : due.paidOn === null ? (
+            <>
+              <Button
+                kind="primary"
+                isDisabled={paying}
+                onPress={() => {
+                  onPay(due);
+                }}
+              >
+                {paying
+                  ? t('budgetBills.paying')
+                  : t('budgetBills.payAmount', {
+                      amount: formatMoney(due.amount, 'symbol', locale),
+                    })}
+              </Button>
+              <Button
+                kind="plain"
+                isDisabled={paying}
+                onPress={() => {
+                  onSkip(due);
+                }}
+              >
+                {t('budgetBills.skip')}
+              </Button>
+            </>
           ) : (
             <>
               <Button

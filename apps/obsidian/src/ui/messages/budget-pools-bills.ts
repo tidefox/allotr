@@ -70,6 +70,16 @@ export const budgetBills = {
   payAmount: 'pay {amount}',
   paying: 'paying…',
   payFailed: '{name} was not paid. {reason}',
+  skip: 'skip',
+  skipOf: 'Skip {name}',
+  skipFailed: '{name} was not changed. {reason}',
+  skipped: {
+    title: 'skipped',
+    note: 'not held back',
+    tag: 'skipped',
+    on: 'skipped {date}',
+    undo: 'undo skip',
+  },
   paid: {
     title: 'paid',
     tag: 'paid',

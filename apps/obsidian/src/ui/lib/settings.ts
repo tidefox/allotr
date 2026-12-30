@@ -104,6 +104,15 @@ export function unpayBill(id: string, dueOn: LocalDate) {
   return call(endpoints.unpayBill, { params: { id, dueOn } });
 }
 
+/** Marks a due date as one that will not be paid; its reserve is released. */
+export function skipBill(id: string, dueOn: LocalDate) {
+  return call(endpoints.skipBill, { params: { id }, body: { dueOn } });
+}
+
+export function unskipBill(id: string, dueOn: LocalDate) {
+  return call(endpoints.unskipBill, { params: { id, dueOn } });
+}
+
 /** A rate for a pair and day that already has one replaces it. */
 export function createRate(body: CreateRateBody) {
   return call(endpoints.createRate, { body });

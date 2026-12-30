@@ -116,12 +116,14 @@ describe('a bill priced in another currency', () => {
         dueOn: '2026-03-20',
         amount: thb(45000),
         paidOn: null,
+        skippedOn: null,
       },
       {
         billId: streaming.id,
         dueOn: '2026-04-20',
         amount: thb(45000),
         paidOn: null,
+        skippedOn: null,
       },
     ]);
   });

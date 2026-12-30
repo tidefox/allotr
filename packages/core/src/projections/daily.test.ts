@@ -417,8 +417,15 @@ describe('cycleBills', () => {
         dueOn: '2026-03-05',
         amount: usd(20000),
         paidOn: '2026-03-04',
+        skippedOn: null,
       },
-      { billId: 'phone', dueOn: '2026-03-20', amount: usd(4500), paidOn: null },
+      {
+        billId: 'phone',
+        dueOn: '2026-03-20',
+        amount: usd(4500),
+        paidOn: null,
+        skippedOn: null,
+      },
     ]);
   });
 });

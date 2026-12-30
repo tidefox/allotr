@@ -4,6 +4,7 @@ import {
   billSchema,
   createBillBodySchema,
   createBillPaymentBodySchema,
+  createBillSkipBodySchema,
   idParamSchema,
   updateBillBodySchema,
 } from '@allotr/shared';
@@ -14,7 +15,9 @@ import {
   getBill,
   listBills,
   payBill,
+  skipBill,
   unpayBill,
+  unskipBill,
   updateBill,
 } from '@allotr/store';
 import type { AppDeps, AppEnv } from '../env.ts';
@@ -49,7 +52,7 @@ const createRouteDef = createRoute({
   tags,
   summary: 'Add a monthly bill',
   description:
-    'Each active bill due in the cycle is reserved from the day the cycle opens until it is marked paid. A bill with a `price` in another currency reserves `amount` until a payment records what it took, then what its latest payment took.',
+    'Each active bill due in the cycle is reserved from the day the cycle opens until it is marked paid or skipped; an open due date stays reserved in later cycles. A bill with a `price` in another currency reserves `amount` until a payment records what it took, then what its latest payment took.',
   request: {
     body: {
       content: { 'application/json': { schema: createBillBodySchema } },
@@ -81,7 +84,7 @@ const updateRoute = createRoute({
   tags,
   summary: 'Change a bill',
   description:
-    'An inactive bill is no longer reserved. `accountId` moves the bill to another open account; its currency must match the amount and differ from the price. `price: null` removes the price.',
+    'An inactive bill is no longer reserved. Resuming one, or changing its due day, starts the carry-over again today: open due dates of earlier cycles are dropped. `accountId` moves the bill to another open account; its currency must match the amount and differ from the price. `price: null` removes the price.',
   request: {
     params: idParamSchema,
     body: {
@@ -127,7 +130,7 @@ const payRoute = createRoute({
     ...signedIn,
     404: problemResponse('There is no such bill or entry.'),
     409: problemResponse(
-      'That due date is already paid (`bill_already_paid`), or the linked entry was undone (`transaction_undone`) or already pays a bill (`transaction_already_linked`).',
+      'That due date is already paid (`bill_already_paid`) or skipped (`bill_skipped`), or the linked entry was undone (`transaction_undone`) or already pays a bill (`transaction_already_linked`).',
     ),
   },
 });
@@ -146,6 +149,49 @@ const unpayRoute = createRoute({
     ...signedIn,
     404: problemResponse(
       'There is no such bill, or that due date is not paid.',
+    ),
+  },
+});
+
+const skipRoute = createRoute({
+  method: 'post',
+  path: '/v1/bills/{id}/skips',
+  tags,
+  summary: 'Skip a due date',
+  description:
+    'For a due date that will not be paid: its reserve is released from today and it is no longer due. It is not a payment.',
+  request: {
+    params: idParamSchema,
+    body: {
+      content: { 'application/json': { schema: createBillSkipBodySchema } },
+    },
+  },
+  responses: {
+    201: json(billSchema, 'The bill with the skip.'),
+    400: problemResponse(
+      'The request is invalid, or the bill is not due that day (`not_a_due_date`).',
+    ),
+    ...signedIn,
+    404: notFound,
+    409: problemResponse(
+      'That due date is already paid (`bill_already_paid`) or skipped (`bill_already_skipped`).',
+    ),
+  },
+});
+
+const unskipRoute = createRoute({
+  method: 'delete',
+  path: '/v1/bills/{id}/skips/{dueOn}',
+  tags,
+  summary: 'Take a skip back',
+  description: 'The due date is reserved again.',
+  request: { params: billPaymentParamSchema },
+  responses: {
+    200: json(billSchema, 'The bill without the skip.'),
+    400: invalid,
+    ...signedIn,
+    404: problemResponse(
+      'There is no such bill, or that due date is not skipped.',
     ),
   },
 });
@@ -207,5 +253,23 @@ export function registerBillRoutes(
   app.openapi(unpayRoute, async (c) => {
     const { id, dueOn } = c.req.valid('param');
     return c.json(await unpayBill(db, c.get('user').id, id, dueOn, now()), 200);
+  });
+
+  app.openapi(skipRoute, async (c) =>
+    c.json(
+      await skipBill(
+        db,
+        c.get('user').id,
+        c.req.valid('param').id,
+        c.req.valid('json').dueOn,
+        now(),
+      ),
+      201,
+    ),
+  );
+
+  app.openapi(unskipRoute, async (c) => {
+    const { id, dueOn } = c.req.valid('param');
+    return c.json(await unskipBill(db, c.get('user').id, id, dueOn), 200);
   });
 }

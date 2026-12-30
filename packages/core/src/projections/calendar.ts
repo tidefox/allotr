@@ -104,6 +104,8 @@ export function calendar(
   const bills = new Map<LocalDate, CalendarBill[]>();
   for (const bill of view.bills) {
     for (const due of dueDates(bill.dueDay, window)) {
+      // A skipped due date does not fall due.
+      if (bill.skips?.some((s) => s.dueOn === due)) continue;
       const paid = bill.payments.some((p) => p.dueOn === due);
       bills.set(due, [
         ...(bills.get(due) ?? []),

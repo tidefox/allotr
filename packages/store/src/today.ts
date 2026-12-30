@@ -312,6 +312,7 @@ export async function todayFigures(
       dueOn: bill.dueOn,
       amount: bill.amount,
       paidOn: bill.paidOn,
+      skippedOn: bill.skippedOn,
     })),
     missingRates: [
       ...new Set([...figures.missingRates, ...allocation.missingRates]),

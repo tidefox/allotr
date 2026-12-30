@@ -561,7 +561,7 @@ outside-funded expenses are left out, as in the cycle charts), in the default cu
 that day, and null after today. `heat` is `ceil(4 * spent / peak)` clamped to
 1 to 4 for a day with spending, 0 for none, where `peak` is the most spent on
 one day of the range. Bills are the due dates of each bill with whether that
-due date was paid; payday is the day a paycheck opened a cycle and the open
+due date was paid, skipped ones left out; payday is the day a paycheck opened a cycle and the open
 cycle's expected payday; IOUs are unsettled ones by due date. A range is at
 most 62 days.
 
@@ -607,7 +607,7 @@ live_daily       = available(now) / days_left
   before the day (quoted either way round). A currency without a rate is
   left out and flagged.
 - A bill is reserved from the day its cycle opens until the day it is
-  paid; payments name the due date they settle. A payment mark is not a
+  paid or skipped; payments name the due date they settle. A payment mark is not a
   ledger entry, but it always comes with one, so the reserve and the
   balance move together. Paying either records the entry, an expense of
   the amount paid from the bill's account under the bill's category and
@@ -616,6 +616,24 @@ live_daily       = available(now) / days_left
   date, whose date the payment then takes. Undoing the mark reserves the
   bill again; it undoes an entry it recorded, and keeps one it linked.
   Marks made before this rule may have no entry and stay as they are.
+- A due date left open **carries over**: it stays reserved, and due, in
+  every later cycle until it is paid or skipped, and several months of one
+  bill add up. Only due dates from the bill's *carry-over day* on do this,
+  as older ones may have been paid without a mark: the day the bill was
+  added, or, for a bill that was there before carry-over, the last day
+  something was recorded. The open cycle's own due dates are reserved
+  whatever that day is. Resuming a paused bill moves the carry-over day to
+  today, so the due dates missed while it was paused stay gone; so does
+  changing its due day, as payments are marked on the old days.
+- While payday is overdue the open cycle reserves one day further each day,
+  as the cycle runs: a due date past the expected payday is reserved from
+  the day it falls due. Before payday, a bill due on payday belongs to the
+  next cycle.
+- A due date that will not be paid can be **skipped**, and the skip taken
+  back. From the day it is skipped it is neither reserved nor due; the days
+  before still show it reserved. A skip is not a payment. A paid due date
+  cannot be skipped, and a skipped one cannot be paid until the skip is
+  taken back.
 - A bill may have a **price** in another currency than its account's, such
   as a subscription priced at $12.50 and paid from a THB account: the
   card's rate and fees change what each month takes. Such a bill reserves
@@ -624,8 +642,8 @@ live_daily       = available(now) / days_left
   whose entry was undone takes nothing. The price is shown, never
   converted into the reserve, and the paying entry records it as its
   foreign amount (FR-X3).
-- A bill is *due* once a due date in the cycle is today or past and it is
-  not paid; the Today view lists it until it is marked paid.
+- A bill is *due* once a reserved due date is today or past and it is
+  neither paid nor skipped; the Today view lists it until it is.
 - `cycle_spent` is `spent_today` summed from the day the cycle opened through
   today, each entry by the budget groups of its own day. Paying a bill
   counts as spending, because the reserve is released at the same time.
@@ -1046,8 +1064,9 @@ postings(id, user_id, transaction_id, account_id, amount_minor, currency,
 cycles(id, user_id, opened_at, opened_by_txn, cycle_end, closed_at, snapshot)
 allocations(id, cycle_id, kind, amount_minor, currency)
 bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,
-      account_id, category_id, cadence, due_day, active)
+      account_id, category_id, cadence, due_day, active, carry_from)
 bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded)
+bill_skips(id, user_id, bill_id, due_on, skipped_on)
 withdrawal_links(id, user_id, withdrawal_id, expense_id, amount_minor,
                  currency, created_at, removed_at)  -- a setting, not the ledger
 recurring(id, user_id, template, schedule, mode, next_due)

@@ -299,6 +299,7 @@ describe('daily figures', () => {
           dueOn: '2026-03-20',
           amount: usd(30000),
           paidOn: '2026-03-15',
+          skippedOn: null,
         },
       ]);
 
@@ -322,6 +323,7 @@ describe('daily figures', () => {
           dueOn: '2026-03-20',
           amount: usd(30000),
           paidOn: null,
+          skippedOn: null,
         },
       ]);
     });

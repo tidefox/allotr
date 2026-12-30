@@ -15,6 +15,7 @@ import type {
   SnapshotCategory,
   SnapshotIou,
 } from './export-snapshot.ts';
+import { carryFromMatters, latestDay } from './bill-carry.ts';
 import { optionalSettingDefaults } from './ledger-settings.ts';
 
 // The native JSON export (FR-U3): a bundle that `POST /v1/import` takes
@@ -444,7 +445,16 @@ export function toBundle(snapshot: Snapshot): Bundle {
             }
           : {}),
       })),
+    ...skipsOf(bill),
   }));
+  // Added last: what stands for `carryFrom` depends on the whole bundle.
+  const latest = latestDay({ transactions, bills });
+  const carried = bills.map((bill, at) => {
+    const from = snapshot.bills[at]?.carryFrom;
+    return from != null && carryFromMatters(bill, from, latest)
+      ? { ...bill, carryFrom: from }
+      : bill;
+  });
 
   const reconciliations = snapshot.reconciliations.map((r) => ({
     account: accountName(r.accountId),
@@ -541,7 +551,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
         a.quote.localeCompare(b.quote),
     ),
     transactions,
-    bills,
+    bills: carried,
     reconciliations,
     pools,
     budgets,
@@ -598,6 +608,11 @@ function isDefaultLook(look: Appearance): boolean {
     look.light === DEFAULT_APPEARANCE.light &&
     look.dark === DEFAULT_APPEARANCE.dark
   );
+}
+
+function skipsOf(bill: Snapshot['bills'][number]) {
+  const skips = bill.skips.filter((s) => isDueOn(s.dueOn, bill.dueDay));
+  return skips.length === 0 ? {} : { skips: skips.map((s) => ({ ...s })) };
 }
 
 function isDueOn(day: LocalDate, dueDay: number): boolean {
