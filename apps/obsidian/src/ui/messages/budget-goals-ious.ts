@@ -161,6 +161,7 @@ export const budgetGoalsIous = {
     },
     spent: 'spent',
     previous: 'week before',
+    adjustments: 'balance adjustments',
     leftToday: 'left today',
     topCategories: 'where it went',
     noCategories: 'No spending this week.',

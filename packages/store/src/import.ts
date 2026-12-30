@@ -166,7 +166,9 @@ function toBody(
     accountId: account(entry.account),
     amount: entry.amount,
     ...(entry.lines === undefined
-      ? { categoryId: category(entry.category ?? '') }
+      ? entry.category === undefined
+        ? {}
+        : { categoryId: category(entry.category) }
       : {
           lines: entry.lines.map((line) => ({
             categoryId: category(line.category),
@@ -263,14 +265,17 @@ async function insertReconciliation(
       `/${mismatch}`,
     );
   }
-  if (adjustmentId !== null && same(item.stated, item.computed)) {
+  if (
+    (adjustmentId !== null || item.explained === true) &&
+    same(item.stated, item.computed)
+  ) {
     throw atPath(
       new RequestProblem(
         400,
         'invalid_reconciliation',
         'Only a difference is adjusted.',
       ),
-      '/adjustment',
+      adjustmentId === null ? '/explained' : '/adjustment',
     );
   }
   await db
@@ -284,6 +289,7 @@ async function insertReconciliation(
       stated_minor: item.stated.amountMinor,
       computed_minor: item.computed.amountMinor,
       adjustment_transaction_id: adjustmentId,
+      explained: item.explained === true ? 1 : 0,
       created_at: now.toISOString(),
     })
     .execute();
@@ -602,6 +608,8 @@ export async function importBundle(
               'import',
               now,
               placeAfter,
+              // Resolved above: only a reconciliation's entry has none.
+              true,
             );
       });
       lastOfDay.set(entry.occurredOn, transactionId(id));

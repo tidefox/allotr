@@ -1,5 +1,6 @@
 import {
   createTransactionBodySchema,
+  editTransactionBodySchema,
   dayOrderSchema,
   editedTransactionSchema,
   idempotencyHeaderSchema,
@@ -43,6 +44,10 @@ const notFound = problemResponse('There is no such entry or account.');
 const signedIn = { 401: unauthenticated, 403: forbidden };
 const createBody = {
   content: { 'application/json': { schema: createTransactionBodySchema } },
+};
+
+const editBody = {
+  content: { 'application/json': { schema: editTransactionBodySchema } },
 };
 
 const listRoute = createRoute({
@@ -161,7 +166,7 @@ const editRoute = createRoute({
   summary: 'Replace an entry',
   description:
     'Posts a reversal of the entry plus the replacement described by the body. Nothing is updated in place. The replacement points at the entry it replaced (`replacesId`), and the list leaves the earlier version and its undo out: an edit is not a delete.',
-  request: { params: idParamSchema, body: createBody },
+  request: { params: idParamSchema, body: editBody },
   responses: {
     201: json(
       editedTransactionSchema,

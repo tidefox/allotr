@@ -1,5 +1,9 @@
 import type { Transaction } from '@allotr/core';
-import { moneyToDecimal, type LocalDate } from '@allotr/shared';
+import {
+  balanceAdjustmentLabel,
+  moneyToDecimal,
+  type LocalDate,
+} from '@allotr/shared';
 import { categoryPaths } from './export-bundle.ts';
 import type { Snapshot, SnapshotAccount } from './export-snapshot.ts';
 
@@ -56,6 +60,8 @@ type Names = Readonly<{
   user: ReadonlyMap<string, string>;
 }>;
 
+const adjustmentAccount = 'Equity:Balance-Adjustments';
+
 function accountNames(snapshot: Snapshot): Names {
   const unique = namer();
   const user = new Map<string, string>();
@@ -90,7 +96,7 @@ function accountNames(snapshot: Snapshot): Names {
     receivables: 'Assets:Receivables-IOU',
     payables: 'Liabilities:Payables-IOU',
   } as const;
-  for (const name of Object.values(fixed)) unique(name);
+  for (const name of [...Object.values(fixed), adjustmentAccount]) unique(name);
 
   return {
     user,
@@ -100,6 +106,13 @@ function accountNames(snapshot: Snapshot): Names {
       const own = user.get(posting.accountId);
       if (own !== undefined) return own;
       const role = snapshot.systemRoles.get(posting.accountId) ?? 'expenses';
+      // Neither spending nor income: equity, as a correction is.
+      if (
+        snapshot.adjustments.has(entry.id) &&
+        (role === 'expenses' || role === 'income')
+      ) {
+        return adjustmentAccount;
+      }
       if (role === 'expenses' || role === 'income') {
         const root = role === 'expenses' ? 'Expenses' : 'Income';
         return posting.categoryId === null
@@ -111,8 +124,13 @@ function accountNames(snapshot: Snapshot): Names {
   };
 }
 
-function narration(entry: Transaction, path: (id: string) => string): string {
+function narration(
+  entry: Transaction,
+  path: (id: string) => string,
+  adjusts: boolean,
+): string {
   if (entry.note !== null) return entry.note;
+  if (adjusts) return balanceAdjustmentLabel;
   if (entry.categoryId !== null) return path(entry.categoryId);
   return {
     expense: 'Split expense',
@@ -192,7 +210,7 @@ export function toBeancount(snapshot: Snapshot, today: LocalDate): string {
     if (entry.postings.length === 0) continue;
     const tags = (snapshot.tags.get(entry.id) ?? []).map((t) => ` #${tag(t)}`);
     out.push(
-      `${entry.occurredOn} * ${quoted(narration(entry, path))}${tags.join('')}`,
+      `${entry.occurredOn} * ${quoted(narration(entry, path, snapshot.adjustments.has(entry.id)))}${tags.join('')}`,
       `  id: "${entry.id}"`,
       `  kind: "${entry.kind}"`,
     );

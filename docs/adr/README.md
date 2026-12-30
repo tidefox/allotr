@@ -55,3 +55,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0040 The Obsidian plugin is the only product](0040-plugin-only.md)
 - [0041 Visual language v4: a cube grid, one log panel and the Graphitefox theme](0041-cube-grid-and-graphitefox.md)
 - [0042 One trunk: `main`, with releases as tags](0042-trunk-based-main.md)
+- [0043 Balance adjustments are never spending or income](0043-balance-adjustments.md)

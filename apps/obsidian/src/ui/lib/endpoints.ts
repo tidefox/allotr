@@ -64,6 +64,7 @@ import {
   createBillPaymentBodySchema,
   createBillSkipBodySchema,
   createTransactionBodySchema,
+  editTransactionBodySchema,
   customThemeViewListSchema,
   customThemeViewSchema,
   editedTransactionSchema,
@@ -535,7 +536,7 @@ export const endpoints = {
   editTransaction: endpoint({
     method: 'POST',
     path: '/v1/transactions/{id}/edit',
-    body: createTransactionBodySchema,
+    body: editTransactionBodySchema,
     response: editedTransactionSchema,
   }),
   reverseTransaction: endpoint({

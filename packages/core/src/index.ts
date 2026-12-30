@@ -70,10 +70,17 @@ export {
 export {
   adjustmentKind,
   balanceFromOwed,
+  balanceAdjustment,
   reconciliation,
-  unrecordedAdjustment,
   type Reconciliation,
 } from './ledger/reconcile.ts';
+export {
+  adjustmentEntries,
+  adjustmentVersions,
+  entryLineage,
+  isAdjustmentVersion,
+  type AdjustmentHistory,
+} from './projections/adjustments.ts';
 export {
   accountBalances,
   balanceOf,
@@ -269,6 +276,7 @@ export {
 } from './projections/history.ts';
 export {
   categoryGroupsTotal,
+  adjustmentsBetween,
   categoryTotalsBetween,
   dailyAverage,
   rollUpCategories,

@@ -132,8 +132,9 @@ export type LedgerView = Readonly<{
   /** Who owes whom (ADR 0024). None when omitted. */
   ious?: IouSetup;
   /**
-   * Entries posted by reconciling to make up a difference; pace leaves
-   * them out. None when omitted.
+   * Balance adjustments (ADR 0043): entries posted by reconciling to make
+   * up a difference. They move balances but are never spending or income.
+   * None when omitted.
    */
   reconcileAdjustments?: ReadonlySet<TransactionId>;
   /**
@@ -221,11 +222,11 @@ export type DailyFigures = Readonly<{
   todayAllowance: Money;
   leftToday: Money;
   liveDaily: Money;
-  /** Spending since the cycle opened, today included. */
+  /** Spending since the cycle opened, today included; adjustments left out. */
   cycleSpent: Money;
   /**
    * `cycleSpent` without the entries pace leaves out: payments linked to a
-   * bill, reconcile adjustments, and their undos.
+   * bill, outside-funded expenses, and their undos.
    */
   paceSpent: Money;
   /** Bills in the cycle due by today and not yet paid. */

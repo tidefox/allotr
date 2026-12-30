@@ -236,7 +236,7 @@ export const reconcileBodySchema = z
     amountOwed: moneySchema.optional(),
     /** Today when omitted; never later. */
     on: localDateSchema.optional(),
-    /** Post the difference as an Unrecorded expense or income. */
+    /** Post the difference as a balance adjustment. */
     adjust: z.boolean().optional(),
     /**
      * The difference the user saw; the adjustment is refused if it moved,
@@ -372,6 +372,12 @@ export const postingSchema = z.object({
 export const fundingSchema = z.enum(['own', 'outside']);
 export type Funding = z.infer<typeof fundingSchema>;
 
+/**
+ * What a user reads for a balance adjustment (ADR 0043), which has no
+ * category: the UI and the exports show it, and the search matches it.
+ */
+export const balanceAdjustmentLabel = 'Balance adjustment';
+
 export const transactionSchema = z.object({
   id: idSchema,
   kind: transactionKindSchema,
@@ -387,6 +393,12 @@ export const transactionSchema = z.object({
    */
   source: z.enum(['web', 'chat', 'api', 'import', 'system']),
   categoryId: idSchema.nullable(),
+  /**
+   * A balance adjustment: reconciling posted it (or it is a version or the
+   * undo of one). It has no category, and it is neither spending nor income
+   * in any total.
+   */
+  adjustment: z.literal(true).optional(),
   note: z.string().nullable(),
   /** `own` unless it is an expense paid with outside money; an undo is `own`. */
   funding: fundingSchema,
@@ -467,34 +479,54 @@ const oneCategorySideError = {
   error: 'Give either categoryId or lines',
   path: ['categoryId'],
 };
+// An edit of a balance adjustment may give neither; the server refuses that
+// for any other entry.
+const notBothCategorySides = (body: {
+  categoryId?: string | undefined;
+  lines?: unknown[] | undefined;
+}) => body.categoryId === undefined || body.lines === undefined;
 
-export const createTransactionBodySchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('expense'),
-      ...spendFields,
-      /**
-       * `outside` when money that was never the user's to budget paid for
-       * it. On an edit, omitted keeps the entry's funding; elsewhere `own`.
-       */
-      funding: fundingSchema.optional(),
-    })
-    .refine(oneCategorySide, oneCategorySideError),
-  z
-    .object({ kind: z.literal('income'), ...spendFields })
-    .refine(oneCategorySide, oneCategorySideError),
-  z.object({
-    kind: z.literal('transfer'),
-    fromAccountId: idSchema,
-    toAccountId: idSchema,
-    /** In the source account's currency. */
-    sent: moneySchema,
-    /** In the target account's currency; required when it differs. */
-    received: moneySchema.optional(),
-    categoryId: idSchema.optional(),
-    ...entryFields,
-  }),
-]);
+function transactionBody(
+  categorySide: (body: {
+    categoryId?: string | undefined;
+    lines?: unknown[] | undefined;
+  }) => boolean,
+) {
+  return z.discriminatedUnion('kind', [
+    z
+      .object({
+        kind: z.literal('expense'),
+        ...spendFields,
+        /**
+         * `outside` when money that was never the user's to budget paid for
+         * it. On an edit, omitted keeps the entry's funding; elsewhere `own`.
+         */
+        funding: fundingSchema.optional(),
+      })
+      .refine(categorySide, oneCategorySideError),
+    z
+      .object({ kind: z.literal('income'), ...spendFields })
+      .refine(categorySide, oneCategorySideError),
+    z.object({
+      kind: z.literal('transfer'),
+      fromAccountId: idSchema,
+      toAccountId: idSchema,
+      /** In the source account's currency. */
+      sent: moneySchema,
+      /** In the target account's currency; required when it differs. */
+      received: moneySchema.optional(),
+      categoryId: idSchema.optional(),
+      ...entryFields,
+    }),
+  ]);
+}
+
+export const createTransactionBodySchema = transactionBody(oneCategorySide);
+/**
+ * An edit: as a new entry, except that a balance adjustment kept as one is
+ * sent with no category.
+ */
+export const editTransactionBodySchema = transactionBody(notBothCategorySides);
 export type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>;
 
 export const idempotencyHeaderSchema = z.object({
@@ -613,6 +645,11 @@ export const currencyTotalsSchema = z.object({
   income: moneySchema,
   /** `income` minus `spent`. */
   net: moneySchema,
+  /**
+   * What balance adjustments added (negative: took), outside `spent`,
+   * `income` and `net`; left out when zero.
+   */
+  adjustments: moneySchema.optional(),
 });
 
 /**
@@ -863,6 +900,11 @@ export const cycleAllocationSchema = z.object({
   /** On-budget money less `reserved`: the `available` figure. */
   free: moneySchema,
   /**
+   * What balance adjustments took from on-budget accounts; negative when
+   * they added money. Left out when there are none.
+   */
+  adjustments: moneySchema.optional(),
+  /**
    * What the other parts do not explain: money lent, conversions and the
    * like. Often zero; may be negative.
    */
@@ -870,7 +912,7 @@ export const cycleAllocationSchema = z.object({
   /**
    * Each part's share of `start` in basis points (10 000 is all of it).
    * 0 for a part that is not positive, and for every part when `start` is
-   * not positive; largest-remainder rounding, so the six add up to 10 000
+   * not positive; largest-remainder rounding, so they add up to 10 000
    * whenever no part is negative.
    */
   shareBp: z.object({
@@ -880,6 +922,7 @@ export const cycleAllocationSchema = z.object({
     reserved: z.int().min(0).max(10000),
     free: z.int().min(0).max(10000),
     other: z.int().min(0).max(10000),
+    adjustments: z.int().min(0).max(10000).optional(),
   }),
 });
 export type CycleAllocationView = z.infer<typeof cycleAllocationSchema>;
@@ -1077,6 +1120,11 @@ export const categorySummarySchema = z.object({
   spendingTotal: moneySchema,
   /** The sum of the `outsideSpending` groups. */
   outsideSpendingTotal: moneySchema,
+  /**
+   * What balance adjustments added (negative: took) in the period; in no
+   * other total, and left out when zero.
+   */
+  adjustmentsTotal: moneySchema.optional(),
   /** All earnings in the period: the sum of the `income` groups. */
   incomeTotal: moneySchema,
   /** All other inflows: the sum of the `otherInflows` groups. */
@@ -1130,6 +1178,11 @@ export const cycleSummarySchema = z.object({
   spending: moneySchema,
   /** Expenses paid with outside money, apart from `spending`. */
   outsideSpending: moneySchema,
+  /**
+   * What balance adjustments added (negative: took), in neither `income`
+   * nor `spending`; left out when zero.
+   */
+  adjustments: moneySchema.optional(),
   /** Available budget just before the closing paycheck, or at the end of today. */
   leftover: moneySchema,
   /** Change in the off-budget total over the cycle. */

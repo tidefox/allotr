@@ -130,6 +130,11 @@ export const weeklyReviewSchema = z.object({
   spent: moneySchema,
   /** The seven days before. */
   previousSpent: moneySchema,
+  /**
+   * What the week's balance adjustments added (negative: took), outside
+   * `spent`; left out when zero.
+   */
+  adjustments: moneySchema.optional(),
   /** Largest spending categories of the week, biggest first (at most three). */
   topCategories: z.array(
     z.object({ categoryId: idSchema.nullable(), amount: moneySchema }),

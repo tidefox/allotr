@@ -7,6 +7,7 @@ import {
   expense,
   income,
   payeeKey,
+  balanceAdjustment,
   reinstate,
   reverse,
   transactionId,
@@ -27,9 +28,16 @@ import type {
   Funding,
   LocalTime,
 } from '@allotr/shared';
-import { factEventTypes, isRank, localTime } from '@allotr/shared';
+import {
+  balanceAdjustmentLabel,
+  factEventTypes,
+  isRank,
+  localTime,
+  money,
+} from '@allotr/shared';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
+import { carryAdjustment, loadAdjustments, restoreKey } from './adjustments.ts';
 import { decodeBase64Url, encodeBase64Url } from './base64url.ts';
 import { atPath, RequestProblem } from './domain-errors.ts';
 import {
@@ -132,67 +140,73 @@ async function views(
 ): Promise<TransactionView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const [postings, tags, reversals, restores, replacements, payments, links] =
-    await Promise.all([
-      db
-        .selectFrom('postings')
-        .innerJoin('accounts', 'accounts.id', 'postings.account_id')
-        .select([
-          'postings.transaction_id',
-          'postings.account_id',
-          'postings.amount_minor',
-          'postings.currency',
-          'postings.category_id',
-          'accounts.system_role',
-        ])
-        .where('postings.user_id', '=', userId)
-        .where('postings.transaction_id', 'in', ids)
-        .orderBy('postings.transaction_id')
-        .orderBy('postings.position')
-        .execute(),
-      db
-        .selectFrom('transaction_tags')
-        .select(['transaction_id', 'tag_id'])
-        .where('user_id', '=', userId)
-        .where('transaction_id', 'in', ids)
-        .orderBy('tag_id')
-        .execute(),
-      db
-        .selectFrom('transactions')
-        .select(['id', 'reverses_id'])
-        .where('user_id', '=', userId)
-        .where('reverses_id', 'in', ids)
-        .execute(),
-      db
-        .selectFrom('transactions')
-        .select(['id', 'idempotency_key'])
-        .where('user_id', '=', userId)
-        .where('idempotency_key', 'in', ids.map(restoreKey))
-        .execute(),
-      db
-        .selectFrom('transaction_replacements')
-        .select(['replacement_id', 'original_id'])
-        .where('user_id', '=', userId)
-        .where((eb) =>
-          eb.or([
-            eb('replacement_id', 'in', ids),
-            eb('original_id', 'in', ids),
-          ]),
-        )
-        .execute(),
-      db
-        .selectFrom('bill_payments')
-        .innerJoin('bills', 'bills.id', 'bill_payments.bill_id')
-        .select([
-          'bill_payments.transaction_id',
-          'bill_payments.bill_id',
-          'bills.name',
-        ])
-        .where('bill_payments.user_id', '=', userId)
-        .where('bill_payments.transaction_id', 'in', ids)
-        .execute(),
-      linkViewsByEntry(db, userId, ids),
-    ]);
+  const [
+    postings,
+    tags,
+    reversals,
+    restores,
+    replacements,
+    payments,
+    links,
+    adjustments,
+  ] = await Promise.all([
+    db
+      .selectFrom('postings')
+      .innerJoin('accounts', 'accounts.id', 'postings.account_id')
+      .select([
+        'postings.transaction_id',
+        'postings.account_id',
+        'postings.amount_minor',
+        'postings.currency',
+        'postings.category_id',
+        'accounts.system_role',
+      ])
+      .where('postings.user_id', '=', userId)
+      .where('postings.transaction_id', 'in', ids)
+      .orderBy('postings.transaction_id')
+      .orderBy('postings.position')
+      .execute(),
+    db
+      .selectFrom('transaction_tags')
+      .select(['transaction_id', 'tag_id'])
+      .where('user_id', '=', userId)
+      .where('transaction_id', 'in', ids)
+      .orderBy('tag_id')
+      .execute(),
+    db
+      .selectFrom('transactions')
+      .select(['id', 'reverses_id'])
+      .where('user_id', '=', userId)
+      .where('reverses_id', 'in', ids)
+      .execute(),
+    db
+      .selectFrom('transactions')
+      .select(['id', 'idempotency_key'])
+      .where('user_id', '=', userId)
+      .where('idempotency_key', 'in', ids.map(restoreKey))
+      .execute(),
+    db
+      .selectFrom('transaction_replacements')
+      .select(['replacement_id', 'original_id'])
+      .where('user_id', '=', userId)
+      .where((eb) =>
+        eb.or([eb('replacement_id', 'in', ids), eb('original_id', 'in', ids)]),
+      )
+      .execute(),
+    db
+      .selectFrom('bill_payments')
+      .innerJoin('bills', 'bills.id', 'bill_payments.bill_id')
+      .select([
+        'bill_payments.transaction_id',
+        'bill_payments.bill_id',
+        'bills.name',
+      ])
+      .where('bill_payments.user_id', '=', userId)
+      .where('bill_payments.transaction_id', 'in', ids)
+      .execute(),
+    linkViewsByEntry(db, userId, ids),
+    loadAdjustments(db, userId),
+  ]);
   const group = <T extends { transaction_id: string }>(items: T[]) => {
     const map = new Map<string, T[]>();
     for (const item of items) {
@@ -215,6 +229,7 @@ async function views(
   );
   const paid = new Map(payments.map((p) => [p.transaction_id, p]));
 
+  const adjusts = (id: string) => adjustments.has(transactionId(id));
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind as Kind,
@@ -223,7 +238,8 @@ async function views(
     createdAt: row.created_at,
     sortRank: row.sort_rank,
     source: (row.client ?? row.source) as TransactionView['source'],
-    categoryId: row.category_id,
+    ...(adjusts(row.id) ? { adjustment: true as const } : {}),
+    categoryId: adjusts(row.id) ? null : row.category_id,
     note: row.note,
     funding: row.funding as TransactionView['funding'],
     postings: (legs.get(row.id) ?? []).map((p) => ({
@@ -231,7 +247,7 @@ async function views(
       systemRole:
         p.system_role as TransactionView['postings'][number]['systemRole'],
       amount: { amountMinor: p.amount_minor, currency: p.currency },
-      categoryId: p.category_id,
+      categoryId: adjusts(row.id) ? null : p.category_id,
     })) as TransactionView['postings'],
     reversesId: row.reverses_id,
     reversedById: undoneBy.get(row.id) ?? null,
@@ -384,6 +400,7 @@ async function checkTagExists(
 /** Entries newest first, by date, then time of entry, then ID. */
 // The entries a filter matches, before paging.
 async function matching(db: Db, userId: string, filter: ListFilter) {
+  const adjustments = [...(await loadAdjustments(db, userId))];
   let query = selectEntries(db, userId);
   if (filter.from !== undefined) {
     query = query.where('transactions.occurred_on', '>=', filter.from);
@@ -427,6 +444,7 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
   // the entry itself.
   if (filter.categoryId !== undefined) {
     const family = await categoryFamily(db, userId, filter.categoryId);
+    query = query.where('transactions.id', 'not in', adjustments);
     query = query.where((eb) =>
       eb.or([
         eb('category_id', 'in', family),
@@ -510,8 +528,13 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
   }
   if (filter.q !== undefined) {
     const pattern = `%${filter.q.replace(/[\\%_]/g, '\\$&')}%`;
+    // An adjustment has no category to read, so it is found by its label.
+    const labelled = balanceAdjustmentLabel
+      .toLowerCase()
+      .includes(filter.q.toLowerCase());
     query = query.where((eb) =>
       eb.or([
+        ...(labelled ? [eb('transactions.id', 'in', adjustments)] : []),
         sql<boolean>`transactions.note like ${pattern} escape '\\'`,
         eb.exists(
           eb
@@ -528,6 +551,8 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
   // the entries counted under it.
   const key = filter.payee === undefined ? null : payeeKey(filter.payee);
   if (key !== null) {
+    // No one was paid by an adjustment.
+    query = query.where('transactions.id', 'not in', adjustments);
     query = query.where((eb) =>
       eb.or([
         sql<boolean>`payee_key(transactions.note) = ${key}`,
@@ -561,6 +586,8 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
     );
   } else if (filter.type !== undefined) {
     const role = filter.type === 'expense' ? 'expenses' : 'income';
+    // An adjustment is neither spending nor income.
+    query = query.where('transactions.id', 'not in', adjustments);
     query = query.where((eb) =>
       eb.exists(
         eb
@@ -625,12 +652,13 @@ export async function listTransactions(
   const lastRow = pageRows.at(-1);
   const grouping = filter.group ?? 'none';
   const ids = matched.clearSelect().select('transactions.id');
+  const adjustments = [...(await loadAdjustments(db, userId))];
   const [dayTotals, totals, groups, chart] = await Promise.all([
     dayTotalsFor(db, userId, filter, page),
-    aggregateTotals(db, userId, ids),
+    aggregateTotals(db, userId, ids, adjustments),
     grouping === 'none'
       ? Promise.resolve([])
-      : aggregateGroups(db, userId, ids, grouping),
+      : aggregateGroups(db, userId, ids, grouping, adjustments),
     grouping === 'none' ? Promise.resolve(undefined) : loadChart(db, userId),
   ]);
   return {
@@ -643,6 +671,7 @@ export async function listTransactions(
               chart,
               {
                 occurredOn: view.occurredOn,
+                adjustment: view.adjustment,
                 categoryId:
                   view.categoryId === null ? null : categoryId(view.categoryId),
                 postings: view.postings.map((posting) => ({
@@ -787,6 +816,9 @@ async function build(
   // none for a new entry, an import's own, or the time the replaced entry
   // already has.
   timeWhenOff: LocalTime | null = null,
+  // An expense or income with no category is a balance adjustment's: kept
+  // by an edit of one, and brought in by an import.
+  asAdjustment = false,
 ): Promise<{
   transaction: Transaction;
   chart: Chart;
@@ -821,6 +853,25 @@ async function build(
       sent: body.sent,
       ...(body.received === undefined ? {} : { received: body.received }),
       categoryId: category === null ? null : categoryId(category),
+    });
+    return { transaction, chart, tagIds, funding: undefined };
+  }
+  if (
+    asAdjustment &&
+    body.categoryId === undefined &&
+    body.lines === undefined
+  ) {
+    if (body.amount.amountMinor <= 0 || body.foreignAmount !== undefined) {
+      throw new RequestProblem(
+        400,
+        'invalid_category',
+        `Choose one of your ${body.kind} categories.`,
+      );
+    }
+    const sign = body.kind === 'expense' ? -1 : 1;
+    const transaction = balanceAdjustment(chart, entry, {
+      accountId: accountId(body.accountId),
+      difference: money(sign * body.amount.amountMinor, body.amount.currency),
     });
     return { transaction, chart, tagIds, funding: undefined };
   }
@@ -952,6 +1003,7 @@ export async function recordTransaction(
   source: TransactionSource,
   now: Date,
   placeAfter?: TransactionId,
+  asAdjustment = false,
 ): Promise<string> {
   const { transaction, tagIds, funding } = await build(
     db,
@@ -959,6 +1011,7 @@ export async function recordTransaction(
     body,
     now,
     source === 'import' ? (body.occurredTime ?? null) : null,
+    asAdjustment,
   );
   await storeTransaction(
     db,
@@ -1074,12 +1127,6 @@ export async function reverseTransaction(
   return getTransaction(db, userId, reversalId);
 }
 
-// A restored copy is stored under this key, so each undone entry is
-// restored at most once and its view can point at the copy.
-function restoreKey(id: string): string {
-  return `restore:${id}`;
-}
-
 /**
  * Brings back an undone entry as a copy with the same date, category,
  * note, tags and postings.
@@ -1125,6 +1172,7 @@ export async function restoreTransaction(
     await restoreIouRows(trx, userId, id, copy.id, now);
     // The copy has a new id; the links follow it (ADR 0038).
     await carryWithdrawalLinks(trx, userId, id, copy.id, now);
+    await carryAdjustment(trx, userId, id, copy.id);
     return copy.id;
   });
   return getTransaction(db, userId, copyId);
@@ -1162,6 +1210,39 @@ export async function recordReplacement(
   });
 }
 
+/** An expense or income filed under nothing. */
+function isUncategorised(entry: Transaction): boolean {
+  return (
+    (entry.kind === 'expense' || entry.kind === 'income') &&
+    entry.categoryId === null &&
+    entry.postings.every((p) => p.categoryId === null)
+  );
+}
+
+// An adjustment stays without a category only while it moves the same
+// account by the same amount on the same day; anything else takes the
+// reconciliation back, and the entry then needs a category.
+function checkSameAdjustment(
+  ledger: readonly Transaction[],
+  originalId: string,
+  replacement: Transaction,
+): void {
+  const effect = (entry: Transaction | undefined) =>
+    JSON.stringify([
+      entry?.kind,
+      entry?.occurredOn,
+      entry?.postings.map((p) => [p.accountId, p.amount]),
+    ]);
+  if (effect(ledger.find((t) => t.id === originalId)) === effect(replacement)) {
+    return;
+  }
+  throw new RequestProblem(
+    400,
+    'adjustment_needs_category',
+    'Choose a category to change the amount, account or date of a balance adjustment, or delete it and reconcile again.',
+  );
+}
+
 type EditedTransaction = {
   reversal: TransactionView;
   replacement: TransactionView;
@@ -1181,12 +1262,16 @@ export async function editTransaction(
     .transaction()
     .execute(async (trx) => {
       await refuseIouEdit(trx, userId, id, 'edit');
+      const adjusting = (await loadAdjustments(trx, userId)).has(
+        transactionId(id),
+      );
       const built = await build(
         trx,
         userId,
         body,
         now,
         await timeOf(trx, userId, id),
+        adjusting,
       );
       const ledger = await loadLedger(trx, userId, built.chart);
       const [reversal, replacement] = edit(
@@ -1196,10 +1281,13 @@ export async function editTransaction(
         { id: newTransactionId(), createdAt: now.toISOString() },
         built.transaction,
       );
+      if (adjusting && isUncategorised(replacement)) {
+        checkSameAdjustment(ledger, id, replacement);
+      }
       await storeTransaction(trx, userId, reversal, [], null, 'api');
       // An edit that does not say keeps the entry's funding.
       const funding =
-        replacement.kind === 'expense'
+        replacement.kind === 'expense' && !isUncategorised(replacement)
           ? (built.funding ?? (await fundingOf(trx, userId, id)))
           : undefined;
       await storeTransaction(
@@ -1227,6 +1315,7 @@ export async function editTransaction(
         replacement.id,
         now,
       );
+      await carryAdjustment(trx, userId, id, replacement.id);
       return [reversal.id, replacement.id, notices] as const;
     });
   const [reversal, replacement] = await viewsByIds(db, userId, [
@@ -1305,6 +1394,7 @@ export async function revertTransaction(
         copy.id,
         now,
       );
+      await carryAdjustment(trx, userId, current.id, copy.id);
       return [reversal.id, copy.id, notices] as const;
     });
   const [reversal, replacement] = await viewsByIds(db, userId, [

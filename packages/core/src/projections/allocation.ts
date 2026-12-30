@@ -10,6 +10,7 @@ import { accountBalances } from '../ledger/balances.ts';
 import { cycleOn, cycleSpan, cyclesOf, type CycleSpan } from './cycles.ts';
 import {
   add,
+  adjustedSums,
   availableSums,
   billPaymentEntries,
   onBudgetSums,
@@ -32,7 +33,7 @@ export type CycleAllocation = Readonly<{
   /**
    * What the open cycle had to work with: on-budget money at the end of the
    * day before it opened (accounts opened during it counted from the start),
-   * plus the income recorded since. Always exactly the sum of the six parts.
+   * plus the income recorded since. Always exactly the sum of the parts.
    */
   start: Money;
   /**
@@ -63,9 +64,13 @@ export type CycleAllocation = Readonly<{
   /** On-budget money less `reserved`, now: the `available` figure. */
   free: Money;
   /**
-   * What `start` is left with after the other five: money lent, income
-   * that is not a paycheck, adjustments and anything else that changed the
-   * on-budget total. Zero when everything is explained; may be negative.
+   * What balance adjustments took from on-budget accounts this cycle;
+   * negative when they added money. Left out when there are none.
+   */
+  adjustments?: Money;
+  /**
+   * What `start` is left with after the others: money lent, conversions and
+   * anything else that changed the on-budget total. Zero when everything is explained; may be negative.
    */
   other: Money;
   /**
@@ -83,7 +88,7 @@ export type AllocationShares = Readonly<
   Record<
     'paidBills' | 'savings' | 'spent' | 'reserved' | 'free' | 'other',
     number
-  >
+  > & { adjustments?: number }
 >;
 
 /**
@@ -223,8 +228,9 @@ export function cycleAllocation(
   // Whatever the other parts do not explain is `other`, so the parts add up
   // per currency by construction.
   const savings = movedToSavings(view, cycle, span, today);
+  const adjusted = adjustedSums(view, cycle.openedOn, today, span.has);
   const other: Sums = new Map(startNative);
-  for (const parts of [paid, savings, spent, reserved, free]) {
+  for (const parts of [paid, savings, spent, reserved, free, adjusted]) {
     for (const [currency, amount] of parts) add(other, currency, -amount);
   }
 
@@ -235,23 +241,27 @@ export function cycleAllocation(
     reserved: toFigure(view, reserved, today),
     free: toFigure(view, free, today),
     other: toFigure(view, other, today),
+    adjustments: toFigure(view, adjusted, today),
   };
   const total = Object.values(figures).reduce(
     (sum, figure) => sum + figure.amount.amountMinor,
     0,
   );
   const paycheck = toFigure(view, incomeNative, today);
-  const [sPaid, sSavings, sSpent, sReserved, sFree, sOther] = basisPointShares(
-    [
-      figures.paidBills.amount.amountMinor,
-      figures.savings.amount.amountMinor,
-      figures.spent.amount.amountMinor,
-      figures.reserved.amount.amountMinor,
-      figures.free.amount.amountMinor,
-      figures.other.amount.amountMinor,
-    ],
-    total,
-  );
+  const hasAdjustments = figures.adjustments.amount.amountMinor !== 0;
+  const [sPaid, sSavings, sSpent, sReserved, sFree, sOther, sAdjusted] =
+    basisPointShares(
+      [
+        figures.paidBills.amount.amountMinor,
+        figures.savings.amount.amountMinor,
+        figures.spent.amount.amountMinor,
+        figures.reserved.amount.amountMinor,
+        figures.free.amount.amountMinor,
+        figures.other.amount.amountMinor,
+        figures.adjustments.amount.amountMinor,
+      ],
+      total,
+    );
   return {
     start: money(total, view.settings.defaultCurrency),
     paycheck: paycheck.amount,
@@ -265,6 +275,7 @@ export function cycleAllocation(
     reserved: figures.reserved.amount,
     free: figures.free.amount,
     other: figures.other.amount,
+    ...(hasAdjustments ? { adjustments: figures.adjustments.amount } : {}),
     shareBp: {
       paidBills: sPaid ?? 0,
       savings: sSavings ?? 0,
@@ -272,6 +283,7 @@ export function cycleAllocation(
       reserved: sReserved ?? 0,
       free: sFree ?? 0,
       other: sOther ?? 0,
+      ...(hasAdjustments ? { adjustments: sAdjusted ?? 0 } : {}),
     },
     missingRates: [
       ...new Set(

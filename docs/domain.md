@@ -20,6 +20,7 @@ when they disagree, fix one of them in the same PR. All amounts are made up.
 | **Daily usable** | Free money ÷ days left in the cycle (the default mode). |
 | **Goal** | A target amount on a savings pool or account, e.g. an emergency fund. |
 | **Reconcile** | Compare an account with the bank's balance and post any difference. |
+| **Balance adjustment** | The entry reconciling posts for a difference ([Balance adjustments](#balance-adjustments)). |
 | **Posting** | One leg of a double-entry transaction. |
 | **Proposal** | A transaction waiting for confirmation (from AI, import or a scoped token). |
 | **IOU** | Money a person owes the user, or the user owes them, recorded by an entry and settled by repayments or a write-off. |
@@ -333,8 +334,8 @@ corrects past and present figures through the same function.
   not budget spending. Foreign amounts are converted to the default currency
   at the rate of the day asked about, as for the daily number, and a currency
   without a rate is left out and flagged. Entries that pace leaves out (linked
-  bill payments, reconcile adjustments) do not count: a bill was already
-  reserved, and an adjustment makes up for entries never recorded.
+  bill payments, balance adjustments) do not count: a bill was already
+  reserved, and an adjustment is not spending.
 - **Daily or set aside.** A daily budget stays in the daily number; its
   figures only show how the month is going. A set-aside budget holds what it
   has left out of free money, so planning one lowers the daily number by its
@@ -546,7 +547,8 @@ All of these are computed from the ledger and settings when read.
 - **Weekly review.** The seven days ending today against the seven before,
   the three biggest categories, the daily figure, free money and where the
   budgets stand. Spending counts as for budgets: paid from counted accounts,
-  without linked bill payments and reconcile adjustments.
+  without linked bill payments and balance adjustments, which have a line
+  of their own.
 - **Savings rate.** A cycle's change in savings over its earnings (income
   of class `earned` or `passive`, [Income classes](#income-classes)),
   in hundredths of a percent, rounded half to even (`savingsRate` on cycle
@@ -556,7 +558,7 @@ All of these are computed from the ledger and settings when read.
 ## Calendar
 
 `calendar(view, from, to, today)` gives one row per day. `spent` is the
-pace spending of the day (linked bill payments, reconcile adjustments and
+pace spending of the day (linked bill payments, balance adjustments and
 outside-funded expenses are left out, as in the cycle charts), in the default currency at the rate of
 that day, and null after today. `heat` is `ceil(4 * spent / peak)` clamped to
 1 to 4 for a day with spending, 0 for none, where `peak` is the most spent on
@@ -647,12 +649,12 @@ live_daily       = available(now) / days_left
 - `cycle_spent` is `spent_today` summed from the day the cycle opened through
   today, each entry by the budget groups of its own day. Paying a bill
   counts as spending, because the reserve is released at the same time.
-- `pace_spent` is `cycle_spent` without three kinds of entry, and without
+  A balance adjustment is never spending, here or anywhere.
+- `pace_spent` is `cycle_spent` without two kinds of entry, and without
   their undos: a payment linked to a bill's payment mark (the bill was
-  already reserved), a reconcile adjustment (it makes up for entries
-  never recorded, not new spending) and an outside-funded expense
-  ([Funding](#funding)). All three still lower `available`. A bill
-  payment that is not linked to its mark still counts. The Today view's
+  already reserved) and an outside-funded expense
+  ([Funding](#funding)). Both still lower `available`, as an adjustment
+  does. A bill payment that is not linked to its mark still counts. The Today view's
   pace bar sets `pace_spent / (pace_spent + available)` against the share
   of the cycle's days gone, so paying a bill or reconciling never makes the
   pace look worse.
@@ -906,8 +908,11 @@ other      = start − paid_bills − savings − spent − reserved − free
   like a transfer, ADR 0024), borrowed cash, conversions and anything else
   that changed the on-budget total without being spent, saved or a bill.
   Often zero; it may be negative.
-- `spent` leaves out the same linked bill payments pace leaves out, but
-  keeps reconcile adjustments, so `paid_bills + spent` equals `cycle_spent`.
+- `adjustments` is what balance adjustments took from on-budget accounts,
+  negative when they added money. It is left out when there are none, and
+  is in neither `paycheck` nor `spent`.
+- `spent` leaves out the same linked bill payments pace leaves out, so
+  `paid_bills + spent` equals `cycle_spent`.
 - `reserved` includes what the user owes people, as `available` does.
   `/v1/today` also sends its two parts, `reservedBills` and `reservedIous`
   (the Payables balances turned positive); `reservedBills` is
@@ -939,7 +944,7 @@ Per-user settings. The default is listed first.
 | Second paycheck in a cycle | Ask (guess: new cycle within 3 days of payday) | Always new cycle · always add |
 | Paycheck split | Fixed allowance, rest to savings | Fixed savings · percentage |
 | Extra income | Ask, default spendable | Always spendable · hold until payday |
-| Reconcile mismatch | Offer one-tap "Unrecorded" adjustment | Auto-adjust · flag only |
+| Reconcile mismatch | Offer one-tap balance adjustment | Auto-adjust · flag only |
 | Recurring transactions | Remind on due date | Auto-post · off |
 | Entry times | Off: entries have a date only | Optional time on each entry · filled in with the current time for today's entries |
 | Timezone while travelling | Home timezone | Follow device |
@@ -979,8 +984,36 @@ shown for information; nothing depends on it.
 | Deleting an entry | A reversal. The app calls it delete and hides the entry and its reversal from lists unless the user asks to see deleted entries. |
 | Restoring a deleted entry | A new copy of it: same kind, date, category, note, tags and postings. The copy is stored with idempotency key `restore:<original id>`, so an entry is restored at most once. A reversal or budget switch cannot be restored. |
 | Offline entries arriving late | Treated as back-dated entries; idempotency keys prevent duplicates. |
-| Reconciling with a difference | The bank's balance is compared with the ledger's at the end of the chosen day. A match is recorded. A difference is only recorded once adjusted: an expense (bank lower) or income (bank higher) dated that day, in the "Unrecorded" or "Unrecorded income" category, created on first use and found again by ID. Undoing the adjustment also takes back that reconciliation. If the difference has dropped to zero by the time the adjustment is asked for (the missing entry was logged meanwhile), a match is recorded and nothing is posted. |
+| Reconciling with a difference | The bank's balance is compared with the ledger's at the end of the chosen day. A match is recorded. A difference is only recorded once adjusted: a [balance adjustment](#balance-adjustments) dated that day. If the difference has dropped to zero by the time the adjustment is asked for (the missing entry was logged meanwhile), a match is recorded and nothing is posted. |
 | Reconciling a debt | Statements show a debt as a positive amount owed, so that is what is asked for; it is compared as the negative balance, and a credit is a negative amount owed. An account holds a debt when it is a liability or payable, or its balance is below zero. |
+
+## Balance adjustments
+
+The entry reconciling posts for a difference (ADR 0043): an expense (bank
+lower) or income (bank higher) in the ledger, with no category.
+
+- **What makes one.** A reconciliation links to it
+  (`reconciliations.adjustment_transaction_id`), whatever category it
+  carries. Its earlier versions, while unexplained, and all their undos count
+  too. `adjustmentEntries` in `core` is the one rule.
+- **Totals.** It is never spending or income: not in category reports and
+  trends, cycle summaries, the savings rate's income, transaction totals and
+  groups, the payday plan and emergency fund averages, payees, the calendar,
+  pace, budgets or the weekly review. Reports that show a period's totals
+  give the net of adjustments apart, when there is any. Balances, net worth,
+  history and the daily number include it; `spent_today` does not.
+- **Search** matches its label, as it has no category to show.
+- **Editing** the note, tags or time moves the reconciliation's link to the
+  new version, in the same database transaction.
+- **Giving it a category** explains it: an ordinary entry from then on, while
+  the account stays reconciled as of that date
+  (`reconciliations.explained`). Going back to the adjustment undoes that.
+- **Changing its amount, account or date** needs a category and takes the
+  reconciliation back, as does deleting it. Restoring it or going back to it
+  brings the reconciliation back.
+- **Old categories.** A category that only adjustments use (such as
+  "Unrecorded") is left out of category lists, pickers and exports. One with
+  any other entry, a subcategory, a budget or a bill stays.
 
 ## AI boundaries
 
@@ -1075,6 +1108,6 @@ goals(id, user_id, name, pool_id | account_id, target_minor, currency,
 counterparties(id, user_id, name)
 fx_rates(id, user_id, base, quote, rate, as_of, source)
 currencies(code, numeric, minor_unit, active)          -- ISO 4217, read-only
-reconciliations(id, user_id, account_id, currency, on_date, stated_minor, computed_minor, adjustment_transaction_id, created_at)
+reconciliations(id, user_id, account_id, currency, on_date, stated_minor, computed_minor, adjustment_transaction_id, explained, created_at)
 user_settings(user_id, key, value)
 ```

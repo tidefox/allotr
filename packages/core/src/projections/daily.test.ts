@@ -285,8 +285,8 @@ describe('cycle spending', () => {
       }),
       day('2026-03-06'),
     );
-    // Both still count as spending and lower what is available.
-    expect(figures.cycleSpent).toEqual(usd(23700));
+    // Both lower what is available; an adjustment is not spending.
+    expect(figures.cycleSpent).toEqual(usd(22500));
     expect(figures.available).toEqual(usd(310000 - 23700));
     expect(figures.paceSpent).toEqual(usd(2500));
   });

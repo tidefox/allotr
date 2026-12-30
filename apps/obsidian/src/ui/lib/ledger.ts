@@ -233,7 +233,7 @@ export function archiveImpactQuery(id: string) {
 
 /**
  * Compares the bank's balance with the ledger's; a match is recorded. With
- * `adjust`, the difference the user saw is posted as an Unrecorded entry.
+ * `adjust`, the difference the user saw is posted as a balance adjustment.
  */
 export function reconcileAccount(id: string, body: ReconcileBody) {
   return call(endpoints.reconcileAccount, { params: { id }, body });

@@ -10,6 +10,7 @@ const labels = {
   other: 'f',
   reserved: 'd',
   free: 'e',
+  adjustments: 'g',
 };
 
 describe('segmentShare', () => {

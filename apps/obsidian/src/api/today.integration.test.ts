@@ -576,14 +576,15 @@ describe('daily figures', () => {
     // The adjustment still lowers what is available.
     expect(await today(h.alice)).toMatchObject({
       available: usd(161300),
-      cycleSpent: usd(8700),
+      cycleSpent: usd(7500),
       paceSpent: usd(2500),
-      // The adjustment is spending, as it lowers what is available.
+      // The adjustment is not spending; it has a part of its own.
       allocation: {
         start: usd(170000),
         paidBills: usd(5000),
         savings: usd(0),
-        spent: usd(3700),
+        spent: usd(2500),
+        adjustments: usd(1200),
         reserved: usd(0),
         free: usd(161300),
       },

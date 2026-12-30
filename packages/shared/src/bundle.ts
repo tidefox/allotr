@@ -213,7 +213,10 @@ const spendFields = {
   account: nameSchema,
   /** In the account's currency. */
   amount: moneySchema,
-  /** Give this or `lines`. */
+  /**
+   * Give this or `lines`. A balance adjustment, the entry a reconciliation
+   * names, may give neither.
+   */
   category: categoryPathSchema.optional(),
   /** A split (FR-L5): each line in the category side's currency. */
   lines: z
@@ -230,7 +233,7 @@ const spendFields = {
 const oneCategorySide = (entry: {
   category?: string | undefined;
   lines?: unknown[] | undefined;
-}) => (entry.category === undefined) !== (entry.lines === undefined);
+}) => entry.category === undefined || entry.lines === undefined;
 const oneCategorySideError = {
   error: 'Give either category or lines',
   path: ['category'],
@@ -362,6 +365,11 @@ const reconciliationSchema = z.strictObject({
   computed: moneySchema,
   /** The `ref` of the entry that adjusted the difference. */
   adjustment: refSchema.optional(),
+  /**
+   * The adjustment was given a category since, so the account stays
+   * reconciled. Written only when so.
+   */
+  explained: z.literal(true).optional(),
 });
 
 /** How one expense's shortfall is covered, instead of the cover order. */

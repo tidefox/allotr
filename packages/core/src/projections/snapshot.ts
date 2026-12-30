@@ -6,6 +6,7 @@ import {
   type Money,
 } from '@allotr/shared';
 import { budgetView } from './withdrawal-links.ts';
+import { adjustmentEntries } from './adjustments.ts';
 import {
   accountBalances,
   budgetGroupBalances,
@@ -50,6 +51,11 @@ export type CycleSnapshot = Readonly<{
   spending: readonly CategoryTotal[];
   /** Expense legs of outside-funded entries and their undos. */
   outsideSpending: readonly CategoryTotal[];
+  /**
+   * What balance adjustments added (negative: took), per currency. They
+   * are in neither `income` nor `spending`.
+   */
+  adjustments: readonly Money[];
   /** Available budget at the end, per currency, and what the policy does with it. */
   leftover: readonly Leftover[];
   savingsNetChange: readonly Money[];
@@ -167,6 +173,17 @@ export function savedBetween(
   return { saved: figure.amount, missingRates: figure.missingRates };
 }
 
+/** What the entries added to the user's money, per currency; no zeros. */
+function netOf(view: LedgerView, entries: readonly Transaction[]): Money[] {
+  return byCategory(
+    entries.flatMap((t) =>
+      t.postings
+        .filter((p) => view.chart.get(p.accountId)?.systemRole === null)
+        .map((p) => [null, p.amount] as const),
+    ),
+  ).map((total) => total.amount);
+}
+
 export function cycleSnapshot(
   view: LedgerView,
   cycle: Cycle,
@@ -176,7 +193,14 @@ export function cycleSnapshot(
 ): CycleSnapshot {
   const lastDay = cycle.closedOn ?? today;
   const span = cycleSpan(view.ledger, cycles, cycle, today);
-  const inCycle = view.ledger.filter(span.has);
+  const adjustmentIds = adjustmentEntries(view);
+  const inCycle = view.ledger.filter(
+    (t) => span.has(t) && !adjustmentIds.has(t.id),
+  );
+  const adjustments = netOf(
+    view,
+    view.ledger.filter((t) => span.has(t) && adjustmentIds.has(t.id)),
+  );
   // The first cycle reads its opening at the end of the day before it
   // opened; the others, just before their paycheck on its day.
   const openingDay =
@@ -267,6 +291,7 @@ export function cycleSnapshot(
       1,
       inCycle.filter((t) => outside.has(t.id)),
     ),
+    adjustments,
     leftover,
     savingsNetChange,
   };

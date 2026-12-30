@@ -28,7 +28,7 @@ const locale = 'en';
 /**
  * Compares the bank's balance with the ledger's (FR-L9). The server compares
  * and posts; a match is recorded at once, a difference is shown and can be
- * adjusted with an Unrecorded entry that the user can undo like any other.
+ * adjusted with a balance adjustment that the user can undo like any entry.
  */
 export function ReconcileSheet({
   account,

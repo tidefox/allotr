@@ -6,10 +6,10 @@ import { expense, opening } from './build.ts';
 import {
   balanceFromOwed,
   reconciliation,
-  unrecordedAdjustment,
+  balanceAdjustment,
 } from './reconcile.ts';
 import { food, meta, testChart, testCurrencies } from './testing.ts';
-import { accountId, categoryId, type Transaction } from './types.ts';
+import { accountId, type Transaction } from './types.ts';
 
 // The default reconcile policy (docs/domain.md "Policies") over random
 // balances and dates, in 0-, 2- and 3-digit currencies. fast-check prints
@@ -58,7 +58,7 @@ describe('balanceFromOwed', () => {
   });
 });
 
-describe('unrecordedAdjustment', () => {
+describe('balanceAdjustment', () => {
   it('brings the balance on that date to the stated one, debts included', async () => {
     await fc.assert(
       fc.property(
@@ -89,10 +89,9 @@ describe('unrecordedAdjustment', () => {
             on,
           });
           fc.pre(before.difference.amountMinor !== 0);
-          const adjustment = unrecordedAdjustment(chart, meta(on), {
+          const adjustment = balanceAdjustment(chart, meta(on), {
             accountId: card,
             difference: before.difference,
-            categoryId: categoryId('unrecorded'),
           });
           // Invariant 1 holds through `commit`; the balance now matches.
           const adjusted = [...ledger, adjustment];

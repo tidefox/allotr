@@ -47,6 +47,8 @@ export function recentPayees(
   for (const entry of transactions) {
     if (entry.kind !== kind || entry.reversedById !== null) continue;
     if (entry.note === null || entry.billId !== null) continue;
+    // No one was paid by a balance adjustment.
+    if (entry.adjustment === true) continue;
     const key = payeeKey(entry.note);
     if (key === '' || seen.has(key)) continue;
     const own = entry.postings.filter((p) => p.systemRole === null);

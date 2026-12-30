@@ -1,19 +1,15 @@
 import {
   accountId,
-  adjustmentKind,
+  balanceAdjustment,
   balanceFromOwed,
-  categoryId,
   defaultPolicies,
   reconciliation,
-  unrecordedAdjustment,
-  type CategoryId,
 } from '@allotr/core';
 import type { LocalDate, Money, ReconcileResultView } from '@allotr/shared';
-import { sql, type Kysely } from 'kysely';
+import type { Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { RequestProblem } from './domain-errors.ts';
 import { findOwned } from './accounts.ts';
-import { insertCategory } from './categories.ts';
 import {
   appendTransaction,
   ensureSystemAccounts,
@@ -21,15 +17,14 @@ import {
   loadLedger,
   newEntry,
   userToday,
-  type Db,
 } from './store.ts';
 import { getTransaction } from './transactions.ts';
 import { newId } from './ids.ts';
 
 // Reconciling an account against the bank (FR-L9). A match is recorded.
 // What happens to a difference is the reconcile policy's call; the default
-// reports it until the user asks for the one-tap "Unrecorded" adjustment,
-// which is recorded with it.
+// reports it until the user asks for the one-tap balance adjustment, which
+// is recorded with it.
 
 export type Reconcile = Readonly<{
   /** Exactly one of `balance` and `amountOwed` (the request schema). */
@@ -57,91 +52,6 @@ function statedBalance(input: Reconcile): Money {
   );
 }
 
-// The categories adjustments are filed under, created on first use and
-// found again by ID so the user can rename or merge them.
-const unrecorded = {
-  expense: { key: 'reconcile_expense_category', name: 'Unrecorded' },
-  income: { key: 'reconcile_income_category', name: 'Unrecorded income' },
-} as const;
-
-type AdjustmentKind = keyof typeof unrecorded;
-
-async function storedCategory(
-  db: Db,
-  userId: string,
-  kind: AdjustmentKind,
-): Promise<string | undefined> {
-  const setting = await db
-    .selectFrom('user_settings')
-    .select('value')
-    .where('user_id', '=', userId)
-    .where('key', '=', unrecorded[kind].key)
-    .executeTakeFirst();
-  let id: unknown;
-  try {
-    id = setting === undefined ? undefined : JSON.parse(setting.value);
-  } catch {
-    return undefined;
-  }
-  if (typeof id !== 'string') return undefined;
-  // A merged category files under the one it was merged into.
-  const row = await db
-    .selectFrom('categories as c')
-    .leftJoin('categories as target', 'target.id', 'c.merged_into_id')
-    .select([
-      sql<string>`coalesce(target.id, c.id)`.as('id'),
-      sql<string>`coalesce(target.kind, c.kind)`.as('kind'),
-      sql<number>`coalesce(target.is_paycheck, c.is_paycheck)`.as(
-        'is_paycheck',
-      ),
-    ])
-    .where('c.user_id', '=', userId)
-    .where('c.id', '=', id)
-    .executeTakeFirst();
-  // A paycheck line would open a new cycle.
-  return row?.kind === kind && row.is_paycheck === 0 ? row.id : undefined;
-}
-
-async function adjustmentCategory(
-  db: Db,
-  userId: string,
-  kind: AdjustmentKind,
-  now: Date,
-): Promise<CategoryId> {
-  const stored = await storedCategory(db, userId, kind);
-  if (stored !== undefined) return categoryId(stored);
-
-  const { key, name } = unrecorded[kind];
-  const same = await db
-    .selectFrom('categories')
-    .select(['id', 'kind', 'is_paycheck'])
-    .where('user_id', '=', userId)
-    .where('parent_id', 'is', null)
-    .where('merged_into_id', 'is', null)
-    .where(sql`lower(name)`, '=', name.toLowerCase())
-    .executeTakeFirst();
-  if (same !== undefined && (same.kind !== kind || same.is_paycheck === 1)) {
-    throw new RequestProblem(
-      409,
-      'reconcile_category_conflict',
-      `Adjustments go to an ${kind} category named “${name}”, but yours is used otherwise. Rename it and try again.`,
-    );
-  }
-  const id =
-    same?.id ??
-    (await insertCategory(db, userId, { name, kind, isPaycheck: false }, now));
-  const value = JSON.stringify(id);
-  const at = now.toISOString();
-  await db
-    .insertInto('user_settings')
-    .values({ user_id: userId, key, value, updated_at: at })
-    .onConflict((oc) =>
-      oc.columns(['user_id', 'key']).doUpdateSet({ value, updated_at: at }),
-    )
-    .execute();
-  return categoryId(id);
-}
-
 function stale(): RequestProblem {
   return new RequestProblem(
     409,
@@ -152,8 +62,8 @@ function stale(): RequestProblem {
 
 /**
  * Compares the bank's balance with the ledger's at the end of `on` and
- * records a match. With `adjust`, a difference is posted as an Unrecorded
- * expense or income dated `on`, then recorded, in one database transaction.
+ * records a match. With `adjust`, a difference is posted as a balance
+ * adjustment dated `on`, then recorded, in one database transaction.
  */
 export async function reconcileAccount(
   db: Kysely<DB>,
@@ -232,15 +142,9 @@ export async function reconcileAccount(
         [balance.currency],
         now,
       );
-      const entry = unrecordedAdjustment(chart, newEntry(now, on), {
+      const entry = balanceAdjustment(chart, newEntry(now, on), {
         accountId: accountId(id),
         difference: check.difference,
-        categoryId: await adjustmentCategory(
-          trx,
-          userId,
-          adjustmentKind(check.difference),
-          now,
-        ),
       });
       await appendTransaction(trx, userId, entry, { source: 'api' });
       adjustmentId = entry.id;

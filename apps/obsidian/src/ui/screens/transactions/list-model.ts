@@ -72,6 +72,7 @@ export function entryCategoryShort(
   entry: TransactionView,
   categories: readonly CategoryView[],
 ): string | null {
+  if (entry.adjustment === true) return t('entries.adjustmentShort');
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const [first, ...rest] = entryCategoryIds(entry).flatMap(
     (id) => names.get(id) ?? [],
@@ -87,6 +88,7 @@ export function entryCategoryLabel(
   entry: TransactionView,
   categories: readonly CategoryView[],
 ): string | null {
+  if (entry.adjustment === true) return t('entries.adjustment');
   const byId = new Map(categories.map((c) => [c.id, c]));
   const labels = entryCategoryIds(entry).flatMap((id) => {
     const category = byId.get(id);
@@ -194,6 +196,16 @@ export function totalsParts(totals: EntryTotals): SummaryPart[] {
         label: t('transactions.list.net'),
         value: formatSigned(block.net),
       },
+      ...(block.adjustments === undefined
+        ? []
+        : [
+            {
+              key: `adjustments-${currency}`,
+              currency,
+              label: t('transactions.list.adjustments'),
+              value: formatSigned(block.adjustments),
+            },
+          ]),
     ];
   });
 }
@@ -250,7 +262,11 @@ export function groupTotal(totals: EntryTotals): string | null {
   const income = totals.byCurrency
     .filter((b) => b.income.amountMinor !== 0)
     .map((b) => formatMoney(b.income));
-  return income.length > 0 ? income.join(' · ') : null;
+  if (income.length > 0) return income.join(' · ');
+  const adjusted = totals.byCurrency.flatMap((b) =>
+    b.adjustments === undefined ? [] : [formatSigned(b.adjustments)],
+  );
+  return adjusted.length > 0 ? adjusted.join(' · ') : null;
 }
 
 /** The characters of the widest amount, so amounts share one column. */

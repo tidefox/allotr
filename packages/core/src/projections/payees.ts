@@ -1,3 +1,4 @@
+import { adjustmentEntries } from './adjustments.ts';
 import {
   money,
   type CurrencyCode,
@@ -103,7 +104,7 @@ export function topPayees(
       undone.add(t.reversesId);
     }
   }
-  const adjustments = view.reconcileAdjustments ?? new Set<TransactionId>();
+  const adjustments = adjustmentEntries(view);
 
   type Group = { total: number; unnamed: Tally; payees: Map<string, Tally> };
   const groups = new Map<CurrencyCode, Group>();

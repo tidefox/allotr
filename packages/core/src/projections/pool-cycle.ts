@@ -1,3 +1,4 @@
+import { adjustmentEntries } from './adjustments.ts';
 import {
   addDays,
   money,
@@ -65,6 +66,8 @@ function startLedger(
     t.postings.some(
       (p) => view.chart.get(p.accountId)?.systemRole === 'income',
     );
+  // An adjustment corrects what there was to work with; it is not spending.
+  const adjustments = adjustmentEntries(view);
   return view.ledger.flatMap((t) => {
     if (span.before(t)) return [t];
     if (!inCycle(t)) return [];
@@ -72,7 +75,7 @@ function startLedger(
       openings.has(t.id) ||
       (t.reversesId !== null && openings.has(t.reversesId));
     if (opens) return [{ ...t, occurredOn: day }];
-    return isIncome(t) ? [t] : [];
+    return isIncome(t) || adjustments.has(t.id) ? [t] : [];
   });
 }
 

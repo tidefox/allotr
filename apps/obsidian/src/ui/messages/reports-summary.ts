@@ -12,6 +12,8 @@ export const reportsSummary = {
     otherInflowsSub: 'gifts, refunds',
     outside: 'outside spending',
     outsideSub: 'outside money',
+    adjustments: 'balance adjustments',
+    adjustmentsSub: 'not spent or earned',
     saved: 'saved',
     average: 'daily avg',
     inclBills: '{amount} in bills',

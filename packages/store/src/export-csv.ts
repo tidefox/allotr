@@ -1,4 +1,4 @@
-import { moneyToDecimal } from '@allotr/shared';
+import { balanceAdjustmentLabel, moneyToDecimal } from '@allotr/shared';
 import { categoryPaths } from './export-bundle.ts';
 import type { Snapshot, SystemRole } from './export-snapshot.ts';
 
@@ -52,6 +52,7 @@ export function toCsv(snapshot: Snapshot): string {
   const lines = [csvHeader.join(',')];
   for (const entry of snapshot.entries) {
     const tags = (snapshot.tags.get(entry.id) ?? []).join(';');
+    const adjusts = snapshot.adjustments.has(entry.id);
     for (const posting of entry.postings) {
       const category = posting.categoryId ?? entry.categoryId;
       lines.push(
@@ -62,7 +63,11 @@ export function toCsv(snapshot: Snapshot): string {
           textCell(accountName(posting.accountId)),
           moneyToDecimal(posting.amount),
           posting.amount.currency,
-          category === null ? '' : textCell(path(category)),
+          adjusts
+            ? balanceAdjustmentLabel
+            : category === null
+              ? ''
+              : textCell(path(category)),
           entry.note === null ? '' : textCell(entry.note),
           textCell(tags),
           entry.reversesId ?? '',

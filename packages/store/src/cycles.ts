@@ -84,6 +84,9 @@ function summary(report: CycleReport): CycleSummaryView {
     otherInflows: report.otherInflows,
     spending: report.spending,
     outsideSpending: report.outsideSpending,
+    ...(report.adjustments === undefined
+      ? {}
+      : { adjustments: report.adjustments }),
     leftover: report.leftover,
     savingsNetChange: report.savingsNetChange,
     savingsRate: savingsRate(report.income, report.savingsNetChange),

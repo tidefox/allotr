@@ -1,9 +1,9 @@
 import { money, type LocalDate, type Money } from '@allotr/shared';
 import { balanceOf } from './balances.ts';
-import { expense, income } from './build.ts';
-import { accountIn, type Chart } from './chart.ts';
+import { commit } from './build.ts';
+import { accountIn, systemAccount, type Chart } from './chart.ts';
 import { LedgerError } from './errors.ts';
-import type { AccountId, CategoryId, EntryMeta, Transaction } from './types.ts';
+import type { AccountId, EntryMeta, Transaction } from './types.ts';
 
 // Reconciling an account against the bank (FR-L9, docs/domain.md
 // "Policies"). The default policy offers one adjustment for the whole
@@ -63,24 +63,35 @@ export function adjustmentKind(difference: Money): 'expense' | 'income' {
 }
 
 /**
- * The entry that brings the ledger to the bank's balance: an expense when
- * the bank holds less, an income when it holds more, filed under a
- * category of that kind. `meta.occurredOn` is the reconcile date.
+ * The entry that brings the ledger to the bank's balance, a balance
+ * adjustment: an expense when the bank holds less, an income when it holds
+ * more, with no category (ADR 0043). `meta.occurredOn` is the reconcile
+ * date.
  */
-export function unrecordedAdjustment(
+export function balanceAdjustment(
   chart: Chart,
   meta: EntryMeta,
-  input: Readonly<{
-    accountId: AccountId;
-    difference: Money;
-    categoryId: CategoryId;
-  }>,
+  input: Readonly<{ accountId: AccountId; difference: Money }>,
 ): Transaction {
-  const { accountId, difference, categoryId } = input;
-  const make = adjustmentKind(difference) === 'expense' ? expense : income;
-  return make(chart, meta, {
-    accountId,
-    amount: money(Math.abs(difference.amountMinor), difference.currency),
-    categoryId,
+  const { accountId, difference } = input;
+  const kind = adjustmentKind(difference);
+  const account = accountIn(chart, accountId);
+  if (account.systemRole !== null) {
+    throw new LedgerError(
+      'ledger.not_a_user_account',
+      `Account ${accountId} is a system account.`,
+    );
+  }
+  const role = kind === 'expense' ? 'expenses' : 'income';
+  return commit(chart, {
+    meta,
+    kind,
+    postings: [
+      { accountId, amount: difference },
+      {
+        accountId: systemAccount(chart, role, difference.currency).id,
+        amount: money(-difference.amountMinor, difference.currency),
+      },
+    ],
   });
 }

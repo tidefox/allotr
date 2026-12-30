@@ -33,6 +33,7 @@ export function draftFromEntry(
     occurredTime: entry.occurredTime ?? '',
     funding: entry.funding,
     categoryId: entry.categoryId ?? '',
+    ...(entry.adjustment === true ? { adjustment: true } : {}),
     foreign: '',
     foreignCurrency: '',
     lines: [],
