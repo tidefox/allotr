@@ -97,14 +97,19 @@ export function BillDetail({
     parts.flatMap((p) => (p.transactionId === null ? [] : [p.transactionId])),
   );
   const shared = bills.flatMap((other) =>
-    other.payments.some(
-      (p) =>
-        p.transactionId !== null &&
-        entries.has(p.transactionId) &&
-        (other.id !== bill.id || p.dueOn !== due?.dueOn),
-    )
-      ? [other.name]
-      : [],
+    [
+      ...new Set(
+        other.payments.flatMap((p) =>
+          p.transactionId !== null &&
+          entries.has(p.transactionId) &&
+          (other.id !== bill.id || p.dueOn !== due?.dueOn)
+            ? [p.dueOn]
+            : [],
+        ),
+      ),
+    ].map((dueOn) =>
+      t('billPay.due', { name: other.name, date: formatDay(dueOn, locale) }),
+    ),
   );
   const show = (id: string) => {
     void navigate({ to: '/transactions', search: { entry: id } });
@@ -284,7 +289,12 @@ export function BillDetail({
       )}
       {shared.length === 0 ? null : (
         <p className="mb-3 font-ui text-text-muted">
-          {t('budgetBills.part.shared', { names: shared.join(', ') })}
+          {t(
+            shared.length === 1
+              ? 'budgetBills.part.sharedOne'
+              : 'budgetBills.part.sharedMany',
+            { names: shared.join('; ') },
+          )}
         </p>
       )}
       {parts.length === 0 ? null : (

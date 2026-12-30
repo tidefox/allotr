@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   billSchema,
   bundleSchema,
+  localDateSchema,
   todaySchema,
   transactionSchema,
 } from '@allotr/shared';
+import { payBill } from '@allotr/store';
 import type { TestClient, TestResponse } from './testing/http-client.ts';
-import { startWithTwoUsers, type TwoUsers } from './testing/users.ts';
+import { startWithTwoUsers, userIdOf, type TwoUsers } from './testing/users.ts';
 
 // Paying a due date in parts, and one entry paying several (docs/domain.md
 // "Bill parts", ADR 0051). The clock is fixed at 15 March 2026 (UTC); from
@@ -178,6 +180,31 @@ beforeEach(async () => {
 afterEach(() => h.close());
 
 describe('paying a due date in parts', () => {
+  it.each([
+    ['a part', true],
+    ['the rest', false],
+  ])('refuses %s with neither an amount nor an entry', async (_, part) => {
+    if (!part) await ok(pay(rent, rentDue, 70_000, { part: true }));
+    const before = { bill: await bill(), today: await today() };
+    const body = { dueOn: rentDue, ...(part ? { part } : {}) };
+    const response = await h.alice.post(`/v1/bills/${rent}/payments`, body);
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(response.body)).toContain(
+      'Give either paid or transactionId',
+    );
+    // The store says the same to a caller that does not come through HTTP.
+    await expect(
+      payBill(
+        h.db,
+        await userIdOf(h.alice),
+        rent,
+        { ...body, dueOn: localDateSchema.parse(rentDue) },
+        started,
+      ),
+    ).rejects.toThrow('Give the amount paid, or link the entry that paid it.');
+    expect({ bill: await bill(), today: await today() }).toEqual(before);
+  });
+
   it('keeps the rest reserved, due and matched', async () => {
     expect(await available()).toBe(START);
     await ok(pay(rent, rentDue, 70_000, { part: true }));

@@ -826,6 +826,14 @@ export async function insertBillPayment(
   const paidOn = input.paidOn ?? (await userToday(db, userId, now));
   // The whole entry settles a due date nothing was paid toward yet.
   const whole = input.part !== true && state.payments.length === 0;
+  // A share states what was paid, which only an amount or an entry says.
+  if (!whole && input.paid === undefined && input.transactionId === undefined) {
+    throw new RequestProblem(
+      400,
+      'not_a_bill_payment',
+      'Give the amount paid, or link the entry that paid it.',
+    );
+  }
   const recorded =
     input.paid === undefined
       ? null

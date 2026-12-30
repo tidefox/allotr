@@ -75,6 +75,15 @@ async function run(size, options) {
       await settle();
     };
 
+    /** A phone's detail is a sheet over the navigation. */
+    const closeSheets = async () => {
+      const sheets = app.getByRole('dialog');
+      for (let open = await sheets.count(); open > 0; open--) {
+        await page.keyboard.press('Escape');
+        await settle();
+      }
+    };
+
     await go('budget/bills');
     const before = await available();
 
@@ -124,13 +133,93 @@ async function run(size, options) {
 
     await go('budget/bills');
     await show('Phone plan');
-    await app.getByText(/Paid in one entry with Internet/).waitFor();
+    await app
+      .getByText(
+        'Paid in one entry with Internet, due Oct 12. Undoing reopens that one too.',
+      )
+      .waitFor();
     await shot('5-settled');
     await fits('settled detail');
     await press(button(/^Show the entry of/).last());
     await app.getByText('Phone plan, due').first().waitFor();
     await shot('6-entry');
     await fits('entry');
+
+    // A new total for the entry that paid two bills: neither is guessed at.
+    const combined = async () =>
+      (await api(page, '/v1/transactions?limit=100')).transactions.find(
+        (e) => e.billShares?.length === 2 && e.billName === 'Internet',
+      );
+    c('the entry lists both bills', (await combined()) !== undefined);
+    await press(button(/^edit/).first());
+    await app.getByRole('textbox', { name: /^amount/i }).fill('70');
+    await press(button(/^save/i).first());
+    await app
+      .getByText(/is open again/)
+      .first()
+      .waitFor();
+    await shot('7-entry-edited');
+    await fits('edited entry');
+    const opened = [await openDue('Internet'), await openDue('Phone plan')];
+    c(
+      'both bills are open again, the earlier part still paid',
+      opened[0]?.amount.amountMinor === 4500 &&
+        opened[1]?.amount.amountMinor === 1800,
+      JSON.stringify(opened),
+    );
+    c(
+      'available falls by the new total',
+      // 70.00 has left the account and all 63.00 is held back again.
+      (await available()) === before - 7000,
+      String((await available()) - before),
+    );
+
+    // "That was all of it" releases what is left.
+    await closeSheets();
+    await go('budget/bills');
+    await show('Phone plan');
+    await press(button('that was all of it').first());
+    await app.getByRole('button', { name: 'undo payment' }).first().waitFor();
+    await settle();
+    await shot('8-all-of-it');
+    await fits('settled as it stands');
+    c('the part settles it', (await openDue('Phone plan')) === undefined);
+    c(
+      'and what was left is released',
+      (await available()) === before - 7000 + 1800,
+      String((await available()) - before),
+    );
+
+    // An entry already logged, linked as a part.
+    await closeSheets();
+    await go('budget/bills');
+    const unlinked = await available();
+    await show('Climbing gym');
+    const link = button(/^Link the entry of .* as a part of Climbing gym$/);
+    await link.first().waitFor();
+    await press(link.first());
+    await app.getByText('part paid').first().waitFor();
+    // A phone closes the detail on a link; open it again to see the parts.
+    await closeSheets();
+    await show('Climbing gym');
+    await app
+      .getByText(/ paid, .* left$/)
+      .first()
+      .waitFor();
+    await shot('9-linked-part');
+    await fits('linked part');
+    const gym = await openDue('Climbing gym');
+    c(
+      'the entry is a part and the rest stays open',
+      gym?.partPaid?.amountMinor > 0 &&
+        gym.partPaid.amountMinor + gym.amount.amountMinor === 3200,
+      JSON.stringify(gym),
+    );
+    c(
+      'its amount is no longer held back twice',
+      (await available()) === unlinked + (gym?.partPaid?.amountMinor ?? 0),
+      String((await available()) - unlinked),
+    );
     const errors = page.logs.filter((l) => l.startsWith('pageerror'));
     c('no page errors', errors.length === 0, errors.join(' | '));
   } catch (error) {

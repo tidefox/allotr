@@ -96,7 +96,8 @@ export const budgetBills = {
     head: 'parts',
     show: 'show',
     showOf: 'Show the entry of {date}',
-    shared: 'Paid in one entry with {names}. Undoing reopens those too.',
+    sharedOne: 'Paid in one entry with {names}. Undoing reopens that one too.',
+    sharedMany: 'Paid in one entry with {names}. Undoing reopens those too.',
   },
   later: {
     title: 'not due this cycle',
