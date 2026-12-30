@@ -376,3 +376,16 @@ describe('bundleSchema', () => {
     expect(bundleSchema.safeParse({ ...full, accounts }).success).toBe(false);
   });
 });
+
+it('takes as many rates as years of daily rates give', () => {
+  const rates = Array.from({ length: 10_000 }, (_, i) => ({
+    base: 'USD',
+    quote: 'EUR',
+    rate: '0.92',
+    asOf: new Date(Date.UTC(2000, 0, 1 + i)).toISOString().slice(0, 10),
+  }));
+  expect(
+    bundleSchema.safeParse({ format: 'allotr.bundle', version: 1, rates })
+      .success,
+  ).toBe(true);
+});

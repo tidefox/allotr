@@ -53,7 +53,21 @@ export async function loadRefundLinks(
   }));
 }
 
-/** The active links with any of these entries on either side. */
+/** Every active link of the user. */
+export async function activeRefundRows(
+  db: Db,
+  userId: string,
+): Promise<RefundRow[]> {
+  const rows = await select(db, userId)
+    .where('removed_at', 'is', null)
+    .execute();
+  return rows.map(rowOf);
+}
+
+/**
+ * The active links with any of these entries on either side. For a few
+ * entries: a statement takes 32,766 values, and each is named twice.
+ */
 export async function refundRowsOf(
   db: Db,
   userId: string,

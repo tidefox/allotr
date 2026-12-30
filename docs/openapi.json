@@ -63352,7 +63352,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 50000
+                    "maxItems": 250000
                   },
                   "accounts": {
                     "type": "array",
@@ -63606,7 +63606,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 1000,
+                    "maxItems": 250000,
                     "default": []
                   },
                   "transactions": {
@@ -64444,7 +64444,7 @@
                         }
                       ]
                     },
-                    "maxItems": 50000,
+                    "maxItems": 250000,
                     "default": []
                   },
                   "bills": {
@@ -65064,7 +65064,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 50000,
+                    "maxItems": 250000,
                     "default": []
                   },
                   "pools": {
@@ -65412,7 +65412,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 50000,
+                    "maxItems": 250000,
                     "default": []
                   },
                   "withdrawalLinks": {
@@ -65454,7 +65454,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 50000,
+                    "maxItems": 250000,
                     "default": []
                   },
                   "goals": {
@@ -65545,7 +65545,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 50000
+                    "maxItems": 250000
                   },
                   "appearance": {
                     "type": "object",
@@ -66142,7 +66142,7 @@
             }
           },
           "413": {
-            "description": "The bundle is larger than 10 MB.",
+            "description": "The bundle is larger than 50 MB.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -68580,7 +68580,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "maxItems": 50000
+                      "maxItems": 250000
                     },
                     "accounts": {
                       "type": "array",
@@ -68834,7 +68834,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "maxItems": 1000,
+                      "maxItems": 250000,
                       "default": []
                     },
                     "transactions": {
@@ -69672,7 +69672,7 @@
                           }
                         ]
                       },
-                      "maxItems": 50000,
+                      "maxItems": 250000,
                       "default": []
                     },
                     "bills": {
@@ -70292,7 +70292,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "maxItems": 50000,
+                      "maxItems": 250000,
                       "default": []
                     },
                     "pools": {
@@ -70640,7 +70640,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "maxItems": 50000,
+                      "maxItems": 250000,
                       "default": []
                     },
                     "withdrawalLinks": {
@@ -70682,7 +70682,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "maxItems": 50000,
+                      "maxItems": 250000,
                       "default": []
                     },
                     "goals": {
@@ -70773,7 +70773,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "maxItems": 50000
+                      "maxItems": 250000
                     },
                     "appearance": {
                       "type": "object",
