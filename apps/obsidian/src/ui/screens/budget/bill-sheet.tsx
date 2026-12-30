@@ -28,26 +28,22 @@ import {
 } from '@/screens/transactions/detail/choices.ts';
 import {
   defaultBillAccount,
-  DUE_DAYS,
+  newScheduleDraft,
+  scheduleDraftOf,
   toBillBody,
+  toSchedule,
   type BillDraft,
   type BillErrors,
 } from './bill-form-model.ts';
-import {
-  BesideField,
-  FieldPair,
-  More,
-  SegmentField,
-  SheetForm,
-  SheetStatus,
-} from './form-parts.tsx';
+import { ScheduleFields } from './schedule-fields.tsx';
+import { More, SegmentField, SheetForm, SheetStatus } from './form-parts.tsx';
 
 const locale = 'en';
 
 /**
  * Adds a bill (the palette's `new bill`, the Bills tab's `+ bill`), or edits
- * `bill`: its name, how much and which day; where it is paid from and the
- * rest behind `more`.
+ * `bill`: its name, how much, how often and from when; where it is paid from
+ * and the rest behind `more`.
  */
 export function BillSheet({
   bill,
@@ -107,6 +103,10 @@ function errorText(
       return t('settings.bills.errors.amountDecimals');
     case 'positive':
       return t('settings.bills.errors.amountPositive');
+    case 'every':
+      return t('billForm.errors.every');
+    case 'date':
+      return t('budgetForms.dateError');
     default:
       return t('settings.bills.errors.amountInvalid', {
         example: amountExample(currency, locale),
@@ -125,7 +125,7 @@ function firstDraft(
       accountId: defaultBillAccount(accounts),
       amount: '',
       // Most bills are added on the day one arrives.
-      dueDay: today === undefined ? 1 : Number(today.slice(8, 10)),
+      ...newScheduleDraft(today),
       categoryId: '',
       priceCurrency: '',
       price: '',
@@ -135,7 +135,7 @@ function firstDraft(
     name: bill.name,
     accountId: bill.accountId,
     amount: formatMoneyInput(bill.amount, locale),
-    dueDay: bill.dueDay,
+    ...scheduleDraftOf(bill.schedule, bill.nextDueOn),
     categoryId: bill.categoryId ?? '',
     priceCurrency: bill.price?.currency ?? '',
     price: bill.price ? formatMoneyInput(bill.price, locale) : '',
@@ -170,6 +170,11 @@ function BillForm({
       ),
     );
   };
+  const initial = toSchedule(firstDraft(bill, accounts, today));
+  const current = toSchedule(draft);
+  const rescheduled =
+    JSON.stringify(initial.ok ? initial.schedule : null) !==
+    JSON.stringify(current.ok ? current.schedule : null);
   const currencyOptions = useCurrencyOptions(locale);
   const account = accounts.find((a) => a.id === draft.accountId);
   const currency = account?.currency ?? '';
@@ -180,15 +185,17 @@ function BillForm({
     onClose();
   };
   const save = useMutation({
-    mutationFn: (body: CreateBillBody) =>
+    mutationFn: ({ schedule, ...body }: CreateBillBody) =>
       bill
         ? updateBill(bill.id, {
             ...body,
+            // Only when changed: an untouched schedule stays as it is.
+            ...(schedule === undefined || !rescheduled ? {} : { schedule }),
             price: body.price ?? null,
             categoryId: body.categoryId ?? null,
             active: draft.active,
           })
-        : createBill(body),
+        : createBill({ ...body, ...(schedule ? { schedule } : {}) }),
     onSuccess: finish,
   });
   const remove = useMutation({
@@ -263,34 +270,24 @@ function BillForm({
         error={errorText(errors, 'name', currency)}
         autoFocus
       />
-      <FieldPair>
-        <TextField
-          label={t('settings.bills.amountIn', { currency })}
-          value={draft.amount}
-          inputMode="decimal"
-          onChange={(amount) => {
-            patch({ amount });
-          }}
-          error={errorText(errors, 'amount', currency)}
-        />
-        <BesideField>
-          <ChoiceField
-            label={t('billForm.dueDay')}
-            value={String(draft.dueDay)}
-            choices={DUE_DAYS.map((day) => ({
-              id: String(day),
-              label: t('billForm.dueDayValue', { day }),
-            }))}
-            placeholder=""
-            onChange={(day) => {
-              patch({ dueDay: Number(day) });
-            }}
-          />
-        </BesideField>
-      </FieldPair>
-      {draft.dueDay > 28 ? (
-        <p className="font-ui text-text-muted">{t('billForm.shortMonths')}</p>
-      ) : null}
+      <TextField
+        label={t('settings.bills.amountIn', { currency })}
+        value={draft.amount}
+        inputMode="decimal"
+        onChange={(amount) => {
+          patch({ amount });
+        }}
+        error={errorText(errors, 'amount', currency)}
+      />
+      <ScheduleFields
+        draft={draft}
+        onChange={patch}
+        today={today}
+        bill={bill}
+        changed={bill === undefined || rescheduled}
+        everyError={errorText(errors, 'every', currency)}
+        dateError={errorText(errors, 'first', currency)}
+      />
       <More
         open={more}
         onToggle={() => {

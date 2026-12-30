@@ -89,7 +89,6 @@ export const budgetBills = {
   },
   later: {
     title: 'not due this cycle',
-    day: 'day {day}',
   },
   paused: { title: 'paused', note: 'not held back' },
 } as const;

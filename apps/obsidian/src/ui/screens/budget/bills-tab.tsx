@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BillView, Money } from '@allotr/shared';
+import type { BillView, LocalDate, Money } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
 import { Button, inRowClass, Tag } from '@/components/buttons';
@@ -14,6 +14,10 @@ import { useFrameWidth } from '@/components/use-frame-width';
 import { Timeline } from '@/charts/timeline';
 import { IconAddLine, IconBillLine } from '@/generated/icons';
 import { formatTerminalDate } from '@/features/today/format';
+import {
+  formatDateWithYear,
+  scheduleWords,
+} from '@/features/settings/schedule-words';
 import { categoryStyles, seriesNumber } from '@/lib/category-style';
 import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery, todayQuery } from '@/lib/ledger';
@@ -55,11 +59,15 @@ type Line = Readonly<{
 const nameOf = (item: DueItem) =>
   item.name === '' ? t('budgetBills.timeline.unknown') : item.name;
 
-const billLine = (bill: BillView): Line => ({
+// A bill with no due date this cycle says when the next one is.
+const billLine = (bill: BillView, today: LocalDate): Line => ({
   id: bill.id,
   billId: bill.id,
   name: bill.name,
-  when: t('budgetBills.later.day', { day: bill.dueDay }),
+  when:
+    bill.active && bill.nextDueOn !== null
+      ? formatDateWithYear(bill.nextDueOn, today)
+      : '',
   late: false,
   amount: bill.amount,
   due: undefined,
@@ -162,8 +170,8 @@ export function BillsTab() {
   const waiting = view.upcoming.map(dueLine);
   const paid = view.paid.map(dueLine);
   const skipped = view.skipped.map(dueLine);
-  const later = view.later.map(billLine);
-  const paused = view.paused.map(billLine);
+  const later = view.later.map((bill) => billLine(bill, day));
+  const paused = view.paused.map((bill) => billLine(bill, day));
   const all = [...waiting, ...paid, ...skipped, ...later, ...paused];
 
   const billOf = (id: string) => bills.data.bills.find((b) => b.id === id);
@@ -231,6 +239,9 @@ export function BillsTab() {
                 <BillName
                   key="n"
                   name={line.name}
+                  schedule={
+                    bill === undefined ? '' : scheduleWords(bill.schedule)
+                  }
                   account={
                     bill === undefined
                       ? ''
@@ -462,11 +473,14 @@ export function BillsTab() {
 /** The name opens the bill for the keyboard; the row does for a pointer. */
 function BillName({
   name,
+  schedule,
   account,
   pressed,
   onPress,
 }: {
   name: string;
+  /** How often it falls due. */
+  schedule: string;
   account: string;
   pressed: boolean;
   onPress: (() => void) | undefined;
@@ -474,7 +488,11 @@ function BillName({
   const text: ReactNode = (
     <>
       {name}
-      <span className="text-text-muted compact:hidden"> {account}</span>
+      {/* A phone's row has room for the name only; the detail says both. */}
+      <span className="text-text-muted compact:hidden">
+        {' '}
+        {schedule} · {account}
+      </span>
     </>
   );
   return onPress === undefined ? (

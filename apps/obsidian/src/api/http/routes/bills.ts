@@ -1,6 +1,8 @@
 import {
   billListSchema,
   billPaymentParamSchema,
+  billSchedulePreviewBodySchema,
+  billSchedulePreviewSchema,
   billSchema,
   createBillBodySchema,
   createBillPaymentBodySchema,
@@ -15,6 +17,7 @@ import {
   getBill,
   listBills,
   payBill,
+  previewBillSchedule,
   skipBill,
   unpayBill,
   unskipBill,
@@ -30,8 +33,7 @@ import {
 } from '../openapi.ts';
 
 // Bills, only as far as the reserve in today's figures needs them
-// (docs/domain.md "Daily usable"), and recording their payments. M4 adds
-// cadence and reminders.
+// (docs/domain.md "Daily usable"), and recording their payments.
 
 const tags = ['Bills'];
 const invalid = problemResponse('The request is invalid.');
@@ -50,9 +52,9 @@ const createRouteDef = createRoute({
   method: 'post',
   path: '/v1/bills',
   tags,
-  summary: 'Add a monthly bill',
+  summary: 'Add a bill',
   description:
-    'Each active bill due in the cycle is reserved from the day the cycle opens until it is marked paid or skipped; an open due date stays reserved in later cycles. A bill with a `price` in another currency reserves `amount` until a payment records what it took, then what its latest payment took.',
+    'Give `dueDay` for a bill due every month on that day, or `schedule` for any rhythm from a first due date. Each active bill due in the cycle is reserved from the day the cycle opens until it is marked paid or skipped; an open due date stays reserved in later cycles. A bill with a `price` in another currency reserves `amount` until a payment records what it took, then what its latest payment took.',
   request: {
     body: {
       content: { 'application/json': { schema: createBillBodySchema } },
@@ -66,6 +68,28 @@ const createRouteDef = createRoute({
     ...signedIn,
     404: problemResponse('There is no such account.'),
     409: problemResponse('The account is archived (`account_archived`).'),
+  },
+});
+
+const previewRoute = createRoute({
+  method: 'post',
+  path: '/v1/bills/schedule-preview',
+  tags,
+  summary: 'The next due date a schedule would give',
+  description:
+    'For a new bill, or for the change of `billId` as saving it would make it. Writes nothing.',
+  request: {
+    body: {
+      content: {
+        'application/json': { schema: billSchedulePreviewBodySchema },
+      },
+    },
+  },
+  responses: {
+    200: json(billSchedulePreviewSchema, 'The next due date.'),
+    400: invalid,
+    ...signedIn,
+    404: notFound,
   },
 });
 
@@ -84,7 +108,7 @@ const updateRoute = createRoute({
   tags,
   summary: 'Change a bill',
   description:
-    'An inactive bill is no longer reserved. Resuming one, or changing its due day, starts the carry-over again today: open due dates of earlier cycles are dropped. `accountId` moves the bill to another open account; its currency must match the amount and differ from the price. `price: null` removes the price.',
+    'An inactive bill is no longer reserved. Resuming one starts the carry-over again today: open due dates of earlier cycles are dropped. A new `dueDay` or `schedule` keeps the due dates up to today, and any already paid or skipped, as they were and holds from then on. `accountId` moves the bill to another open account; its currency must match the amount and differ from the price. `price: null` removes the price.',
   request: {
     params: idParamSchema,
     body: {
@@ -93,7 +117,9 @@ const updateRoute = createRoute({
   },
   responses: {
     200: json(billSchema, 'The bill after the change.'),
-    400: invalid,
+    400: problemResponse(
+      'The request is invalid, or `dueDay` was given for a weekly bill (`not_monthly`).',
+    ),
     ...signedIn,
     404: notFound,
   },
@@ -205,7 +231,7 @@ export function registerBillRoutes(
   app.use('/v1/bills/*', requireUser(deps));
 
   app.openapi(listRoute, async (c) =>
-    c.json({ bills: await listBills(db, c.get('user').id) }, 200),
+    c.json({ bills: await listBills(db, c.get('user').id, now()) }, 200),
   );
 
   app.openapi(createRouteDef, async (c) =>
@@ -215,8 +241,23 @@ export function registerBillRoutes(
     ),
   );
 
+  app.openapi(previewRoute, async (c) =>
+    c.json(
+      await previewBillSchedule(
+        db,
+        c.get('user').id,
+        c.req.valid('json'),
+        now(),
+      ),
+      200,
+    ),
+  );
+
   app.openapi(getRoute, async (c) =>
-    c.json(await getBill(db, c.get('user').id, c.req.valid('param').id), 200),
+    c.json(
+      await getBill(db, c.get('user').id, c.req.valid('param').id, now()),
+      200,
+    ),
   );
 
   app.openapi(updateRoute, async (c) =>
@@ -270,6 +311,9 @@ export function registerBillRoutes(
 
   app.openapi(unskipRoute, async (c) => {
     const { id, dueOn } = c.req.valid('param');
-    return c.json(await unskipBill(db, c.get('user').id, id, dueOn), 200);
+    return c.json(
+      await unskipBill(db, c.get('user').id, id, dueOn, now()),
+      200,
+    );
   });
 }

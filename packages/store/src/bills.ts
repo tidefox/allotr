@@ -1,15 +1,27 @@
 import {
   billAmount,
   billId,
+  billSchedule,
+  changeSchedule,
+  currentRhythm,
+  cyclesOf,
+  isDueDate,
+  nextOpenDue,
+  plainMonthlyDay,
+  startSchedule,
   transactionId,
   type Bill,
   type BillPayment,
+  type Rhythm,
 } from '@allotr/core';
 import {
   addDays,
   localDate,
   money,
-  nextDayOfMonth,
+  type BillSchedule,
+  type BillScheduleInput,
+  type BillScheduleView,
+  type BillSchedulePreviewBody,
   type BillView,
   type LocalDate,
   type Money,
@@ -22,13 +34,16 @@ import { insertReversal, recordTransaction } from './transactions.ts';
 import { userToday, type Db } from './store.ts';
 import { loadAdjustments } from './adjustments.ts';
 import { newId } from './ids.ts';
+import { storedSchedule } from './bill-schedule.ts';
+import { scheduleWords } from './schedule-words.ts';
+import { loadView } from './today.ts';
 
 // Bills, only as far as the daily figure needs them (docs/domain.md "Daily
 // usable"): each active bill due in the cycle is reserved from the day the
 // cycle opens until a due date is paid or skipped, in later cycles too. A
 // bill with a price in another currency reserves what its latest payment
-// took, and marking it paid can record the entry. Cadence and reminders
-// come in M4.
+// took, and marking it paid can record the entry. When a bill is due is its
+// schedule (docs/domain.md "Bill schedules").
 
 function notFound(): RequestProblem {
   return new RequestProblem(404, 'bill_not_found', 'There is no such bill.');
@@ -44,6 +59,7 @@ type BillRow = {
   account_id: string;
   category_id: string | null;
   due_day: number;
+  schedule: string | null;
   active: number;
   carry_from: string | null;
   created_at: string;
@@ -86,6 +102,7 @@ async function rowsOf(
       'account_id',
       'category_id',
       'due_day',
+      'schedule',
       'active',
       'carry_from',
       'created_at',
@@ -199,6 +216,7 @@ function toBill({ bill, payments, skips }: Loaded): Bill {
     id: billId(bill.id),
     amount: money(bill.amount_minor, bill.currency),
     dueDay: bill.due_day,
+    schedule: storedSchedule(bill.schedule),
     variable: bill.price_minor !== null,
     carryFrom: bill.carry_from === null ? null : localDate(bill.carry_from),
     skips: skips.map((skip) => ({
@@ -225,11 +243,31 @@ function priceOf(
     : money(bill.price_minor, bill.price_currency);
 }
 
-function toView(loaded: Loaded): BillView {
+function scheduleOf(bill: {
+  due_day: number;
+  schedule: string | null;
+}): BillSchedule {
+  return billSchedule({
+    dueDay: bill.due_day,
+    schedule: storedSchedule(bill.schedule),
+  });
+}
+
+function scheduleView(schedule: BillSchedule): BillScheduleView {
+  const { unit, every, day, anchor } = currentRhythm(schedule);
+  return { unit, every, day: day ?? null, anchor: anchor ?? null };
+}
+
+function toView(loaded: Loaded, today: LocalDate): BillView {
   const { bill, payments, skips } = loaded;
   // The due date after the latest payment reserves what the bill reserves
   // from now on.
   const latest = payments.at(-1)?.due_on;
+  const schedule = scheduleOf(bill);
+  const rhythm = scheduleView(schedule);
+  const settled = new Set(
+    [...payments, ...skips].map((s) => localDate(s.due_on)),
+  );
   return {
     id: bill.id,
     name: bill.name,
@@ -241,7 +279,9 @@ function toView(loaded: Loaded): BillView {
     ),
     accountId: bill.account_id,
     categoryId: bill.category_id,
-    dueDay: bill.due_day,
+    dueDay: rhythm.day,
+    schedule: rhythm,
+    nextDueOn: nextOpenDue(schedule, today, settled),
     active: bill.active === 1,
     payments: payments.map((payment) => ({
       dueOn: localDate(payment.due_on),
@@ -259,18 +299,24 @@ function toView(loaded: Loaded): BillView {
   };
 }
 
-export async function listBills(db: Db, userId: string): Promise<BillView[]> {
-  return (await rowsOf(db, userId, {})).map(toView);
+export async function listBills(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<BillView[]> {
+  const today = await userToday(db, userId, now);
+  return (await rowsOf(db, userId, {})).map((row) => toView(row, today));
 }
 
 export async function getBill(
   db: Db,
   userId: string,
   id: string,
+  now: Date,
 ): Promise<BillView> {
   const [found] = await rowsOf(db, userId, { id });
   if (found === undefined) throw notFound();
-  return toView(found);
+  return toView(found, await userToday(db, userId, now));
 }
 
 /** Active bills with their payments, as the projections read them. */
@@ -346,13 +392,54 @@ async function checkCategory(
   }
 }
 
+// The day the open cycle began: from it on a due date can still be reserved
+// (docs/domain.md "Daily usable").
+async function openCycleStart(
+  db: Db,
+  userId: string,
+  today: LocalDate,
+): Promise<LocalDate> {
+  const { view } = await loadView(db, userId);
+  return cyclesOf(view, today).at(-1)?.openedOn ?? today;
+}
+
+// The wanted rhythm of a request, and the first due date.
+function rhythmOf(input: BillScheduleInput): Rhythm {
+  const { unit, every, first, day } = input;
+  return {
+    unit,
+    every,
+    anchor: first,
+    ...(unit === 'week' ? {} : { day: day ?? Number(first.slice(8, 10)) }),
+  };
+}
+
+// The two columns of a schedule: no JSON when it reads as plain monthly
+// from `since` on.
+function columnsOf(
+  schedule: BillSchedule,
+  since: LocalDate,
+  settled: readonly LocalDate[],
+): { due_day: number; schedule: string | null } {
+  const plain = plainMonthlyDay(schedule, since, settled);
+  if (plain !== null) return { due_day: plain, schedule: null };
+  const { day, anchor } = currentRhythm(schedule);
+  // A weekly schedule has no day of the month; the column only orders.
+  return {
+    due_day: day ?? Number((anchor ?? since).slice(8, 10)),
+    schedule: JSON.stringify(schedule),
+  };
+}
+
 export type CreateBill = Readonly<{
   name: string;
   amount: Money;
   price?: Money | undefined;
   accountId: string;
   categoryId?: string | undefined;
-  dueDay: number;
+  /** Every month on this day; give this or `schedule`. */
+  dueDay?: number | undefined;
+  schedule?: BillScheduleInput | undefined;
 }>;
 
 /** Inserts a bill inside the caller's database transaction. */
@@ -363,10 +450,33 @@ export async function insertBill(
     active?: boolean | undefined;
     /** Unpaid due dates carry over from this day; today when omitted. */
     carryFrom?: LocalDate | undefined;
+    /** A whole schedule, as a bundle has it. */
+    history?: BillSchedule | undefined;
   },
   now: Date,
 ): Promise<string> {
   const id = newId();
+  const today = await userToday(db, userId, now);
+  let due: { due_day: number; schedule: string | null };
+  if (input.schedule !== undefined) {
+    due = columnsOf(
+      startSchedule(rhythmOf(input.schedule), input.schedule.first),
+      await openCycleStart(db, userId, today),
+      [],
+    );
+  } else if (input.dueDay !== undefined) {
+    due = {
+      due_day: input.dueDay,
+      schedule:
+        input.history === undefined ? null : JSON.stringify(input.history),
+    };
+  } else {
+    throw new RequestProblem(
+      400,
+      'invalid_request',
+      'Give a due day or a schedule.',
+    );
+  }
   await checkAccount(
     db,
     userId,
@@ -390,9 +500,9 @@ export async function insertBill(
       price_currency: input.price?.currency ?? null,
       account_id: input.accountId,
       category_id: input.categoryId ?? null,
-      due_day: input.dueDay,
+      ...due,
       active: input.active === false ? 0 : 1,
-      carry_from: input.carryFrom ?? (await userToday(db, userId, now)),
+      carry_from: input.carryFrom ?? today,
       created_at: at,
       updated_at: at,
     })
@@ -409,7 +519,7 @@ export async function createBill(
   const id = await db
     .transaction()
     .execute((trx) => insertBill(trx, userId, input, now));
-  return getBill(db, userId, id);
+  return getBill(db, userId, id, now);
 }
 
 export type UpdateBill = Readonly<{
@@ -417,6 +527,7 @@ export type UpdateBill = Readonly<{
   amount?: Money | undefined;
   price?: Money | null | undefined;
   dueDay?: number | undefined;
+  schedule?: BillScheduleInput | undefined;
   accountId?: string | undefined;
   categoryId?: string | null | undefined;
   active?: boolean | undefined;
@@ -439,19 +550,26 @@ export async function updateBill(
         'price_minor',
         'price_currency',
         'due_day',
+        'schedule',
         'active',
+        'carry_from',
       ])
       .where('user_id', '=', userId)
       .where('id', '=', id)
       .executeTakeFirst();
     if (bill === undefined) throw notFound();
     // Carrying over starts again today when a bill is resumed, so the due
-    // dates missed while it was paused stay gone, and when its due day moves,
-    // as the payments are marked on the old days.
-    const restarts =
-      (patch.active === true && bill.active === 0) ||
-      (patch.dueDay !== undefined && patch.dueDay !== bill.due_day);
-    const carryFrom = restarts ? await userToday(trx, userId, now) : undefined;
+    // dates missed while it was paused stay gone. A new schedule leaves it:
+    // what is open stays open.
+    const today = await userToday(trx, userId, now);
+    const carryFrom =
+      patch.active === true && bill.active === 0 ? today : undefined;
+    const due = await changedDue(trx, userId, id, bill, patch, {
+      today,
+      carryFrom:
+        carryFrom ??
+        (bill.carry_from === null ? null : localDate(bill.carry_from)),
+    });
     // The amount, the price and the account must agree on the currencies,
     // whichever of them changes.
     if (
@@ -486,7 +604,7 @@ export async function updateBill(
               price_minor: patch.price?.amountMinor ?? null,
               price_currency: patch.price?.currency ?? null,
             }),
-        ...(patch.dueDay === undefined ? {} : { due_day: patch.dueDay }),
+        ...due,
         ...(patch.accountId === undefined
           ? {}
           : { account_id: patch.accountId }),
@@ -501,7 +619,98 @@ export async function updateBill(
       .where('id', '=', id)
       .execute();
   });
-  return getBill(db, userId, id);
+  return getBill(db, userId, id, now);
+}
+
+// The due dates of the bill's payments and skips.
+async function settledDues(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<LocalDate[]> {
+  const rows = await db
+    .selectFrom('bill_payments')
+    .select('due_on')
+    .where('user_id', '=', userId)
+    .where('bill_id', '=', id)
+    .union(
+      db
+        .selectFrom('bill_skips')
+        .select('due_on')
+        .where('user_id', '=', userId)
+        .where('bill_id', '=', id),
+    )
+    .execute();
+  return rows.map((row) => localDate(row.due_on));
+}
+
+// The schedule after a change of due day or schedule; `schedule` itself when
+// the patch changes neither.
+function patched(
+  schedule: BillSchedule,
+  patch: UpdateBill,
+  today: LocalDate,
+  settled: readonly LocalDate[],
+): BillSchedule {
+  if (patch.schedule !== undefined) {
+    const rhythm = rhythmOf(patch.schedule);
+    const change = { rhythm, first: patch.schedule.first };
+    return changeSchedule(schedule, change, today, settled);
+  }
+  if (patch.dueDay === undefined) return schedule;
+  const current = currentRhythm(schedule);
+  if (current.unit === 'week') {
+    throw new RequestProblem(
+      400,
+      'not_monthly',
+      `The bill is due ${scheduleWords(current)}, not on a day of the month. Change its schedule instead.`,
+    );
+  }
+  const rhythm = { ...current, day: patch.dueDay };
+  return changeSchedule(schedule, { rhythm }, today, settled);
+}
+
+async function changedDue(
+  db: Db,
+  userId: string,
+  id: string,
+  bill: { due_day: number; schedule: string | null },
+  patch: UpdateBill,
+  days: { today: LocalDate; carryFrom: LocalDate | null },
+): Promise<{ due_day?: number; schedule?: string | null }> {
+  const before = scheduleOf(bill);
+  const settled = await settledDues(db, userId, id);
+  const after = patched(before, patch, days.today, settled);
+  if (after === before) return {};
+  const opened = await openCycleStart(db, userId, days.today);
+  const { carryFrom } = days;
+  const since = carryFrom !== null && carryFrom < opened ? carryFrom : opened;
+  return columnsOf(after, since, settled);
+}
+
+/** The next due date a schedule would give, before it is saved. */
+export async function previewBillSchedule(
+  db: Db,
+  userId: string,
+  input: BillSchedulePreviewBody,
+  now: Date,
+): Promise<{ nextDueOn: LocalDate | null }> {
+  const today = await userToday(db, userId, now);
+  const { billId: id, schedule } = input;
+  if (id === undefined) {
+    const next = startSchedule(rhythmOf(schedule), schedule.first);
+    return { nextDueOn: nextOpenDue(next, today, new Set()) };
+  }
+  const bill = await db
+    .selectFrom('bills')
+    .select(['due_day', 'schedule'])
+    .where('user_id', '=', userId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (bill === undefined) throw notFound();
+  const settled = await settledDues(db, userId, id);
+  const next = patched(scheduleOf(bill), { schedule }, today, settled);
+  return { nextDueOn: nextOpenDue(next, today, new Set(settled)) };
 }
 
 /** Deletes a bill and its payments; the ledger keeps every entry. */
@@ -530,12 +739,16 @@ export type PayBill = Readonly<{
   categoryId?: string | undefined;
 }>;
 
-function checkDueDate(dueOn: LocalDate, dueDay: number): void {
-  if (nextDayOfMonth(addDays(dueOn, -1), dueDay) === dueOn) return;
+function checkDueDate(
+  dueOn: LocalDate,
+  bill: { due_day: number; schedule: string | null },
+): void {
+  const schedule = scheduleOf(bill);
+  if (isDueDate(schedule, dueOn)) return;
   throw new RequestProblem(
     400,
     'not_a_due_date',
-    `The bill is not due on ${dueOn}; it is due on day ${String(dueDay)} of each month.`,
+    `The bill is not due on ${dueOn}; it is due ${scheduleWords(currentRhythm(schedule))}.`,
   );
 }
 
@@ -552,6 +765,7 @@ export async function insertBillPayment(
     .select([
       'name',
       'due_day',
+      'schedule',
       'account_id',
       'currency',
       'price_minor',
@@ -562,7 +776,7 @@ export async function insertBillPayment(
     .where('id', '=', id)
     .executeTakeFirst();
   if (bill === undefined) throw notFound();
-  checkDueDate(input.dueOn, bill.due_day);
+  checkDueDate(input.dueOn, bill);
   const skipped = await db
     .selectFrom('bill_skips')
     .select('id')
@@ -701,7 +915,7 @@ export async function payBill(
       now,
     );
   });
-  return getBill(db, userId, id);
+  return getBill(db, userId, id, now);
 }
 
 // An entry a payment can link: one in effect that took money out of the
@@ -804,7 +1018,7 @@ export async function unpayBill(
       .where('due_on', '=', dueOn)
       .executeTakeFirst();
     if (payment === undefined) {
-      await getBill(trx, userId, id);
+      await getBill(trx, userId, id, now);
       throw new RequestProblem(
         404,
         'payment_not_found',
@@ -827,7 +1041,7 @@ export async function unpayBill(
       await insertReversal(trx, userId, payment.transaction_id, undefined, now);
     }
   });
-  return getBill(db, userId, id);
+  return getBill(db, userId, id, now);
 }
 
 /**
@@ -844,12 +1058,12 @@ export async function insertBillSkip(
 ): Promise<void> {
   const bill = await db
     .selectFrom('bills')
-    .select('due_day')
+    .select(['due_day', 'schedule'])
     .where('user_id', '=', userId)
     .where('id', '=', id)
     .executeTakeFirst();
   if (bill === undefined) throw notFound();
-  checkDueDate(input.dueOn, bill.due_day);
+  checkDueDate(input.dueOn, bill);
   const paid = await db
     .selectFrom('bill_payments')
     .select('id')
@@ -896,7 +1110,7 @@ export async function skipBill(
   await db
     .transaction()
     .execute((trx) => insertBillSkip(trx, userId, id, { dueOn }, now));
-  return getBill(db, userId, id);
+  return getBill(db, userId, id, now);
 }
 
 /** Takes a skip back: the due date is reserved again. */
@@ -905,6 +1119,7 @@ export async function unskipBill(
   userId: string,
   id: string,
   dueOn: LocalDate,
+  now: Date,
 ): Promise<BillView> {
   const result = await db
     .deleteFrom('bill_skips')
@@ -913,12 +1128,12 @@ export async function unskipBill(
     .where('due_on', '=', dueOn)
     .executeTakeFirst();
   if (result.numDeletedRows === 0n) {
-    await getBill(db, userId, id);
+    await getBill(db, userId, id, now);
     throw new RequestProblem(
       404,
       'skip_not_found',
       `The bill due on ${dueOn} is not skipped.`,
     );
   }
-  return getBill(db, userId, id);
+  return getBill(db, userId, id, now);
 }

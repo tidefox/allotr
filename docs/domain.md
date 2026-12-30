@@ -649,8 +649,11 @@ live_daily       = available(now) / days_left
   added, or, for a bill that was there before carry-over, the last day
   something was recorded. The open cycle's own due dates are reserved
   whatever that day is. Resuming a paused bill moves the carry-over day to
-  today, so the due dates missed while it was paused stay gone; so does
-  changing its due day, as payments are marked on the old days.
+  today, so the due dates missed while it was paused stay gone. Changing its
+  amount or [schedule](#bill-schedules) does not move it.
+- When a bill is due is its [schedule](#bill-schedules). A weekly bill has
+  several due dates in a cycle, and each is reserved, paid and skipped on its
+  own; a yearly one is reserved only in the cycle it falls due in.
 - While payday is overdue the open cycle reserves one day further each day,
   as the cycle runs: a due date past the expected payday is reserved from
   the day it falls due. Before payday, a bill due on payday belongs to the
@@ -721,6 +724,34 @@ live_daily       = available(now) / days_left
   It reads only the user's own spending, not bills still to come.
 
 Example: on-budget $1,800 after bills are reserved, 31 days left → $58.06/day.
+
+## Bill schedules
+
+A bill is due every N weeks (N up to 52), months (up to 36) or years (up to
+10), from a first due date; none fall before it
+([ADR 0046](adr/0046-bill-schedules.md)).
+
+- **Weeks** step exactly 7 × N days from the first date.
+- **Months and years** keep the wanted day of the month and use the last day
+  of a shorter one, without drifting: 31 January, 28 February, 31 March. A
+  yearly 29 February is 28 February in common years.
+- They are calendar dates; `core` reads no clock or time zone for them
+  (`scheduleDates`, the one function every figure and list uses).
+- **Changing** the schedule or the due day keeps what is open. Due dates up to
+  today, and through the last one already paid or skipped, stay as they were:
+  open ones stay reserved, payable and skippable. The new schedule applies
+  after them. A calendar month that already had a due date gets no second one
+  from a schedule in months or years.
+  - Rent due on the 5th and unpaid, changed to the 25th on 10 March: 5 March
+    stays to pay, and the next due date is 25 April.
+  - The same change on 3 March: the 5th becomes 25 March.
+  - Changed to the 25th on 3 March with 5 March already paid: the payment
+    stays, and the next due date is 25 April.
+  - Changed from the 30th to the 2nd on 5 July: July's new day has passed and
+    the old one had not come, so July has none; the next is 2 August.
+- A bill due every month on one day, as all were before schedules, is stored
+  and exported as its day alone.
+- Saving a little each cycle toward a yearly bill is not built in.
 
 ## Cycles
 
@@ -1178,7 +1209,7 @@ postings(id, user_id, transaction_id, account_id, amount_minor, currency,
 cycles(id, user_id, opened_at, opened_by_txn, cycle_end, closed_at, snapshot)
 allocations(id, cycle_id, kind, amount_minor, currency)
 bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,
-      account_id, category_id, cadence, due_day, active, carry_from)
+      account_id, category_id, cadence, due_day, schedule, active, carry_from)
 bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded)
 bill_skips(id, user_id, bill_id, due_on, skipped_on)
 withdrawal_links(id, user_id, withdrawal_id, expense_id, amount_minor,

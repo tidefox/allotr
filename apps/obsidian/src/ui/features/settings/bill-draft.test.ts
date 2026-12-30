@@ -148,6 +148,13 @@ describe('lastPricedPayment', () => {
     accountId: 'account',
     categoryId: null,
     dueDay: 20,
+    schedule: {
+      unit: 'month',
+      every: 1,
+      day: 5,
+      anchor: null,
+    },
+    nextDueOn: null,
     active: true,
     payments,
     skips: [],

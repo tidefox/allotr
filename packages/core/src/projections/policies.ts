@@ -1,11 +1,11 @@
 import {
-  addDays,
   money,
-  nextDayOfMonth,
+  type BillSchedule,
   type CurrencyCode,
   type LocalDate,
   type Money,
 } from '@allotr/shared';
+import { monthlyOn, scheduleDates } from './schedule.ts';
 import type { Bill, BillPayment } from './types.ts';
 
 // Per-user behaviour as strategies (docs/domain.md "Policies"). M1 ships the
@@ -79,15 +79,16 @@ export type Policies = Readonly<{
   reconcile: ReconcileStrategy;
 }>;
 
-/** The days in a window that fall on a bill's due day. */
+/** The days in a window that fall on a day of the month. */
 export function dueDates(dueDay: number, window: DateWindow): LocalDate[] {
-  const dates: LocalDate[] = [];
-  let due = nextDayOfMonth(addDays(window.from, -1), dueDay);
-  while (due < window.to) {
-    dates.push(due);
-    due = nextDayOfMonth(due, dueDay);
-  }
-  return dates;
+  return scheduleDates(monthlyOn(dueDay), window);
+}
+
+/** A bill's due dates: its schedule, or every month on its due day. */
+export function billSchedule(
+  bill: Pick<Bill, 'dueDay' | 'schedule'>,
+): BillSchedule {
+  return bill.schedule ?? monthlyOn(bill.dueDay);
 }
 
 /**
@@ -97,7 +98,7 @@ export function dueDates(dueDay: number, window: DateWindow): LocalDate[] {
  */
 export function billDueDates(bill: Bill, window: DateWindow): LocalDate[] {
   const carry = bill.carryFrom ?? window.from;
-  return dueDates(bill.dueDay, {
+  return scheduleDates(billSchedule(bill), {
     from: carry < window.from ? carry : window.from,
     to: window.to,
   });

@@ -75,6 +75,7 @@ it('adds refund links beside the entries already there', () => {
 
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0031_refund_links',
+    '0032_bill_schedules',
   ]);
   expect(entries()).toEqual(kept);
 

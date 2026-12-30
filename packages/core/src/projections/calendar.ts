@@ -10,7 +10,8 @@ import { budgetView } from './withdrawal-links.ts';
 import { cyclesOf } from './cycles.ts';
 import { paceExclusions, spentSums, toFigure } from './daily.ts';
 import { iouStatuses } from './ious.ts';
-import { billAmount, dueDates } from './policies.ts';
+import { billAmount, billSchedule } from './policies.ts';
+import { scheduleDates } from './schedule.ts';
 import type { BillId, LedgerView } from './types.ts';
 
 // The calendar (FR-W2): one row per day of a range with what was spent, and
@@ -103,7 +104,7 @@ export function calendar(
   const window = { from, to: addDays(to, 1) };
   const bills = new Map<LocalDate, CalendarBill[]>();
   for (const bill of view.bills) {
-    for (const due of dueDates(bill.dueDay, window)) {
+    for (const due of scheduleDates(billSchedule(bill), window)) {
       // A skipped due date does not fall due.
       if (bill.skips?.some((s) => s.dueOn === due)) continue;
       const paid = bill.payments.some((p) => p.dueOn === due);

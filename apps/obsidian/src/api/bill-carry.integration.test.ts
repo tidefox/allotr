@@ -180,13 +180,16 @@ describe('a due date left unpaid', () => {
     expect(await due()).toEqual([]);
   });
 
-  it('starts carrying over afresh when the due day moves', async () => {
+  it('keeps what is already open when the due day moves', async () => {
     at('2026-07-05');
     expect(await due()).toEqual(['2026-06-30']);
     await h.alice.patch(`/v1/bills/${rent}`, { dueDay: 2 });
-    // July's, in the open cycle; none of the months before.
-    expect(await due()).toEqual(['2026-07-02']);
+    // June's stays to pay. July's day under the new schedule has passed.
+    expect(await due()).toEqual(['2026-06-30']);
     const bill = (await h.alice.get(`/v1/bills/${rent}`)).body;
-    expect(bill).toMatchObject({ dueDay: 2 });
+    expect(bill).toMatchObject({ dueDay: 2, nextDueOn: '2026-08-02' });
+    expect((await pay('2026-06-30')).status).toBe(201);
+    at('2026-08-02');
+    expect(await due()).toEqual(['2026-08-02']);
   });
 });

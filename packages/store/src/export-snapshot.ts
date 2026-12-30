@@ -15,7 +15,9 @@ import {
   type LedgerSettingsView,
   type LocalDate,
   type Money,
+  type BillSchedule,
 } from '@allotr/shared';
+import { storedSchedule } from './bill-schedule.ts';
 import { sql } from 'kysely';
 import type { BudgetSetup } from '@allotr/core';
 import type { Db } from './store.ts';
@@ -88,6 +90,8 @@ export type SnapshotBill = Readonly<{
   price: Money | null;
   categoryId: string | null;
   dueDay: number;
+  /** Null when every month on `dueDay`. */
+  schedule: BillSchedule | null;
   active: boolean;
   payments: readonly Readonly<{
     dueOn: LocalDate;
@@ -314,6 +318,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         'price_currency',
         'category_id',
         'due_day',
+        'schedule',
         'active',
         'carry_from',
       ])
@@ -476,6 +481,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         : money(row.price_minor, row.price_currency),
     categoryId: row.category_id,
     dueDay: row.due_day,
+    schedule: storedSchedule(row.schedule),
     active: row.active === 1,
     payments: paymentRows
       .filter((p) => p.bill_id === row.id)

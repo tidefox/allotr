@@ -773,6 +773,7 @@ export async function importBundle(
               ? {}
               : { categoryId: category(bill.category) }),
             dueDay: bill.dueDay,
+            ...(bill.schedule === undefined ? {} : { history: bill.schedule }),
             active: bill.active,
             carryFrom: bill.carryFrom ?? carryDefault,
           },

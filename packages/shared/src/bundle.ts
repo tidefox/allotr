@@ -3,6 +3,7 @@ import { budgetPeriodRuleSchema, dailyModeSchema } from './budgets.ts';
 import { categoryColourSchema, categoryIconSchema } from './category-style.ts';
 import { localDateSchema, localTimeSchema } from './dates.ts';
 import { iouDirectionSchema } from './ious.ts';
+import { billScheduleSchema } from './schedule.ts';
 import { fundingSchema } from './ledger.ts';
 import {
   budgetGroupSchema,
@@ -364,6 +365,11 @@ const billSchema = z.strictObject({
   /** The expense category its payments are recorded under. */
   category: categoryPathSchema.optional(),
   dueDay: z.int().min(1).max(31),
+  /**
+   * Its due dates when they are not simply every month on `dueDay`: another
+   * rhythm, a first date, or a change that kept earlier due dates.
+   */
+  schedule: billScheduleSchema.optional(),
   active: z.boolean().default(true),
   /**
    * Unpaid due dates carry over from this day. Left out when the latest day

@@ -320,7 +320,13 @@ is not built yet; devices exchange whole exports as above.
   finished, so older ledgers never see it; opening setup saves its start,
   and an import finishes it. The UI sends a new ledger to `/setup` from
   the Dashboard until it is finished. `/v1/rates` takes manual exchange rates, one
-  per pair and day. `/v1/bills` is the minimal bill list the reserve needs;
+  per pair and day. `/v1/bills` is the minimal bill list the reserve needs.
+  A bill is created with `dueDay` (every month on it) or `schedule`
+  (`{unit, every, first, day?}`); `PATCH` takes either, and due dates up to
+  today stay as they were (domain.md "Bill schedules"). A bill reads back its
+  current `schedule`, `dueDay` (null for weeks) and `nextDueOn`;
+  `POST /v1/bills/schedule-preview` gives the `nextDueOn` a change would,
+  without saving. A payment or skip for another day is `not_a_due_date`.
   `POST /v1/bills/{id}/payments` marks a due date paid and needs either
   `paid`, to record the expense, or `transactionId`, to link one that
   already took money out of the bill's account; `DELETE
@@ -554,6 +560,18 @@ bundle rather than imported directly.
     }
   ]
 }
+```
+
+A bill that is not simply due every month on `dueDay` also has `schedule`,
+its segments in date order (domain.md "Bill schedules"), each `{unit, every,
+day?, anchor?, from?, until?}`; here the rent was due on the 5th until 10
+March, and every second Friday from the 13th:
+
+```json
+"schedule": [
+  { "unit": "month", "every": 1, "day": 5, "until": "2026-03-10" },
+  { "unit": "week", "every": 2, "anchor": "2026-03-13", "from": "2026-03-13" }
+]
 ```
 
 A bill may also have `skips` (`[{ "dueOn", "skippedOn" }]`, the due dates

@@ -1,13 +1,11 @@
+import { billSchedule, isDueDate } from '@allotr/core';
 import type { CoverRequest, Transaction } from '@allotr/core';
 import {
-  addDays,
   DEFAULT_APPEARANCE,
   money,
-  nextDayOfMonth,
   type Appearance,
   type Bundle,
   type BundleTransaction,
-  type LocalDate,
   type Money,
 } from '@allotr/shared';
 import type {
@@ -515,10 +513,11 @@ export function toBundle(snapshot: Snapshot): Bundle {
     ...(bill.price === null ? {} : { price: bill.price }),
     ...(bill.categoryId === null ? {} : { category: path(bill.categoryId) }),
     dueDay: bill.dueDay,
+    ...(bill.schedule === null ? {} : { schedule: [...bill.schedule] }),
     active: bill.active,
     // A payment for a day the bill is no longer due on settles nothing.
     payments: bill.payments
-      .filter((p) => isDueOn(p.dueOn, bill.dueDay))
+      .filter((p) => isDueDate(billSchedule(bill), p.dueOn))
       .map((p) => ({
         dueOn: p.dueOn,
         paidOn: p.paidOn,
@@ -710,12 +709,10 @@ function isDefaultLook(look: Appearance): boolean {
 }
 
 function skipsOf(bill: Snapshot['bills'][number]) {
-  const skips = bill.skips.filter((s) => isDueOn(s.dueOn, bill.dueDay));
+  const skips = bill.skips.filter((s) =>
+    isDueDate(billSchedule(bill), s.dueOn),
+  );
   return skips.length === 0 ? {} : { skips: skips.map((s) => ({ ...s })) };
-}
-
-function isDueOn(day: LocalDate, dueDay: number): boolean {
-  return nextDayOfMonth(addDays(day, -1), dueDay) === day;
 }
 
 function tagsOf(snapshot: Snapshot, id: string): { tags?: string[] } {

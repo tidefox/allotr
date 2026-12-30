@@ -19,6 +19,13 @@ function bill(over: Partial<BillView> & { id: string }): BillView {
     accountId: 'acc',
     categoryId: null,
     dueDay: 5,
+    schedule: {
+      unit: 'month',
+      every: 1,
+      day: 5,
+      anchor: null,
+    },
+    nextDueOn: null,
     active: true,
     payments: [],
     skips: [],

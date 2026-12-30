@@ -123,7 +123,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-C1 | A paycheck opens a new cycle; the previous cycle is closed and snapshotted. | M | Built |
 | FR-C2 | Next payday is predicted from a configured day of month and can be overridden at any time. | M | Built |
 | FR-C3 | Fixed-period cycle mode (monthly, every two weeks, weekly) for irregular income. | S | Planned |
-| FR-C4 | Daily usable = (on-budget balance − unpaid reserved bills) ÷ days left, derived from the ledger by entry date. A bill stays reserved, across cycles, until that due date is paid or skipped. With budgets, the default divides free money instead (FR-C11). | M | Built |
+| FR-C4 | Daily usable = (on-budget balance − unpaid reserved bills) ÷ days left, derived from the ledger by entry date. A bill is due every N weeks, months or years from a first date, and stays reserved, across cycles, until that due date is paid or skipped; changing its schedule keeps what is already open. With budgets, the default divides free money instead (FR-C11). | M | Built |
 | FR-C5 | Show "left today" (based on the allowance at the start of the day) and the live daily figure. | M | Built |
 | FR-C6 | Back-dated entries, including into closed cycles, correct all affected figures automatically. | M | Built |
 | FR-C7 | Payday allocation: bills, spending allowance, savings and goals must add up to the income before confirming. | M | Partly |
