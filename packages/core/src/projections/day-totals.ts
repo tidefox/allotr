@@ -1,54 +1,61 @@
 import type { CurrencyCode, LocalDate, Money } from '@allotr/shared';
-import type { Chart } from '../ledger/chart.ts';
-import type { AccountId } from '../ledger/types.ts';
-import { totalOn } from './rates.ts';
-import type { ExchangeRate } from './types.ts';
+import type { AccountId, Transaction } from '../ledger/types.ts';
+import type { LedgerView } from './types.ts';
+import {
+  count,
+  figureOf,
+  valuationOf,
+  valued,
+  type Valued,
+} from './valuation.ts';
 
 // The ledger's day totals (spec §11.2): what a day's entries did to the
-// user's own accounts, in the default currency at that day's rate.
-// Postings on system accounts (income, expenses, equity) are left out, so
-// spending counts against the day, income for it, a transfer between the
-// user's accounts nets to nothing, and an undo cancels its entry. With an
-// account, only that account's postings count, as a list filtered by it
-// shows; with several, the postings of any of them count.
+// user's own accounts, in the default currency at what each entry cost or
+// brought in (ADR 0050). Postings on system accounts (income, expenses,
+// equity) are left out, so spending counts against the day, income for it, a
+// transfer between the user's accounts nets to nothing, and an undo cancels
+// its entry. With an account, only that account's postings count, as a list
+// filtered by it shows; with several, the postings of any of them count.
 
 export type DayTotal = Readonly<{
   date: LocalDate;
   net: Money;
-  /** Currencies without a rate to the default one that day, left out. */
+  /** Currencies without a rate to the default one, left out. */
   missingRates: readonly CurrencyCode[];
-}>;
-
-type Entry = Readonly<{
-  occurredOn: LocalDate;
-  postings: readonly Readonly<{ accountId: AccountId; amount: Money }>[];
 }>;
 
 /** One total per day that has entries, newest first. */
 export function dayNetTotals(
-  chart: Chart,
-  entries: readonly Entry[],
-  rates: readonly ExchangeRate[],
-  target: CurrencyCode,
+  view: LedgerView,
+  /** Entries of `view.ledger`. */
+  entries: readonly Transaction[],
+  /** The day asked about. */
+  asOf: LocalDate,
   accounts?: readonly AccountId[],
 ): DayTotal[] {
-  const byDay = new Map<LocalDate, Money[]>();
+  const valuation = valuationOf(view, asOf);
+  const byDay = new Map<LocalDate, Valued>();
   for (const entry of entries) {
-    const amounts = byDay.get(entry.occurredOn) ?? [];
-    for (const posting of entry.postings) {
-      const owner = chart.get(posting.accountId);
+    const total = byDay.get(entry.occurredOn) ?? valued();
+    byDay.set(entry.occurredOn, total);
+    for (const [i, posting] of entry.postings.entries()) {
+      const owner = view.chart.get(posting.accountId);
       if (owner === undefined || owner.systemRole !== null) continue;
       if (accounts !== undefined && !accounts.includes(posting.accountId)) {
         continue;
       }
-      amounts.push(posting.amount);
+      count(
+        total,
+        valuation.values(entry)[i] ?? null,
+        posting.amount.currency,
+        BigInt(posting.amount.amountMinor),
+      );
     }
-    byDay.set(entry.occurredOn, amounts);
   }
   return [...byDay]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([date, amounts]) => {
-      const figure = totalOn(rates, amounts, target, date);
+    .map(([date, total]) => {
+      const figure = figureOf(total, valuation.currency);
       return {
         date,
         net: figure.amount,

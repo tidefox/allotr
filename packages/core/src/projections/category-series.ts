@@ -15,8 +15,8 @@ import type { Cycle, LedgerView } from './types.ts';
 // Category spending across consecutive periods, for the trends chart. Each
 // point is exactly what the single-period category summary reports for that
 // period (a subcategory counts in its top-level parent, a merged category in
-// the one it merged into, converted at the rate of the period's last day), so
-// the series never disagrees with the summary. Computed, never stored.
+// the one it merged into, each entry at what it cost), so the series never
+// disagrees with the summary. Computed, never stored.
 
 /**
  * An inclusive run of days; `within` narrows it to part of its first and
@@ -127,13 +127,15 @@ export function categorySeries(
   periods: readonly SeriesPeriod[],
   parentOf: ReadonlyMap<CategoryId, CategoryId | null>,
   mergedInto: ReadonlyMap<CategoryId, CategoryId> = new Map(),
+  /** The day asked about; the end of the last period when omitted. */
+  asOf: LocalDate | undefined = periods.at(-1)?.to,
 ): CategorySeries {
   const currency = view.settings.defaultCurrency;
   const missing = new Set<CurrencyCode>();
   const perPeriod = periods.map((period) => {
     const spending = categoryTotalsBetween(
       view,
-      period,
+      { ...period, asOf },
       'expenses',
       mergedInto,
     );

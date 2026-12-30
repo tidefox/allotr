@@ -13,10 +13,16 @@ import {
   type GroupBalances,
 } from '../ledger/balances.ts';
 import { groupsOn } from './pools.ts';
-import type { AccountId, CategoryId, Transaction } from '../ledger/types.ts';
+import type {
+  AccountId,
+  CategoryId,
+  Transaction,
+  TransactionId,
+} from '../ledger/types.ts';
 import { outsideEntries } from './funding.ts';
 import { cycleSpan, cyclesOf, type CycleSpan } from './cycles.ts';
 import { totalOn } from './rates.ts';
+import { count, valuationOf, valued, type Valued } from './valuation.ts';
 import { lessReserved, onBudgetSums, owedSums, policiesOf } from './daily.ts';
 import type { Settlement } from './policies.ts';
 import type { Cycle, LedgerView } from './types.ts';
@@ -182,6 +188,64 @@ function netOf(view: LedgerView, entries: readonly Transaction[]): Money[] {
         .map((p) => [null, p.amount] as const),
     ),
   ).map((total) => total.amount);
+}
+
+/** Category totals as what each entry cost or brought in (ADR 0050). */
+export type ValuedTotal = Readonly<{
+  categoryId: CategoryId | null;
+  total: Valued;
+}>;
+
+/** A cycle's income and spending in the default currency, per category. */
+export function cycleValues(
+  view: LedgerView,
+  cycle: Cycle,
+  today: LocalDate,
+  cycles: readonly Cycle[] = cyclesOf(view, today),
+  /** Entries left out; they are still part of the cycles' cuts and values. */
+  excluded: ReadonlySet<TransactionId> = new Set(),
+): Readonly<{
+  income: ValuedTotal[];
+  spending: ValuedTotal[];
+  outsideSpending: ValuedTotal[];
+}> {
+  const span = cycleSpan(view.ledger, cycles, cycle, today);
+  const adjustments = adjustmentEntries(view);
+  const outside = outsideEntries(view);
+  const valuation = valuationOf(view, today);
+  const income = new Map<CategoryId | null, Valued>();
+  const spending = new Map<CategoryId | null, Valued>();
+  const outsideSpending = new Map<CategoryId | null, Valued>();
+  for (const t of view.ledger) {
+    if (!span.has(t) || adjustments.has(t.id) || excluded.has(t.id)) continue;
+    for (const [i, p] of t.postings.entries()) {
+      const role = view.chart.get(p.accountId)?.systemRole;
+      if (role !== 'income' && role !== 'expenses') continue;
+      const sign = role === 'income' ? -1n : 1n;
+      const into =
+        role === 'income'
+          ? income
+          : outside.has(t.id)
+            ? outsideSpending
+            : spending;
+      const total = into.get(p.categoryId) ?? valued();
+      into.set(p.categoryId, total);
+      const worth = valuation.values(t)[i];
+      count(
+        total,
+        worth === null || worth === undefined ? null : sign * worth,
+        p.amount.currency,
+        sign * BigInt(p.amount.amountMinor),
+      );
+    }
+  }
+  const list = (totals: Map<CategoryId | null, Valued>): ValuedTotal[] =>
+    [...totals].map(([categoryId, total]) => ({ categoryId, total }));
+  return {
+    income: list(income),
+    spending: list(spending),
+    outsideSpending: list(outsideSpending),
+  };
 }
 
 export function cycleSnapshot(

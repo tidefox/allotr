@@ -233,7 +233,7 @@ export function registerTransactionRoutes(
 
   app.openapi(listRoute, async (c) =>
     c.json(
-      await listTransactions(db, c.get('user').id, c.req.valid('query')),
+      await listTransactions(db, c.get('user').id, c.req.valid('query'), now()),
       200,
     ),
   );

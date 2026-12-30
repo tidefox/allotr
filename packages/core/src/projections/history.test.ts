@@ -191,7 +191,7 @@ describe('cycleReports', () => {
     ]);
   });
 
-  it('converts at the rate of the last day and flags a missing one', () => {
+  it('converts spending at its own day’s rate and flags a missing one', () => {
     const euros = [
       opening(chart, meta('2026-02-20', { createdAt: at('2026-02-20') }), {
         accountId: wallet,
@@ -216,10 +216,11 @@ describe('cycleReports', () => {
       }),
       today,
     )[1];
-    expect(withRates?.spending).toEqual(usd(11500 + 6000));
+    // EUR 50 on 12 March at 1.10, though the cycle ended at 1.20.
+    expect(withRates?.spending).toEqual(usd(11500 + 5500));
     expect(withRates?.spendingByCategory[0]).toEqual({
       categoryId: food,
-      amount: usd(5500 + 6000),
+      amount: usd(5500 + 5500),
     });
     expect(withRates?.missingRates).toEqual([]);
 

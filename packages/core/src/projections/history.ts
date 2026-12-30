@@ -7,7 +7,19 @@ import type {
 import { cycleSpan, cyclesOf } from './cycles.ts';
 import { isEarnings } from './income-class.ts';
 import { totalOn } from './rates.ts';
-import { cycleSnapshot, type CategoryTotal } from './snapshot.ts';
+import {
+  figureOf,
+  merge,
+  sumValued,
+  valued,
+  type Valued,
+} from './valuation.ts';
+import {
+  cycleSnapshot,
+  cycleValues,
+  type CategoryTotal,
+  type ValuedTotal,
+} from './snapshot.ts';
 import type { Cycle, Figure, LedgerView } from './types.ts';
 
 // Cycle history (FR-W2): each cycle's snapshot in the default currency, at
@@ -146,19 +158,29 @@ export function cycleReports(
       on: figure(balances.on.values()),
       off: figure(balances.off.values()),
     });
-    const byCategory = (totals: readonly CategoryTotal[]): CategoryTotal[] => {
-      const native = new Map<CategoryId | null, Money[]>();
-      for (const { categoryId, amount } of totals) {
+    // Spending and income are what each entry cost or brought in (ADR 0050);
+    // what was held is converted at the rate of the last day.
+    const values = cycleValues(view, cycle, today, cycles);
+    const worth = (totals: readonly ValuedTotal[]): Money => {
+      const result = figureOf(sumValued(totals.map((t) => t.total)), target);
+      for (const currency of result.missingRates) missing.add(currency);
+      return result.amount;
+    };
+    const byCategory = (totals: readonly ValuedTotal[]): CategoryTotal[] => {
+      const byKey = new Map<CategoryId | null, Valued>();
+      for (const { categoryId, total } of totals) {
         const key =
           categoryId === null
             ? null
             : (mergedInto.get(categoryId) ?? categoryId);
-        native.set(key, [...(native.get(key) ?? []), amount]);
+        const sum = byKey.get(key) ?? valued();
+        byKey.set(key, sum);
+        merge(sum, total);
       }
-      return [...native]
-        .map(([categoryId, amounts]) => ({
+      return [...byKey]
+        .map(([categoryId, total]) => ({
           categoryId,
-          amount: figure(amounts),
+          amount: worth([{ categoryId, total }]),
         }))
         .filter(({ amount }) => amount.amountMinor !== 0)
         .sort(
@@ -175,23 +197,17 @@ export function cycleReports(
       ...(adjusted.amountMinor === 0 ? {} : { adjustments: adjusted }),
       opening: groups(snapshot.opening),
       closing: groups(snapshot.closing),
-      income: figure(
-        snapshot.income
-          .filter((total) => isEarnings(view, total.categoryId))
-          .map((total) => total.amount),
+      income: worth(
+        values.income.filter((t) => isEarnings(view, t.categoryId)),
       ),
-      otherInflows: figure(
-        snapshot.income
-          .filter((total) => !isEarnings(view, total.categoryId))
-          .map((total) => total.amount),
+      otherInflows: worth(
+        values.income.filter((t) => !isEarnings(view, t.categoryId)),
       ),
-      spending: figure(snapshot.spending.map((total) => total.amount)),
-      outsideSpending: figure(
-        snapshot.outsideSpending.map((total) => total.amount),
-      ),
-      incomeByCategory: byCategory(snapshot.income),
-      spendingByCategory: byCategory(snapshot.spending),
-      outsideByCategory: byCategory(snapshot.outsideSpending),
+      spending: worth(values.spending),
+      outsideSpending: worth(values.outsideSpending),
+      incomeByCategory: byCategory(values.income),
+      spendingByCategory: byCategory(values.spending),
+      outsideByCategory: byCategory(values.outsideSpending),
       leftover: figure(snapshot.leftover.map((entry) => entry.leftover)),
       savingsNetChange: figure(snapshot.savingsNetChange),
       amendments: amendmentsOf(view, cycles, cycle, today),

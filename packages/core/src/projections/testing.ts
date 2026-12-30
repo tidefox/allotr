@@ -80,3 +80,9 @@ export function spend(
     categoryId,
   });
 }
+
+/** The value, for a test that knows it is there. */
+export function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('Missing.');
+  return value;
+}

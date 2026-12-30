@@ -12,7 +12,6 @@ import type { AccountId, Transaction, TransactionId } from '../ledger/types.ts';
 import { cycleEndOn, cycleSpan, cyclesOf } from './cycles.ts';
 import { accountBalances } from '../ledger/balances.ts';
 import {
-  add,
   lessReserved,
   onBudgetSums,
   owedSums,
@@ -22,7 +21,8 @@ import {
   toFigure,
   type Sums,
 } from './daily.ts';
-import type { Cycle, LedgerView } from './types.ts';
+import { figureOf, merge, valued, type Valued } from './valuation.ts';
+import type { Cycle, Figure, LedgerView } from './types.ts';
 import { FORECAST_HISTORY, spendingForecast } from './forecast.ts';
 
 // Day-by-day series for charts (ADR 0020). Every figure comes from the same
@@ -112,7 +112,8 @@ export function paceDiff(
  * payday (through today while payday is overdue). A closed cycle has one
  * more row, for the day its closing paycheck opened the next: only what was
  * ordered before that paycheck, and the day's pace is the whole budget
- * (ADR 0039). Figures are in the default currency at each day's rate.
+ * (ADR 0039). Figures are in the default currency: available at each day's
+ * rate, spending at what each entry cost (ADR 0050).
  */
 export function cycleDays(
   input: LedgerView,
@@ -131,11 +132,13 @@ export function cycleDays(
   const excluded = paceExclusions(view);
   const currency = view.settings.defaultCurrency;
   const missing = new Set<CurrencyCode>();
-  const figure = (sums: Sums, date: LocalDate) => {
-    const result = toFigure(view, sums, date);
+  const noted = (result: Figure) => {
     for (const code of result.missingRates) missing.add(code);
     return result.amount;
   };
+  const figure = (sums: Sums, date: LocalDate) =>
+    noted(toFigure(view, sums, date));
+  const spentFigure = (total: Valued) => noted(figureOf(total, currency));
 
   const past: {
     date: LocalDate;
@@ -144,7 +147,7 @@ export function cycleDays(
     availableEnd: Money;
     allowance: Money;
   }[] = [];
-  const cumulative: Sums = new Map();
+  const cumulative = valued();
   // Balances are folded once: to the day before the cycle, then day by day.
   const balances = new Map(accountBalances(view.ledger.filter(span.before)));
   const byDay = new Map<LocalDate, Transaction[]>();
@@ -164,8 +167,8 @@ export function cycleDays(
         );
       }
     }
-    const { spent, kept } = spentSums(view, date, date, excluded, span.has);
-    for (const [code, amount] of kept) add(cumulative, code, amount);
+    const { value } = spentSums(view, date, date, excluded, span.has, today);
+    merge(cumulative, value.kept);
     const available = lessReserved(
       view,
       cycles,
@@ -177,15 +180,18 @@ export function cycleDays(
     );
     // The start of the day counts everything dated that day but spending,
     // as today's allowance does.
-    const start: Sums = new Map(available);
-    for (const [code, amount] of spent) add(start, code, amount);
+    const availableEnd = figure(available, date);
+    const start = money(
+      availableEnd.amountMinor + spentFigure(value.spent).amountMinor,
+      currency,
+    );
     const daysLeft = Math.max(1, daysBetween(date, cycleEndOn(cycle, date)));
     past.push({
       date,
-      spent: figure(kept, date),
-      cumulativeSpent: figure(cumulative, date),
-      availableEnd: figure(available, date),
-      allowance: perDay(figure(start, date), daysLeft),
+      spent: spentFigure(value.kept),
+      cumulativeSpent: spentFigure(cumulative),
+      availableEnd,
+      allowance: perDay(start, daysLeft),
     });
   }
 
@@ -197,7 +203,7 @@ export function cycleDays(
   );
   const anchor = latest?.cumulativeSpent.amountMinor ?? 0;
   const forecast = spendingForecast(
-    spendingHistory(view, cycle, past, excluded),
+    spendingHistory(view, cycle, today, past, excluded),
     Array.from({ length: rows - past.length }, (_, i) =>
       addDays(cycle.openedOn, past.length + i),
     ),
@@ -253,6 +259,7 @@ export function cycleDays(
 function spendingHistory(
   view: LedgerView,
   cycle: Cycle,
+  today: LocalDate,
   past: readonly { date: LocalDate; spent: Money }[],
   excluded: ReadonlySet<TransactionId>,
 ): { date: LocalDate; spent: number }[] {
@@ -267,8 +274,8 @@ function spendingHistory(
     date < cycle.openedOn;
     date = addDays(date, 1)
   ) {
-    const { kept } = spentSums(view, date, date, excluded);
-    before.push({ date, spent: toFigure(view, kept, date).amount.amountMinor });
+    const { value } = spentSums(view, date, date, excluded, undefined, today);
+    before.push({ date, spent: Number(value.kept.value) });
   }
   const full = [
     ...before,

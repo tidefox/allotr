@@ -14,6 +14,7 @@ import { cycleEndOn, cycleOn, cycleSpan, cyclesOf } from './cycles.ts';
 import { iouReturns, loanKey } from './ious.ts';
 import { groupsOn } from './pools.ts';
 import { convertOn } from './rates.ts';
+import { valuationOf } from './valuation.ts';
 import { liveRefunds, refundAccount } from './refunds.ts';
 import type { LedgerView } from './types.ts';
 
@@ -354,6 +355,7 @@ export function countedSpendLines(
   );
   const groups = new Map<LocalDate, ReturnType<typeof groupsOn>>();
   const raw: CountedSpend[] = [];
+  const valuation = valuationOf(view, today);
   for (const t of entriesInOrder(view.ledger)) {
     if (
       t.kind === 'reversal' ||
@@ -363,19 +365,16 @@ export function countedSpendLines(
     ) {
       continue;
     }
-    const lines = t.postings.filter(
-      (p) => expenses.has(p.accountId) && p.amount.amountMinor > 0,
-    );
-    const lent = new Map<CurrencyCode, number>();
-    for (const p of t.postings) {
-      if (receivables.has(p.accountId) && p.amount.amountMinor > 0) {
-        lent.set(
-          p.amount.currency,
-          (lent.get(p.amount.currency) ?? 0) + p.amount.amountMinor,
-        );
+    const lines: { at: number; posting: (typeof t.postings)[number] }[] = [];
+    const lent: { at: number; currency: CurrencyCode }[] = [];
+    for (const [at, p] of t.postings.entries()) {
+      if (p.amount.amountMinor <= 0) continue;
+      if (expenses.has(p.accountId)) lines.push({ at, posting: p });
+      if (receivables.has(p.accountId)) {
+        lent.push({ at, currency: p.amount.currency });
       }
     }
-    if (lines.length === 0 && lent.size === 0) continue;
+    if (lines.length === 0 && lent.length === 0) continue;
     let counted = groups.get(t.occurredOn);
     if (counted === undefined) {
       counted = groupsOn(view, t.occurredOn);
@@ -387,70 +386,40 @@ export function countedSpendLines(
       (p) => counted.get(p.accountId) === 'on' && p.amount.amountMinor < 0,
     );
     if (!paid) continue;
+    // What each line cost on the entry's own day (ADR 0050).
+    const values = valuation.values(t);
+    if (values.includes(null)) {
+      for (const { posting } of lines) missing.add(posting.amount.currency);
+      for (const { currency } of lent) missing.add(currency);
+      continue;
+    }
     // What savings paid of the entry is a withdrawal, not budget spending,
     // as in the daily number: a purchase part-paid from savings, or one
     // with a withdrawal link, counts for the counted accounts' share only.
-    const fromSavings = new Map<CurrencyCode, number>();
-    for (const p of t.postings) {
+    let fromSavings = 0n;
+    for (const [at, p] of t.postings.entries()) {
       if (counted.get(p.accountId) === 'off' && p.amount.amountMinor < 0) {
-        fromSavings.set(
-          p.amount.currency,
-          (fromSavings.get(p.amount.currency) ?? 0) - p.amount.amountMinor,
-        );
+        fromSavings -= values[at] ?? 0n;
       }
     }
-    for (const full of lines) {
-      const cut = Math.min(
-        fromSavings.get(full.amount.currency) ?? 0,
-        full.amount.amountMinor,
-      );
-      fromSavings.set(
-        full.amount.currency,
-        (fromSavings.get(full.amount.currency) ?? 0) - cut,
-      );
-      const line = {
-        ...full,
-        amount: money(full.amount.amountMinor - cut, full.amount.currency),
-      };
-      if (line.amount.amountMinor === 0) continue;
-      // Converted at the rate of the day asked about, as the daily number
-      // is, so the two always agree and a missing rate is flagged the same.
-      const converted = convertOn(
-        view.rates,
-        line.amount,
-        view.settings.defaultCurrency,
-        today,
-      );
-      if (converted === null) {
-        missing.add(line.amount.currency);
-        continue;
-      }
+    const entry = { entryId: t.id, date: t.occurredOn, at: t.createdAt };
+    for (const { at, posting } of lines) {
+      const full = values[at] ?? 0n;
+      const cut = min(fromSavings, full);
+      fromSavings -= cut;
+      if (cut > 0n && cut === full) continue;
       raw.push({
-        entryId: t.id,
-        date: t.occurredOn,
-        at: t.createdAt,
-        categoryId: line.categoryId,
-        amount: BigInt(converted.amountMinor),
+        ...entry,
+        categoryId: posting.categoryId,
+        amount: full - cut,
         loan: false,
       });
     }
-    for (const [currency, amountMinor] of lent) {
-      const converted = convertOn(
-        view.rates,
-        money(amountMinor, currency),
-        view.settings.defaultCurrency,
-        today,
-      );
-      if (converted === null) {
-        missing.add(currency);
-        continue;
-      }
+    if (lent.length > 0) {
       raw.push({
-        entryId: t.id,
-        date: t.occurredOn,
-        at: t.createdAt,
+        ...entry,
         categoryId: null,
-        amount: BigInt(converted.amountMinor),
+        amount: lent.reduce((sum, { at }) => sum + (values[at] ?? 0n), 0n),
         loan: true,
       });
     }
@@ -608,13 +577,9 @@ function refundReturns(
     if (groupsOn(view, refund.occurredOn).get(own.accountId) !== 'on') {
       return [];
     }
-    const converted = convertOn(
-      view.rates,
-      own.amount,
-      view.settings.defaultCurrency,
-      today,
-    );
-    if (converted === null) {
+    const at = refund.postings.findIndex((p) => p.accountId === own.accountId);
+    const worth = valuationOf(view, today).values(refund)[at];
+    if (worth === null || worth === undefined) {
       missing.add(own.amount.currency);
       return [];
     }
@@ -623,7 +588,7 @@ function refundReturns(
         id: refund.id,
         against: purchase.id,
         refund: refund.id,
-        amount: converted,
+        amount: asMoney(worth, view.settings.defaultCurrency),
         on: refund.occurredOn,
         // Never before its purchase, however late that was last edited.
         at:

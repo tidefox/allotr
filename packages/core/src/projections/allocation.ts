@@ -19,15 +19,18 @@ import {
   toFigure,
   type Sums,
 } from './daily.ts';
-import { cycleSnapshot } from './snapshot.ts';
+import { cycleSnapshot, cycleValues } from './snapshot.ts';
+import { count, figureOf, merge, sumValued, valued } from './valuation.ts';
 import { groupsOn } from './pools.ts';
 import { basisPointShares } from './shares.ts';
 import type { Cycle, LedgerView } from './types.ts';
 
 // How the open cycle's on-budget money divides (docs/domain.md "Cycle
-// allocation", docs/ui.md §8). Sums stay per currency; each part is
-// converted once to the default currency (ADR 0010), and `start` is the
-// sum of the converted parts so the six always add up exactly.
+// allocation", docs/ui.md §8). Paid bills, spending and the paycheck are what
+// each entry cost or brought in (ADR 0050); what is held or moved is summed
+// per currency and converted once at today's rate. `start` is the sum of the
+// parts so they always add up exactly, and how rates moved since an entry
+// lands in `carried`.
 
 export type CycleAllocation = Readonly<{
   /**
@@ -44,7 +47,7 @@ export type CycleAllocation = Readonly<{
   paycheck: Money;
   /**
    * What the cycle opened with: `start − paycheck`, so the two always add
-   * up to `start` exactly (conversion rounding lands here). May be
+   * up to `start` exactly (conversion rounding and rate changes land here). May be
    * negative, when the accounts were overdrawn at the cycle's start.
    */
   carried: Money;
@@ -199,15 +202,16 @@ export function cycleAllocation(
   const cycle = cycleOn(cycles, today);
 
   const startNative: Sums = new Map();
-  const incomeNative: Sums = new Map();
   const snapshot = cycleSnapshot(view, cycle, today, cycles);
   for (const [currency, amount] of snapshot.opening.on) {
     add(startNative, currency, BigInt(amount.amountMinor));
   }
   for (const { amount } of snapshot.income) {
     add(startNative, amount.currency, BigInt(amount.amountMinor));
-    add(incomeNative, amount.currency, BigInt(amount.amountMinor));
   }
+  const income = sumValued(
+    cycleValues(view, cycle, today, cycles).income.map((t) => t.total),
+  );
 
   const onBudget = onBudgetSums(view, today);
   const free = availableSums(view, cycles, today);
@@ -219,6 +223,7 @@ export function cycleAllocation(
     spent: all,
     kept: spent,
     returned,
+    value,
   } = spentSums(
     view,
     cycle.openedOn,
@@ -230,8 +235,8 @@ export function cycleAllocation(
   // as income is.
   for (const [currency, amount] of returned) {
     add(startNative, currency, amount);
-    add(incomeNative, currency, amount);
   }
+  merge(income, value.returned);
   const paid: Sums = new Map(all);
   for (const [currency, amount] of spent) add(paid, currency, -amount);
 
@@ -244,10 +249,19 @@ export function cycleAllocation(
     for (const [currency, amount] of parts) add(other, currency, -amount);
   }
 
+  const currency = view.settings.defaultCurrency;
+  // What was paid as bills: everything spent less what is not a bill.
+  const paidValue = valued();
+  merge(paidValue, value.spent);
+  paidValue.value -= value.kept.value;
+  for (const [code, amount] of value.kept.unvalued) {
+    count(paidValue, null, code, -amount);
+  }
+
   const figures = {
-    paidBills: toFigure(view, paid, today),
+    paidBills: figureOf(paidValue, currency),
     savings: toFigure(view, savings, today),
-    spent: toFigure(view, spent, today),
+    spent: figureOf(value.kept, currency),
     reserved: toFigure(view, reserved, today),
     free: toFigure(view, free, today),
     other: toFigure(view, other, today),
@@ -257,7 +271,7 @@ export function cycleAllocation(
     (sum, figure) => sum + figure.amount.amountMinor,
     0,
   );
-  const paycheck = toFigure(view, incomeNative, today);
+  const paycheck = figureOf(income, currency);
   const hasAdjustments = figures.adjustments.amount.amountMinor !== 0;
   const [sPaid, sSavings, sSpent, sReserved, sFree, sOther, sAdjusted] =
     basisPointShares(
