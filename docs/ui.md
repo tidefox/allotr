@@ -868,4 +868,6 @@ property tests:
   and light, with a made-up ledger and a fixed clock; `--only`, `--size` and
   `--scheme` narrow it, and `--cube 7` or `--cube 9` sets the cube size. `openDemo` in `apps/obsidian/harness/demo.mjs` opens
   the same page for a script that plays through a change.
+- `pnpm --filter @allotr/obsidian shots:readme` (after a build) retakes the
+  README's pictures. Run it when a change makes them out of date.
 - Synthetic data only.

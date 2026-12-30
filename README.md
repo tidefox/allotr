@@ -2,151 +2,156 @@
 
 # Allotr
 
-**A personal finance ledger inside Obsidian that answers one question:<br>how much can I spend today?**
+**A budget inside Obsidian that answers one question:<br>how much can I spend today?**
 
-[![Status: in development](https://img.shields.io/badge/status-in%20development-orange)](#project-status)
+[![CI](https://github.com/tidefox/allotr/actions/workflows/ci.yml/badge.svg)](https://github.com/tidefox/allotr/actions/workflows/ci.yml)
+[![Status: in development](https://img.shields.io/badge/status-in%20development-orange)](#status)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Node.js 24 LTS](https://img.shields.io/badge/node-24%20LTS-339933?logo=nodedotjs&logoColor=white)](package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](docs/adr/0003-typescript-node-stack.md)
-[![No telemetry](https://img.shields.io/badge/telemetry-none-success)](docs/adr/0011-no-telemetry.md)
+[![No telemetry](https://img.shields.io/badge/telemetry-none-success)](docs/privacy.md)
 
-<img src="docs/images/dashboard-desktop.png" alt="The Allotr dashboard: left today, this cycle against an even pace, cycle allocation and budgets" width="100%">
+<img src="docs/images/dashboard-desktop.png" alt="The dashboard: $46.56 left today, spending per day against an even pace, budgets, the next seven days and where the paycheck went" width="100%">
 
 </div>
 
-> [!WARNING]
-> **Allotr is in active development.** There is no release and no upgrade
-> guarantee yet. Expect breaking changes, and do not rely on it for your only
-> copy of your finances.
-
-The name comes from *allotment*: every unit of money has a job.
-
 ## The idea
 
-Most budgeting apps compute "safe to spend" from your total balance, so money
-you meant to save quietly becomes spending money. Allotr keeps spendable money
-and savings apart:
+Your bank balance is a poor guide to what you can spend. Rent is in there, and
+so is the money you meant to save. Allotr takes those out and divides the rest
+by the days until you are paid again:
 
 ```
-daily usable = (on-budget balance − bills set aside) ÷ days until payday
+  money in your spending accounts
+− bills still to pay
+− what you owe people
+− what you have set aside
+= free money  ÷  days until payday  =  what you can spend a day
 ```
 
-Savings live in off-budget accounts and **never** count toward the daily
-number. You open the app and see one figure: what is left for today.
+Savings are kept apart and **never** count unless you say so. Spend less today
+and tomorrow's number goes up; spend more and it goes down.
 
-## Screenshots
+## A look around
 
-All screenshots show made-up data.
+Everything in these pictures is made up.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/budget-desktop.png" alt="Budget screen with budgets, spent and left bars, and the cover order"></td>
-    <td width="50%"><img src="docs/images/reports-desktop.png" alt="Reports summary with a category tree, top payees and spending per day"></td>
+    <td width="50%"><img src="docs/images/log-desktop.png" alt="Logging $42.80 at a noodle shop: the panel shows the usual account and that $22.26 would be left today"></td>
+    <td width="50%"><img src="docs/images/budget-desktop.png" alt="Budgets with spent and left bars, and which budget covered an overspend"></td>
   </tr>
   <tr>
-    <td align="center"><b>Budget</b> · budgets, set-asides and the cover order</td>
-    <td align="center"><b>Reports</b> · category tree, payees and daily spending</td>
+    <td align="center"><b>Log</b> · see what is left before you save</td>
+    <td align="center"><b>Budget</b> · what is left, and what covered what</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/accounts-desktop.png" alt="Accounts grouped into a spending pool and a savings pool, with net worth"></td>
-    <td width="50%" align="center"><img src="docs/images/dashboard-phone.png" alt="The dashboard on a phone, light theme" width="46%"></td>
+    <td width="50%"><img src="docs/images/reports-desktop.png" alt="Reports: spending by category against budgets, top payees and spending per day"></td>
+    <td width="50%" align="center"><img src="docs/images/dashboard-phone.png" alt="The dashboard on a phone, light theme" width="46%"> <img src="docs/images/log-phone.png" alt="Logging an entry on a phone, dark theme" width="46%"></td>
   </tr>
   <tr>
-    <td align="center"><b>Accounts</b> · pools, balances and net worth</td>
-    <td align="center"><b>Phone</b> · the same app, inside Obsidian mobile</td>
+    <td align="center"><b>Reports</b> · categories, payees and pace</td>
+    <td align="center"><b>Phone</b> · the same app in Obsidian mobile</td>
   </tr>
 </table>
 
-## Features
+## What it does
 
-**Ledger you can trust**
+**Budgets from paycheck to paycheck**
 
-- Double-entry, append-only ledger. Money is stored as integer minor units
-  with a currency on every amount, and each currency balances on its own.
-- Edits and deletes post reversals; nothing is ever removed, and earlier
-  versions can be restored.
-- Back-dated entries, even into closed cycles, correct every affected figure.
-- All ISO 4217 currencies, a switchable default currency, and cross-currency
-  entries that record both real amounts.
+- A cycle runs from one payday to the next, not from the first of the month.
+- Bills are reserved before their due date. Budgets cover a category or a tag
+  without moving any money.
+- When a budget runs out, the shortfall is taken from the places you chose, in
+  your order. Bills are never touched.
+- Savings goals, an emergency fund, money lent and borrowed, and split bills.
+- A payday sheet divides a new paycheck in one step.
 
-**Budgeting that matches how you get paid**
+**Quick to log**
 
-- **Paycheck cycles** instead of calendar months, with a predicted next
-  payday you can override.
-- **Pools and budgets**: group accounts into pools (Budget counts toward the
-  daily number, Savings does not) and plan amounts per category, tag or
-  period without moving any money.
-- **Cover**: when a budget runs out, the shortfall is covered in an order you
-  choose (free money, then a Buffer, then other budgets), and bills are never
-  touched.
-- **Bills** reserved ahead of their due date, **savings goals** on top of
-  off-budget accounts, and **IOUs** for money lent or borrowed, including
-  split bills.
-- A **payday sheet** to allocate a paycheck in one step, plus an emergency
-  fund target, net worth over time and a weekly review.
+- Type a line on any screen, or open the log panel with `n`.
+- The panel remembers the usual account and category for a payee.
 
-**An interface that feels like a terminal**
+```
+-12.50 food                    spend from the account you used last
+-4 coffee @card                spend from a named account
+-80 groceries 60 home 20       split across two categories
+-60 dinner owe:alex 30         Alex owes you half
+=300 main>card                 move money between accounts
+```
 
-- An Obsidian plugin for desktop and mobile, with light, dark and community
-  palettes fitted to WCAG 2.2 AA contrast.
-- A command line on every screen for quick entry, and in-app menus instead of
-  native pickers.
-- Reports with a category tree, trends, a plan view, a spending-and-bills
-  calendar and a history of closed cycles.
+**Books you can trust**
 
-**Local and private**
+- A double-entry ledger underneath. An edit or a delete is a reversal, so
+  earlier versions are kept and can be restored.
+- A late entry corrects every figure it affects, closed cycles included.
+- Every ISO 4217 currency, with both real amounts kept when you pay in another
+  one.
 
-- No server and no account. The ledger lives on your device and is saved into
-  your vault, so your own sync tool carries it between devices.
-- Reminders for bills, IOUs and the weekly review, inside the plugin.
-- Export all your data as JSON, CSV or Beancount, and import a JSON export.
-- **No telemetry, ever** ([ADR 0011](docs/adr/0011-no-telemetry.md)).
+**Yours**
 
-## Build and install
+- No server, no account and **no network requests**.
+- The ledger is saved into your vault, so the sync you already use carries it
+  between devices.
+- Export to JSON, CSV or Beancount, and import a JSON export.
+- Light and dark themes, well-known terminal palettes, and an editor for your
+  own.
 
-There is no published release yet. You need Node.js 24 and
-[pnpm](https://pnpm.io) (via `corepack enable`).
+**What it does not do:** connect to your bank, share a budget between people, or
+track investments.
+
+## Status
+
+> [!WARNING]
+> Allotr is in active development and has no release yet. Expect breaking
+> changes, and do not let it hold the only copy of your finances.
+
+[What comes next](docs/PRD.md#9-what-comes-next) is in the product
+requirements.
+
+## Install
+
+Releases will appear on the
+[releases page](https://github.com/tidefox/allotr/releases). Until the first
+one, build the plugin yourself. You need Node.js 24, make and git.
 
 ```sh
-git clone <repository-url> allotr
+git clone https://github.com/tidefox/allotr.git
 cd allotr
 corepack enable
 make build
 ```
 
-The build writes the plugin to `docs/drafts/obsidian/build/allotr/`. Copy that
-folder to `<vault>/.obsidian/plugins/` and enable it in Obsidian.
+1. Copy the folder `docs/drafts/obsidian/build/allotr` into
+   `<your vault>/.obsidian/plugins/`.
+2. In Obsidian, open **Settings › Community plugins** and turn on **Allotr**.
+3. Run **Allotr: Open** from the command palette. Setup asks for your accounts
+   and payday, and then shows your first number.
 
-## Layout
+It needs Obsidian 1.13 or later, on desktop or mobile.
 
-```
-packages/core      domain, policies, invariants: pure, no I/O
-packages/parser    the command grammar: a typed line in, fields and problems out
-packages/shared    Zod schemas, money and currency utilities
-packages/store     ledger persistence, imports, exports, reports
-apps/obsidian      the plugin: Obsidian integration, in-process API, React UI
-```
+## Your data
+
+Allotr saves a full copy of the ledger in `Allotr/devices/` in your vault, with
+dated backups. **These files are not encrypted.** Anyone who can read the vault
+can read them, so do not publish it or keep it in a public repository.
+[Privacy](docs/privacy.md) lists every place your data is kept.
 
 ## Documentation
 
-| Doc | What is in it |
+| | |
 |---|---|
-| [Product requirements](docs/PRD.md) | What each feature must do |
-| [Architecture](docs/architecture.md) | Components and flows |
-| [Domain model](docs/domain.md) | Money, accounts, cycles, policies |
-| [Grammar](docs/grammar.md) | The entry command language |
-| [UI design system](docs/ui.md) | Tokens, components, patterns and screens |
-| [Decisions](docs/adr/) | Accepted Architecture Decision Records |
-| [Privacy](docs/privacy.md) | What leaves your device |
+| [Product requirements](docs/PRD.md) | What each feature must do, and what is built |
+| [Domain model](docs/domain.md) | How money, cycles and budgets work |
+| [Command grammar](docs/grammar.md) | Everything the command line reads |
+| [Architecture](docs/architecture.md) | How the plugin fits together |
+| [UI reference](docs/ui.md) | The design system and every screen |
+| [Decisions](docs/adr/) | Why it is built this way |
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). In short: branch from `main`, use
-Conventional Commits, sign off your commits (`git commit -s`), link an issue,
-and never include real financial or personal data. AI coding agents should
-start with [AGENTS.md](AGENTS.md).
-
-Security issues: see [SECURITY.md](SECURITY.md).
+Bug reports, ideas and pull requests are welcome; start with
+[CONTRIBUTING.md](CONTRIBUTING.md). Never include real financial data in an
+issue or a pull request. Report security problems
+[privately](SECURITY.md).
 
 ## Name and brand
 
