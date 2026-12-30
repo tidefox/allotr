@@ -16,6 +16,7 @@ import { useCurrencyOptions } from '@/lib/currency-options';
 import { accountsQuery, categoriesQuery, todayQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
 import {
+  previewBillSchedule,
   billQueryKeys,
   createBill,
   deleteBill,
@@ -283,7 +284,14 @@ function BillForm({
         draft={draft}
         onChange={patch}
         today={today}
-        bill={bill}
+        saved={bill}
+        previewOf={['bills', 'schedule-preview', bill?.id ?? null]}
+        preview={(schedule) =>
+          previewBillSchedule({
+            ...(bill === undefined ? {} : { billId: bill.id }),
+            schedule,
+          })
+        }
         changed={bill === undefined || rescheduled}
         everyError={errorText(errors, 'every', currency)}
         dateError={errorText(errors, 'first', currency)}

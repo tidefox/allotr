@@ -50,6 +50,7 @@ export const settingsData = {
       coverOverrides: 'Cover overrides',
       withdrawalLinks: 'Withdrawal links',
       goals: 'Goals',
+      recurring: 'Repeats',
     },
   },
 } as const;

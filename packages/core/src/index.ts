@@ -279,6 +279,19 @@ export {
   type Rhythm,
 } from './projections/schedule.ts';
 export {
+  AUTO_CATCH_UP_DATES,
+  autoPostDates,
+  matchRecurring,
+  matchWindow,
+  openRecurringDates,
+  recordedDistance,
+  recordedEntries,
+  type ExpectedDate,
+  type RecordedEntry,
+  type RecurringKind,
+  type RecurringMatch,
+} from './projections/recurring.ts';
+export {
   billAmount,
   billSchedule,
   carryDeficit,

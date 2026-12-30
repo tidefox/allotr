@@ -12,6 +12,7 @@ import { registerIouRoutes } from './routes/ious.ts';
 import { registerCategoryRoutes } from './routes/categories.ts';
 import { registerPayeeRoutes } from './routes/payees.ts';
 import { registerCycleRoutes } from './routes/cycles.ts';
+import { registerRecurringRoutes } from './routes/recurring.ts';
 import { registerReminderRoutes } from './routes/reminders.ts';
 import { registerReportRoutes } from './routes/reports.ts';
 import { registerExportRoutes } from './routes/export.ts';
@@ -71,6 +72,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
   registerSetupRoutes(app, deps);
   registerRateRoutes(app, deps);
   registerBillRoutes(app, deps);
+  registerRecurringRoutes(app, deps);
   registerImportRoutes(app, deps);
   registerExportRoutes(app, deps);
 

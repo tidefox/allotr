@@ -24,6 +24,7 @@ describe('importedCounts', () => {
       coverOverrides: 0,
       withdrawalLinks: 0,
       goals: 0,
+      recurring: 0,
     });
     expect(rows).toEqual([
       { key: 'accounts', count: 2 },

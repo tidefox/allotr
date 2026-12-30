@@ -417,6 +417,21 @@ export async function deletePayee(
         'Entries name this payee. Merge it into another, or archive it.',
       );
     }
+    // A repeating entry only fills the payee in, so it does not keep one.
+    await trx
+      .updateTable('recurring')
+      .set({ payee_id: null })
+      .where('user_id', '=', userId)
+      .where('payee_id', 'in', (eb) =>
+        eb
+          .selectFrom('payees')
+          .select('id')
+          .where('user_id', '=', userId)
+          .where((inner) =>
+            inner.or([inner('id', '=', id), inner('merged_into_id', '=', id)]),
+          ),
+      )
+      .execute();
     for (const alias of await trx
       .selectFrom('payees')
       .select('id')

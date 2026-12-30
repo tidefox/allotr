@@ -5,6 +5,7 @@ import {
   type TFile,
   type WorkspaceLeaf,
 } from 'obsidian';
+import type { QueryClient } from '@tanstack/react-query';
 import { setApiTransport } from '../ui/lib/embed.tsx';
 import { indexedDbBlobStore } from './blob-store.ts';
 import { DiagnosticsModal } from './diagnostics-modal.ts';
@@ -45,9 +46,9 @@ import {
 } from './safety-copies.ts';
 import { ExportOutsideModal } from './share-export.ts';
 import { sha256Hex } from '../api/db/sha256.ts';
-import { runReminders } from '../api/reminders.ts';
 import { mountAllotr, type Mounted } from './mount.tsx';
 import { Runtime } from './runtime.ts';
+import { runScheduled } from './scheduler.ts';
 
 export const VIEW_TYPE = 'allotr-view';
 const ICON = 'allotr-wallet';
@@ -125,7 +126,7 @@ export default class AllotrPlugin extends Plugin {
   private key = '';
   private backup!: VaultBackup;
   private restoreOffered = false;
-  private tickRunning = false;
+  private tickRun: Promise<void> | null = null;
   private divergenceOpen = false;
   /** Set while a snapshot is being taken over; checks and imports wait for it. */
   private replacing = false;
@@ -201,7 +202,7 @@ export default class AllotrPlugin extends Plugin {
       () => this.device(),
       __PLUGIN_VERSION__,
     );
-    // The server's scheduler (reminders) every 15 minutes while the plugin is loaded.
+    // The scheduled work (auto-posting, reminders) every 15 minutes while the plugin is loaded.
     this.registerInterval(
       window.setInterval(() => void this.periodic(), 15 * 60 * 1000),
     );
@@ -438,22 +439,36 @@ export default class AllotrPlugin extends Plugin {
     await this.schedulerTick();
   }
 
-  /** Records the reminders that are due today. */
-  private async schedulerTick(): Promise<void> {
+  /** Posts the repeating entries that are due and records today's reminders. */
+  private schedulerTick(): Promise<void> {
+    if (this.tickRun !== null) return this.tickRun;
+    const run = this.runTick().finally(() => {
+      this.tickRun = null;
+    });
+    this.tickRun = run;
+    return run;
+  }
+
+  private async runTick(): Promise<void> {
     const runtime = this.runtime;
-    if (runtime === null || this.tickRunning) return;
-    this.tickRunning = true;
+    if (runtime === null) return;
     try {
-      const summary = await runtime.exclusive(
-        () => runReminders(runtime.db, new Date()),
-        (s) => s.created > 0,
+      const summary = await runScheduled(
+        runtime,
+        {
+          replacing: this.replacing,
+          conflict: this.divergenceOpen || this.backup.isHeld,
+        },
+        new Date(),
       );
-      if (summary.created > 0)
-        console.warn('[allotr] reminders created', summary.created);
+      if (summary.posted + summary.held + summary.reminders === 0) return;
+      console.debug('[allotr] scheduled work', summary);
+      // Open views show what was posted at once.
+      await (
+        runtime.shared['queryClient'] as QueryClient | undefined
+      )?.invalidateQueries();
     } catch (error) {
-      console.warn('[allotr] reminder job failed', error);
-    } finally {
-      this.tickRunning = false;
+      console.warn('[allotr] scheduled work failed', error);
     }
   }
 
@@ -572,6 +587,8 @@ export default class AllotrPlugin extends Plugin {
     }
     this.replacing = true;
     try {
+      // A scheduled run that had begun finishes first; none starts now.
+      await this.tickRun;
       console.debug(`[allotr] importing ${name}`);
       const outcome = await importIntoFresh(text, (m) =>
         console.warn('[allotr]', m),

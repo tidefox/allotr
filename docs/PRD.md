@@ -112,7 +112,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-L7 | Categories: editable starter set with two levels; free-form tags. Each category has a colour (a chart series role, so every theme fits its contrast) and an icon from a fixed set; a subcategory follows its parent unless it has its own. The UI shows them in entry rows, the category chart and the settings list. | M | Built |
 | FR-L8 | Archive an account only at zero balance, offering a transfer or write-off. | M | Built |
 | FR-L9 | Reconcile any account against the bank's balance, with a one-tap balance adjustment for the difference that is never spending or income. | M | Built |
-| FR-L10 | Recurring transactions with remind (default), auto-post or off. | S | Planned |
+| FR-L10 | Recurring income and transfers with remind (default), auto-post or off (repeating expenses are bills). Nothing expected counts until logged; one already logged by hand is offered, not posted again; a paycheck and a transfer between currencies are never auto-posted. | S | Built |
 | FR-L11 | Pools: named groups of accounts, each with a switch for counting toward the daily number. Defaults are Budget (counts) and Savings (does not); an account is in one pool, effective from a date. A savings pool counts only when the user also turns on a setting, off by default. | M | Built |
 | FR-L12 | Budgets: a planned amount per period (cycle by default, calendar month by setting) on a category, a parent category or a tag. Virtual: tied to no account, nothing moved. Each is daily or set aside, with its leftover returned to free money or carried over. An entry counts toward at most one budget (tag, then child category, then parent). A Buffer budget exists by default. | M | Built |
 

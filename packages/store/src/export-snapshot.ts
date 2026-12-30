@@ -1,5 +1,6 @@
 import {
   compareEntries,
+  type Payees,
   validLinks,
   type ExchangeRate,
   type Transaction,
@@ -7,6 +8,8 @@ import {
   type WithdrawalLink,
 } from '@allotr/core';
 import {
+  billScheduleSchema,
+  type BillSchedule,
   localDate,
   localDateIn,
   money,
@@ -15,10 +18,10 @@ import {
   type LedgerSettingsView,
   type LocalDate,
   type Money,
-  type BillSchedule,
 } from '@allotr/shared';
 import { unlinkedByUndo } from './bill-links.ts';
 import { storedSchedule } from './bill-schedule.ts';
+import { lapsedByUndo } from './recurring-links.ts';
 import { sql } from 'kysely';
 import type { BudgetSetup } from '@allotr/core';
 import type { Db } from './store.ts';
@@ -169,6 +172,29 @@ export type SnapshotRefundLink = Readonly<{
   incomePayee: string | null;
 }>;
 
+/** A repeating income or transfer with what became of its due dates. */
+export type SnapshotRecurring = Readonly<{
+  kind: 'income' | 'transfer';
+  mode: 'remind' | 'auto' | 'off';
+  accountId: string;
+  toAccountId: string | null;
+  amount: Money;
+  received: Money | null;
+  categoryId: string | null;
+  note: string | null;
+  payee: string | null;
+  tags: readonly string[];
+  schedule: BillSchedule;
+  since: LocalDate;
+  autoFrom: LocalDate;
+  dates: readonly Readonly<{
+    dueOn: LocalDate;
+    outcome: 'logged' | 'skipped' | 'open';
+    transactionId: string | null;
+    auto: boolean;
+  }>[];
+}>;
+
 export type Snapshot = Readonly<{
   /** Payees that are not merged away, by name. */
   payees: readonly SnapshotPayee[];
@@ -204,6 +230,7 @@ export type Snapshot = Readonly<{
   tags: ReadonlyMap<string, readonly string[]>;
   rates: readonly ExchangeRate[];
   bills: readonly SnapshotBill[];
+  recurring: readonly SnapshotRecurring[];
   reconciliations: readonly SnapshotReconciliation[];
   ious: readonly SnapshotIou[];
   /** In their order, archived ones too. */
@@ -215,6 +242,73 @@ export type Snapshot = Readonly<{
   /** Tag names by tag id, used or not. */
   tagNames: ReadonlyMap<string, string>;
 }>;
+
+async function snapshotRecurring(
+  db: Db,
+  userId: string,
+  book: Payees,
+): Promise<SnapshotRecurring[]> {
+  const rows = await db
+    .selectFrom('recurring')
+    .selectAll()
+    .where('user_id', '=', userId)
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
+  if (rows.length === 0) return [];
+  const tags = await db
+    .selectFrom('recurring_tags')
+    .innerJoin('tags', 'tags.id', 'recurring_tags.tag_id')
+    .select(['recurring_tags.recurring_id', 'tags.name'])
+    .where('recurring_tags.user_id', '=', userId)
+    .orderBy('tags.name')
+    .execute();
+  const dates = await db
+    .selectFrom('recurring_dates')
+    .select([
+      'recurring_id',
+      'due_on',
+      'outcome',
+      'transaction_id',
+      'auto',
+      // A logged date whose entry was undone or replaced waits again.
+      lapsedByUndo.as('lapsed'),
+    ])
+    .where('user_id', '=', userId)
+    .orderBy('due_on')
+    .execute();
+  return rows.map((row): SnapshotRecurring => ({
+    kind: row.kind as SnapshotRecurring['kind'],
+    mode: row.mode as SnapshotRecurring['mode'],
+    accountId: row.account_id,
+    toAccountId: row.to_account_id,
+    amount: money(row.amount_minor, row.currency),
+    received:
+      row.received_minor === null || row.received_currency === null
+        ? null
+        : money(row.received_minor, row.received_currency),
+    categoryId: row.category_id,
+    note: row.note,
+    payee: entryPayee(book, row.payee_id)?.name ?? null,
+    tags: tags.filter((t) => t.recurring_id === row.id).map((t) => t.name),
+    schedule: billScheduleSchema.parse(JSON.parse(row.schedule)),
+    since: localDate(row.since),
+    autoFrom: localDate(row.auto_from),
+    dates: dates
+      .filter((d) => d.recurring_id === row.id)
+      .map((d) => {
+        const lapsed = d.outcome === 'logged' && d.lapsed;
+        return {
+          dueOn: localDate(d.due_on),
+          outcome: lapsed
+            ? 'open'
+            : (d.outcome as 'logged' | 'skipped' | 'open'),
+          transactionId: lapsed ? null : d.transaction_id,
+          auto: d.auto === 1,
+        };
+      }),
+  }));
+}
 
 export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
   const settings = await readLedgerSettings(db, userId);
@@ -236,6 +330,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     .orderBy('created_at')
     .orderBy('id')
     .execute();
+  const recurring = await snapshotRecurring(db, userId, book);
   const chart = await loadChart(db, userId);
   const [
     accountRows,
@@ -589,6 +684,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     tags,
     rates,
     bills,
+    recurring,
     reconciliations,
     ious,
     pools: poolRows.map((row): SnapshotPool => ({

@@ -31,6 +31,7 @@ export * from './payee-report.ts';
 export * from './plan.ts';
 export * from './pools.ts';
 export * from './rates.ts';
+export * from './recurring.ts';
 export * from './reconcile.ts';
 export * from './report-period.ts';
 export * from './seed.ts';

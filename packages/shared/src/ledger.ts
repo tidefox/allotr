@@ -437,6 +437,13 @@ export const transactionSchema = z.object({
   /** The due date it pays; left out with `billId`. */
   billDueOn: localDateSchema.optional(),
   /**
+   * The due date of a repeating entry this one logged; `auto` when the app
+   * recorded it itself. Left out otherwise.
+   */
+  recurring: z
+    .object({ id: idSchema, dueOn: localDateSchema, auto: z.boolean() })
+    .optional(),
+  /**
    * The withdrawal links on this entry (ADR 0038), as the withdrawal or as
    * the expense, oldest first. Removed links are not listed. A link that
    * does not count (an entry was undone, or no longer fits) is listed with

@@ -61,6 +61,7 @@ import { describeProblem, errorMessage } from '@/lib/problem';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { BillSuggestion } from './bill-section.tsx';
+import { RecurringSheet } from '@/screens/budget/recurring-sheet.tsx';
 import { CoverSheet } from './cover-sheet.tsx';
 import {
   coverLine,
@@ -208,9 +209,9 @@ function DetailBody({
   onOpen: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const [sheet, setSheet] = useState<'edit' | 'split' | 'iou' | 'cover' | null>(
-    null,
-  );
+  const [sheet, setSheet] = useState<
+    'edit' | 'split' | 'iou' | 'cover' | 'repeat' | null
+  >(null);
   const { row } = model;
   const refresh = () => {
     for (const queryKey of entryQueryKeys)
@@ -238,6 +239,14 @@ function DetailBody({
         : 'income';
   const today = useQuery(todayQuery).data?.today;
   const editable = isEditable(entry);
+  // What can be repeated: a standing income or transfer as it was typed.
+  const repeatable =
+    model.canEdit &&
+    (entry.kind === 'transfer' ||
+      (entry.kind === 'income' &&
+        entry.categoryId !== null &&
+        entry.refundOf === undefined &&
+        entry.adjustment !== true));
   const links = useWithdrawalLinks(entry);
   const billLink = useBillLink();
   const refunds = useRefunds(entry, onOpen);
@@ -316,6 +325,15 @@ function DetailBody({
         {model.canEdit ? (
           <Button {...(keys ? { hint: 'e' } : {})} onPress={edit}>
             {t('transactionDetail.actions.edit')}
+          </Button>
+        ) : null}
+        {repeatable ? (
+          <Button
+            onPress={() => {
+              setSheet('repeat');
+            }}
+          >
+            {t('recurring.repeatThis')}
           </Button>
         ) : null}
         {model.canSplit ? (
@@ -448,6 +466,14 @@ function DetailBody({
         />
       ) : null}
       {refunds.sheets}
+      {sheet === 'repeat' ? (
+        <RecurringSheet
+          repeat={entry}
+          onClose={() => {
+            setSheet(null);
+          }}
+        />
+      ) : null}
       {sheet === 'cover' ? (
         <CoverSheetLoader
           entryId={entry.id}
@@ -548,6 +574,16 @@ function EntryFacts({
                 name: entry.billName,
                 date: formatDay(entry.billDueOn, locale),
               })}
+        </Fact>
+      )}
+      {entry.recurring === undefined ? null : (
+        <Fact label={t('recurring.fact')}>
+          {t(
+            entry.recurring.auto
+              ? 'recurring.factPosted'
+              : 'recurring.factLogged',
+            { date: formatDay(entry.recurring.dueOn, locale) },
+          )}
         </Fact>
       )}
       {lines.map((line, index) => (
