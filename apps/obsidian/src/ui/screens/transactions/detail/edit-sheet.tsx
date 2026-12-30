@@ -109,8 +109,16 @@ function EditForm({
       return;
     }
     setErrors({});
+    // Left out, the server keeps the payee; a cleared field removes it.
+    const cleared =
+      entry.payee !== null &&
+      result.body.kind !== 'transfer' &&
+      result.body.payee === undefined;
     save.mutate(
-      { body: result.body, idempotencyKey: randomId() },
+      {
+        body: cleared ? { ...result.body, payee: null } : result.body,
+        idempotencyKey: randomId(),
+      },
       { onSuccess: onSaved },
     );
   };

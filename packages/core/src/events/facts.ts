@@ -99,6 +99,8 @@ function rowOf(t: FactTransaction): TransactionFact {
     client: t.client,
     categoryId: t.categoryId,
     note: t.note,
+    // Absent, as in the event, on an entry without one.
+    ...(t.payeeId === undefined ? {} : { payeeId: t.payeeId }),
     funding: t.funding,
     reversesId: t.reversesId,
     idempotencyKey: t.idempotencyKey,

@@ -116,6 +116,11 @@ function sum(amounts: readonly Money[]): Money {
   );
 }
 
+function payeeOfEntry(snapshot: Snapshot, id: string) {
+  const payee = snapshot.entryPayees.get(id);
+  return payee === undefined ? {} : { payee };
+}
+
 export function toBundle(snapshot: Snapshot): Bundle {
   const accountNames = bundleAccountNames(snapshot.accounts);
   const accountName = (id: string): string => {
@@ -256,6 +261,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
       occurredOn: entry.occurredOn,
       ...(entry.occurredTime === null ? {} : { time: entry.occurredTime }),
       ...(entry.note === null ? {} : { note: entry.note }),
+      ...payeeOfEntry(snapshot, entry.id),
       ...tagsOf(snapshot, entry.id),
     };
     const lent = iousByOrigin.get(entry.id);
@@ -539,11 +545,23 @@ export function toBundle(snapshot: Snapshot): Bundle {
     ...(goal.archived ? { archived: true } : {}),
   }));
 
+  const payees = snapshot.payees.map((payee) => ({
+    name: payee.name,
+    ...(payee.expenseCategoryId === null
+      ? {}
+      : { expenseCategory: path(payee.expenseCategoryId) }),
+    ...(payee.incomeCategoryId === null
+      ? {}
+      : { incomeCategory: path(payee.incomeCategoryId) }),
+    ...(payee.archived ? { archived: true } : {}),
+  }));
+
   const { settings, look } = snapshot;
   const { appearance } = look;
   return {
     format: 'allotr.bundle',
     version: 1,
+    ...(payees.length === 0 ? {} : { payees }),
     settings: {
       locale: settings.locale,
       timeZone: settings.timeZone,

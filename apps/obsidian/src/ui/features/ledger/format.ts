@@ -82,3 +82,16 @@ export function rateText(entry: TransactionView): string | null {
     rate: entry.impliedRate,
   });
 }
+
+/**
+ * A row's two texts: the payee, else the note, else `fallback`; and the note
+ * again under a payee, when there is one.
+ */
+export function rowTexts(
+  row: { payee: string | null; note: string | null },
+  fallback: string,
+): { title: string; detail: string | null } {
+  return row.payee === null
+    ? { title: row.note ?? fallback, detail: null }
+    : { title: row.payee, detail: row.note };
+}

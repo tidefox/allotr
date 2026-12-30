@@ -86,6 +86,7 @@ export function newDraft(defaults: DraftDefaults): QuickEntryDraft {
     lines: [],
     tagIds: [],
     note: '',
+    payee: '',
     occurredOn: defaults.today,
     occurredTime: '',
     funding: 'own',

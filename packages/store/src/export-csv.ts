@@ -18,8 +18,9 @@ export const csvHeader = [
   'tags',
   'reverses_id',
   'recorded_at',
-  // Last, so readers of the columns before it keep working.
+  // Added last, one at a time, so readers of the columns before keep working.
   'time',
+  'payee',
 ] as const;
 
 export const systemAccountNames: Record<SystemRole, string> = {
@@ -53,6 +54,7 @@ export function toCsv(snapshot: Snapshot): string {
   for (const entry of snapshot.entries) {
     const tags = (snapshot.tags.get(entry.id) ?? []).join(';');
     const adjusts = snapshot.adjustments.has(entry.id);
+    const payee = snapshot.entryPayees.get(entry.id);
     for (const posting of entry.postings) {
       const category = posting.categoryId ?? entry.categoryId;
       lines.push(
@@ -73,6 +75,7 @@ export function toCsv(snapshot: Snapshot): string {
           entry.reversesId ?? '',
           entry.createdAt,
           entry.occurredTime ?? '',
+          payee === undefined ? '' : textCell(payee),
         ].join(','),
       );
     }

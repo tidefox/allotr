@@ -299,7 +299,6 @@ export function CalendarTab() {
                       row.style === null
                         ? undefined
                         : seriesNumber(row.style.colour);
-                    const name = row.payee;
                     return (
                       <Row
                         key={row.id}
@@ -326,7 +325,13 @@ export function CalendarTab() {
                             />
                           ),
                           <span key="n" className="font-sans">
-                            {name}
+                            {row.title}
+                            {row.detail === null ? null : (
+                              <span className="text-text-muted">
+                                {' '}
+                                {row.detail}
+                              </span>
+                            )}
                           </span>,
                           row.amount === null ? null : (
                             <span key="a" className="block text-right">

@@ -1,5 +1,6 @@
 import {
   factEventTypes,
+  factSchemaVersion,
   uuidv5,
   type EventEnvelope,
   type FactTransaction,
@@ -189,9 +190,9 @@ describe('foldFacts', () => {
       }
       return 'none';
     };
-    expect(code([recorded(transaction('t1'), { schema: 2 })])).toBe(
-      'event.schema_unsupported',
-    );
+    expect(
+      code([recorded(transaction('t1'), { schema: factSchemaVersion + 1 })]),
+    ).toBe('event.schema_unsupported');
     expect(code([event(factEventTypes.recorded, { id: 't1' })])).toBe(
       'event.invalid',
     );
@@ -313,7 +314,7 @@ const eventsArb = fc
               return {
                 ...base,
                 type: factEventTypes.recorded,
-                payload: transaction(spec.id, { note: spec.note }),
+                payload: transaction(spec.id, { note: spec.note }) as never,
               };
             case 'reversed':
               return {
@@ -323,7 +324,7 @@ const eventsArb = fc
                   kind: 'reversal',
                   reversesId: spec.of,
                   categoryId: null,
-                }),
+                }) as never,
               };
             case 'replaced':
               return {
@@ -421,5 +422,22 @@ describe('foldFacts properties', () => {
     const first = reversal('r1', 't1', { ms: 5, author: 'a', seq: 2 });
     const second = reversal('r2', 't1', { ms: 5, author: 'a', seq: 3 });
     expect(foldFacts([original, second, first]).held[0]?.reversalId).toBe('r2');
+  });
+});
+
+describe('schema 2', () => {
+  it('folds a payee, and leaves entries without one as before', () => {
+    const state = foldFacts([
+      recorded(transaction('t1')),
+      recorded(transaction('t2', { payeeId: 'p1' }), {
+        seq: 2,
+        schema: 2,
+      }),
+    ]);
+    expect(state.transactions.map((t) => 'payeeId' in t)).toEqual([
+      false,
+      true,
+    ]);
+    expect(state.transactions[1]?.payeeId).toBe('p1');
   });
 });

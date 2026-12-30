@@ -230,6 +230,18 @@ export function resolveBundle(
     }
   };
 
+  bundle.payees?.forEach((payee, index) => {
+    for (const [field, kind] of [
+      ['expenseCategory', 'expense'],
+      ['incomeCategory', 'income'],
+    ] as const) {
+      const ref = payee[field];
+      if (ref !== undefined) {
+        checkCategory(['payees', index, field], ref, kind);
+      }
+    }
+  });
+
   const accounts = new Set<string>();
   bundle.accounts.forEach((account, index) => {
     const key = nameKey(account.name);

@@ -27,7 +27,6 @@ async function load(name) {
 
 function open({ SQL }, bytes) {
   const db = new SQL.Database(bytes);
-  db.create_function('payee_key', (note) => note);
   db.run('PRAGMA foreign_keys = ON');
   return db;
 }

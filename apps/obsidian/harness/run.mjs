@@ -352,13 +352,13 @@ async function scenario(
   );
   await input.fill('');
   // An expense through the log panel: the amount takes typing at once and
-  // letters go on to the payee.
+  // letters go on to the note.
   await page.getByRole('button', { name: 'Log an entry' }).click();
   const dialog = page.getByRole('dialog', { name: 'Log an entry' });
   await dialog.waitFor();
   await page.keyboard.type('12.50Corner cafe');
   c(
-    'the log panel takes the amount, then the payee',
+    'the log panel takes the amount, then the note',
     (await dialog.getByRole('textbox', { name: /Amount/ }).inputValue()) ===
       '12.50' &&
       (await dialog.getByRole('combobox').inputValue()) === 'Corner cafe',

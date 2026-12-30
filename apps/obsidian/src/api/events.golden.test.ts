@@ -8,22 +8,25 @@ import { z } from 'zod';
 // Golden event files per schema version (ADR 0035). Old events stay valid
 // forever, so this file must keep folding to the same rows.
 
-const golden = z
-  .object({
-    events: z.array(eventEnvelopeSchema),
-    expected: z.record(z.string(), z.unknown()),
-  })
-  .parse(
+const goldenFile = z.object({
+  events: z.array(eventEnvelopeSchema),
+  expected: z.record(z.string(), z.unknown()),
+});
+
+const read = (schema: number) =>
+  goldenFile.parse(
     JSON.parse(
       readFileSync(
         join(
           import.meta.dirname,
-          '../../../../testdata/golden/events/facts-schema-1.json',
+          `../../../../testdata/golden/events/facts-schema-${String(schema)}.json`,
         ),
         'utf8',
       ),
     ),
   );
+
+const golden = read(1);
 
 describe('fact events, schema 1', () => {
   it('has a payload that fits its type, for each of the four types', () => {
@@ -38,5 +41,21 @@ describe('fact events, schema 1', () => {
 
   it('folds to the recorded rows', () => {
     expect(foldFacts(golden.events)).toEqual(golden.expected);
+  });
+});
+
+describe('fact events, schema 2: an entry with a payee', () => {
+  const second = read(2);
+
+  it('has a payload that fits its type', () => {
+    for (const event of second.events) {
+      const schema =
+        factPayloadSchemas[event.type as keyof typeof factPayloadSchemas];
+      expect(schema.safeParse(event.payload).success, event.eventId).toBe(true);
+    }
+  });
+
+  it('folds to the recorded rows, beside schema 1 events', () => {
+    expect(foldFacts(second.events)).toEqual(second.expected);
   });
 });

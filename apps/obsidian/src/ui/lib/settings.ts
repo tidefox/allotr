@@ -7,6 +7,7 @@ import type {
   UpdateBillBody,
   UpdateCategoryBody,
   UpdateLedgerSettingsBody,
+  UpdatePayeeBody,
 } from '@allotr/shared';
 import {
   queryOptions,
@@ -53,6 +54,24 @@ export function updateCategory(id: string, body: UpdateCategoryBody) {
 /** A category that entries use needs `mergeInto`. */
 export async function deleteCategory(id: string, mergeInto?: string) {
   await call(endpoints.deleteCategory, {
+    params: { id },
+    query: { mergeInto },
+  });
+}
+
+export const payeeQueryKeys = [
+  ['payees'],
+  ['transactions'],
+  ['today'],
+] as const;
+
+export function updatePayee(id: string, body: UpdatePayeeBody) {
+  return call(endpoints.updatePayee, { params: { id }, body });
+}
+
+/** A payee that entries name needs `mergeInto`. */
+export async function deletePayee(id: string, mergeInto?: string) {
+  await call(endpoints.deletePayee, {
     params: { id },
     query: { mergeInto },
   });

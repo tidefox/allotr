@@ -183,6 +183,7 @@ describe('linkCandidates', () => {
     source: 'api',
     categoryId: null,
     note: null,
+    payee: null,
     funding: 'own',
     postings: postings.map(([accountId, minor]) => ({
       accountId,

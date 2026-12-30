@@ -5,6 +5,7 @@ export * from './budgets.ts';
 export * from './calendar.ts';
 export { appearanceKey, themesKey } from './appearance-settings.ts';
 export * from './categories.ts';
+export { createPayee, deletePayee, listPayees, updatePayee } from './payees.ts';
 export * from './category-report.ts';
 export * from './client.ts';
 export * from './cycles.ts';

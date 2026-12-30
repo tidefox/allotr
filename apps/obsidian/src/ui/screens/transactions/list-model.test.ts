@@ -119,15 +119,27 @@ const totals = (spent: number, income: number, count: number) => ({
 });
 
 describe('txRows', () => {
-  it('shows parent › category, the payee and the time', () => {
+  it('titles a row by its payee, with the note beside it', () => {
+    const paid = entries.map((e) =>
+      e.id === 'e-3'
+        ? { ...e, payee: { id: 'p-1', name: 'Corner Cafe Ltd' } }
+        : e,
+    );
+    expect(txRows(paid, accounts, categories)[0]).toMatchObject({
+      title: 'Corner Cafe Ltd',
+      detail: 'Corner cafe',
+    });
+  });
+
+  it('shows parent › category, the title and the time', () => {
     const [first, second] = txRows(entries, accounts, categories);
     expect(first).toMatchObject({
-      payee: 'Corner cafe',
+      title: 'Corner cafe',
       category: 'Food › Cafés',
       account: 'Everyday',
       time: '08:30',
     });
-    expect(second).toMatchObject({ payee: 'Fun', category: 'Fun', time: null });
+    expect(second).toMatchObject({ title: 'Fun', category: 'Fun', time: null });
     // The list has room for the category's own name only.
     expect([first?.categoryShort, second?.categoryShort]).toEqual([
       'Cafés',

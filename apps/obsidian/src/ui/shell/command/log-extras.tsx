@@ -1,4 +1,9 @@
-import type { CategoryView, Money, TagView } from '@allotr/shared';
+import {
+  spellingKey,
+  type CategoryView,
+  type Money,
+  type TagView,
+} from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
@@ -30,7 +35,6 @@ import {
   withRest,
   type PanelContext,
 } from '@/features/quick-entry/panel';
-import { payeeKey } from '@/features/quick-entry/recents';
 import { formatMoney } from '@/lib/format-money';
 import { peopleQuery } from '@/lib/ious';
 import { cn } from '@/lib/utils';
@@ -67,7 +71,7 @@ export function PeopleShares({
   const [name, setName] = useState('');
   const known = useQuery(peopleQuery('')).data?.people ?? [];
   const has = (person: string) =>
-    people.some((p) => payeeKey(p.person) === payeeKey(person));
+    people.some((p) => spellingKey(p.person) === spellingKey(person));
   const names = [
     ...people.map((p) => p.person),
     ...known.filter((person) => !has(person)).slice(0, KNOWN_PEOPLE),
@@ -75,7 +79,7 @@ export function PeopleShares({
   const flip = (person: string) => {
     onChange(
       has(person)
-        ? people.filter((p) => payeeKey(p.person) !== payeeKey(person))
+        ? people.filter((p) => spellingKey(p.person) !== spellingKey(person))
         : [...people, { ...emptyPerson, person }],
     );
   };

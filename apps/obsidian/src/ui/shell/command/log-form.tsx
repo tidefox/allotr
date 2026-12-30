@@ -47,7 +47,6 @@ import {
 } from '@/features/quick-entry/panel';
 import { previewRequest, usePreview } from '@/features/quick-entry/preview';
 import {
-  payeeKey,
   suggestionsFor,
   usualFor,
   type Suggestion,
@@ -77,6 +76,7 @@ import {
   trayOrder,
 } from './log-trays.tsx';
 import { usePanelContext } from './use-panel-context.ts';
+import { PayeeField } from '@/screens/transactions/detail/payee-field';
 import {
   closeNewForm,
   dropUnfinished,
@@ -170,11 +170,12 @@ export function LogForm({
   const [input, setInput] = useState(first.input);
   const [resumed, setResumed] = useState(first.resumed);
   const [tray, setTray] = useState<Tray>(null);
-  // The suggestion the arrows are on. While a payee is typed the first match
+  // The suggestion the arrows are on. While a note is typed the first match
   // is the one Enter takes; before that, only one the arrows went to.
   const [active, setActive] = useState(0);
   const [pointing, setPointing] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(input.tagIds.length > 0);
+  const [payeeOpen, setPayeeOpen] = useState(input.payee !== '');
   const [problem, setProblem] = useState<PanelProblem | null>(null);
   const [confirmed, setConfirmed] = useState(first.returned?.confirm ?? null);
   const [refusal, setRefusal] = useState(first.returned?.error ?? null);
@@ -239,7 +240,7 @@ export function LogForm({
     (input.people?.length ?? -1) +
     input.lines.length +
     (input.foreignCurrency === '' ? 0 : 1) +
-    [tagsOpen, input.outside, input.monthly].filter(Boolean).length;
+    [tagsOpen, payeeOpen, input.outside, input.monthly].filter(Boolean).length;
   const openedBefore = useRef(opened);
   useEffect(() => {
     if (opened > openedBefore.current)
@@ -419,7 +420,7 @@ export function LogForm({
   const take = (suggestion: Suggestion) => {
     setActive(0);
     if (suggestion.type === 'category') {
-      // The words were the category, not a payee.
+      // The words were the category, not a note.
       patch({ categoryId: suggestion.id, note: '' });
     } else {
       const { recent } = suggestion;
@@ -444,7 +445,7 @@ export function LogForm({
       changeKind(kind);
       return;
     }
-    // Letters are the payee's, so there is no need to move there first.
+    // Letters are the note's, so there is no need to move there first.
     if (/^\p{L}$/u.test(event.key) && !event.altKey) {
       event.preventDefault();
       setTray(null);
@@ -515,6 +516,9 @@ export function LogForm({
       : isLocalDate(input.day)
         ? formatTerminalDay(localDate(input.day), locale)
         : input.day;
+
+  // A transfer and a shared bill have no payee.
+  const takesPayee = input.kind !== 'transfer' && input.people === null;
 
   const setSwitch = (name: ReturnType<typeof switchesFor>[number]) => {
     patch(toggle(input, name, draft.categoryId));
@@ -595,6 +599,7 @@ export function LogForm({
             onPress={() => {
               dropUnfinished();
               setResumed(false);
+              setPayeeOpen(false);
               setInput(blankInput);
               setProblem(null);
               setTray(null);
@@ -647,7 +652,7 @@ export function LogForm({
               <input
                 ref={noteInput}
                 role="combobox"
-                aria-label={t('shell.log.payee')}
+                aria-label={t('shell.log.note')}
                 aria-expanded={shownSuggestions.length > 0}
                 aria-controls={listId}
                 aria-autocomplete="list"
@@ -659,7 +664,7 @@ export function LogForm({
                 enterKeyHint="done"
                 value={input.note}
                 placeholder={t(
-                  `shell.log.${phone ? 'payeeHintShort' : 'payeeHint'}.${input.kind}`,
+                  `shell.log.${phone ? 'noteHintShort' : 'noteHint'}.${input.kind}`,
                 )}
                 onFocus={() => {
                   setTray(null);
@@ -795,8 +800,8 @@ export function LogForm({
                 {shownSuggestions.map((suggestion, index) => (
                   <SuggestionCell
                     key={
-                      suggestion.type === 'payee'
-                        ? payeeKey(suggestion.recent.note)
+                      suggestion.type === 'note'
+                        ? suggestion.recent.note
                         : suggestion.id
                     }
                     id={optionId(index)}
@@ -816,7 +821,7 @@ export function LogForm({
                       ? searching &&
                         draft.categoryId === '' &&
                         input.lines.length === 0
-                        ? t('shell.log.newPayee')
+                        ? t('shell.log.newNote')
                         : ''
                       : t('shell.log.lastTime', {
                           amount: formatMoney(usual.amount, 'symbol', locale),
@@ -933,6 +938,19 @@ export function LogForm({
                   {t('shell.log.switches.foreign')}
                 </PanelSwitch>
               )}
+              {takesPayee ? (
+                <PanelSwitch
+                  isOn={payeeOpen}
+                  onChange={() => {
+                    // As with tags: closed, none is saved unseen.
+                    if (payeeOpen) patch({ payee: '' });
+                    else goTo('field:[data-log-part="payee"] input');
+                    setPayeeOpen(!payeeOpen);
+                  }}
+                >
+                  {t('shell.log.switches.payee')}
+                </PanelSwitch>
+              ) : null}
               <PanelSwitch
                 isOn={tagsOpen}
                 onChange={() => {
@@ -946,6 +964,22 @@ export function LogForm({
             </div>
 
             <div ref={extras} className="flex flex-col gap-2 empty:hidden">
+              {takesPayee && payeeOpen ? (
+                <div className="max-w-120">
+                  <PayeeField
+                    kind={input.kind === 'income' ? 'income' : 'expense'}
+                    value={input.payee}
+                    onChange={(payee) => {
+                      patch({ payee });
+                    }}
+                    error={
+                      errors.payee === undefined
+                        ? undefined
+                        : draftErrorText(errors.payee, '')
+                    }
+                  />
+                </div>
+              ) : null}
               {input.people === null ? null : (
                 <div data-log-part="people">
                   <PeopleShares

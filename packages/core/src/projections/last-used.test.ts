@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { expense, income, transfer } from '../ledger/build.ts';
 import { reverse } from '../ledger/reverse.ts';
 import { food, meta, salary } from '../ledger/testing.ts';
-import { transactionId, type Transaction } from '../ledger/types.ts';
-import { findLastUse, lastUses } from './last-used.ts';
+import { payeeId, transactionId, type Transaction } from '../ledger/types.ts';
+import { findLastUse, lastPayeeCategories, lastUses } from './last-used.ts';
 import { card, cash, chart, savings } from './testing.ts';
 
 const usd = (amountMinor: number) => money(amountMinor, 'USD');
@@ -84,5 +84,42 @@ describe('findLastUse', () => {
     expect(find(ledger, 'studio')).toBeNull();
     expect(find(ledger, 'studio', 'income')?.use.categoryId).toBe(salary);
     expect(find(ledger, 'rainy day')).toBeNull();
+  });
+});
+
+describe('lastPayeeCategories', () => {
+  const bakery = payeeId('bakery');
+  const oldName = payeeId('old');
+  const payees = new Map([
+    [bakery, { id: bakery, name: 'Bakery' }],
+    [oldName, { id: bakery, name: 'Bakery' }],
+  ]);
+  const at = (payee: typeof bakery, on: string, category = food) =>
+    expense(chart, meta(on, { payeeId: payee }), {
+      accountId: card,
+      amount: usd(450),
+      categoryId: category,
+    });
+
+  it('takes the latest category, through a merge', () => {
+    const found = lastPayeeCategories(
+      [at(bakery, '2026-03-01'), at(oldName, '2026-03-09', salary)],
+      payees,
+    );
+    expect(found.expense.get(bakery)).toBe(salary);
+    expect(found.income.size).toBe(0);
+  });
+
+  it('forgets an undone entry, and ignores notes', () => {
+    const bought = at(bakery, '2026-03-01');
+    const undo = reverse(chart, [bought], bought.id, {
+      id: transactionId('undo-9'),
+      createdAt: '2026-03-20T12:00:00.000Z',
+    });
+    const found = lastPayeeCategories(
+      [bought, undo, buy('Bakery', '2026-03-02')],
+      payees,
+    );
+    expect(found.expense.size).toBe(0);
   });
 });

@@ -250,7 +250,7 @@ navigation and settings.
     today, from the same preview as the panel. After that come what is wrong, a button per correction,
     what is missing, and what Enter does.
   - **Enter** logs a line that is `ready`. A line that only lacks its category
-    opens the log panel, with the words nobody knows as the payee. A line
+    opens the log panel, with the words nobody knows as the note. A line
     with a mistake stays and says so. A shortened name is logged only once its
     full name was on screen. A category that is only a suggestion (`lastUsed`)
     is never saved from here; the panel shows it first.
@@ -268,22 +268,26 @@ navigation and settings.
   command line at every width. The frame stays lit, everything else is dimmed.
   - **Amount** first: the largest thing on screen, in pixel figures without a
     box, with the sign and tone of its kind. It takes typing at once. Letters
-    go on to the payee; `+`, `-` and `=` pick the kind while it is empty. It
+    go on to the note; `+`, `-` and `=` pick the kind while it is empty. It
     steps down in size and never cuts a digit. It takes no sums.
-  - **Payee or note**, with the recent payees under it. Typing narrows them to
-    payees and categories that start with the text; arrows and Enter take one.
-  - A payee brings the account and category of its latest entry, marked
-    `usual here`. Else the account is the one `last used`. A new payee gets no
+  - **Note**, with the recent notes under it. Typing narrows them to
+    notes and categories that start with the text; arrows and Enter take one.
+  - A note brings the account and category of its latest entry, marked
+    `usual here`. Else the account is the one `last used`. A new note gets no
     category; the last one used comes first in the list. A choice of the
     user's is never replaced.
-  - **Category** and **day** are buttons beside the payee; each opens a tray in
-    place of the recent payees (the last twelve days, or a typed date and,
+  - **Category** and **day** are buttons beside the note; each opens a tray in
+    place of the recent notes (the last twelve days, or a typed date and,
     when the setting has them, a time). Escape closes the tray first.
   - **Accounts** are tiles with the server's balances; a transfer has two rows
     and `swap`, and asks what arrives when the currencies differ.
   - **Switches:** split with people (the amount is the whole bill, shares are
     even until typed, the rest is the user's), several categories (one blank
-    share takes the rest), every month, gift money, other currency, tags. A
+    share takes the rest), every month, gift money, other currency, payee, tags.
+    **Payee** opens an optional field with the payees used before under it;
+    closing it removes what was typed. A payee brings its default category,
+    else the last one used with it, over the note's. Transfers and shared
+    bills have none. A
     switch puts out those the API cannot save together with it.
   - **Every month** saves the entry, then a bill due on its day, then marks
     the bill paid by it: three requests, as the API has no single one. When a
@@ -297,7 +301,7 @@ navigation and settings.
     the foot says so and nothing is guessed. While the answer to a change is
     on its way the last figure of the same entry stays, muted; another entry's
     figure is never shown.
-  - Enter goes on (amount, payee, log); Ctrl or Cmd + Enter logs from anywhere.
+  - Enter goes on (amount, note, log); Ctrl or Cmd + Enter logs from anywhere.
     Closing keeps what was typed for the next time, with `start over`.
   - The panel closes as soon as an entry is submitted, so `n` and the next
     entry can be typed at once; entries are saved in the order typed. It comes
@@ -388,7 +392,7 @@ navigation and settings.
 - **Truncation.** Names, labels and subtitles end in "…". Amounts never
   truncate. Columns drop instead, in this order: account, then category,
   then time. A status tag (`25d late`) outranks the account and the category,
-  and on a phone the category follows the payee as a muted suffix. The detail
+  and on a phone the category follows the title as a muted suffix. The detail
   shows a name in full.
 - **List + detail.** Selecting a row updates the detail pane (≥ 1000) or opens
   a sheet (< 1000). The selection is in the URL (`?entry=`, `?account=`).
@@ -424,7 +428,9 @@ navigation and settings.
     Reports lists keep the server's order.
   - Columns: the figure to act on comes last and heaviest. A budget row
     shows `left` on every width and `spent` before it from 600 px; a phone
-    transaction row is icon, payee with a muted category, amount.
+    transaction row is icon, title with a muted category, amount. A row's
+    title is the payee, else the note, else the category or kind; under a
+    payee the note follows, muted.
 - **Filters.** A filter menu with type (radio), category tree (checkbox, where
   a parent sets all its children) and accounts (checkbox). Active filters
   show as chips and in the button's count badge. Period, group by and sort
@@ -487,7 +493,7 @@ settings, so no ledger read is made that the server would refuse.
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | this cycle       | `day` or `total` in the title bar, remembered on this device (`allotr.cycle-view`), and `[history]`, which opens Reports › cycles. **day**: Day columns of day-to-day spending, which leaves bills out, against the even daily pace (the server's even pace for the end of the first day), with spent, `under pace` / `over pace` (`paceDiff` as an unsigned amount, `on pace` at zero), `days over pace` (days over that line, of days so far; Reports › summary counts days over the daily number, a different figure), free until payday (not on a phone) and what one cube is worth. The figures stand above or beside the days, whichever leaves a day more cubes. **total**: the running total in cubes against the even pace, with today, the server's `forecast` in `outline` cubes to the last day and its 80% range (`forecastLow`/`forecastHigh`) behind it, and a legend. Under both, the working from server figures only: on-budget − bills (− owed) = free (− set aside = `dailyBase`) ÷ days, and at the right the daily number. A line never breaks between an operator and its amount; a phone shows only `dailyBase` ÷ days. Then `cover used $X budget ← source` for the first two pairs the server lists (`+N more cover` for the rest; not on a phone) | `/v1/today` (`paceDiff`, `available`, `dailyBase`), `/v1/cycles/{openedOn}/days`, `/v1/budgets` (`coverUsed`)                                                                                                                                                                     |
 | needs attention  | Icon, name (a long one gives way) with its tag (`today` / `Nd late` for a due bill, `payday`, `rate`, `review`, `iou`), a bill's amount, `[action]` (the weekly review's `[open]` opens its sheet), `[⋮]`; `[mark all read]` in the title bar while a reminder is unread. Items run most urgent first: bills by days late (the latest first), bills due today, payday, missing rates, then reminders. With no items the tile is not rendered. With many, from 1100 px, it scrolls inside its pane. A fold toggle (the tree row's chevron, `aria-expanded`) at the right of the title bar keeps only the bar: the count, then the most urgent item's tag and text, truncated. Folded by default under 600 px and open from 600 px; a choice made with the toggle is remembered on this device (`allotr.attention`)                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `/v1/today` attention items, `/v1/reminders`                                                                                                                                                                                                                                      |
-| today's entries  | Time, category icon, payee then `·` and its category, muted (an entry with neither is named by its kind), amount; an IOU lent or repaid is a transfer with one own side, so it shows its direction and amount like any entry; the title bar shows the count and `spentToday`. A row opens the entry in Transactions. From 1100 px the pane goes on with the days before, under a line per day, and scrolls inside                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `/v1/transactions` (today; before today), `/v1/today`                                                                                                                                                                                                                             |
+| today's entries  | Time, category icon, title then `·` and its category, muted (an entry with neither is named by its kind), amount; an IOU lent or repaid is a transfer with one own side, so it shows its direction and amount like any entry; the title bar shows the count and `spentToday`. A row opens the entry in Transactions. From 1100 px the pane goes on with the days before, under a line per day, and scrolls inside                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `/v1/transactions` (today; before today), `/v1/today`                                                                                                                                                                                                                             |
 | cycle allocation | Allocation component; `other` shows only when it is not zero, `balance adjustments` only when there are any. `paycheck $X + carried $Y` stands in the title bar, or under the parts in one column, where a title would cut it; `[plan next payday]` opens the payday plan sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `/v1/today` `allocation` (`paycheck` and `carried`, which add up to `start`; parts: paid bills, savings, spent, set aside, free, other and, when there are any, adjustments; each part's `shareBp`, its share of `start` in basis points, is what the legend prints; bar widths are a ratio of two server figures) |
 | budgets          | A compact, borderless category tree: fold handle or tree line, icon, name (`set aside` muted on set-aside budgets where the tile has room), a bar with the period's even-pace tick (none on set-aside budgets), spent (muted; where the tile has room), left (semibold, and the only figure on a phone; a budget past what it had shows its `overflow` with a minus sign); parent rows are bold throughout; a budget bar at 90 % used or more fills `warning`; the pace legend in the title bar; `[all]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `/v1/budgets` (`parents`: totals per parent category; `period` for the pace tick)                                                                                                                                                                                                 |
 | next 7 days      | Every day from today, `sat 10` style; days with nothing show `·`; bill, IOU and payday rows with an icon and amount; `[calendar]` opens Reports › calendar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `/v1/reports/calendar`                                                                                                                                                                                                                                                            |
@@ -556,7 +562,8 @@ settings, so no ledger read is made that the server would refuse.
 ### Transactions `/transactions`
 
 - The title strip holds search (borderless, full height; it matches the
-  note, so the placeholder says "search notes"), a period strip button and a
+  note and the payee's name, and its placeholder is just "search"),
+  a period strip button and a
   filter strip button (the word `filter` and a filled count when filters are
   on). Below 600 px they show only their icons. From 1000 px the types `all`,
   `spent`, `got` and `moved` stand between them; narrower frames have them in
@@ -575,14 +582,14 @@ settings, so no ledger read is made that the server would refuse.
   over exactly the filtered accounts. The list also groups by category
   (`groups`, with each row's `groupKeys` saying which groups it is counted in,
   so a split shows under each of its categories), or not at all.
-- Rows: time (blank without one), category icon, payee with its muted tags
+- Rows: time (blank without one), category icon, title (and, under a payee, the note) with its muted tags
   (`bill` from `billId` / `billName`, `from savings`, `for a purchase`), the
   category's own name (`Groceries +2` for a split; the full path is in the
   detail), account, amount. A transfer has `from → to` in place of category
   and account. Time and category show from 600 px and the account from
-  1000 px; a phone has the category, or `from → to`, after the payee. The
+  1000 px; a phone has the category, or `from → to`, after the title. The
   amount column is as wide as the list's widest amount, so all columns line
-  up from day to day, and the payee gives way first. The open row has the
+  up from day to day, and the title gives way first. The open row has the
   `selection` fill.
 - The sort menu sends `sort=date-desc|date-asc|amount-desc|amount-asc`; it is in
   the URL (`?sort=`, default left out). By amount the list is flat (no day
@@ -590,8 +597,9 @@ settings, so no ledger read is made that the server would refuse.
   The filter menu takes several accounts and categories (comma-separated
   `accountId` and `categoryId`).
 - Detail (`GET /v1/transactions/{id}`): an `entry` tile beside the list from
-  1000 px, a sheet below. The amount in pixel figures and its tone, the payee
-  in full (`deleted`, `edited` or `earlier version` after it), then the facts:
+  1000 px, a sheet below. The amount in pixel figures and its tone, the title
+  in full (`deleted`, `edited` or `earlier version` after it), the note under a
+  payee, then the facts:
   when; category with its parent, or each category of a split with its
   amount, and the price when it was in another currency; the account `from`,
   `into` or both for a transfer, with what arrived in another currency; the
@@ -605,7 +613,7 @@ settings, so no ledger read is made that the server would refuse.
   deleted entry has restore instead.
 - Below them, each only when there is something to show: the withdrawal links,
   the history (the versions with `[go back]`, the newer version, the delete,
-  the copy brought back), and `before at` the payee: the newest four other
+  the copy brought back), and `before at` the payee (only with one): the newest four other
   entries from there (any date) with a bar against the largest of them and
   this one, and `[see all]`, which opens
   `/transactions?payee=…&type=expense&period=all`.
@@ -692,7 +700,7 @@ legend. Amounts in a list take the room of the longest one, so bars line up.
 
 | Sub-tab  | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| summary  | Stats (spent with `$X in bills`, income in `positive`, saved as the cycle's rate with a bar, daily average against the daily number; other inflows and outside spending when there is any), as many to a row as fit whole, in rows that differ by one at most · by category (share bar, tree rows like the budget rows with the even-pace tick and a pace legend, `collapse all`; 2 wide; a phone drops the budget column) · top payees · spending per day (day columns as on the Dashboard: `text` cubes, a day over its allowance in `negative`, today in `primary`, days ahead unlit; beside them `over daily number` and what one cube is worth) |
+| summary  | Stats (spent with `$X in bills`, income in `positive`, saved as the cycle's rate with a bar, daily average against the daily number; other inflows and outside spending when there is any), as many to a row as fit whole, in rows that differ by one at most · by category (share bar, tree rows like the budget rows with the even-pace tick and a pace legend, `collapse all`; 2 wide; a phone drops the budget column) · top payees (with none in the period, a note that a payee is optional and how to add one) · spending per day (day columns as on the Dashboard: `text` cubes, a day over its allowance in `negative`, today in `primary`, days ahead unlit; beside them `over daily number` and what one cube is worth) |
 | trends   | Category trends (multi-line chart with end labels and a legend, 2 wide; a category that dwarfs the others stays out of the scale and is named under it) · this period against the average per category (`avg $X` from the server's `average`, a sparkline, `↑ 12%` / `↓ 12%` from the server's `changeBp`, rounded to a whole percent for display; `↑ more` / `↓ less` where the server sends none), then total spent per period                                                                                                                                                                                                                     |
 | plan     | Budget vs actual (the budget rows without actions, 2 wide) · savings rate per cycle (columns) · net worth (area chart, full width)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | calendar | Toolbar: layer toggles (day spending, bills & dues) and what the icons mean · month grid (the day, what it cost and a bar of cubes; under it each bill, IOU and outside-money mark as an icon and name, and `payday`; a bill is `warning` while due, `negative` once past, muted when paid; `[‹] [›] [table]` in its title bar) beside the picked day's list, 1.6 : 1 from 1000 px. A phone keeps the icons only, says `pay`, and shows no amount unless every one fits                                                                                                                                                                              |
@@ -717,12 +725,12 @@ setup too.
 
 money (default currency, language, time zone, payday rule, budget period,
 daily number, exchange rates) · categories (a tree with fold, drag, `+ sub`,
-rename, icon & colour, move under, merge, archive) · policies · app
+rename, icon & colour, move under, merge, archive; tags; payees) · policies · app
 (interface and palette) · data (export, import).
 
 Every sub-tab is two panes: side by side from 1000 px, one above the other
 below. The first holds the tab's own settings, the second what goes with them
-(exchange rates; the other kinds and the tags; tags; palettes; import). A
+(exchange rates; the other kinds, the tags and the payees; tags; palettes; import). A
 2 px `chrome` line splits groups of rows inside a pane.
 
 A **value row** is one line: a muted label, the value on the right and a
@@ -734,8 +742,11 @@ native controls. What is only planned (ADR 0029) is one muted line at the
 foot of `interface`, never a row.
 
 `categories` is the expense tree: fold, icon, name with `N sub`, `budget $X`
-or `rolls up`, `+ sub` and `⋮`, each in its own column. Income, transfers and
-tags are panes of their own beside it.
+or `rolls up`, `+ sub` and `⋮`, each in its own column. Income, transfers,
+tags and payees are panes of their own beside it. A payee row is its name,
+its default categories and `⋮`: rename, default categories, merge, archive,
+and delete while no entry names it. There is no add button: a payee is made
+on an entry.
 
 `app` has `interface` (cube size, density and motion as toggles; key hints,
 shortcuts, vibration and celebrations as checks), all kept on this device,

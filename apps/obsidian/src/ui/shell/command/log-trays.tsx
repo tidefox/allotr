@@ -18,14 +18,14 @@ import { t } from '@/messages/t';
 import { onGridKeyDown } from './grid-keys.ts';
 import { pickClass } from './log-parts.tsx';
 
-// What opens under the payee of the log panel, and the answer in its foot.
+// What opens under the note of the log panel, and the answer in its foot.
 
 const locale = 'en';
 
 const show = (amount: Money) =>
   formatMoney(amount, 'symbol', locale).replace('-', '−');
 
-/** An earlier payee or a category, offered under what is typed. */
+/** An earlier note or a category, offered under what is typed. */
 export function SuggestionCell({
   id,
   suggestion,
@@ -39,14 +39,14 @@ export function SuggestionCell({
   mark: (categoryId: string) => ReactNode;
   onTake: () => void;
 }) {
-  const isPayee = suggestion.type === 'payee';
-  const categoryId = isPayee ? suggestion.recent.categoryId : suggestion.id;
+  const isNote = suggestion.type === 'note';
+  const categoryId = isNote ? suggestion.recent.categoryId : suggestion.id;
   return (
     <div
       id={id}
       role="option"
       aria-selected={isActive}
-      // The focus stays in the payee; the option is only pressed.
+      // The focus stays in the note; the option is only pressed.
       onPointerDown={(event) => {
         event.preventDefault();
       }}
@@ -55,10 +55,10 @@ export function SuggestionCell({
     >
       {categoryId === null ? null : mark(categoryId)}
       <span className="min-w-0 truncate">
-        {isPayee ? suggestion.recent.note : lastPart(suggestion.label)}
+        {isNote ? suggestion.recent.note : lastPart(suggestion.label)}
       </span>
       <span className="ml-auto shrink-0 whitespace-nowrap text-text-muted compact:hidden">
-        {isPayee ? show(suggestion.recent.amount) : t('shell.log.category')}
+        {isNote ? show(suggestion.recent.amount) : t('shell.log.category')}
       </span>
     </div>
   );

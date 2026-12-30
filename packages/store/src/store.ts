@@ -3,6 +3,7 @@ import {
   categoryId,
   chartOf,
   deterministicId,
+  payeeId,
   poolId,
   restore,
   systemAccountsNeeded,
@@ -10,6 +11,7 @@ import {
   type Account,
   type BudgetGroup,
   type Chart,
+  type PayeeId,
   type Pool,
   type PoolSetup,
   type PostingDraft,
@@ -183,6 +185,7 @@ async function readLedger(
         createdAt: row.created_at,
         sortRank: row.sort_rank,
         note: row.note,
+        payeeId: row.payee_id === null ? null : payeeId(row.payee_id),
       },
       kind: row.kind as TransactionKind,
       postings: legs.get(row.id) ?? [],
@@ -344,6 +347,7 @@ async function appendTransactionRows(
       client,
       category_id: transaction.categoryId,
       note: transaction.note,
+      payee_id: transaction.payeeId,
       funding,
       reverses_id: transaction.reversesId,
       idempotency_key: options.idempotencyKey ?? null,
@@ -393,6 +397,7 @@ async function appendTransactionRows(
       client,
       categoryId: transaction.categoryId,
       note: transaction.note,
+      ...(transaction.payeeId === null ? {} : { payeeId: transaction.payeeId }),
       funding,
       reversesId: transaction.reversesId,
       idempotencyKey: options.idempotencyKey ?? null,
@@ -429,6 +434,7 @@ export function newEntry(
   occurredOn: LocalDate,
   note?: string | null,
   occurredTime?: LocalTime | null,
+  payee?: PayeeId | null,
 ) {
   return {
     id: newTransactionId(),
@@ -436,6 +442,7 @@ export function newEntry(
     occurredTime: occurredTime ?? null,
     createdAt: now.toISOString(),
     note: note ?? null,
+    payeeId: payee ?? null,
   };
 }
 

@@ -80,7 +80,7 @@ const text = (value: unknown) => {
   return trimmed === '' ? undefined : trimmed;
 };
 
-/** A payee as the report names it; notes can run longer than a search. */
+/** A payee as the report names it, kept within what a search takes. */
 const payee = (value: unknown) => {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim().slice(0, 500);

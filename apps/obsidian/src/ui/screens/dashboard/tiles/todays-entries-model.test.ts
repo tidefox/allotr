@@ -48,7 +48,7 @@ function entry(overrides: Partial<TransactionView>): TransactionView {
 }
 
 describe('dashboardEntries', () => {
-  it('shows the note as the payee and the category beside it', () => {
+  it('shows the note as the title and the category beside it', () => {
     const [row] = dashboardEntries(
       [entry({ categoryId: 'c-food', note: 'Lunch' })],
       accounts,
@@ -56,7 +56,7 @@ describe('dashboardEntries', () => {
     );
     expect(row).toMatchObject({
       time: '12:30',
-      payee: 'Lunch',
+      main: 'Lunch',
       category: 'Food',
     });
   });
@@ -67,7 +67,7 @@ describe('dashboardEntries', () => {
       accounts,
       categories,
     );
-    expect(row).toMatchObject({ time: null, payee: 'Food', category: null });
+    expect(row).toMatchObject({ time: null, main: 'Food', category: null });
   });
 
   it('does not repeat the note when there is no category', () => {
@@ -76,14 +76,14 @@ describe('dashboardEntries', () => {
       accounts,
       categories,
     );
-    expect(row).toMatchObject({ payee: 'Market', category: null });
+    expect(row).toMatchObject({ main: 'Market', category: null });
   });
 });
 
 describe('an entry with no note and no category', () => {
   it('is named by its kind, as the ledger names it', () => {
     const [row] = dashboardEntries([entry({})], accounts, categories);
-    expect(row).toMatchObject({ payee: 'Expense', category: null });
+    expect(row).toMatchObject({ main: 'Expense', category: null });
   });
 });
 

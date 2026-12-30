@@ -14,11 +14,11 @@ import {
   type PanelInput,
 } from './panel.ts';
 import { previewRequest } from './preview.ts';
-import { recentPayees } from './recents.ts';
+import { recentNotes } from './recents.ts';
 
 const seen = (ctx: PanelContext) => ({
   ...ctx,
-  recents: recentPayees(
+  recents: recentNotes(
     [entry('Bakery', 'card', -400)],
     'expense',
     ctx.accounts,
@@ -101,6 +101,73 @@ describe('resolve', () => {
     expect(time({ day: '2026-03-09' })).toBe('');
     expect(time({ time: '' })).toBe('');
     expect(time({ people: [] })).toBe('');
+  });
+});
+
+describe('a payee in the panel', () => {
+  const payee = (more: Partial<PanelContext['payees'][number]> = {}) => ({
+    id: 'p-1',
+    name: 'Corner Cafe',
+    expenseCategoryId: null,
+    incomeCategoryId: null,
+    lastExpenseCategoryId: null,
+    lastIncomeCategoryId: null,
+    archived: false,
+    inUse: true,
+    ...more,
+  });
+  const ctx = (more: Partial<PanelContext['payees'][number]>) =>
+    seen(context({ payees: [payee(more)] }));
+  const categoryOf = (typed: Partial<PanelInput>, from: PanelContext) =>
+    resolve(input(typed), from).draft.categoryId;
+
+  it('brings its default category, else the last one used with it', () => {
+    const typed = { payee: ' corner  cafe' };
+    expect(
+      categoryOf(
+        typed,
+        ctx({ expenseCategoryId: 'fun', lastExpenseCategoryId: 'food' }),
+      ),
+    ).toBe('fun');
+    expect(categoryOf(typed, ctx({ lastExpenseCategoryId: 'fun' }))).toBe(
+      'fun',
+    );
+    // Before what the note is usually filed under.
+    expect(
+      categoryOf(
+        { ...typed, note: 'Bakery' },
+        ctx({ expenseCategoryId: 'fun' }),
+      ),
+    ).toBe('fun');
+  });
+
+  it('never overrides a chosen category', () => {
+    expect(
+      categoryOf(
+        { payee: 'Corner Cafe', categoryId: 'food' },
+        ctx({ expenseCategoryId: 'fun' }),
+      ),
+    ).toBe('food');
+  });
+
+  it('is sent only when given, and not by a transfer or a shared bill', () => {
+    const body = (typed: Partial<PanelInput>) => {
+      const result = send({ amount: '5', categoryId: 'food', ...typed });
+      return result.ok ? result.request.body : null;
+    };
+    expect(body({ payee: ' Corner  Cafe ' })).toMatchObject({
+      payee: 'Corner Cafe',
+    });
+    expect(body({})).not.toHaveProperty('payee');
+    expect(withKind(input({ payee: 'Corner Cafe' }), 'transfer').payee).toBe(
+      '',
+    );
+    expect(withKind(input({ payee: 'Corner Cafe' }), 'income').payee).toBe(
+      'Corner Cafe',
+    );
+    expect(
+      toggle(input({ payee: 'Corner Cafe' }), 'people', 'food').payee,
+    ).toBe('');
   });
 });
 

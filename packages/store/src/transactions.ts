@@ -6,18 +6,20 @@ import {
   entryGroupKeys,
   expense,
   income,
-  payeeKey,
+  payeeId,
   balanceAdjustment,
   reinstate,
   reverse,
   transactionId,
   transfer,
   type Chart,
+  type PayeeId,
   type Transaction,
   type TransactionId,
 } from '@allotr/core';
 import type {
   CreateTransactionBody,
+  EditTransactionBody,
   EntryNotice,
   DayOrderView,
   LocalDate,
@@ -46,6 +48,12 @@ import {
   restoreIouRows,
 } from './iou-links.ts';
 import { moveInDay } from './entry-order.ts';
+import {
+  entryPayee,
+  findOrCreatePayee,
+  payeeBook,
+  payeeFamily,
+} from './payees.ts';
 import { appendFactEvent, atomically } from './events.ts';
 import { carryWithdrawalLinks, linkViewsByEntry } from './withdrawal-links.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
@@ -93,6 +101,7 @@ type TransactionRow = {
   client: string | null;
   category_id: string | null;
   note: string | null;
+  payee_id: string | null;
   funding: string;
   reverses_id: string | null;
   fx_rate_implied: string | null;
@@ -111,6 +120,7 @@ const transactionColumns = [
   'transactions.client',
   'transactions.category_id',
   'transactions.note',
+  'transactions.payee_id',
   'transactions.funding',
   'transactions.reverses_id',
   'transactions.fx_rate_implied',
@@ -149,6 +159,7 @@ async function views(
     payments,
     links,
     adjustments,
+    payees,
   ] = await Promise.all([
     db
       .selectFrom('postings')
@@ -206,6 +217,7 @@ async function views(
       .execute(),
     linkViewsByEntry(db, userId, ids),
     loadAdjustments(db, userId),
+    payeeBook(db, userId),
   ]);
   const group = <T extends { transaction_id: string }>(items: T[]) => {
     const map = new Map<string, T[]>();
@@ -241,6 +253,7 @@ async function views(
     ...(adjusts(row.id) ? { adjustment: true as const } : {}),
     categoryId: adjusts(row.id) ? null : row.category_id,
     note: row.note,
+    payee: entryPayee(payees, row.payee_id),
     funding: row.funding as TransactionView['funding'],
     postings: (legs.get(row.id) ?? []).map((p) => ({
       accountId: p.account_id,
@@ -397,6 +410,10 @@ async function checkTagExists(
   }
 }
 
+// Payees whose name now (a merge followed) matches a search.
+const named = (userId: string, pattern: string) =>
+  sql`select p.id from payees as p left join payees as now on now.id = p.merged_into_id where p.user_id = ${userId} and coalesce(now.name, p.name) like ${pattern} escape '\\'`;
+
 /** Entries newest first, by date, then time of entry, then ID. */
 // The entries a filter matches, before paging.
 async function matching(db: Db, userId: string, filter: ListFilter) {
@@ -536,35 +553,38 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
       eb.or([
         ...(labelled ? [eb('transactions.id', 'in', adjustments)] : []),
         sql<boolean>`transactions.note like ${pattern} escape '\\'`,
+        sql<boolean>`transactions.payee_id in (${named(userId, pattern)})`,
         eb.exists(
           eb
             .selectFrom('transactions as original')
             .select('original.id')
             .whereRef('original.id', '=', 'transactions.reverses_id')
             .where('original.user_id', '=', userId)
-            .where(sql<boolean>`original.note like ${pattern} escape '\\'`),
+            .where(
+              sql<boolean>`(original.note like ${pattern} escape '\\' or original.payee_id in (${named(userId, pattern)}))`,
+            ),
         ),
       ]),
     );
   }
-  // The same key the payee report ranks by, so "same payee" lists exactly
-  // the entries counted under it.
-  const key = filter.payee === undefined ? null : payeeKey(filter.payee);
-  if (key !== null) {
-    // No one was paid by an adjustment.
-    query = query.where('transactions.id', 'not in', adjustments);
+  // The ids the payee report counts under this name, so "same payee" lists
+  // exactly the entries counted under it. Notes are not looked at.
+  if (filter.payee !== undefined) {
+    const family = await payeeFamily(db, userId, filter.payee);
     query = query.where((eb) =>
-      eb.or([
-        sql<boolean>`payee_key(transactions.note) = ${key}`,
-        eb.exists(
-          eb
-            .selectFrom('transactions as original')
-            .select('original.id')
-            .whereRef('original.id', '=', 'transactions.reverses_id')
-            .where('original.user_id', '=', userId)
-            .where(sql<boolean>`payee_key(original.note) = ${key}`),
-        ),
-      ]),
+      family.length === 0
+        ? eb.val(false)
+        : eb.or([
+            eb('transactions.payee_id', 'in', family),
+            eb.exists(
+              eb
+                .selectFrom('transactions as original')
+                .select('original.id')
+                .whereRef('original.id', '=', 'transactions.reverses_id')
+                .where('original.user_id', '=', userId)
+                .where('original.payee_id', 'in', family),
+            ),
+          ]),
     );
   }
   // Spending and income are read from the postings, as `totals` reads
@@ -797,7 +817,7 @@ export async function checkTags(
   return unique;
 }
 
-function currenciesOf(body: CreateTransactionBody) {
+function currenciesOf(body: EditTransactionBody) {
   return body.kind === 'transfer'
     ? [body.sent.currency, ...(body.received ? [body.received.currency] : [])]
     : [
@@ -810,7 +830,7 @@ function currenciesOf(body: CreateTransactionBody) {
 async function build(
   db: Db,
   userId: string,
-  body: CreateTransactionBody,
+  body: EditTransactionBody,
   now: Date,
   // The time to record while entry times are off (ADR 0025 decision 8):
   // none for a new entry, an import's own, or the time the replaced entry
@@ -819,6 +839,8 @@ async function build(
   // An expense or income with no category is a balance adjustment's: kept
   // by an edit of one, and brought in by an import.
   asAdjustment = false,
+  // The payee of the entry an edit replaces, kept when the body names none.
+  keptPayee: PayeeId | null = null,
 ): Promise<{
   transaction: Transaction;
   chart: Chart;
@@ -861,6 +883,13 @@ async function build(
     body.categoryId === undefined &&
     body.lines === undefined
   ) {
+    if (typeof body.payee === 'string') {
+      throw new RequestProblem(
+        400,
+        'adjustment_has_no_payee',
+        'A balance adjustment has no payee. Choose a category first.',
+      );
+    }
     if (body.amount.amountMinor <= 0 || body.foreignAmount !== undefined) {
       throw new RequestProblem(
         400,
@@ -875,6 +904,12 @@ async function build(
     });
     return { transaction, chart, tagIds, funding: undefined };
   }
+  const payee =
+    body.payee === undefined
+      ? keptPayee
+      : body.payee === null
+        ? null
+        : payeeId(await findOrCreatePayee(db, userId, body.payee, now));
   const make = body.kind === 'expense' ? expense : income;
   const kind = body.kind;
   const side =
@@ -902,14 +937,18 @@ async function build(
             }),
           ),
         };
-  const transaction = make(chart, entry, {
-    accountId: accountId(body.accountId),
-    amount: body.amount,
-    ...side,
-    ...(body.foreignAmount === undefined
-      ? {}
-      : { foreignAmount: body.foreignAmount }),
-  });
+  const transaction = make(
+    chart,
+    { ...entry, payeeId: payee },
+    {
+      accountId: accountId(body.accountId),
+      amount: body.amount,
+      ...side,
+      ...(body.foreignAmount === undefined
+        ? {}
+        : { foreignAmount: body.foreignAmount }),
+    },
+  );
   return {
     transaction,
     chart,
@@ -927,6 +966,22 @@ async function fundingOf(db: Db, userId: string, id: string): Promise<Funding> {
     .where('id', '=', id)
     .executeTakeFirst();
   return row?.funding === 'outside' ? 'outside' : 'own';
+}
+
+/** The payee id a stored entry has, if any. */
+async function payeeOf(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<PayeeId | null> {
+  const row = await db
+    .selectFrom('transactions')
+    .select('payee_id')
+    .where('user_id', '=', userId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  const stored = row?.payee_id ?? null;
+  return stored === null ? null : payeeId(stored);
 }
 
 /** The time of day a stored entry has, if any. */
@@ -1255,7 +1310,7 @@ export async function editTransaction(
   db: Kysely<DB>,
   userId: string,
   id: string,
-  body: CreateTransactionBody,
+  body: EditTransactionBody,
   now: Date,
 ): Promise<EditedTransaction> {
   const [reversalId, replacementId, notices] = await db
@@ -1272,6 +1327,7 @@ export async function editTransaction(
         now,
         await timeOf(trx, userId, id),
         adjusting,
+        await payeeOf(trx, userId, id),
       );
       const ledger = await loadLedger(trx, userId, built.chart);
       const [reversal, replacement] = edit(

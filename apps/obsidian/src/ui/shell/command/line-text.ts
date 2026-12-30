@@ -18,7 +18,7 @@ export function enterDoes(line: ParsedLineView): EnterDoes {
       return 'log';
     case 'incomplete':
     case 'invalid':
-      // A payee logged before brings its category along; the panel shows it
+      // A note logged before brings its category along; the panel shows it
       // before anything is saved.
       if (needsOnlyCategory(line))
         return line.lastUsed?.match === 'exact' &&

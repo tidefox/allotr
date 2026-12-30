@@ -20,7 +20,8 @@ export type LedgerErrorCode =
   | 'ledger.reversal_of_reversal'
   | 'ledger.not_undone'
   | 'ledger.out_of_time_order'
-  | 'ledger.different_day';
+  | 'ledger.different_day'
+  | 'ledger.payee_not_allowed';
 
 export class LedgerError extends Error {
   override readonly name = 'LedgerError';

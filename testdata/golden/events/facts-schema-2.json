@@ -1,0 +1,172 @@
+{
+  "description": "Schema 2 fact events (ADR 0035, ADR 0044): an entry with a payee carries payeeId; one without is still written as schema 1.",
+  "events": [
+    {
+      "ledgerId": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "eventId": "00000000-0000-4000-8000-000000000021",
+      "author": "phone",
+      "seq": 21,
+      "hlc": "000000002021-0000-phone",
+      "schema": 1,
+      "enc": null,
+      "type": "transaction.recorded",
+      "payload": {
+        "id": "tx-20",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "weekly shop",
+        "funding": "outside",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null,
+        "postings": [
+          {
+            "id": "tx-20-p0",
+            "accountId": "acc-card",
+            "amountMinor": -5000,
+            "currency": "USD",
+            "categoryId": null
+          },
+          {
+            "id": "tx-20-p1",
+            "accountId": "acc-expenses",
+            "amountMinor": 5000,
+            "currency": "USD",
+            "categoryId": "cat-food"
+          }
+        ]
+      }
+    },
+    {
+      "ledgerId": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "eventId": "00000000-0000-4000-8000-000000000022",
+      "author": "phone",
+      "seq": 22,
+      "hlc": "000000002022-0000-phone",
+      "schema": 2,
+      "enc": null,
+      "type": "transaction.recorded",
+      "payload": {
+        "id": "tx-21",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "bread",
+        "funding": "outside",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null,
+        "postings": [
+          {
+            "id": "tx-21-p0",
+            "accountId": "acc-card",
+            "amountMinor": -5000,
+            "currency": "USD",
+            "categoryId": null
+          },
+          {
+            "id": "tx-21-p1",
+            "accountId": "acc-expenses",
+            "amountMinor": 5000,
+            "currency": "USD",
+            "categoryId": "cat-food"
+          }
+        ],
+        "payeeId": "payee-bakery"
+      }
+    }
+  ],
+  "expected": {
+    "transactions": [
+      {
+        "id": "tx-20",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "weekly shop",
+        "funding": "outside",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null
+      },
+      {
+        "id": "tx-21",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "bread",
+        "payeeId": "payee-bakery",
+        "funding": "outside",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null
+      }
+    ],
+    "postings": [
+      {
+        "id": "tx-20-p0",
+        "accountId": "acc-card",
+        "amountMinor": -5000,
+        "currency": "USD",
+        "categoryId": null,
+        "transactionId": "tx-20",
+        "position": 0
+      },
+      {
+        "id": "tx-20-p1",
+        "accountId": "acc-expenses",
+        "amountMinor": 5000,
+        "currency": "USD",
+        "categoryId": "cat-food",
+        "transactionId": "tx-20",
+        "position": 1
+      },
+      {
+        "id": "tx-21-p0",
+        "accountId": "acc-card",
+        "amountMinor": -5000,
+        "currency": "USD",
+        "categoryId": null,
+        "transactionId": "tx-21",
+        "position": 0
+      },
+      {
+        "id": "tx-21-p1",
+        "accountId": "acc-expenses",
+        "amountMinor": 5000,
+        "currency": "USD",
+        "categoryId": "cat-food",
+        "transactionId": "tx-21",
+        "position": 1
+      }
+    ],
+    "tags": [],
+    "replacements": [],
+    "held": []
+  }
+}

@@ -6,6 +6,7 @@ import {
 } from '@allotr/shared';
 import type { Kysely } from 'kysely';
 import type { DB } from './schema.ts';
+import { payeeBook } from './payees.ts';
 import { resolveReportPeriod } from './report-period.ts';
 import { loadView } from './today.ts';
 
@@ -25,7 +26,12 @@ export async function payeeReport(
   query: Query,
   now: Date,
 ): Promise<PayeeReportView> {
-  const loaded = await db.transaction().execute((trx) => loadView(trx, userId));
+  const [loaded, payees] = await db
+    .transaction()
+    .execute(
+      async (trx) =>
+        [await loadView(trx, userId), await payeeBook(trx, userId)] as const,
+    );
   const today = localDateIn(now, loaded.timeZone);
   const range = resolveReportPeriod(loaded.view, today, query);
   const { from, to } = range;
@@ -37,10 +43,12 @@ export async function payeeReport(
       loaded.view,
       { from, to, within: range.span?.has },
       query.limit,
+      payees,
     ).map((g) => ({
       currency: g.currency,
       total: g.total,
       payees: g.payees.map((p) => ({
+        payeeId: p.payeeId,
         payee: p.payee,
         count: p.count,
         total: p.total,

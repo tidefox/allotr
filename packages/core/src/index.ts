@@ -4,12 +4,14 @@ export { LedgerError, type LedgerErrorCode } from './ledger/errors.ts';
 export {
   accountId,
   categoryId,
+  payeeId,
   transactionId,
   type Account,
   type AccountId,
   type BudgetGroup,
   type BudgetSwitch,
   type CategoryId,
+  type PayeeId,
   type EntryMeta,
   type Posting,
   type SystemRole,
@@ -284,13 +286,15 @@ export {
   type SummaryCategoryNode,
 } from './projections/category-summary.ts';
 export {
-  payeeKey,
   topPayees,
   type CurrencyPayees,
+  type Payees,
   type PayeeTotal,
 } from './projections/payees.ts';
 export {
   findLastUse,
+  lastPayeeCategories,
+  type PayeeCategories,
   lastUses,
   type LastUse,
   type LastUses,

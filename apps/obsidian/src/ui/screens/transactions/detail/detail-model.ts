@@ -31,7 +31,7 @@ export interface EntrySide {
 
 export interface EntryDetailModel {
   row: LedgerRow;
-  /** The payee is the note (the payee report compares it that way). */
+  /** The payee's name now, when the entry has one. */
   payee: string | null;
   /** The category with its parent, or every line of a split with its amount. */
   parts: EntryPart[];
@@ -162,7 +162,7 @@ export function entryDetail(
   const editable = live && isEditable(entry);
   return {
     row,
-    payee: entry.note,
+    payee: entry.payee?.name ?? null,
     parts: entryParts(entry, categories),
     sides: entrySides(entry, row),
     deleted,

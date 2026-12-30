@@ -70,12 +70,24 @@ const openEntry = ({ app, press }) =>
 const overlays = [
   { name: 'log', on: 'dashboard', open: openLog, shows: 'dialog' },
   {
-    name: 'log-payee',
+    name: 'log-note',
     on: 'dashboard',
     open: async (demo) => {
       await openLog(demo, '42.80Lucky');
       await demo.press(demo.app.getByRole('option', { name: /Lucky Noodle/ }));
       await demo.app.getByText('takes').waitFor();
+    },
+    shows: 'dialog',
+  },
+  {
+    name: 'log-payee',
+    on: 'dashboard',
+    open: async (demo) => {
+      await openLog(demo, '42.80Lucky');
+      await demo.press(button(demo.app, /^payee$/));
+      await demo.app
+        .getByRole('textbox', { name: 'Payee (optional)' })
+        .waitFor();
     },
     shows: 'dialog',
   },

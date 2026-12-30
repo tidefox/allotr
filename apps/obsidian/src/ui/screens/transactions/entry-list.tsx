@@ -42,8 +42,8 @@ const ROOMY_FROM = 1400;
 const ICON = 'calc(var(--u) * 2)';
 
 /**
- * A row's columns: time, icon, payee, category, account, amount. Time and
- * category go below 600 px, the account below 1000 px, and the payee gives
+ * A row's columns: time, icon, title, category, account, amount. Time and
+ * category go below 600 px, the account below 1000 px, and the title gives
  * way before anything else. The amount column is as wide as the widest amount
  * of the list, so every column lines up from row to row.
  */
@@ -118,12 +118,18 @@ function EntryCells({
       />
     ),
     <span key="payee" className="flex min-w-0 items-center gap-2">
-      <span className="min-w-0 truncate font-ui" title={row.payee}>
-        <span data-name="">{row.payee}</span>
-        {aside === null || aside === row.payee ? null : (
+      <span
+        className="min-w-0 truncate font-ui"
+        title={row.detail === null ? row.title : `${row.title} · ${row.detail}`}
+      >
+        <span data-name="">{row.title}</span>
+        {row.detail === null ? null : (
+          <span className="text-text-muted"> {row.detail}</span>
+        )}
+        {aside === null || aside === row.title ? null : (
           // The category column is gone on a phone: keep it as a muted tail.
           <span className="hidden text-text-muted compact:inline">
-            {' '}
+            {row.detail === null ? ' ' : ' · '}
             {aside}
           </span>
         )}
@@ -249,7 +255,7 @@ function MovableDay({
         <GridListItem
           key={row.id}
           id={row.id}
-          textValue={row.payee}
+          textValue={row.title}
           data-entry={row.id}
           className="press relative block scroll-mt-10 cursor-pointer outline-none data-[dragging]:bg-card data-[drop-target]:bg-card"
         >

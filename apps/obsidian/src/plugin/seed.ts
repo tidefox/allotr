@@ -1,4 +1,4 @@
-// Synthetic ledger for timing only: made-up payees and amounts, written
+// Synthetic ledger for timing only: made-up notes and amounts, written
 // through the real store code path (recordTransaction), into a throwaway DB.
 import { money } from '@allotr/shared';
 import { insertAccount, recordTransaction, type DB } from '@allotr/store';
@@ -13,7 +13,7 @@ function prng(seed: number) {
   };
 }
 
-const payees = [
+const notes = [
   'Corner Cafe',
   'Fresh Mart',
   'City Transit',
@@ -102,7 +102,7 @@ export async function seedSynthetic(
             amount: money(100 + Math.floor(rand() * 4000), usd),
             categoryId: expense[Math.floor(rand() * expense.length)] as string,
             occurredOn: isoDay(Math.floor(rand() * 286)) as never,
-            note: payees[Math.floor(rand() * payees.length)] as string,
+            note: notes[Math.floor(rand() * notes.length)] as string,
           } as never,
           'import',
           now,

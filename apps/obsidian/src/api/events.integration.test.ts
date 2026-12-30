@@ -79,6 +79,7 @@ async function rowsOf(userId: string) {
         client: row.client,
         categoryId: row.category_id,
         note: row.note,
+        ...(row.payee_id === null ? {} : { payeeId: row.payee_id }),
         funding: row.funding,
         reversesId: row.reverses_id,
         idempotencyKey: row.idempotency_key,

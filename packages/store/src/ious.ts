@@ -20,6 +20,8 @@ import {
   type LedgerView,
   type SystemRole,
   type Transaction,
+  payeeId,
+  type PayeeId,
   type TransactionId,
   transactionId,
 } from '@allotr/core';
@@ -263,6 +265,8 @@ type Built = Readonly<{ transaction: Transaction; tagIds: string[] }>;
 export type EntryPlace = Readonly<{
   time?: LocalTime | null | undefined;
   placeAfter?: TransactionId | undefined;
+  /** A split bill's payee: the expense's, or the file's. */
+  payeeId?: PayeeId | null | undefined;
 }>;
 
 async function buildCreate(
@@ -271,6 +275,7 @@ async function buildCreate(
   body: CreateIouBody,
   now: Date,
   time: LocalTime | null,
+  payee: PayeeId | null,
 ): Promise<Built> {
   const loaded = await loadView(db, userId);
   const account = userAccountOf(loaded.view.chart, body.accountId);
@@ -295,6 +300,8 @@ async function buildCreate(
     body.occurredOn ?? (await userToday(db, userId, now)),
     body.note,
     time,
+    // A loan is not an expense, so it has no payee (ADR 0044).
+    body.ownShare === undefined ? null : payee,
   );
   const owed = body.people.map((p) => p.amount);
   if (body.direction === 'owed-by-me') {
@@ -398,6 +405,7 @@ export async function createIouIn(
     body,
     now,
     place.time ?? null,
+    place.payeeId ?? null,
   );
   await storeTransaction(
     trx,
@@ -541,8 +549,13 @@ export async function convertToIou(
       key,
       'api',
       now,
-      // The new entry keeps the time and the place in the day (ADR 0025).
-      { time: original.occurredTime, placeAfter: transactionId(id) },
+      // The new entry keeps the time and the place in the day (ADR 0025),
+      // and the payee it was recorded with.
+      {
+        time: original.occurredTime,
+        placeAfter: transactionId(id),
+        payeeId: original.payee === null ? null : payeeId(original.payee.id),
+      },
     );
     await recordReplacement(trx, userId, id, created.id, reversalId, now);
     // The new entry replaces the expense, so its links follow (ADR 0038).

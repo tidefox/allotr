@@ -5,7 +5,6 @@ export const transactionDetail = {
   title: 'entry',
   failed: 'This entry could not be loaded.',
   retry: 'retry',
-  noPayee: 'no payee',
   tags: {
     deleted: 'deleted',
     edited: 'edited',
@@ -94,7 +93,7 @@ export const transactionDetail = {
   edit: {
     title: 'Edit entry',
     splitTitle: 'Split entry',
-    payee: 'Payee or note',
+    note: 'Note',
     format: 'YYYY-MM-DD',
     timeFormat: 'HH:MM',
     cancel: 'Cancel',

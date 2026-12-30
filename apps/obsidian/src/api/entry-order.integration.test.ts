@@ -286,8 +286,8 @@ describe('export and import', () => {
 
     const csv = await h.alice.get('/v1/export?format=csv');
     const text = csv.body as string;
-    expect(text.split('\r\n')[0]?.endsWith(',time')).toBe(true);
-    expect(text).toContain(',12:30\r\n');
+    expect(text.split('\r\n')[0]?.endsWith(',time,payee')).toBe(true);
+    expect(text).toContain(',12:30,\r\n');
   });
 });
 

@@ -51,7 +51,8 @@ export const reportsSummary = {
     unnamed: 'No payee',
     more: '{count} more not shown',
     emptyTitle: 'No payees',
-    emptyHint: 'Payees come from the note on each expense.',
+    emptyHint:
+      'A payee is optional. Add one with the payee switch when you log an expense, or when you edit an entry.',
     currency: 'In {currency}',
   },
   days: {
