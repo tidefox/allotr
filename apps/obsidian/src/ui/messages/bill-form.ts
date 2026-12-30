@@ -72,6 +72,29 @@ export const billDetail = {
   marked: 'marked paid',
 } as const;
 
+/** A logged expense that looks like a bill's payment. */
+export const billMatch = {
+  ask: 'Looks like {name}, due {date}. Mark it paid?',
+  looksLike: 'Looks like {name}, due {date}.',
+  accept: 'mark paid',
+  decline: 'not this bill',
+  done: '{name}, due {date}, is marked paid.',
+  failed: 'Could not mark {name} paid. {reason}',
+  declineFailed: 'That was not saved. {reason}',
+  pays: '{name}, due {date}',
+  unlink: 'unlink',
+  unlinkOf: 'Unlink {name}',
+  unlinkFailed: 'Could not unlink. {reason}',
+  head: 'already logged?',
+  likely: 'looks like it',
+  link: 'link',
+  linkOf: 'Mark {name} paid with the entry of {date}',
+  loggedOn: 'logged {date}?',
+  noNote: 'no note',
+  recordNew: 'record a new {amount}',
+  none: 'no entry from this account to link',
+} as const;
+
 /** A schedule in words. */
 export const billSchedule = {
   week: 'every week on {weekday}',

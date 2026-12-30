@@ -67,6 +67,7 @@ it('adds the schedule without touching bills, payments or skips', () => {
 
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0032_bill_schedules',
+    '0033_bill_matches',
   ]);
   expect(rows('bills')).toEqual(
     bills.map((bill) => ({ ...(bill as object), schedule: null })),

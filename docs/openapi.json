@@ -4534,6 +4534,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -14747,6 +14751,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -15380,6 +15388,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                         },
                         "withdrawalLinks": {
                           "type": "array",
@@ -17107,6 +17119,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -18107,6 +18123,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -18499,6 +18519,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -18873,84 +18897,117 @@
                     "notices": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_link_dropped"
-                            ]
-                          },
-                          "link": {
+                        "oneOf": [
+                          {
                             "type": "object",
                             "properties": {
-                              "id": {
+                              "code": {
                                 "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "enum": [
+                                  "withdrawal_link_dropped"
+                                ]
                               },
-                              "withdrawalId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "expenseId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "amount": {
+                              "link": {
                                 "type": "object",
                                 "properties": {
-                                  "amountMinor": {
-                                    "type": "integer"
-                                  },
-                                  "currency": {
+                                  "id": {
                                     "type": "string",
-                                    "pattern": "^[A-Z]{3}$"
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "withdrawalId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "expenseId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "amount": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "integer"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "amountMinor",
+                                      "currency"
+                                    ]
                                   }
                                 },
                                 "required": [
-                                  "amountMinor",
-                                  "currency"
+                                  "id",
+                                  "withdrawalId",
+                                  "expenseId",
+                                  "amount"
                                 ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "withdrawal_missing",
+                                  "withdrawal_undone",
+                                  "withdrawal_not_transfer",
+                                  "withdrawal_not_from_savings",
+                                  "expense_missing",
+                                  "expense_undone",
+                                  "expense_not_expense",
+                                  "expense_outside_funded",
+                                  "expense_bill_payment",
+                                  "expense_not_on_budget",
+                                  "amount_not_positive",
+                                  "currency_mismatch",
+                                  "withdrawal_exceeded",
+                                  "expense_exceeded"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
                               }
                             },
                             "required": [
-                              "id",
-                              "withdrawalId",
-                              "expenseId",
-                              "amount"
+                              "code",
+                              "link",
+                              "reason",
+                              "message"
                             ]
                           },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_missing",
-                              "withdrawal_undone",
-                              "withdrawal_not_transfer",
-                              "withdrawal_not_from_savings",
-                              "expense_missing",
-                              "expense_undone",
-                              "expense_not_expense",
-                              "expense_outside_funded",
-                              "expense_bill_payment",
-                              "expense_not_on_budget",
-                              "amount_not_positive",
-                              "currency_mismatch",
-                              "withdrawal_exceeded",
-                              "expense_exceeded"
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "bill_payment_unlinked"
+                                ]
+                              },
+                              "billId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "dueOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "billId",
+                              "dueOn",
+                              "message"
                             ]
-                          },
-                          "message": {
-                            "type": "string"
                           }
-                        },
-                        "required": [
-                          "code",
-                          "link",
-                          "reason",
-                          "message"
                         ]
                       }
                     }
@@ -19219,6 +19276,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -19611,6 +19672,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -19985,84 +20050,117 @@
                     "notices": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_link_dropped"
-                            ]
-                          },
-                          "link": {
+                        "oneOf": [
+                          {
                             "type": "object",
                             "properties": {
-                              "id": {
+                              "code": {
                                 "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "enum": [
+                                  "withdrawal_link_dropped"
+                                ]
                               },
-                              "withdrawalId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "expenseId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "amount": {
+                              "link": {
                                 "type": "object",
                                 "properties": {
-                                  "amountMinor": {
-                                    "type": "integer"
-                                  },
-                                  "currency": {
+                                  "id": {
                                     "type": "string",
-                                    "pattern": "^[A-Z]{3}$"
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "withdrawalId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "expenseId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "amount": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "integer"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "amountMinor",
+                                      "currency"
+                                    ]
                                   }
                                 },
                                 "required": [
-                                  "amountMinor",
-                                  "currency"
+                                  "id",
+                                  "withdrawalId",
+                                  "expenseId",
+                                  "amount"
                                 ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "withdrawal_missing",
+                                  "withdrawal_undone",
+                                  "withdrawal_not_transfer",
+                                  "withdrawal_not_from_savings",
+                                  "expense_missing",
+                                  "expense_undone",
+                                  "expense_not_expense",
+                                  "expense_outside_funded",
+                                  "expense_bill_payment",
+                                  "expense_not_on_budget",
+                                  "amount_not_positive",
+                                  "currency_mismatch",
+                                  "withdrawal_exceeded",
+                                  "expense_exceeded"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
                               }
                             },
                             "required": [
-                              "id",
-                              "withdrawalId",
-                              "expenseId",
-                              "amount"
+                              "code",
+                              "link",
+                              "reason",
+                              "message"
                             ]
                           },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_missing",
-                              "withdrawal_undone",
-                              "withdrawal_not_transfer",
-                              "withdrawal_not_from_savings",
-                              "expense_missing",
-                              "expense_undone",
-                              "expense_not_expense",
-                              "expense_outside_funded",
-                              "expense_bill_payment",
-                              "expense_not_on_budget",
-                              "amount_not_positive",
-                              "currency_mismatch",
-                              "withdrawal_exceeded",
-                              "expense_exceeded"
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "bill_payment_unlinked"
+                                ]
+                              },
+                              "billId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "dueOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "billId",
+                              "dueOn",
+                              "message"
                             ]
-                          },
-                          "message": {
-                            "type": "string"
                           }
-                        },
-                        "required": [
-                          "code",
-                          "link",
-                          "reason",
-                          "message"
                         ]
                       }
                     }
@@ -20656,6 +20754,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                         },
                         "withdrawalLinks": {
                           "type": "array",
@@ -28544,6 +28646,10 @@
                               "null"
                             ]
                           },
+                          "billDueOn": {
+                            "type": "string",
+                            "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                          },
                           "withdrawalLinks": {
                             "type": "array",
                             "items": {
@@ -29781,6 +29887,10 @@
                         "null"
                       ]
                     },
+                    "billDueOn": {
+                      "type": "string",
+                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                    },
                     "withdrawalLinks": {
                       "type": "array",
                       "items": {
@@ -30179,6 +30289,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "billDueOn": {
+                      "type": "string",
+                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                     },
                     "withdrawalLinks": {
                       "type": "array",
@@ -30876,6 +30990,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "billDueOn": {
+                      "type": "string",
+                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                     },
                     "withdrawalLinks": {
                       "type": "array",
@@ -31659,6 +31777,10 @@
                                   "null"
                                 ]
                               },
+                              "billDueOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                              },
                               "withdrawalLinks": {
                                 "type": "array",
                                 "items": {
@@ -32291,6 +32413,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "billDueOn": {
+                      "type": "string",
+                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                     },
                     "withdrawalLinks": {
                       "type": "array",
@@ -32988,6 +33114,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "billDueOn": {
+                      "type": "string",
+                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                     },
                     "withdrawalLinks": {
                       "type": "array",
@@ -33981,6 +34111,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -34373,6 +34507,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -34521,84 +34659,117 @@
                     "notices": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_link_dropped"
-                            ]
-                          },
-                          "link": {
+                        "oneOf": [
+                          {
                             "type": "object",
                             "properties": {
-                              "id": {
+                              "code": {
                                 "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "enum": [
+                                  "withdrawal_link_dropped"
+                                ]
                               },
-                              "withdrawalId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "expenseId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "amount": {
+                              "link": {
                                 "type": "object",
                                 "properties": {
-                                  "amountMinor": {
-                                    "type": "integer"
-                                  },
-                                  "currency": {
+                                  "id": {
                                     "type": "string",
-                                    "pattern": "^[A-Z]{3}$"
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "withdrawalId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "expenseId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "amount": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "integer"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "amountMinor",
+                                      "currency"
+                                    ]
                                   }
                                 },
                                 "required": [
-                                  "amountMinor",
-                                  "currency"
+                                  "id",
+                                  "withdrawalId",
+                                  "expenseId",
+                                  "amount"
                                 ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "withdrawal_missing",
+                                  "withdrawal_undone",
+                                  "withdrawal_not_transfer",
+                                  "withdrawal_not_from_savings",
+                                  "expense_missing",
+                                  "expense_undone",
+                                  "expense_not_expense",
+                                  "expense_outside_funded",
+                                  "expense_bill_payment",
+                                  "expense_not_on_budget",
+                                  "amount_not_positive",
+                                  "currency_mismatch",
+                                  "withdrawal_exceeded",
+                                  "expense_exceeded"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
                               }
                             },
                             "required": [
-                              "id",
-                              "withdrawalId",
-                              "expenseId",
-                              "amount"
+                              "code",
+                              "link",
+                              "reason",
+                              "message"
                             ]
                           },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_missing",
-                              "withdrawal_undone",
-                              "withdrawal_not_transfer",
-                              "withdrawal_not_from_savings",
-                              "expense_missing",
-                              "expense_undone",
-                              "expense_not_expense",
-                              "expense_outside_funded",
-                              "expense_bill_payment",
-                              "expense_not_on_budget",
-                              "amount_not_positive",
-                              "currency_mismatch",
-                              "withdrawal_exceeded",
-                              "expense_exceeded"
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "bill_payment_unlinked"
+                                ]
+                              },
+                              "billId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "dueOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "billId",
+                              "dueOn",
+                              "message"
                             ]
-                          },
-                          "message": {
-                            "type": "string"
                           }
-                        },
-                        "required": [
-                          "code",
-                          "link",
-                          "reason",
-                          "message"
                         ]
                       }
                     }
@@ -35164,6 +35335,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -35556,6 +35731,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -35704,84 +35883,117 @@
                     "notices": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_link_dropped"
-                            ]
-                          },
-                          "link": {
+                        "oneOf": [
+                          {
                             "type": "object",
                             "properties": {
-                              "id": {
+                              "code": {
                                 "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "enum": [
+                                  "withdrawal_link_dropped"
+                                ]
                               },
-                              "withdrawalId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "expenseId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "amount": {
+                              "link": {
                                 "type": "object",
                                 "properties": {
-                                  "amountMinor": {
-                                    "type": "integer"
-                                  },
-                                  "currency": {
+                                  "id": {
                                     "type": "string",
-                                    "pattern": "^[A-Z]{3}$"
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "withdrawalId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "expenseId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "amount": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "integer"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "amountMinor",
+                                      "currency"
+                                    ]
                                   }
                                 },
                                 "required": [
-                                  "amountMinor",
-                                  "currency"
+                                  "id",
+                                  "withdrawalId",
+                                  "expenseId",
+                                  "amount"
                                 ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "withdrawal_missing",
+                                  "withdrawal_undone",
+                                  "withdrawal_not_transfer",
+                                  "withdrawal_not_from_savings",
+                                  "expense_missing",
+                                  "expense_undone",
+                                  "expense_not_expense",
+                                  "expense_outside_funded",
+                                  "expense_bill_payment",
+                                  "expense_not_on_budget",
+                                  "amount_not_positive",
+                                  "currency_mismatch",
+                                  "withdrawal_exceeded",
+                                  "expense_exceeded"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
                               }
                             },
                             "required": [
-                              "id",
-                              "withdrawalId",
-                              "expenseId",
-                              "amount"
+                              "code",
+                              "link",
+                              "reason",
+                              "message"
                             ]
                           },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "withdrawal_missing",
-                              "withdrawal_undone",
-                              "withdrawal_not_transfer",
-                              "withdrawal_not_from_savings",
-                              "expense_missing",
-                              "expense_undone",
-                              "expense_not_expense",
-                              "expense_outside_funded",
-                              "expense_bill_payment",
-                              "expense_not_on_budget",
-                              "amount_not_positive",
-                              "currency_mismatch",
-                              "withdrawal_exceeded",
-                              "expense_exceeded"
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "bill_payment_unlinked"
+                                ]
+                              },
+                              "billId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "dueOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "billId",
+                              "dueOn",
+                              "message"
                             ]
-                          },
-                          "message": {
-                            "type": "string"
                           }
-                        },
-                        "required": [
-                          "code",
-                          "link",
-                          "reason",
-                          "message"
                         ]
                       }
                     }
@@ -37387,6 +37599,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -37793,6 +38009,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                         },
                         "withdrawalLinks": {
                           "type": "array",
@@ -38511,6 +38731,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                         },
                         "withdrawalLinks": {
                           "type": "array",
@@ -39305,6 +39529,10 @@
                             "null"
                           ]
                         },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
                         "withdrawalLinks": {
                           "type": "array",
                           "items": {
@@ -40008,6 +40236,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "billDueOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                         },
                         "withdrawalLinks": {
                           "type": "array",
@@ -40986,6 +41218,10 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "billDueOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                               },
                               "withdrawalLinks": {
                                 "type": "array",
@@ -51989,6 +52225,858 @@
         }
       }
     },
+    "/v1/bills/matches": {
+      "get": {
+        "tags": [
+          "Bills"
+        ],
+        "summary": "Logged expenses that look like bill payments",
+        "description": "At most one for each entry and each open due date. Nothing is linked: confirm one with `POST /v1/bills/{id}/payments`, or turn it down.",
+        "responses": {
+          "200": {
+            "description": "The suggestions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "billId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "billName": {
+                            "type": "string"
+                          },
+                          "dueOn": {
+                            "type": "string",
+                            "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                          },
+                          "entry": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "occurredOn": {
+                                "type": "string",
+                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "payee": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "amount": {
+                                "type": "object",
+                                "properties": {
+                                  "amountMinor": {
+                                    "type": "integer"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3}$"
+                                  }
+                                },
+                                "required": [
+                                  "amountMinor",
+                                  "currency"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "occurredOn",
+                              "note",
+                              "payee",
+                              "amount"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "billId",
+                          "billName",
+                          "dueOn",
+                          "entry"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "matches"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed, or two-factor enrolment is required first.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bills/{id}/candidates": {
+      "get": {
+        "tags": [
+          "Bills"
+        ],
+        "summary": "Entries that can pay a due date",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+            },
+            "required": true,
+            "name": "dueOn",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The likely ones and others.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "likely": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "occurredOn": {
+                            "type": "string",
+                            "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "payee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "amount": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "occurredOn",
+                          "note",
+                          "payee",
+                          "amount"
+                        ]
+                      }
+                    },
+                    "others": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "occurredOn": {
+                            "type": "string",
+                            "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "payee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "amount": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "occurredOn",
+                          "note",
+                          "payee",
+                          "amount"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "likely",
+                    "others"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed, or two-factor enrolment is required first.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such open due date (`open_due_date_not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bills/{id}/dismissals": {
+      "post": {
+        "tags": [
+          "Bills"
+        ],
+        "summary": "Turn a suggestion down",
+        "description": "The entry is not suggested for that due date again. It can still be linked.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dueOn": {
+                    "type": "string",
+                    "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                  },
+                  "transactionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "dueOn",
+                  "transactionId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Remembered."
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed, or two-factor enrolment is required first.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such bill or entry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/bills/{id}": {
       "get": {
         "tags": [
@@ -53837,7 +54925,7 @@
           "Bills"
         ],
         "summary": "Undo a payment mark",
-        "description": "The due date is reserved again. An entry recorded with the mark is undone with it; a linked entry stays.",
+        "description": "The due date is reserved again. An entry recorded with the mark is undone with it, unless `keepEntry` is `true`; a linked entry stays. An entry that stays is not suggested for that due date again.",
         "parameters": [
           {
             "schema": {
@@ -53857,6 +54945,18 @@
             "required": true,
             "name": "dueOn",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "keepEntry",
+            "in": "query"
           }
         ],
         "responses": {

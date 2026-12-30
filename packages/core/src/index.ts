@@ -108,6 +108,20 @@ export {
   type LedgerView,
 } from './projections/types.ts';
 export {
+  MATCH_CLOSE_PERCENT,
+  MATCH_DAYS_EARLY,
+  MATCH_DAYS_LATE,
+  dismissalKey,
+  matchBillPayments,
+  openDueDates,
+  payingEntries,
+  paymentEvidence,
+  type BillMatch,
+  type MatchBill,
+  type OpenDue,
+  type PayingEntry,
+} from './projections/bill-matching.ts';
+export {
   cycleOn,
   cycleSpan,
   cyclesOf,

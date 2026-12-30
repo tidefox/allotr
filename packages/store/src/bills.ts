@@ -33,6 +33,8 @@ import { isUniqueViolation } from './sqlite-errors.ts';
 import { insertReversal, recordTransaction } from './transactions.ts';
 import { userToday, type Db } from './store.ts';
 import { loadAdjustments } from './adjustments.ts';
+import { dropLapsedPayment, unlinkedByUndo } from './bill-links.ts';
+import { insertBillDismissal } from './bill-matches.ts';
 import { newId } from './ids.ts';
 import { storedSchedule } from './bill-schedule.ts';
 import { scheduleWords } from './schedule-words.ts';
@@ -76,7 +78,7 @@ type PaymentRow = {
 };
 
 // What a linked entry took from the bill's account, and the foreign price
-// it recorded; absent once the entry was undone.
+// it recorded.
 type Taken = { paid: Money | null; price: Money | null };
 
 type Loaded = {
@@ -121,6 +123,8 @@ async function rowsOf(
       'in',
       bills.map((bill) => bill.id),
     )
+    // A mark whose entry was undone or replaced does not count.
+    .where((eb) => eb.not(unlinkedByUndo))
     .orderBy('due_on')
     .execute();
   const taken = await takenBy(
@@ -155,7 +159,7 @@ async function rowsOf(
 
 type Posting = { account_id: string; amount_minor: number; currency: string };
 
-// The postings of linked entries that are still in effect, by entry.
+// The postings of linked entries, by entry.
 async function takenBy(
   db: Db,
   userId: string,
@@ -163,16 +167,6 @@ async function takenBy(
 ): Promise<Map<string, Posting[]>> {
   const byEntry = new Map<string, Posting[]>();
   if (ids.length === 0) return byEntry;
-  const undone = new Set(
-    (
-      await db
-        .selectFrom('transactions')
-        .select('reverses_id')
-        .where('user_id', '=', userId)
-        .where('reverses_id', 'in', ids)
-        .execute()
-    ).map((row) => row.reverses_id),
-  );
   const postings = await db
     .selectFrom('postings')
     .select(['transaction_id', 'account_id', 'amount_minor', 'currency'])
@@ -180,7 +174,6 @@ async function takenBy(
     .where('transaction_id', 'in', ids)
     .execute();
   for (const { transaction_id: id, ...posting } of postings) {
-    if (undone.has(id)) continue;
     byEntry.set(id, [...(byEntry.get(id) ?? []), posting]);
   }
   return byEntry;
@@ -633,6 +626,7 @@ async function settledDues(
     .select('due_on')
     .where('user_id', '=', userId)
     .where('bill_id', '=', id)
+    .where((eb) => eb.not(unlinkedByUndo))
     .union(
       db
         .selectFrom('bill_skips')
@@ -807,6 +801,7 @@ export async function insertBillPayment(
     }
   }
   const paidOn = input.paidOn ?? (await userToday(db, userId, now));
+  await dropLapsedPayment(db, userId, id, input.dueOn);
   const recorded =
     input.paid === undefined
       ? null
@@ -1000,7 +995,8 @@ async function linkable(
 
 /**
  * Undoes a payment: the due date is reserved again. An entry recorded with
- * the mark is undone too, unless it already was; a linked one stays.
+ * the mark is undone too; a linked one stays, as does a recorded one with
+ * `keepEntry`. An entry that stays is not suggested for that due date again.
  */
 export async function unpayBill(
   db: Kysely<DB>,
@@ -1008,6 +1004,7 @@ export async function unpayBill(
   id: string,
   dueOn: LocalDate,
   now: Date,
+  keepEntry = false,
 ): Promise<BillView> {
   await db.transaction().execute(async (trx) => {
     const payment = await trx
@@ -1016,6 +1013,7 @@ export async function unpayBill(
       .where('user_id', '=', userId)
       .where('bill_id', '=', id)
       .where('due_on', '=', dueOn)
+      .where((eb) => eb.not(unlinkedByUndo))
       .executeTakeFirst();
     if (payment === undefined) {
       await getBill(trx, userId, id, now);
@@ -1030,14 +1028,16 @@ export async function unpayBill(
       .where('user_id', '=', userId)
       .where('id', '=', payment.id)
       .execute();
-    if (payment.recorded === 0 || payment.transaction_id === null) return;
-    const undone = await trx
-      .selectFrom('transactions')
-      .select('id')
-      .where('user_id', '=', userId)
-      .where('reverses_id', '=', payment.transaction_id)
-      .executeTakeFirst();
-    if (undone === undefined) {
+    if (payment.transaction_id === null) return;
+    if (payment.recorded === 0 || keepEntry) {
+      await insertBillDismissal(
+        trx,
+        userId,
+        id,
+        { dueOn, transactionId: payment.transaction_id },
+        now,
+      );
+    } else {
       await insertReversal(trx, userId, payment.transaction_id, undefined, now);
     }
   });
@@ -1064,6 +1064,7 @@ export async function insertBillSkip(
     .executeTakeFirst();
   if (bill === undefined) throw notFound();
   checkDueDate(input.dueOn, bill);
+  await dropLapsedPayment(db, userId, id, input.dueOn);
   const paid = await db
     .selectFrom('bill_payments')
     .select('id')

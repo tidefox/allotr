@@ -13,8 +13,9 @@ import {
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
-import { billQueryKeys, updateBill } from '@/lib/settings';
+import { billMatchesQuery, billQueryKeys, updateBill } from '@/lib/settings';
 import { t } from '@/messages/t';
+import { BillCandidates } from './bill-candidates.tsx';
 import { dueStatus, type DueItem } from './bills-model.ts';
 import { Fact, Facts, SectionHead } from '@/components/facts';
 import { DetailPane } from './detail-parts.tsx';
@@ -39,6 +40,7 @@ export function BillDetail({
   onUndo,
   onSkip,
   onEdit,
+  onLinked,
   onClose,
 }: {
   bill: BillView;
@@ -52,6 +54,8 @@ export function BillDetail({
   /** Skips an open due date, or takes the skip back. */
   onSkip: (item: DueItem) => void;
   onEdit: () => void;
+  /** An entry already logged was linked to the due date. */
+  onLinked: () => void;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -69,6 +73,11 @@ export function BillDetail({
   const entry = due?.paymentEntryId ?? null;
   const open = due?.paidOn === null && due.skippedOn === null;
   const late = open && dueStatus(due.dueOn, today).state === 'late';
+  const matches = useQuery(billMatchesQuery).data?.matches;
+  const suggested =
+    open &&
+    matches?.some((m) => m.billId === bill.id && m.dueOn === due.dueOn) ===
+      true;
   const differs =
     bill.reserve.amountMinor !== amount.amountMinor ||
     bill.reserve.currency !== amount.currency;
@@ -143,7 +152,7 @@ export function BillDetail({
           ) : due.paidOn === null ? (
             <>
               <Button
-                kind="primary"
+                kind={suggested ? 'plain' : 'primary'}
                 isDisabled={paying}
                 onPress={() => {
                   onPay(due);
@@ -151,9 +160,12 @@ export function BillDetail({
               >
                 {paying
                   ? t('budgetBills.paying')
-                  : t('budgetBills.payAmount', {
-                      amount: formatMoney(due.amount, 'symbol', locale),
-                    })}
+                  : t(
+                      suggested
+                        ? 'billMatch.recordNew'
+                        : 'budgetBills.payAmount',
+                      { amount: formatMoney(due.amount, 'symbol', locale) },
+                    )}
               </Button>
               <Button
                 kind="plain"
@@ -190,6 +202,7 @@ export function BillDetail({
           )}
         </div>
       )}
+      {open ? <BillCandidates due={due} onLinked={onLinked} /> : null}
       <Facts>
         <Fact label={t('billDetail.account')}>
           {accounts?.find((a) => a.id === bill.accountId)?.name ?? ''}

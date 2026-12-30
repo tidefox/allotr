@@ -52,7 +52,10 @@ import {
   appearanceSchema,
   archiveAccountBodySchema,
   archiveImpactSchema,
+  billCandidatesSchema,
   billListSchema,
+  billMatchListSchema,
+  createBillDismissalBodySchema,
   billSchedulePreviewBodySchema,
   billSchedulePreviewSchema,
   billSchema,
@@ -285,6 +288,22 @@ export const endpoints = {
   deleteBill: endpoint({
     method: 'DELETE',
     path: '/v1/bills/{id}',
+    response: z.unknown(),
+  }),
+  billMatches: endpoint({
+    method: 'GET',
+    path: '/v1/bills/matches',
+    response: billMatchListSchema,
+  }),
+  billCandidates: endpoint({
+    method: 'GET',
+    path: '/v1/bills/{id}/candidates',
+    response: billCandidatesSchema,
+  }),
+  dismissBillMatch: endpoint({
+    method: 'POST',
+    path: '/v1/bills/{id}/dismissals',
+    body: createBillDismissalBodySchema,
     response: z.unknown(),
   }),
   payBill: endpoint({

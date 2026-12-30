@@ -72,8 +72,11 @@ export function EmptyState({
 export function ReplyLine({
   onDismiss,
   dismissAfterMs = 5000,
+  wraps = false,
   children,
 }: {
+  /** A question too long to share a phone's line with its answers. */
+  wraps?: boolean;
   onDismiss: () => void;
   /** Null for one that waits until it is dealt with. */
   dismissAfterMs?: number | null;
@@ -84,7 +87,10 @@ export function ReplyLine({
     <div
       role="status"
       aria-live="polite"
-      className="enter-pop flex min-h-bar items-center gap-3 bg-card px-pad compact:min-h-10 compact:gap-2"
+      className={cn(
+        'enter-pop flex min-h-bar items-center gap-3 bg-card px-pad compact:min-h-10 compact:gap-2',
+        wraps && 'compact:flex-wrap compact:justify-end',
+      )}
     >
       {children}
     </div>

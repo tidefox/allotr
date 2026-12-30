@@ -56,6 +56,10 @@ export interface NewFormPreset {
 export interface CommandNote {
   readonly text: string;
   readonly action?: { readonly label: string; readonly run: () => void };
+  /** A "no" that is remembered, in place of the plain dismiss. */
+  readonly decline?: { readonly label: string; readonly run: () => void };
+  /** The entry it asks about, so an answer given elsewhere closes it. */
+  readonly about?: string;
 }
 
 /** What the entry being typed would leave today, from the server's preview. */

@@ -434,6 +434,8 @@ export const transactionSchema = z.object({
   billId: idSchema.nullable(),
   /** The name of that bill; null with `billId`. */
   billName: z.string().nullable(),
+  /** The due date it pays; left out with `billId`. */
+  billDueOn: localDateSchema.optional(),
   /**
    * The withdrawal links on this entry (ADR 0038), as the withdrawal or as
    * the expense, oldest first. Removed links are not listed. A link that
@@ -1521,6 +1523,54 @@ export const billPaymentParamSchema = z.object({
   id: idSchema,
   dueOn: localDateSchema,
 });
+
+export const unpayBillQuerySchema = z.object({
+  /** Keep an entry recorded with the mark: only unlink it. */
+  keepEntry: z.enum(['true', 'false']).optional(),
+});
+
+/** An entry that could have paid a bill due date. */
+export const billMatchEntrySchema = z.object({
+  id: idSchema,
+  occurredOn: localDateSchema,
+  note: z.string().nullable(),
+  payee: z.string().nullable(),
+  /** What it took from the bill's account. */
+  amount: moneySchema,
+});
+export type BillMatchEntryView = z.infer<typeof billMatchEntrySchema>;
+
+/** A logged expense that looks like the payment of an open due date. */
+export const billMatchSchema = z.object({
+  billId: idSchema,
+  billName: z.string(),
+  dueOn: localDateSchema,
+  entry: billMatchEntrySchema,
+});
+export type BillMatchView = z.infer<typeof billMatchSchema>;
+
+export const billMatchListSchema = z.object({
+  matches: z.array(billMatchSchema),
+});
+
+export const billCandidatesQuerySchema = z.object({ dueOn: localDateSchema });
+
+/** The entries that can be linked to one open due date. */
+export const billCandidatesSchema = z.object({
+  /** Those that look like its payment, nearest first. */
+  likely: z.array(billMatchEntrySchema),
+  /** The other linkable ones closest to its amount. */
+  others: z.array(billMatchEntrySchema),
+});
+export type BillCandidatesView = z.infer<typeof billCandidatesSchema>;
+
+export const createBillDismissalBodySchema = z.object({
+  dueOn: localDateSchema,
+  transactionId: idSchema,
+});
+export type CreateBillDismissalBody = z.input<
+  typeof createBillDismissalBodySchema
+>;
 
 export type UpdateLedgerSettingsBody = z.input<
   typeof updateLedgerSettingsBodySchema

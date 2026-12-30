@@ -41,6 +41,7 @@ import {
   type WriteOffBody,
   type LocalTime,
 } from '@allotr/shared';
+import { carryBillPayment } from './bill-links.ts';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { RequestProblem } from './domain-errors.ts';
@@ -568,14 +569,12 @@ export async function convertToIou(
       },
     );
     await recordReplacement(trx, userId, id, created.id, reversalId, now);
-    // The new entry replaces the expense, so its links follow (ADR 0038).
-    const notices = await carryWithdrawalLinks(
-      trx,
-      userId,
-      id,
-      created.id,
-      now,
-    );
+    // The new entry replaces the expense, so its links follow (ADR 0038,
+    // ADR 0047).
+    const notices = [
+      ...(await carryBillPayment(trx, userId, id, created.id)),
+      ...(await carryWithdrawalLinks(trx, userId, id, created.id, now)),
+    ];
     await carryRefunds(trx, userId, id, created.id, now);
     return { reversalId, notices, ...created };
   });

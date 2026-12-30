@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localDateSchema } from './dates.ts';
 import { moneySchema } from './money/schemas.ts';
 
 // Withdrawal links (ADR 0038, docs/domain.md "Withdrawal links"): the part
@@ -51,8 +52,9 @@ export const withdrawalLinkSchema = z.object({
 });
 export type WithdrawalLinkView = z.infer<typeof withdrawalLinkSchema>;
 
-/** Said when an edit or revert could not carry a link to the new entry. */
-export const entryNoticeSchema = z.object({
+// Said when an edit or revert could not carry a link to the new entry.
+
+const withdrawalLinkDroppedSchema = z.object({
   code: z.literal('withdrawal_link_dropped'),
   /** The link as it was on the entry that was replaced. */
   link: withdrawalLinkSchema.omit({ valid: true, reason: true }),
@@ -60,4 +62,17 @@ export const entryNoticeSchema = z.object({
   reason: linkRefusalSchema,
   message: z.string(),
 });
+
+/** The new version no longer paid the bill, so the due date is open again. */
+const billPaymentUnlinkedSchema = z.object({
+  code: z.literal('bill_payment_unlinked'),
+  billId: idSchema,
+  dueOn: localDateSchema,
+  message: z.string(),
+});
+
+export const entryNoticeSchema = z.discriminatedUnion('code', [
+  withdrawalLinkDroppedSchema,
+  billPaymentUnlinkedSchema,
+]);
 export type EntryNotice = z.infer<typeof entryNoticeSchema>;

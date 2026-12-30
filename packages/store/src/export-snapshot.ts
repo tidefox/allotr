@@ -17,6 +17,7 @@ import {
   type Money,
   type BillSchedule,
 } from '@allotr/shared';
+import { unlinkedByUndo } from './bill-links.ts';
 import { storedSchedule } from './bill-schedule.ts';
 import { sql } from 'kysely';
 import type { BudgetSetup } from '@allotr/core';
@@ -331,6 +332,8 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
       .selectFrom('bill_payments')
       .select(['bill_id', 'due_on', 'paid_on', 'transaction_id', 'recorded'])
       .where('user_id', '=', userId)
+      // A mark whose entry was undone or replaced does not count.
+      .where((eb) => eb.not(unlinkedByUndo))
       .orderBy('due_on')
       .execute(),
     db
