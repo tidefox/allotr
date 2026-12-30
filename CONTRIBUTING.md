@@ -52,6 +52,18 @@ side; run one alone with, for example, `pnpm run lint:eslint` or
 `pnpm --filter @allotr/obsidian harness:backup`. A PR can merge only when all of
 them pass: `Lint and test` is the required check for the first three.
 
+## Releases (maintainer)
+
+`.github/workflows/release.yml` builds the plugin, signs a build attestation
+and attaches `main.js` and `manifest.json` to a GitHub release.
+
+- **Release:** release-please keeps a pull request open with the next version
+  and changelog, worked out from the commits on `main`. Approve its workflow
+  runs so the required checks report, then merge it to publish. Do not change
+  the version in `apps/obsidian/package.json` by hand.
+- **Pre-release:** run the Release workflow on `main` with a version such as
+  `0.2.0-beta.1`. It publishes the current commit and changes no files.
+
 ## Commit messages — Conventional Commits
 
 ```
@@ -69,7 +81,7 @@ BREAKING CHANGE: <what breaks and how to migrate>
 | `fix` | Bug fix | patch |
 | `perf`, `refactor` | Faster / restructured, no behavior change | patch / none |
 | `docs`, `test`, `build`, `ci`, `chore` | Everything else | none |
-| `!` or `BREAKING CHANGE:` | Incompatible change | major |
+| `!` or `BREAKING CHANGE:` | Incompatible change | major (minor before 1.0) |
 
 Scopes: `core`, `shared`, `store`, `obsidian`, `api`, `web`,
 `deps`, `adr`.
