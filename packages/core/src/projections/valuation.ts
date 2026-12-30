@@ -186,8 +186,10 @@ function build(view: LedgerView, asOf: LocalDate): Valuation {
     });
 
   /**
-   * One price: what left (or reached) the user's accounts is converted, and
-   * the other side shares exactly that.
+   * One price, shared by both sides. What moved in the user's accounts if
+   * that is in the default currency; else the price, if the category and
+   * people legs are in it, such as a price paid from a foreign account; else
+   * what moved, converted.
    */
   const priced = (t: Transaction): readonly (bigint | null)[] => {
     const user: number[] = [];
@@ -218,7 +220,11 @@ function build(view: LedgerView, asOf: LocalDate): Valuation {
     ) {
       return each(t);
     }
-    const value = convertAt(money(Number(total), paid), t.occurredOn);
+    const stated = t.postings[counter[0] ?? -1]?.amount.currency;
+    const value =
+      paid !== currency && stated === currency
+        ? -price
+        : convertAt(money(Number(total), paid), t.occurredOn);
     if (value === null) {
       return t.postings.map((_, i) =>
         user.includes(i) || counter.includes(i) ? null : 0n,

@@ -19,12 +19,14 @@ happened**. Balances and plans keep the rate of the day asked about. ADR 0010
 is otherwise unchanged: real amounts are stored, rates are manual or implied,
 and nothing converted is written to the ledger.
 
-1. An entry paid from (or received into) an account in the default currency is
-   the exact amount that moved, with no rate lookup. Its category lines, and
-   what people owe of a split bill, share that amount in proportion: shares
-   round down, and the units left go to the largest remainders, ties to the
-   earlier line.
-2. Otherwise the latest rate dated on or before the entry's day applies.
+1. An amount already known in the default currency counts exactly, with no rate
+   lookup: what moved if the account is in it, else the price if that is
+   stated in it (a price paid from a foreign account). Both sides of the entry
+   share that one figure, so category lines and what people owe of a split
+   bill add up: shares round down, and the units left go to the largest
+   remainders, ties to the earlier line.
+2. Otherwise the amount that moved is converted at the latest rate dated on or
+   before the entry's day.
 3. With no rate that old but a later one up to the day asked about, the
    earliest later one applies. No rate at all: left out and flagged.
 4. What reverses an entry follows it. An undo is its exact negative. A refund
@@ -67,7 +69,7 @@ or income asks it.
   closed cycles, reports, trends and budget periods now show what each entry
   cost. A ledger with one currency does not change.
 - Adding a rate dated after an entry never changes its cost, if it already
-  had a rate or was paid in the default currency. Adding, correcting or
+  had a rate or was paid or priced in the default currency. Adding, correcting or
   removing a rate on or before its day still does.
 - A carried budget leftover is now stable across rate changes on the spending
   side; the planned amount still follows today's rate.
@@ -78,7 +80,4 @@ or income asks it.
   than converting each line, so a line can differ by a minor unit from before.
 - A bill marked paid without an entry counts at the rate of the day it was
   marked paid.
-- A purchase priced in the default currency but paid from a foreign account
-  is still valued from what left the account, so with a manual rate for the
-  day it can differ from the price.
 - No stored data changes, and there is no migration.

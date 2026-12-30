@@ -8,7 +8,12 @@ import {
   type Money,
 } from '@allotr/shared';
 import { accountBalances } from '../ledger/balances.ts';
-import type { AccountId, CategoryId, TransactionId } from '../ledger/types.ts';
+import type {
+  AccountId,
+  CategoryId,
+  Transaction,
+  TransactionId,
+} from '../ledger/types.ts';
 import { budgetStatus } from './budget-status.ts';
 import { adjustmentsBetween } from './category-summary.ts';
 import { liveRefunds, refundAccount } from './refunds.ts';
@@ -41,6 +46,7 @@ import {
   figureOf,
   valuationOf,
   valued,
+  type Valuation,
   type Valued,
 } from './valuation.ts';
 import type { Cycle, Figure, LedgerView } from './types.ts';
@@ -147,6 +153,34 @@ function billSpending(view: LedgerView): Set<TransactionId> {
   return excluded;
 }
 
+/** Whether the entry took exactly `amount` from the user's accounts. */
+function took(view: LedgerView, entry: Transaction, amount: Money): boolean {
+  let moved = 0;
+  for (const p of entry.postings) {
+    if (view.chart.get(p.accountId)?.systemRole !== null) continue;
+    if (p.amount.currency !== amount.currency) return false;
+    moved -= p.amount.amountMinor;
+  }
+  return moved === amount.amountMinor;
+}
+
+/** What the entry cost (ADR 0050); null without a rate. */
+function costOf(
+  view: LedgerView,
+  entry: Transaction,
+  valuation: Valuation,
+): bigint | null {
+  let cost = 0n;
+  for (const [i, value] of valuation.values(entry).entries()) {
+    const posting = entry.postings[i];
+    if (posting === undefined) continue;
+    if (view.chart.get(posting.accountId)?.systemRole !== null) continue;
+    if (value === null) return null;
+    cost -= value;
+  }
+  return cost;
+}
+
 /**
  * What the cycle's bills take from it: what is still reserved, as the daily
  * number reserves it, plus every due date paid since the cycle opened. So
@@ -195,7 +229,9 @@ function billsTake(
       const amount = billAmount(bill, payment.dueOn);
       count(
         paid,
-        valuation.convert(amount, entry?.occurredOn ?? payment.paidOn),
+        entry !== undefined && took(view, entry, amount)
+          ? costOf(view, entry, valuation)
+          : valuation.convert(amount, entry?.occurredOn ?? payment.paidOn),
         amount.currency,
         BigInt(amount.amountMinor),
       );

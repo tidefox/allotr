@@ -48,7 +48,10 @@ const buyArb = fc.record({
     minLength: 1,
     maxLength: 3,
   }),
-  /** A price in euros, paid from the dollar card. */
+  /**
+   * A price in another currency: euros from the dollar card, or dollars from
+   * a foreign one.
+   */
   price: fc.option(fc.integer({ min: 3, max: 500_000 }), { nil: undefined }),
 });
 
@@ -83,19 +86,18 @@ type Buy = {
 function purchase(buy: Buy): Transaction {
   const on = meta(addDays(start, buy.day));
   const total = buy.amounts.reduce((a, b) => a + b, 0);
-  const priced = buy.account === 0 && buy.price !== undefined;
-  const currency = priced ? 'EUR' : must(currencies[buy.account]);
+  const priced = buy.price !== undefined;
+  const paid = must(currencies[buy.account]);
+  const foreign = paid === 'USD' ? 'EUR' : 'USD';
+  const currency = priced ? foreign : paid;
   const lines = buy.amounts.map((amount, i) => ({
     categoryId: must(categories[i]),
     amount: money(amount, currency),
   }));
   return expense(chart, on, {
     accountId: must(accounts[buy.account]),
-    amount: money(
-      priced ? must(buy.price) : total,
-      must(currencies[buy.account]),
-    ),
-    ...(priced ? { foreignAmount: money(total, 'EUR') } : {}),
+    amount: money(priced ? must(buy.price) : total, paid),
+    ...(priced ? { foreignAmount: money(total, foreign) } : {}),
     ...(lines.length === 1
       ? { categoryId: must(lines[0]).categoryId }
       : { lines }),
@@ -228,10 +230,10 @@ describe('entry-day values', () => {
             valuationOf(asView(entries, list), today);
           const settled = entries.filter((t) => {
             const paid = must(t.postings[0]).amount.currency;
-            // Paid in the default currency, or a rate was already known on
-            // its day and the new one is dated after it.
+            // Paid or priced in the default currency, or a rate was already
+            // known on its day and the new one is dated after it.
             return (
-              paid === 'USD' ||
+              t.postings.some((p) => p.amount.currency === 'USD') ||
               (extra.asOf > t.occurredOn &&
                 before.some((r) => r.base === paid && r.asOf <= t.occurredOn))
             );

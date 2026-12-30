@@ -1,14 +1,16 @@
 import { money, parseRate, type CurrencyCode } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import { expense, opening, refund } from '../ledger/build.ts';
+import { expense, income, opening, refund } from '../ledger/build.ts';
 import { lend, repayment, writeOffReceivable } from '../ledger/ious.ts';
-import { food, meta } from '../ledger/testing.ts';
+import { food, meta, salary } from '../ledger/testing.ts';
 import { categoryId, type Transaction } from '../ledger/types.ts';
+import { cycleAllocation } from './allocation.ts';
 import { budgetStatus } from './budget-status.ts';
 import { budgetId } from './budgets.ts';
 import { categoryTotalsBetween } from './category-summary.ts';
 import { budgetFold, dailyFiguresOn } from './daily.ts';
 import { iouId, type Iou, type IouSettlement } from './ious.ts';
+import { paydayPlan } from './plan.ts';
 import type { RefundLink } from './refunds.ts';
 import {
   card,
@@ -20,7 +22,7 @@ import {
   wallet,
   must,
 } from './testing.ts';
-import type { ExchangeRate, LedgerView } from './types.ts';
+import { billId, type ExchangeRate, type LedgerView } from './types.ts';
 import { valuationOf } from './valuation.ts';
 
 // What an entry cost is fixed on its own day (ADR 0050). Made-up figures.
@@ -185,6 +187,107 @@ describe('an entry’s cost', () => {
     expect(line?.covers).toEqual([{ source: 'free', amount: 20_000n }]);
     expect(line?.uncovered).toBe(0n);
     expect(budgetStatus(v, today).free).toEqual(dollars(0));
+  });
+});
+
+describe('a price in the default currency', () => {
+  // $50 paid from the EUR wallet, which gave EUR 45.20: a manual rate of
+  // 1.10 for the day would make that $49.72.
+  const priced = () =>
+    expense(chart, meta('2026-03-05'), {
+      accountId: wallet,
+      amount: euros(4_520),
+      foreignAmount: dollars(5_000),
+      categoryId: food,
+    });
+
+  it('counts exactly, whatever the day’s rate says', () => {
+    const bought = priced();
+    const v = asView([bought]);
+    expect(spentOn(v)).toBe(5_000);
+    expect(cost(v, bought)).toBe(5_000n);
+    expect(dailyFiguresOn(v, today).cycleSpent).toEqual(dollars(5_000));
+    expect(cycleAllocation(v, today).spent).toEqual(dollars(5_000));
+    expect(budgetFold(v, today)?.spend[0]?.uncovered).toBe(0n);
+  });
+
+  it('needs no rate at all', () => {
+    const v = asView([priced()], { rates: [] });
+    expect(spentOn(v)).toBe(5_000);
+    expect(reported(v)).toEqual({
+      totals: [{ categoryId: food, amount: dollars(5_000) }],
+      missingRates: [],
+    });
+    expect(dailyFiguresOn(v, today).cycleSpent).toEqual(dollars(5_000));
+  });
+
+  it('keeps each line of a split', () => {
+    const split = expense(chart, meta('2026-03-05'), {
+      accountId: wallet,
+      amount: euros(4_520),
+      foreignAmount: dollars(5_000),
+      lines: [
+        { categoryId: food, amount: dollars(1_234) },
+        { categoryId: fun, amount: dollars(3_766) },
+      ],
+    });
+    expect(reported(asView([split])).totals.map((t) => t.amount)).toEqual([
+      dollars(3_766),
+      dollars(1_234),
+    ]);
+  });
+
+  it('is cancelled exactly by a full refund', () => {
+    // The wallet cannot hold dollars, so the refund is into the dollar card.
+    const bought = priced();
+    const back = refund(chart, meta('2026-03-15'), {
+      accountId: card,
+      lines: [{ categoryId: food, amount: dollars(5_000) }],
+    });
+    const v = asView([bought, back], {
+      refundLinks: [{ refundId: back.id, purchaseId: bought.id }],
+    });
+    expect(reported(v).totals).toEqual([]);
+    expect(spentOn(v)).toBe(0);
+  });
+
+  it('counts income exactly too', () => {
+    const pay = income(chart, meta('2026-03-05'), {
+      accountId: wallet,
+      amount: euros(4_520),
+      foreignAmount: dollars(5_000),
+      categoryId: salary,
+    });
+    expect(
+      categoryTotalsBetween(
+        asView([pay]),
+        { from: day('2026-03-01'), to: today, asOf: today },
+        'income',
+      ).totals,
+    ).toEqual([{ categoryId: salary, amount: dollars(5_000) }]);
+  });
+
+  it('is what a bill paid with it takes from the payday plan', () => {
+    const paid = priced();
+    const v = asView([paid], {
+      bills: [
+        {
+          id: billId('subscription'),
+          amount: euros(4_520),
+          dueDay: 5,
+          payments: [
+            {
+              dueOn: day('2026-03-05'),
+              paidOn: day('2026-03-05'),
+              transactionId: paid.id,
+              paid: euros(4_520),
+            },
+          ],
+        },
+      ],
+    });
+    expect(paydayPlan(v, today).bills).toEqual(dollars(5_000));
+    expect(cycleAllocation(v, today).paidBills).toEqual(dollars(5_000));
   });
 });
 

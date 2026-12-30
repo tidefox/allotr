@@ -93,16 +93,18 @@ planned is converted on the day asked about
 | Balances: available, free money, net worth, savings, goals, emergency fund saved, pools, credit, outstanding IOUs | The day asked about |
 | Plans: budget amounts, reserved unpaid bills | The day asked about |
 
-An entry's cost is decided by the money that left (or reached) the user's
-account, in this order:
+An entry's cost is decided in this order:
 
-1. **The account is in the default currency:** the exact amount. No rate is
-   looked up. A price in another currency does not change it.
-2. **Otherwise** the latest rate dated on or before the entry's day.
-3. **No rate that old, but a later one up to the day asked about:** the
+1. **The account is in the default currency:** the exact amount that left (or
+   reached) it. A price in another currency does not change it.
+2. **The price is in the default currency**, paid from or into a foreign
+   account: exactly the price. No rate is looked up for this or the above.
+3. **Otherwise** what left (or reached) the account, at the latest rate dated
+   on or before the entry's day.
+4. **No rate that old, but a later one up to the day asked about:** the
    earliest later one, so a first rate added afterwards does not leave the
    spending out.
-4. **No rate:** left out and flagged.
+5. **No rate:** left out and flagged.
 
 The category lines of a split, and what people owe of a split bill, share the
 entry's cost in proportion, exact to the minor unit: shares round down and
