@@ -277,12 +277,14 @@ describe('refused imports write nothing', () => {
     expect(await snapshot(h.db, aliceId)).toEqual(before);
   });
 
-  it('refuses a body over 10 MB', async () => {
-    const response = await h.alice.post('/v1/import', {
-      ...month,
-      padding: 'x'.repeat(10 * 1024 * 1024),
-    });
-    expect(response.status).toBe(413);
+  it('refuses a body over 50 MB, and not one a large ledger could have', async () => {
+    const post = (megabytes: number) =>
+      h.alice.post('/v1/import', {
+        ...month,
+        padding: 'x'.repeat(megabytes * 1024 * 1024),
+      });
+    expect((await post(50)).status).toBe(413);
+    expect((await post(40)).status).not.toBe(413);
   });
 
   it('refuses a request without a bundle', async () => {

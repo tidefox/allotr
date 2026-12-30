@@ -1,4 +1,4 @@
-import type { ImportResult } from '@allotr/shared';
+import { maxBundleBytes, type ImportResult } from '@allotr/shared';
 
 export const importCountKeys = [
   'accounts',
@@ -28,14 +28,12 @@ export function importedCounts(
     .filter(({ count }) => count > 0);
 }
 
-export const maxImportBytes = 10 * 1024 * 1024;
-
 /** What reading a chosen file gives: parsed JSON, or why it cannot be sent. */
 export type ParsedFile =
   { ok: true; value: unknown } | { ok: false; reason: 'tooLarge' | 'notJson' };
 
 export function parseImportFile(text: string, bytes: number): ParsedFile {
-  if (bytes > maxImportBytes) return { ok: false, reason: 'tooLarge' };
+  if (bytes > maxBundleBytes) return { ok: false, reason: 'tooLarge' };
   try {
     return { ok: true, value: JSON.parse(text) as unknown };
   } catch {

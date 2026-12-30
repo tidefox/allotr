@@ -34,7 +34,18 @@ import {
 // category paths ("Fun", "Food/Coffee") and tag names. Every object is
 // strict, so a later version can add fields without guessing.
 
-export const bundleLimits = { transactions: 50_000, items: 1_000 } as const;
+/**
+ * These only stop a wrong or broken file. A vault backup is restored through
+ * the import, so a ledger that outgrows one has backups that cannot be used:
+ * keep them far above any real ledger. An entry takes about 250 bytes.
+ */
+export const bundleLimits = {
+  megabytes: 50,
+  /** Entries, and the lists that grow with them or with the days in use. */
+  transactions: 250_000,
+  items: 1_000,
+} as const;
+export const maxBundleBytes = bundleLimits.megabytes * 1024 * 1024;
 
 const nameSchema = z.string().trim().min(1).max(100);
 const categoryNameSchema = nameSchema.refine((name) => !name.includes('/'), {
@@ -562,7 +573,7 @@ export const bundleSchema = z.strictObject({
   // Left out of an export that has none, as `goals` is.
   payees: z.array(payeeItemSchema).max(bundleLimits.transactions).optional(),
   accounts: list(accountSchema),
-  rates: list(rateItemSchema),
+  rates: list(rateItemSchema, bundleLimits.transactions),
   transactions: list(transactionSchema, bundleLimits.transactions),
   bills: list(billSchema),
   // Left out of an export that has none.

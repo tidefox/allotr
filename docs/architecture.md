@@ -652,8 +652,9 @@ remembered CSV columns are not in a bundle.
 Errors are problem details whose `errors[].path` is a JSON Pointer into the
 bundle: `invalid_bundle`, `unsupported_bundle_version`, `invalid_reference`
 (all collected, at most 100), or the refused item's usual code while
-applying. Limits: 10 MB, 50,000 transactions and reconciliations, 1,000 of
-each other list.
+applying. Limits: 50 MB; 250,000 of each list that grows with use, such as
+transactions, reconciliations and rates; 1,000 of each other list. A restore is
+an import, so they stay far above any real ledger.
 The plugin imports a bundle with the **Import export from vault** command and
 in Settings → data. The command imports into a fresh database first and
 replaces the device's data only when that succeeds.
