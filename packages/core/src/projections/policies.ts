@@ -91,18 +91,41 @@ export function dueDates(dueDay: number, window: DateWindow): LocalDate[] {
 }
 
 /**
+ * The due dates a cycle's window holds for a bill: its own, and those from
+ * `carryFrom` on that earlier cycles left behind. Which of them are still
+ * open is `isSettled`.
+ */
+export function billDueDates(bill: Bill, window: DateWindow): LocalDate[] {
+  const carry = bill.carryFrom ?? window.from;
+  return dueDates(bill.dueDay, {
+    from: carry < window.from ? carry : window.from,
+    to: window.to,
+  });
+}
+
+/** Whether a due date was paid or skipped by the end of `date`. */
+export function isSettled(
+  bill: Bill,
+  due: LocalDate,
+  date: LocalDate,
+): boolean {
+  return (
+    bill.payments.some((p) => p.dueOn === due && p.paidOn <= date) ||
+    (bill.skips?.some((s) => s.dueOn === due && s.skippedOn <= date) ?? false)
+  );
+}
+
+/**
  * Default: every bill due in the cycle is set aside when the cycle opens and
- * released on the day it is paid.
+ * released on the day it is paid or skipped. An unpaid one stays set aside
+ * in the cycles after it.
  */
 export const reserveAtPayday: BillsStrategy = {
   reserved(bills, cycle, date) {
     const totals = new Map<CurrencyCode, bigint>();
     for (const bill of bills) {
-      for (const due of dueDates(bill.dueDay, cycle)) {
-        const paid = bill.payments.some(
-          (payment) => payment.dueOn === due && payment.paidOn <= date,
-        );
-        if (paid) continue;
+      for (const due of billDueDates(bill, cycle)) {
+        if (isSettled(bill, due, date)) continue;
         const { currency, amountMinor } = billAmount(bill, due);
         totals.set(
           currency,

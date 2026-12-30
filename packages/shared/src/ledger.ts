@@ -941,7 +941,10 @@ export const todaySchema = z.object({
    * ledger.
    */
   allowanceChange: moneySchema.nullable(),
-  /** Unpaid due dates in this cycle on or before today, earliest first. */
+  /**
+   * Due dates on or before today that are not paid or skipped, those of
+   * earlier cycles included, earliest first.
+   */
   billsDue: z.array(
     z.object({
       billId: idSchema,
@@ -953,14 +956,20 @@ export const todaySchema = z.object({
       price: moneySchema.nullable(),
     }),
   ),
-  /** Every due date this cycle reserves, paid or not, earliest first. */
+  /**
+   * Every due date of this cycle, whether paid, skipped or open, and those of
+   * earlier cycles that are still open or were settled in this one; earliest
+   * first.
+   */
   cycleBills: z.array(
     z.object({
       billId: idSchema,
       dueOn: localDateSchema,
       amount: moneySchema,
-      /** When it was marked paid; null while it is still reserved. */
+      /** When it was marked paid; null unless it was. */
       paidOn: localDateSchema.nullable(),
+      /** When it was skipped; null unless it was. Both null: still reserved. */
+      skippedOn: localDateSchema.nullable(),
     }),
   ),
   /** Currencies without a rate to the default one, left out of the figures. */
@@ -1310,6 +1319,10 @@ export const billSchema = z.object({
   /** Inactive bills are not reserved. */
   active: z.boolean(),
   payments: z.array(billPaymentSchema),
+  /** Due dates the user said will not be paid. */
+  skips: z.array(
+    z.object({ dueOn: localDateSchema, skippedOn: localDateSchema }),
+  ),
   createdAt: z.iso.datetime(),
 });
 export type BillView = z.infer<typeof billSchema>;
@@ -1391,6 +1404,8 @@ export const createBillPaymentBodySchema = z
     { error: 'price and categoryId need paid', path: ['paid'] },
   );
 
+export const createBillSkipBodySchema = z.object({ dueOn: localDateSchema });
+
 export const billPaymentParamSchema = z.object({
   id: idSchema,
   dueOn: localDateSchema,
@@ -1405,6 +1420,7 @@ export type CreateRateBody = z.input<typeof createRateBodySchema>;
 export type CreateBillBody = z.input<typeof createBillBodySchema>;
 export type UpdateBillBody = z.input<typeof updateBillBodySchema>;
 export type CreateBillPaymentBody = z.input<typeof createBillPaymentBodySchema>;
+export type CreateBillSkipBody = z.input<typeof createBillSkipBodySchema>;
 
 export const reconcileResultSchema = z.object({
   on: localDateSchema,

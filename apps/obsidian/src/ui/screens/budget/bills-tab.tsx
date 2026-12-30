@@ -18,7 +18,14 @@ import { categoryStyles, seriesNumber } from '@/lib/category-style';
 import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery, todayQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
-import { billQueryKeys, billsQuery, payBill, unpayBill } from '@/lib/settings';
+import {
+  billQueryKeys,
+  billsQuery,
+  payBill,
+  skipBill,
+  unpayBill,
+  unskipBill,
+} from '@/lib/settings';
 import { t } from '@/messages/t';
 import { openNewForm } from '@/shell/command/store.ts';
 import { BillDetail, whenText } from './bill-detail.tsx';
@@ -69,12 +76,22 @@ export function BillsTab() {
   const categories = useQuery(categoriesQuery);
   const [editing, setEditing] = useState<BillView | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const wide = useFrameWidth() >= 1000;
-  const pay = useMutation({
-    mutationFn: (item: DueItem) =>
-      item.paidOn === null
+  const width = useFrameWidth();
+  const wide = width >= 1000;
+  // Narrower, a second button would cut the names; the sheet has skip.
+  const rowSkips = width >= 600;
+  // One action at a time on a due date: pay or skip it, or take either back.
+  const act = useMutation({
+    mutationFn: ({ item, kind }: { item: DueItem; kind: 'pay' | 'skip' }) => {
+      if (kind === 'skip') {
+        return item.skippedOn === null
+          ? skipBill(item.billId, item.dueOn)
+          : unskipBill(item.billId, item.dueOn);
+      }
+      return item.paidOn === null
         ? payBill(item.billId, { dueOn: item.dueOn, paid: item.amount })
-        : unpayBill(item.billId, item.dueOn),
+        : unpayBill(item.billId, item.dueOn);
+    },
     onSuccess: async () => {
       if (!wide) setPicked(null);
       await Promise.all(
@@ -127,7 +144,9 @@ export function BillsTab() {
   );
   const dueLine = (item: DueItem): Line => {
     const late =
-      item.paidOn === null && dueStatus(item.dueOn, day).state === 'late';
+      item.paidOn === null &&
+      item.skippedOn === null &&
+      dueStatus(item.dueOn, day).state === 'late';
     return {
       id: item.id,
       billId: item.billId,
@@ -142,9 +161,10 @@ export function BillsTab() {
   };
   const waiting = view.upcoming.map(dueLine);
   const paid = view.paid.map(dueLine);
+  const skipped = view.skipped.map(dueLine);
   const later = view.later.map(billLine);
   const paused = view.paused.map(billLine);
-  const all = [...waiting, ...paid, ...later, ...paused];
+  const all = [...waiting, ...paid, ...skipped, ...later, ...paused];
 
   const billOf = (id: string) => bills.data.bills.find((b) => b.id === id);
   // Beside the list one bill is always open; a sheet opens on a tap.
@@ -154,7 +174,7 @@ export function BillsTab() {
     all.find((line) => line.billId === picked?.split(':')[0]) ??
     (wide ? all[0] : undefined);
   const openBill = open === undefined ? undefined : billOf(open.billId);
-  const payingId = pay.isPending ? pay.variables.id : null;
+  const busyId = act.isPending ? act.variables.item.id : null;
 
   const styles = categoryStyles(categories.data?.categories ?? []);
   const accountName = new Map(
@@ -168,7 +188,8 @@ export function BillsTab() {
     { width: 'minmax(0, 1fr)' },
     { width: '6ch', from: 'medium' },
     { width: moneyTrack(all.map((line) => line.amount)) },
-    { width: '6ch' },
+    // A late due date has room for skip beside pay.
+    { width: rowSkips && waiting.some((line) => line.late) ? '12ch' : '6ch' },
   ];
 
   const list = (lines: readonly Line[]) => (
@@ -178,7 +199,7 @@ export function BillsTab() {
         const style =
           bill?.categoryId == null ? undefined : styles.get(bill.categoryId);
         const { due } = line;
-        const unpaid = due?.paidOn === null;
+        const unpaid = due?.paidOn === null && due.skippedOn === null;
         const select =
           bill === undefined
             ? undefined
@@ -230,19 +251,38 @@ export function BillsTab() {
                 />,
                 <span key="x" className="flex justify-end">
                   {due === undefined || bill === undefined ? null : unpaid ? (
-                    <Button
-                      kind="plain"
-                      className={inRowClass}
-                      aria-label={t('budgetBills.payOf', { name: line.name })}
-                      isDisabled={payingId === line.id}
-                      onPress={() => {
-                        pay.mutate(due);
-                      }}
-                    >
-                      {t('budgetBills.pay')}
-                    </Button>
-                  ) : (
+                    <>
+                      {line.late && rowSkips ? (
+                        <Button
+                          kind="plain"
+                          className={inRowClass}
+                          aria-label={t('budgetBills.skipOf', {
+                            name: line.name,
+                          })}
+                          isDisabled={busyId === line.id}
+                          onPress={() => {
+                            act.mutate({ item: due, kind: 'skip' });
+                          }}
+                        >
+                          {t('budgetBills.skip')}
+                        </Button>
+                      ) : null}
+                      <Button
+                        kind="plain"
+                        className={inRowClass}
+                        aria-label={t('budgetBills.payOf', { name: line.name })}
+                        isDisabled={busyId === line.id}
+                        onPress={() => {
+                          act.mutate({ item: due, kind: 'pay' });
+                        }}
+                      >
+                        {t('budgetBills.pay')}
+                      </Button>
+                    </>
+                  ) : due.skippedOn === null ? (
                     <Tag tone="positive">{t('budgetBills.paid.tag')}</Tag>
+                  ) : (
+                    <Tag tone="muted">{t('budgetBills.skipped.tag')}</Tag>
                   )}
                 </span>,
               ]}
@@ -277,13 +317,18 @@ export function BillsTab() {
         </Button>
       }
     >
-      {pay.isError ? (
+      {act.isError ? (
         <div className="px-pad">
           <FormMessage
-            message={t('budgetBills.payFailed', {
-              name: nameOf(pay.variables),
-              reason: errorMessage(pay.error),
-            })}
+            message={t(
+              act.variables.kind === 'pay'
+                ? 'budgetBills.payFailed'
+                : 'budgetBills.skipFailed',
+              {
+                name: nameOf(act.variables.item),
+                reason: errorMessage(act.error),
+              },
+            )}
           />
         </div>
       ) : null}
@@ -308,6 +353,7 @@ export function BillsTab() {
         formatMoney(today.data.allocation.paidBills, 'symbol', locale),
         paid,
       ],
+      [t('budgetBills.skipped.title'), t('budgetBills.skipped.note'), skipped],
       [t('budgetBills.later.title'), undefined, later],
       [t('budgetBills.paused.title'), t('budgetBills.paused.note'), paused],
     ] as const
@@ -344,12 +390,15 @@ export function BillsTab() {
         due={open.due}
         today={day}
         sheet={!wide}
-        paying={payingId === open.id}
+        paying={busyId === open.id}
         onPay={(item) => {
-          pay.mutate(item);
+          act.mutate({ item, kind: 'pay' });
         }}
         onUndo={(item) => {
-          pay.mutate(item);
+          act.mutate({ item, kind: 'pay' });
+        }}
+        onSkip={(item) => {
+          act.mutate({ item, kind: 'skip' });
         }}
         onEdit={() => {
           if (!wide) setPicked(null);

@@ -62,6 +62,7 @@ import {
   createAccountBodySchema,
   createBillBodySchema,
   createBillPaymentBodySchema,
+  createBillSkipBodySchema,
   createTransactionBodySchema,
   customThemeViewListSchema,
   customThemeViewSchema,
@@ -261,6 +262,17 @@ export const endpoints = {
   unpayBill: endpoint({
     method: 'DELETE',
     path: '/v1/bills/{id}/payments/{dueOn}',
+    response: billSchema,
+  }),
+  skipBill: endpoint({
+    method: 'POST',
+    path: '/v1/bills/{id}/skips',
+    body: createBillSkipBodySchema,
+    response: billSchema,
+  }),
+  unskipBill: endpoint({
+    method: 'DELETE',
+    path: '/v1/bills/{id}/skips/{dueOn}',
     response: billSchema,
   }),
   rates: endpoint({

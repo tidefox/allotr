@@ -21,6 +21,7 @@ function bill(over: Partial<BillView> & { id: string }): BillView {
     dueDay: 5,
     active: true,
     payments: [],
+    skips: [],
     createdAt: '2026-10-01T00:00:00.000Z',
     ...over,
   };
@@ -49,6 +50,29 @@ describe('billsView', () => {
     dueOn: localDate(dueOn),
     amount: usd(10000),
     paidOn: paidOn === null ? null : localDate(paidOn),
+    skippedOn: null,
+  });
+
+  it('keeps late and skipped due dates off the cycle axis', () => {
+    const view = billsView(
+      today([
+        due('rent', '2026-09-30', null),
+        {
+          ...due('power', '2026-10-05', null),
+          skippedOn: localDate('2026-10-06'),
+        },
+        due('phone', '2026-10-20', null),
+      ]),
+      [bill({ id: 'rent' }), bill({ id: 'power' }), bill({ id: 'phone' })],
+      labels,
+    );
+    expect(view.upcoming.map((item) => item.billId)).toEqual(['rent', 'phone']);
+    expect(view.skipped.map((item) => item.billId)).toEqual(['power']);
+    expect(view.later).toEqual([]);
+    expect(view.timeline.events.map((event) => event.id)).toEqual([
+      'phone:2026-10-20',
+      'payday',
+    ]);
   });
 
   it('splits due dates into upcoming and paid, the earliest first', () => {

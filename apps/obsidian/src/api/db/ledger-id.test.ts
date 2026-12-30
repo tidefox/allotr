@@ -81,6 +81,7 @@ describe('migration 0024_ledger_id', () => {
       '0025_withdrawal_links',
       '0026_events',
       '0027_end_merged_budgets',
+      '0028_bill_carry_over_and_skips',
     ]);
 
     const ledgerIds = names('SELECT ledger_id FROM users ORDER BY id');

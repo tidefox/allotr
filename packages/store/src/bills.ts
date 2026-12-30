@@ -24,9 +24,10 @@ import { newId } from './ids.ts';
 
 // Bills, only as far as the daily figure needs them (docs/domain.md "Daily
 // usable"): each active bill due in the cycle is reserved from the day the
-// cycle opens until a payment for that due date. A bill with a price in
-// another currency reserves what its latest payment took, and marking it
-// paid can record the entry. Cadence and reminders come in M4.
+// cycle opens until a due date is paid or skipped, in later cycles too. A
+// bill with a price in another currency reserves what its latest payment
+// took, and marking it paid can record the entry. Cadence and reminders
+// come in M4.
 
 function notFound(): RequestProblem {
   return new RequestProblem(404, 'bill_not_found', 'There is no such bill.');
@@ -43,8 +44,11 @@ type BillRow = {
   category_id: string | null;
   due_day: number;
   active: number;
+  carry_from: string | null;
   created_at: string;
 };
+
+type SkipRow = { bill_id: string; due_on: string; skipped_on: string };
 
 type PaymentRow = {
   bill_id: string;
@@ -61,6 +65,7 @@ type Taken = { paid: Money | null; price: Money | null };
 type Loaded = {
   bill: BillRow;
   payments: (PaymentRow & Taken)[];
+  skips: SkipRow[];
 };
 
 async function rowsOf(
@@ -81,6 +86,7 @@ async function rowsOf(
       'category_id',
       'due_day',
       'active',
+      'carry_from',
       'created_at',
     ])
     .where('user_id', '=', userId);
@@ -106,8 +112,20 @@ async function rowsOf(
       p.transaction_id === null ? [] : [p.transaction_id],
     ),
   );
+  const skips = await db
+    .selectFrom('bill_skips')
+    .select(['bill_id', 'due_on', 'skipped_on'])
+    .where('user_id', '=', userId)
+    .where(
+      'bill_id',
+      'in',
+      bills.map((bill) => bill.id),
+    )
+    .orderBy('due_on')
+    .execute();
   return bills.map((bill) => ({
     bill,
+    skips: skips.filter((skip) => skip.bill_id === bill.id),
     payments: payments
       .filter((payment) => payment.bill_id === bill.id)
       .map((payment) => ({
@@ -175,12 +193,17 @@ function takenFrom(bill: BillRow, postings: Posting[] | undefined): Taken {
   };
 }
 
-function toBill({ bill, payments }: Loaded): Bill {
+function toBill({ bill, payments, skips }: Loaded): Bill {
   return {
     id: billId(bill.id),
     amount: money(bill.amount_minor, bill.currency),
     dueDay: bill.due_day,
     variable: bill.price_minor !== null,
+    carryFrom: bill.carry_from === null ? null : localDate(bill.carry_from),
+    skips: skips.map((skip) => ({
+      dueOn: localDate(skip.due_on),
+      skippedOn: localDate(skip.skipped_on),
+    })),
     payments: payments.map((payment): BillPayment => ({
       dueOn: localDate(payment.due_on),
       paidOn: localDate(payment.paid_on),
@@ -202,7 +225,7 @@ function priceOf(
 }
 
 function toView(loaded: Loaded): BillView {
-  const { bill, payments } = loaded;
+  const { bill, payments, skips } = loaded;
   // The due date after the latest payment reserves what the bill reserves
   // from now on.
   const latest = payments.at(-1)?.due_on;
@@ -226,6 +249,10 @@ function toView(loaded: Loaded): BillView {
       recorded: payment.recorded === 1,
       paid: payment.paid,
       price: payment.price,
+    })),
+    skips: skips.map((skip) => ({
+      dueOn: localDate(skip.due_on),
+      skippedOn: localDate(skip.skipped_on),
     })),
     createdAt: bill.created_at,
   };
@@ -331,7 +358,11 @@ export type CreateBill = Readonly<{
 export async function insertBill(
   db: Db,
   userId: string,
-  input: CreateBill & { active?: boolean | undefined },
+  input: CreateBill & {
+    active?: boolean | undefined;
+    /** Unpaid due dates carry over from this day; today when omitted. */
+    carryFrom?: LocalDate | undefined;
+  },
   now: Date,
 ): Promise<string> {
   const id = newId();
@@ -360,6 +391,7 @@ export async function insertBill(
       category_id: input.categoryId ?? null,
       due_day: input.dueDay,
       active: input.active === false ? 0 : 1,
+      carry_from: input.carryFrom ?? (await userToday(db, userId, now)),
       created_at: at,
       updated_at: at,
     })
@@ -405,11 +437,20 @@ export async function updateBill(
         'currency',
         'price_minor',
         'price_currency',
+        'due_day',
+        'active',
       ])
       .where('user_id', '=', userId)
       .where('id', '=', id)
       .executeTakeFirst();
     if (bill === undefined) throw notFound();
+    // Carrying over starts again today when a bill is resumed, so the due
+    // dates missed while it was paused stay gone, and when its due day moves,
+    // as the payments are marked on the old days.
+    const restarts =
+      (patch.active === true && bill.active === 0) ||
+      (patch.dueDay !== undefined && patch.dueDay !== bill.due_day);
+    const carryFrom = restarts ? await userToday(trx, userId, now) : undefined;
     // The amount, the price and the account must agree on the currencies,
     // whichever of them changes.
     if (
@@ -452,6 +493,7 @@ export async function updateBill(
           ? {}
           : { category_id: patch.categoryId }),
         ...(patch.active === undefined ? {} : { active: patch.active ? 1 : 0 }),
+        ...(carryFrom === undefined ? {} : { carry_from: carryFrom }),
         updated_at: now.toISOString(),
       })
       .where('user_id', '=', userId)
@@ -487,6 +529,15 @@ export type PayBill = Readonly<{
   categoryId?: string | undefined;
 }>;
 
+function checkDueDate(dueOn: LocalDate, dueDay: number): void {
+  if (nextDayOfMonth(addDays(dueOn, -1), dueDay) === dueOn) return;
+  throw new RequestProblem(
+    400,
+    'not_a_due_date',
+    `The bill is not due on ${dueOn}; it is due on day ${String(dueDay)} of each month.`,
+  );
+}
+
 /** Marks a due date paid inside the caller's database transaction. */
 export async function insertBillPayment(
   db: Db,
@@ -510,11 +561,19 @@ export async function insertBillPayment(
     .where('id', '=', id)
     .executeTakeFirst();
   if (bill === undefined) throw notFound();
-  if (nextDayOfMonth(addDays(input.dueOn, -1), bill.due_day) !== input.dueOn) {
+  checkDueDate(input.dueOn, bill.due_day);
+  const skipped = await db
+    .selectFrom('bill_skips')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('bill_id', '=', id)
+    .where('due_on', '=', input.dueOn)
+    .executeTakeFirst();
+  if (skipped !== undefined) {
     throw new RequestProblem(
-      400,
-      'not_a_due_date',
-      `The bill is not due on ${input.dueOn}; it is due on day ${String(bill.due_day)} of each month.`,
+      409,
+      'bill_skipped',
+      `The bill due on ${input.dueOn} is skipped. Take the skip back, then mark it paid.`,
     );
   }
   if (input.transactionId !== undefined) {
@@ -759,5 +818,98 @@ export async function unpayBill(
       await insertReversal(trx, userId, payment.transaction_id, undefined, now);
     }
   });
+  return getBill(db, userId, id);
+}
+
+/**
+ * Marks a due date as one that will not be paid, inside the caller's database
+ * transaction: it is no longer reserved or due from `skippedOn` (today when
+ * omitted). It is not a payment.
+ */
+export async function insertBillSkip(
+  db: Db,
+  userId: string,
+  id: string,
+  input: Readonly<{ dueOn: LocalDate; skippedOn?: LocalDate | undefined }>,
+  now: Date,
+): Promise<void> {
+  const bill = await db
+    .selectFrom('bills')
+    .select('due_day')
+    .where('user_id', '=', userId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (bill === undefined) throw notFound();
+  checkDueDate(input.dueOn, bill.due_day);
+  const paid = await db
+    .selectFrom('bill_payments')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('bill_id', '=', id)
+    .where('due_on', '=', input.dueOn)
+    .executeTakeFirst();
+  if (paid !== undefined) {
+    throw new RequestProblem(
+      409,
+      'bill_already_paid',
+      `The bill due on ${input.dueOn} is already marked paid. Undo the payment to skip it.`,
+    );
+  }
+  try {
+    await db
+      .insertInto('bill_skips')
+      .values({
+        id: newId(),
+        user_id: userId,
+        bill_id: id,
+        due_on: input.dueOn,
+        skipped_on: input.skippedOn ?? (await userToday(db, userId, now)),
+        created_at: now.toISOString(),
+      })
+      .execute();
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    throw new RequestProblem(
+      409,
+      'bill_already_skipped',
+      `The bill due on ${input.dueOn} is already skipped.`,
+    );
+  }
+}
+
+export async function skipBill(
+  db: Kysely<DB>,
+  userId: string,
+  id: string,
+  dueOn: LocalDate,
+  now: Date,
+): Promise<BillView> {
+  await db
+    .transaction()
+    .execute((trx) => insertBillSkip(trx, userId, id, { dueOn }, now));
+  return getBill(db, userId, id);
+}
+
+/** Takes a skip back: the due date is reserved again. */
+export async function unskipBill(
+  db: Kysely<DB>,
+  userId: string,
+  id: string,
+  dueOn: LocalDate,
+): Promise<BillView> {
+  const result = await db
+    .deleteFrom('bill_skips')
+    .where('user_id', '=', userId)
+    .where('bill_id', '=', id)
+    .where('due_on', '=', dueOn)
+    .executeTakeFirst();
+  if (result.numDeletedRows === 0n) {
+    await getBill(db, userId, id);
+    throw new RequestProblem(
+      404,
+      'skip_not_found',
+      `The bill due on ${dueOn} is not skipped.`,
+    );
+  }
   return getBill(db, userId, id);
 }

@@ -326,6 +326,18 @@ const billSchema = z.strictObject({
   category: categoryPathSchema.optional(),
   dueDay: z.int().min(1).max(31),
   active: z.boolean().default(true),
+  /**
+   * Unpaid due dates carry over from this day. Left out when the latest day
+   * in the bundle's entries, payments and skips would say the same.
+   */
+  carryFrom: localDateSchema.optional(),
+  /** Due dates that will not be paid. */
+  skips: z
+    .array(
+      z.strictObject({ dueOn: localDateSchema, skippedOn: localDateSchema }),
+    )
+    .max(bundleLimits.items)
+    .optional(),
   payments: z
     .array(
       z.strictObject({

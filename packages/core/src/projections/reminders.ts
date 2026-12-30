@@ -56,8 +56,15 @@ export function dueReminders(
   const cycles = cyclesOf(view, today);
   const cycle = cycleOn(cycles, today);
   const horizon = addDays(today, BILL_LEAD_DAYS);
-  for (const bill of billsInCycle(view, cycle)) {
-    if (bill.paidOn !== null || bill.dueOn < today || bill.dueOn > horizon)
+  // While payday is overdue the window grows by the day, so look ahead with it.
+  const asOf = today > cycle.payday ? horizon : today;
+  for (const bill of billsInCycle(view, cycle, asOf)) {
+    if (
+      bill.paidOn !== null ||
+      bill.skippedOn !== null ||
+      bill.dueOn < today ||
+      bill.dueOn > horizon
+    )
       continue;
     out.push({
       kind: 'bill_due',

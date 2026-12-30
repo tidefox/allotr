@@ -69,6 +69,7 @@ describe('dueThisCycle', () => {
       dueOn: localDate(dueOn),
       amount: money(100, 'USD'),
       paidOn: null,
+      skippedOn: null,
     });
     expect(
       dueThisCycle('a', [due('a', '2026-03-05'), due('b', '2026-03-06')]),
@@ -149,6 +150,7 @@ describe('lastPricedPayment', () => {
     dueDay: 20,
     active: true,
     payments,
+    skips: [],
     createdAt: '2026-01-01T00:00:00.000Z',
   });
 

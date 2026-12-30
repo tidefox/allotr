@@ -186,11 +186,11 @@ describe('cycleOn and billWindow', () => {
 
   it('covers a late paycheck’s extra days in the closed cycle', () => {
     const [closed, open] = cycles;
-    expect(closed && billWindow(closed)).toEqual({
+    expect(closed && billWindow(closed, day('2026-03-10'))).toEqual({
       from: '2026-02-18',
       to: '2026-03-03',
     });
-    expect(open && billWindow(open)).toEqual({
+    expect(open && billWindow(open, day('2026-03-10'))).toEqual({
       from: '2026-03-03',
       to: '2026-04-01',
     });

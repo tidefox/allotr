@@ -40,13 +40,27 @@ export type BillPayment = Readonly<{
   paid?: Money | null;
 }>;
 
-/** A bill reserved at payday until it is paid. */
+/** A due date that will not be paid; it is no longer reserved or due. */
+export type BillSkip = Readonly<{
+  dueOn: LocalDate;
+  /** The day it was skipped: it is still reserved on the days before. */
+  skippedOn: LocalDate;
+}>;
+
+/** A bill reserved at payday until it is paid or skipped. */
 export type Bill = Readonly<{
   id: BillId;
   amount: Money;
   /** Day of the month; shorter months use their last day. */
   dueDay: number;
   payments: readonly BillPayment[];
+  /** The due dates the user said will not be paid. */
+  skips?: readonly BillSkip[];
+  /**
+   * Unpaid due dates from this day on stay reserved after their cycle
+   * ends. Without it, a bill reserves only the current cycle's due dates.
+   */
+  carryFrom?: LocalDate | null;
   /**
    * The amount changes from payment to payment, such as a price in another
    * currency: each due date reserves what the latest earlier payment took,
@@ -183,6 +197,8 @@ export type CycleBill = Readonly<{
   dueOn: LocalDate;
   amount: Money;
   paidOn: LocalDate | null;
+  /** The day the user skipped it; a skipped due date is not reserved. */
+  skippedOn: LocalDate | null;
 }>;
 
 export type DailyFigures = Readonly<{

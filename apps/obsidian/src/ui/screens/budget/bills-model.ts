@@ -22,14 +22,17 @@ export type DueItem = Readonly<{
   paymentEntryId: string | null;
   dueOn: LocalDate;
   paidOn: LocalDate | null;
+  skippedOn: LocalDate | null;
   amount: Money;
 }>;
 
 export type BillsView = Readonly<{
-  /** Unpaid due dates this cycle, earliest first. */
+  /** Open due dates, late ones of earlier cycles first. */
   upcoming: readonly DueItem[];
   /** Due dates marked paid this cycle, latest first. */
   paid: readonly DueItem[];
+  /** Due dates skipped this cycle, earliest first. */
+  skipped: readonly DueItem[];
   /** Active bills with no due date this cycle. */
   later: readonly BillView[];
   paused: readonly BillView[];
@@ -61,10 +64,14 @@ export function billsView(
         null,
       dueOn: due.dueOn,
       paidOn: due.paidOn,
+      skippedOn: due.skippedOn,
       amount: due.amount,
     };
   });
-  const upcoming = items.filter((item) => item.paidOn === null);
+  const upcoming = items.filter(
+    (item) => item.paidOn === null && item.skippedOn === null,
+  );
+  const skipped = items.filter((item) => item.skippedOn !== null);
   const paid = items
     .filter((item) => item.paidOn !== null)
     .sort((a, b) => (b.paidOn ?? '').localeCompare(a.paidOn ?? ''));
@@ -73,14 +80,17 @@ export function billsView(
   const opened = today.cycle.openedOn;
   const days = Math.max(1, daysBetween(opened, today.cycleEnd) + 1);
   const events: TimelineEvent[] = [
-    ...items.map((item) => ({
-      id: item.id,
-      day: Math.min(days - 1, Math.max(0, daysBetween(opened, item.dueOn))),
-      kind: 'bill' as const,
-      label: item.name === '' ? labels.unknown : item.name,
-      ...(short === undefined ? {} : { detail: short(item.amount) }),
-      paid: item.paidOn !== null,
-    })),
+    // The axis is this cycle: late due dates of earlier ones are not on it.
+    ...items
+      .filter((item) => item.dueOn >= opened && item.skippedOn === null)
+      .map((item) => ({
+        id: item.id,
+        day: Math.min(days - 1, Math.max(0, daysBetween(opened, item.dueOn))),
+        kind: 'bill' as const,
+        label: item.name === '' ? labels.unknown : item.name,
+        ...(short === undefined ? {} : { detail: short(item.amount) }),
+        paid: item.paidOn !== null,
+      })),
     {
       id: 'payday',
       day: days - 1,
@@ -91,6 +101,7 @@ export function billsView(
   return {
     upcoming,
     paid,
+    skipped,
     later: bills.filter((bill) => bill.active && !inCycle.has(bill.id)),
     paused: bills.filter((bill) => !bill.active),
     timeline: {
