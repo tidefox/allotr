@@ -535,6 +535,10 @@ export function toBundle(snapshot: Snapshot): Bundle {
           ? {
               transaction: p.transactionId,
               ...(p.recorded ? { recorded: true } : {}),
+              // Left out of a whole mark, so an earlier build still reads a
+              // ledger without parts.
+              ...(p.amount === null ? {} : { amount: p.amount }),
+              ...(p.due === null ? {} : { due: p.due }),
             }
           : {}),
       })),

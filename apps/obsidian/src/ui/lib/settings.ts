@@ -3,6 +3,7 @@ import type {
   CreateBillBody,
   CreateBillDismissalBody,
   CreateBillPaymentBody,
+  CreateCombinedBillPaymentBody,
   CreateCategoryBody,
   CreateRateBody,
   LocalDate,
@@ -172,15 +173,30 @@ export function payBill(id: string, body: CreateBillPaymentBody) {
   return call(endpoints.payBill, { params: { id }, body });
 }
 
+/** One entry that pays several due dates. */
+export function payBills(body: CreateCombinedBillPaymentBody) {
+  return call(endpoints.payBills, { body });
+}
+
+/** Settles a part-paid due date as it stands. */
+export function settleBill(id: string, dueOn: LocalDate) {
+  return call(endpoints.settleBill, { params: { id, dueOn } });
+}
+
 export function unpayBill(
   id: string,
   dueOn: LocalDate,
   /** Leaves an entry recorded with the mark: it is only unlinked. */
   keepEntry = false,
+  /** Undoes only what this entry paid, not every part of the due date. */
+  transactionId?: string,
 ) {
   return call(endpoints.unpayBill, {
     params: { id, dueOn },
-    ...(keepEntry ? { query: { keepEntry: 'true' } } : {}),
+    query: {
+      ...(keepEntry ? { keepEntry: 'true' as const } : {}),
+      ...(transactionId === undefined ? {} : { transactionId }),
+    },
   });
 }
 

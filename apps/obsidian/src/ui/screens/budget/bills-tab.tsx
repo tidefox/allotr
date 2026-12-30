@@ -35,6 +35,7 @@ import {
 import { t } from '@/messages/t';
 import { openNewForm } from '@/shell/command/store.ts';
 import { BillDetail, whenText } from './bill-detail.tsx';
+import { BillPaySheet } from './bill-pay-sheet.tsx';
 import { BillSheet } from './bill-sheet.tsx';
 import {
   billsView,
@@ -87,6 +88,10 @@ export function BillsTab() {
   const categories = useQuery(categoriesQuery);
   const [editing, setEditing] = useState<BillView | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // The due date whose pay sheet is open.
+  const [more, setMore] = useState<{ item: DueItem; adding: boolean } | null>(
+    null,
+  );
   const matches = useQuery(billMatchesQuery).data?.matches ?? [];
   const link = useBillLink();
   const width = useFrameWidth();
@@ -253,6 +258,7 @@ export function BillsTab() {
                 <BillName
                   key="n"
                   name={line.name}
+                  partPaid={unpaid && due.partPaid !== null}
                   schedule={
                     bill === undefined ? '' : scheduleWords(bill.schedule)
                   }
@@ -278,7 +284,7 @@ export function BillsTab() {
                 <span key="x" className="flex justify-end">
                   {due === undefined || bill === undefined ? null : unpaid ? (
                     <>
-                      {line.late && rowSkips ? (
+                      {line.late && rowSkips && due.partPaid === null ? (
                         <Button
                           kind="plain"
                           className={inRowClass}
@@ -445,6 +451,7 @@ export function BillsTab() {
       <BillDetail
         key={open.id}
         bill={openBill}
+        bills={bills.data.bills}
         due={open.due}
         today={day}
         sheet={!wide}
@@ -460,6 +467,10 @@ export function BillsTab() {
         }}
         onLinked={() => {
           if (!wide) setPicked(null);
+        }}
+        onPayMore={(item, adding) => {
+          if (!wide) setPicked(null);
+          setMore({ item, adding });
         }}
         onEdit={() => {
           if (!wide) setPicked(null);
@@ -511,6 +522,23 @@ export function BillsTab() {
         </Stack>
       )}
       {wide ? null : detail}
+      {more === null ? null : (
+        <BillPaySheet
+          due={more.item}
+          others={view.upcoming.filter(
+            (item) =>
+              item.id !== more.item.id &&
+              item.accountId === more.item.accountId,
+          )}
+          adding={more.adding}
+          onPaid={() => {
+            setMore(null);
+          }}
+          onClose={() => {
+            setMore(null);
+          }}
+        />
+      )}
       {editing === null ? null : (
         <BillSheet
           bill={editing}
@@ -531,8 +559,11 @@ function BillName({
   pressed,
   onPress,
   logged,
+  partPaid,
 }: {
   name: string;
+  /** Parts have paid toward it; the amount beside is what is left. */
+  partPaid: boolean;
   /** The day of a logged expense that looks like this due date's payment. */
   logged: string | undefined;
   /** How often it falls due. */
@@ -545,6 +576,9 @@ function BillName({
     <>
       <span className="min-w-0 truncate">
         {name}
+        {partPaid ? (
+          <span className="text-warning"> {t('budgetBills.part.tag')}</span>
+        ) : null}
         {/* A phone's row has room for the name only; the detail says both. */}
         {logged === undefined ? (
           <span className="text-text-muted compact:hidden">

@@ -76,6 +76,8 @@ import {
   createAccountBodySchema,
   createBillBodySchema,
   createBillPaymentBodySchema,
+  combinedBillPaymentSchema,
+  createCombinedBillPaymentBodySchema,
   createBillSkipBodySchema,
   createTransactionBodySchema,
   editTransactionBodySchema,
@@ -323,6 +325,17 @@ export const endpoints = {
     method: 'POST',
     path: '/v1/bills/{id}/payments',
     body: createBillPaymentBodySchema,
+    response: billSchema,
+  }),
+  payBills: endpoint({
+    method: 'POST',
+    path: '/v1/bill-payments',
+    body: createCombinedBillPaymentBodySchema,
+    response: combinedBillPaymentSchema,
+  }),
+  settleBill: endpoint({
+    method: 'POST',
+    path: '/v1/bills/{id}/payments/{dueOn}/settle',
     response: billSchema,
   }),
   unpayBill: endpoint({

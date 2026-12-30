@@ -70,11 +70,19 @@ it('adds the schedule without touching bills, payments or skips', () => {
     '0033_bill_matches',
     '0034_recurring',
     '0035_statement_import',
+    '0036_bill_parts',
   ]);
   expect(rows('bills')).toEqual(
     bills.map((bill) => ({ ...(bill as object), schedule: null })),
   );
-  expect(rows('bill_payments')).toEqual(payments);
+  expect(rows('bill_payments')).toEqual(
+    payments.map((payment) => ({
+      ...(payment as object),
+      amount_minor: null,
+      currency: null,
+      due_minor: null,
+    })),
+  );
   expect(rows('bill_skips')).toEqual(skips);
   expect(() => run("UPDATE bills SET schedule = 'not json'")).toThrow(/CHECK/);
 });

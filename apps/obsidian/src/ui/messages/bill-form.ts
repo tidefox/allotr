@@ -88,6 +88,8 @@ export const billMatch = {
   head: 'already logged?',
   likely: 'looks like it',
   link: 'link',
+  part: 'link as a part',
+  partOf: 'Link the entry of {date} as a part of {name}',
   linkOf: 'Mark {name} paid with the entry of {date}',
   loggedOn: 'logged {date}?',
   noNote: 'no note',

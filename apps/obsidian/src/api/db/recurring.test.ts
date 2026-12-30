@@ -109,6 +109,7 @@ it('keeps reminders and adds the recurring tables', () => {
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0034_recurring',
     '0035_statement_import',
+    '0036_bill_parts',
   ]);
   expect(all('SELECT * FROM reminders ORDER BY id')).toEqual(kept);
   expect(() => {

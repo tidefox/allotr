@@ -5,31 +5,14 @@ import {
   type LocalDate,
   type Money,
 } from '@allotr/shared';
+import { billLeft, isPaid } from './bill-dues.ts';
 import { monthlyOn, scheduleDates } from './schedule.ts';
-import type { Bill, BillPayment } from './types.ts';
+import type { Bill } from './types.ts';
+
+export { billAmount } from './bill-dues.ts';
 
 // Per-user behaviour as strategies (docs/domain.md "Policies"). M1 ships the
 // defaults only; M4 adds the alternatives behind the same interfaces.
-
-/**
- * What a bill reserves for one due date. A variable bill follows the latest
- * payment for an earlier due date that took an amount; a paid due date
- * shows what its own payment took.
- */
-export function billAmount(bill: Bill, dueOn: LocalDate): Money {
-  const took = (payment: BillPayment): Money | null =>
-    payment.paid?.currency === bill.amount.currency ? payment.paid : null;
-  const own = bill.payments.find((payment) => payment.dueOn === dueOn);
-  const ownPaid = own === undefined ? null : took(own);
-  if (ownPaid !== null) return ownPaid;
-  if (bill.variable !== true) return bill.amount;
-  let latest: BillPayment | undefined;
-  for (const payment of bill.payments) {
-    if (payment.dueOn >= dueOn || took(payment) === null) continue;
-    if (latest === undefined || payment.dueOn > latest.dueOn) latest = payment;
-  }
-  return (latest === undefined ? null : took(latest)) ?? bill.amount;
-}
 
 /** Days from `from` up to, not including, `to`. */
 export type DateWindow = Readonly<{ from: LocalDate; to: LocalDate }>;
@@ -111,14 +94,15 @@ export function isSettled(
   date: LocalDate,
 ): boolean {
   return (
-    bill.payments.some((p) => p.dueOn === due && p.paidOn <= date) ||
+    isPaid(bill, due, date) ||
     (bill.skips?.some((s) => s.dueOn === due && s.skippedOn <= date) ?? false)
   );
 }
 
 /**
  * Default: every bill due in the cycle is set aside when the cycle opens and
- * released on the day it is paid or skipped. An unpaid one stays set aside
+ * released on the day it is paid or skipped, part by part when it is paid in
+ * parts. An unpaid one stays set aside
  * in the cycles after it.
  */
 export const reserveAtPayday: BillsStrategy = {
@@ -127,7 +111,7 @@ export const reserveAtPayday: BillsStrategy = {
     for (const bill of bills) {
       for (const due of billDueDates(bill, cycle)) {
         if (isSettled(bill, due, date)) continue;
-        const { currency, amountMinor } = billAmount(bill, due);
+        const { currency, amountMinor } = billLeft(bill, due, date);
         totals.set(
           currency,
           (totals.get(currency) ?? 0n) + BigInt(amountMinor),

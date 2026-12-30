@@ -38,8 +38,12 @@ export function carryFromMatters(
   if (fallback === undefined) return true;
   const from = localDate(carryFrom);
   const [first, end] = from < fallback ? [from, fallback] : [fallback, from];
+  // A part may leave its due date open, so it does not count as settled.
   const settled = new Set(
-    [...bill.payments, ...(bill.skips ?? [])].map((s) => s.dueOn),
+    [
+      ...bill.payments.filter((p) => p.amount === undefined),
+      ...(bill.skips ?? []),
+    ].map((s) => s.dueOn),
   );
   return scheduleDates(billSchedule(bill), { from: first, to: end }).some(
     (due) => !settled.has(due),

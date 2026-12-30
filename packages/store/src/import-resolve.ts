@@ -391,7 +391,9 @@ export function resolveBundle(
     }
   });
 
-  const linked = new Set<string>();
+  // Whether the entry's first mark stated how much of it was paid: only
+  // then may another due date share it.
+  const linked = new Map<string, boolean>();
   const logged = new Set<string>();
   bundle.bills.forEach((bill, index) => {
     checkAccount(['bills', index, 'account'], bill.account);
@@ -404,10 +406,13 @@ export function resolveBundle(
       const path = ['bills', index, 'payments', p, 'transaction'];
       if (!refs.has(ref)) {
         report(path, `No entry has the ref "${ref}".`);
-      } else if (linked.has(ref)) {
+      } else if (
+        linked.has(ref) &&
+        (linked.get(ref) !== true || payment.amount === undefined)
+      ) {
         report(path, `The entry "${ref}" already pays another due date.`);
       }
-      linked.add(ref);
+      linked.set(ref, payment.amount !== undefined);
     });
   });
 

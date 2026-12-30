@@ -118,15 +118,7 @@ async function run(size, options) {
   const before = await balance();
 
   await choose('october.csv', statement);
-  await app
-    .getByText('The dates do not say')
-    .waitFor()
-    .catch(async (e) => {
-      await page.screenshot({
-        path: '/tmp/claude-501/s/068810732489/scratchpad/debug.png',
-      });
-      throw e;
-    });
+  await app.getByText('The dates do not say').waitFor();
   await shot('1-mapping');
   await fits('mapping');
   await app

@@ -374,8 +374,12 @@ function DetailBody({
         ) : null}
         {entry.billId === null || entry.billDueOn === undefined ? null : (
           <Button
+            // An entry that paid several bills is unlinked from them all.
             aria-label={t('billMatch.unlinkOf', {
-              name: entry.billName ?? '',
+              name:
+                entry.billShares === undefined
+                  ? (entry.billName ?? '')
+                  : entry.billShares.map((s) => s.billName).join(', '),
             })}
             isDisabled={billLink.isPending}
             onPress={() => {
@@ -575,7 +579,20 @@ function EntryFacts({
           {t('transactionDetail.outside')}
         </Fact>
       ) : null}
-      {entry.billName === null ? null : (
+      {entry.billShares?.map((share) => (
+        <Fact
+          key={`${share.billId}:${share.dueOn}`}
+          label={t('transactionDetail.fields.bill')}
+        >
+          {t('billMatch.pays', {
+            name: share.billName,
+            date: formatDay(share.dueOn, locale),
+          })}
+          {' · '}
+          <Amount amount={share.amount} />
+        </Fact>
+      ))}
+      {entry.billName === null || entry.billShares !== undefined ? null : (
         <Fact label={t('transactionDetail.fields.bill')}>
           {entry.billDueOn === undefined
             ? entry.billName

@@ -437,6 +437,21 @@ export const transactionSchema = z.object({
   /** The due date it pays; left out with `billId`. */
   billDueOn: localDateSchema.optional(),
   /**
+   * Every due date the entry paid and how much of it went to each, when it
+   * paid parts or several; left out for one that settled one due date whole.
+   * `billId` and the fields with it name the first.
+   */
+  billShares: z
+    .array(
+      z.object({
+        billId: idSchema,
+        billName: z.string(),
+        dueOn: localDateSchema,
+        amount: moneySchema,
+      }),
+    )
+    .optional(),
+  /**
    * The due date of a repeating entry this one logged; `auto` when the app
    * recorded it itself. Left out otherwise.
    */
@@ -1026,8 +1041,10 @@ export const todaySchema = z.object({
       billId: idSchema,
       name: z.string(),
       dueOn: localDateSchema,
-      /** In the currency of the account it is paid from. */
+      /** What is still to pay, in the currency of its account. */
       amount: moneySchema,
+      /** What parts have paid toward it; left out when nothing has. */
+      partPaid: moneySchema.optional(),
       /** What the bill charges in another currency, if it has a price. */
       price: moneySchema.nullable(),
     }),
@@ -1041,8 +1058,11 @@ export const todaySchema = z.object({
     z.object({
       billId: idSchema,
       dueOn: localDateSchema,
+      /** What it took once paid; what is still to pay while it is open. */
       amount: moneySchema,
-      /** When it was marked paid; null unless it was. */
+      /** What parts have paid toward an open one; left out otherwise. */
+      partPaid: moneySchema.optional(),
+      /** When it was settled; null unless it was. */
       paidOn: localDateSchema.nullable(),
       /** When it was skipped; null unless it was. Both null: still reserved. */
       skippedOn: localDateSchema.nullable(),
@@ -1368,7 +1388,7 @@ export const createRateBodySchema = z
   });
 
 export const billPaymentSchema = z.object({
-  /** The due date this payment settles. */
+  /** The due date this pays, wholly or in part. */
   dueOn: localDateSchema,
   paidOn: localDateSchema,
   /** The entry that paid it, if one is linked. */
@@ -1376,8 +1396,14 @@ export const billPaymentSchema = z.object({
   /** The entry was recorded with the mark; undoing the mark undoes it. */
   recorded: z.boolean(),
   /**
-   * What the linked entry took from the bill's account; null when nothing
-   * is linked or the entry was undone.
+   * How much of the entry went to this due date, when that was stated (a
+   * part, or one line of an entry that paid several); left out of a mark
+   * that settles the due date with the whole entry.
+   */
+  amount: moneySchema.optional(),
+  /**
+   * What went to this due date: `amount`, or all the linked entry took from
+   * the bill's account; null when nothing is linked or the entry was undone.
    */
   paid: moneySchema.nullable(),
   /** The foreign price the linked entry recorded, if any. */
@@ -1511,6 +1537,12 @@ export const createBillPaymentBodySchema = z
     price: billPriceSchema.optional(),
     /** The entry's category; the bill's when omitted. */
     categoryId: idSchema.optional(),
+    /**
+     * This pays only a part: the due date stays open, with the rest
+     * reserved, until the parts reach what it amounts to. Left out, the
+     * payment settles the due date whatever its amount.
+     */
+    part: z.boolean().optional(),
   })
   .refine(
     (body) => (body.paid === undefined) !== (body.transactionId === undefined),
@@ -1526,6 +1558,43 @@ export const createBillPaymentBodySchema = z
     { error: 'price and categoryId need paid', path: ['paid'] },
   );
 
+/**
+ * One entry that pays several due dates, of one bill or several, all paid
+ * from the same account.
+ */
+export const createCombinedBillPaymentBodySchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        billId: idSchema,
+        dueOn: localDateSchema,
+        /** How much of the entry goes to this due date. */
+        amount: moneySchema.refine((m) => m.amountMinor > 0, {
+          error: 'A payment is greater than zero',
+        }),
+        /** Leaves the due date open until the parts reach its amount. */
+        part: z.boolean().optional(),
+      }),
+    )
+    .min(2)
+    .max(20),
+  /** The linked entry's date, or today, when omitted. */
+  paidOn: localDateSchema.optional(),
+  /**
+   * Links an entry already recorded instead of recording one; the amounts
+   * must add up to what it took from the bills' account.
+   */
+  transactionId: idSchema.optional(),
+});
+export type CreateCombinedBillPaymentBody = z.input<
+  typeof createCombinedBillPaymentBodySchema
+>;
+export const combinedBillPaymentSchema = z.object({
+  /** The entry that paid them. */
+  transactionId: idSchema,
+  bills: z.array(billSchema),
+});
+
 export const createBillSkipBodySchema = z.object({ dueOn: localDateSchema });
 
 export const billPaymentParamSchema = z.object({
@@ -1536,6 +1605,8 @@ export const billPaymentParamSchema = z.object({
 export const unpayBillQuerySchema = z.object({
   /** Keep an entry recorded with the mark: only unlink it. */
   keepEntry: z.enum(['true', 'false']).optional(),
+  /** Undo only what this entry paid, not every part of the due date. */
+  transactionId: idSchema.optional(),
 });
 
 /** An entry that could have paid a bill due date. */

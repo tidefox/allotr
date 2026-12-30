@@ -103,6 +103,10 @@ export type SnapshotBill = Readonly<{
     paidOn: LocalDate;
     transactionId: string | null;
     recorded: boolean;
+    /** The stated share of the entry; null for a whole mark. */
+    amount: Money | null;
+    /** What the parts had to reach, once they did. */
+    due: Money | null;
   }>[];
   skips: readonly Readonly<{ dueOn: LocalDate; skippedOn: LocalDate }>[];
   carryFrom: LocalDate | null;
@@ -454,11 +458,23 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
       .execute(),
     db
       .selectFrom('bill_payments')
-      .select(['bill_id', 'due_on', 'paid_on', 'transaction_id', 'recorded'])
+      .select([
+        'bill_id',
+        'due_on',
+        'paid_on',
+        'transaction_id',
+        'recorded',
+        'amount_minor',
+        'currency',
+        'due_minor',
+      ])
       .where('user_id', '=', userId)
       // A mark whose entry was undone or replaced does not count.
       .where((eb) => eb.not(unlinkedByUndo))
       .orderBy('due_on')
+      .orderBy('paid_on')
+      .orderBy('created_at')
+      .orderBy('id')
       .execute(),
     db
       .selectFrom('bill_skips')
@@ -617,6 +633,14 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         paidOn: p.paid_on as LocalDate,
         transactionId: p.transaction_id,
         recorded: p.recorded === 1,
+        amount:
+          p.amount_minor === null || p.currency === null
+            ? null
+            : money(p.amount_minor, p.currency),
+        due:
+          p.due_minor === null || p.currency === null
+            ? null
+            : money(p.due_minor, p.currency),
       })),
     skips: skipRows
       .filter((s) => s.bill_id === row.id)

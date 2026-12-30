@@ -208,6 +208,9 @@ function billsTake(
   const valuation = valuationOf(view, today);
   const paid = valued();
   const entries = new Map(view.ledger.map((t) => [t.id, t]));
+  // An entry that paid parts counts once, at all it cost: its lines add up
+  // to it, and what a deleted bill leaves of it was still paid as a bill.
+  const counted = new Set<TransactionId>();
   for (const bill of view.bills) {
     for (const payment of bill.payments) {
       if (payment.paidOn > today) continue;
@@ -221,12 +224,26 @@ function billsTake(
       } else {
         if (!span.has(entry)) continue;
         const groups = groupsOn(view, entry.occurredOn);
-        const counted = entry.postings.some(
+        const fromBudget = entry.postings.some(
           (p) => groups.get(p.accountId) === 'on' && p.amount.amountMinor < 0,
         );
-        if (!counted) continue;
+        if (!fromBudget || counted.has(entry.id)) continue;
+        counted.add(entry.id);
+        if (payment.part != null) {
+          const cost = costOf(view, entry, valuation);
+          count(
+            paid,
+            cost,
+            payment.part.currency,
+            BigInt(payment.part.amountMinor),
+          );
+          continue;
+        }
       }
-      const amount = billAmount(bill, payment.dueOn);
+      const amount =
+        payment.paid?.currency === bill.amount.currency
+          ? payment.paid
+          : billAmount(bill, payment.dueOn);
       count(
         paid,
         entry !== undefined && took(view, entry, amount)

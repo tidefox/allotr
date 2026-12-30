@@ -352,6 +352,10 @@ const transactionSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+const billAmountSchema = moneySchema.refine((m) => m.amountMinor > 0, {
+  error: 'A payment is greater than zero',
+});
+
 const billSchema = z.strictObject({
   name: nameSchema,
   account: nameSchema,
@@ -387,14 +391,30 @@ const billSchema = z.strictObject({
     .optional(),
   payments: z
     .array(
-      z.strictObject({
-        dueOn: localDateSchema,
-        paidOn: localDateSchema,
-        /** The `ref` of the entry that paid it. */
-        transaction: refSchema.optional(),
-        /** The entry was recorded with the mark; undoing it undoes the entry. */
-        recorded: z.boolean().optional(),
-      }),
+      z
+        .strictObject({
+          dueOn: localDateSchema,
+          paidOn: localDateSchema,
+          /** The `ref` of the entry that paid it. */
+          transaction: refSchema.optional(),
+          /** The entry was recorded with the mark; undoing it undoes the entry. */
+          recorded: z.boolean().optional(),
+          /**
+           * How much of the entry went to this due date: a part, or one line
+           * of an entry that paid several. Left out of a whole mark.
+           */
+          amount: billAmountSchema.optional(),
+          /** What the parts had to reach, once they did. */
+          due: billAmountSchema.optional(),
+        })
+        .refine((p) => p.amount === undefined || p.transaction !== undefined, {
+          error: 'An amount needs the entry that paid it',
+          path: ['amount'],
+        })
+        .refine((p) => p.due === undefined || p.amount !== undefined, {
+          error: '`due` goes with an amount',
+          path: ['due'],
+        }),
     )
     .max(bundleLimits.items)
     .default([]),

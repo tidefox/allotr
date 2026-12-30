@@ -21,7 +21,7 @@ import { finishSetup } from './setup.ts';
 import { atPath, isDomainError, RequestProblem } from './domain-errors.ts';
 import { insertAccount } from './accounts.ts';
 import { latestDay } from './bill-carry.ts';
-import { insertBill, insertBillPayment, insertBillSkip } from './bills.ts';
+import { insertBill, insertBillSkip, insertImportedPayment } from './bills.ts';
 import { insertCategory } from './categories.ts';
 import { findOrCreatePayee, setPayeeDetails } from './payees.ts';
 import {
@@ -797,11 +797,19 @@ export async function importBundle(
                 recorded: payment.recorded === true,
               };
         await at(`/bills/${String(index)}/payments/${String(p)}`, () =>
-          insertBillPayment(
+          insertImportedPayment(
             trx,
             userId,
             id,
-            { dueOn: payment.dueOn, paidOn: payment.paidOn, ...link },
+            {
+              dueOn: payment.dueOn,
+              paidOn: payment.paidOn,
+              ...link,
+              ...(payment.amount === undefined
+                ? {}
+                : { amount: payment.amount }),
+              ...(payment.due === undefined ? {} : { due: payment.due }),
+            },
             now,
           ),
         );

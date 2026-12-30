@@ -598,7 +598,8 @@ All of these are computed from the ledger and settings when read.
 - **Bills.** What the cycle's bills take: what is still reserved for them, as
   the daily number reserves it, plus every due date paid since the cycle
   opened, at the amount it took (or the bill's amount when it was marked paid
-  without an entry). Each due date counts once, in the cycle that gave its
+  without an entry). Parts add up, and each amount counts once
+  ([Bill parts](#bill-parts)). Each due date counts once, in the cycle that gave its
   money: a skipped one, one paid before the cycle opened and one paid from
   savings count nothing. What is reserved is converted at today's rate, what
   was paid at the rate of the day it was paid. `income = savings + bills +
@@ -698,7 +699,8 @@ live_daily       = available(now) / days_left
   [cost](#what-an-entry-cost). The identities above hold in the default
   currency.
 - A bill is reserved from the day its cycle opens until the day it is
-  paid or skipped; payments name the due date they settle. A payment mark is not a
+  paid or skipped, less any [parts](#bill-parts) paid toward it; payments name
+  the due date they pay. A payment mark is not a
   ledger entry, but it always comes with one, so the reserve and the
   balance move together. Paying either records the entry, an expense of
   the amount paid from the bill's account under the bill's category and
@@ -835,8 +837,10 @@ Each entry gets at most one suggestion and each due date at most one. A match
 by name goes before one by category, then the nearest due date, then the
 oldest open one, then the exact amount; dates and IDs settle the rest.
 
-**Limits.** One due date cannot be paid in parts, one entry cannot pay several
-due dates, and an entry from another account than the bill's does not pay it.
+A part-paid due date is matched by what is left of it. Parts and combinations
+are never guessed: the user says so ([Bill parts](#bill-parts)).
+
+**Limits.** An entry from another account than the bill's does not pay it.
 
 ### A mark and its entry
 
@@ -853,6 +857,54 @@ A mark that links an entry counts only while that entry is in effect:
 | Refunded | stays paid ([Refunds](#refunds)) |
 
 Unlinking keeps the entry and opens the due date.
+
+## Bill parts
+
+A due date may be paid by several entries, and one entry may pay several due
+dates, of one bill or several ([ADR 0051](adr/0051-bill-parts.md)). Each
+payment either settles its due date outright or states an amount toward it.
+
+A due date is **open**, **part-paid** or **settled**.
+
+- Paying or linking one entry to an untouched due date settles it whatever the
+  amount, as before: 58 settles a 64 estimate.
+- A payment is a **part** only when the user says so. Rent 1,380 with a part of
+  700 leaves 680 reserved, due, and late when it is late.
+- It is settled once the parts reach the amount due, when a later payment is
+  not marked as a part, or when the user says the parts were all of it.
+  Paying more than is left settles it.
+- The amount due of a settled due date is noted: changing the bill later does
+  not reopen it. While it is part-paid it follows the bill's amount or
+  estimate, and lowering that to what was paid settles it. The bill's currency
+  cannot change meanwhile.
+- A part-paid due date cannot be skipped. A schedule change keeps it, as it
+  keeps a paid one.
+
+**One entry, several due dates.** Each gets an amount above zero, the bills
+share one account, and the amounts add up to exactly what the entry took from
+it; anything else is refused. Recording such a payment makes one entry with a
+line per category. Linking an existing entry leaves its categories alone. The
+entry counts as bill payment as a whole.
+
+**Undo.** Each part opens again on its own: deleting one entry reopens what it
+paid. Undoing from the bill takes back every part of the due date, or one
+entry's share of it; an entry that paid several due dates opens them all. An
+entry the mark recorded is reversed, a linked one stays. Deleting a bill that
+shared an entry leaves the other shares, and the whole entry still counts as
+bills.
+
+**Editing an entry** that paid a share keeps the share while the total stays
+the same. An entry with one share carries it with the new amount. An entry
+with several whose total changed pays none of them: the edit says so, and a
+revert brings them back.
+
+**Figures.** What is reserved for a due date is the amount due less what its
+standing payments stated, so paying a part lowers available and the reserve by
+the same amount. Every view of bills (today, calendar, timeline, reminders,
+payday plan, allocation) shows what is left of an open
+due date. What was paid converts at the rate of its day, what is still
+reserved at today's ([ADR 0050](adr/0050-entry-day-rates.md)). A default price
+is recorded only when a payment settles a due date on its own.
 
 ## Bill schedules
 
@@ -1505,7 +1557,8 @@ cycles(id, user_id, opened_at, opened_by_txn, cycle_end, closed_at, snapshot)
 allocations(id, cycle_id, kind, amount_minor, currency)
 bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,
       account_id, category_id, cadence, due_day, schedule, active, carry_from)
-bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded)
+bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded,
+              amount_minor, currency, due_minor)
 bill_skips(id, user_id, bill_id, due_on, skipped_on)
 bill_match_dismissals(user_id, bill_id, due_on, transaction_id)
                                  # suggestions turned down; not in the bundle
