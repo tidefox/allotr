@@ -65,6 +65,8 @@ and attaches `main.js` and `manifest.json` to a GitHub release.
   the version in `apps/obsidian/package.json` by hand.
 - **Pre-release:** run the Release workflow on `main` with a version such as
   `0.2.0-beta.1`. It publishes the current commit and changes no files.
+- **Any other build** carries its commit, such as `0.1.0-dev+1a2b3c4`, with
+  `.dirty` added when it has uncommitted changes. Diagnostics shows it.
 
 ## Commit messages — Conventional Commits
 
