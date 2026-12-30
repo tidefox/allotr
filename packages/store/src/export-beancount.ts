@@ -209,8 +209,15 @@ export function toBeancount(snapshot: Snapshot, today: LocalDate): string {
     }
     if (entry.postings.length === 0) continue;
     const tags = (snapshot.tags.get(entry.id) ?? []).map((t) => ` #${tag(t)}`);
+    // With a payee, it takes the payee position and the note alone is the
+    // narration.
+    const payee = snapshot.entryPayees.get(entry.id);
+    const text =
+      payee === undefined
+        ? quoted(narration(entry, path, snapshot.adjustments.has(entry.id)))
+        : `${quoted(payee)} ${quoted(entry.note ?? '')}`;
     out.push(
-      `${entry.occurredOn} * ${quoted(narration(entry, path, snapshot.adjustments.has(entry.id)))}${tags.join('')}`,
+      `${entry.occurredOn} * ${text}${tags.join('')}`,
       `  id: "${entry.id}"`,
       `  kind: "${entry.kind}"`,
     );

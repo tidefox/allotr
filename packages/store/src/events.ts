@@ -2,7 +2,7 @@ import { formatHlc, hlcStart, parseHlc, tick } from '@allotr/core';
 import {
   eventEnvelopeSchema,
   factPayloadSchemas,
-  factSchemaVersion,
+  factSchemaOf,
   type EventEnvelope,
   type FactEventType,
 } from '@allotr/shared';
@@ -78,7 +78,7 @@ export async function appendFactEvent(
   now: Date,
 ): Promise<void> {
   const ledgerId = await ledgerOf(db, userId);
-  const checked: unknown = factPayloadSchemas[type].parse(payload);
+  const checked = factPayloadSchemas[type].parse(payload);
   const { hlc, seq } = await nextPosition(db, ledgerId, now);
   const envelope = eventEnvelopeSchema.parse({
     ledgerId,
@@ -86,7 +86,7 @@ export async function appendFactEvent(
     author: SERVER_AUTHOR,
     seq,
     hlc,
-    schema: factSchemaVersion,
+    schema: factSchemaOf(checked),
     enc: null,
     type,
     payload: checked,

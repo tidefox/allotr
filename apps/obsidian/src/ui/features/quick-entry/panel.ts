@@ -5,6 +5,7 @@ import {
   type CreateIouBody,
   type CreateTransactionBody,
   type Money,
+  type PayeeView,
 } from '@allotr/shared';
 import {
   fillEven,
@@ -13,6 +14,7 @@ import {
   type PersonDraft,
   type PersonError,
 } from '@/features/ious/draft';
+import { payeeCategory, payeeNamed } from '@/features/payees/model';
 import {
   splitRemainder,
   toBody,
@@ -27,14 +29,16 @@ import { newDraft, switchKind } from './options.ts';
 import { usualFor, type Recent } from './recents.ts';
 
 // The log panel's state (ADR 0041). `PanelInput` holds only what the user
-// said; `resolve` fills the rest from what is usual for the payee, else what
-// was used last. So a suggestion follows the payee as it is typed, and never
-// replaces a choice.
+// said; `resolve` fills the rest from what the payee brings, then what is
+// usual for the note, else what was used last. So a suggestion follows what is
+// typed, and never replaces a choice.
 
 export interface PanelInput {
   readonly kind: EntryKind;
   readonly amount: string;
   readonly note: string;
+  /** The payee's name; empty for none. Transfers have none. */
+  readonly payee: string;
   /** Null until chosen; then the usual or last used one stands in. */
   readonly accountId: string | null;
   readonly toAccountId: string | null;
@@ -59,6 +63,7 @@ export const blankInput: PanelInput = {
   kind: 'expense',
   amount: '',
   note: '',
+  payee: '',
   accountId: null,
   toAccountId: null,
   categoryId: null,
@@ -79,6 +84,7 @@ export function hasContent(input: PanelInput): boolean {
   return (
     input.amount !== '' ||
     input.note.trim() !== '' ||
+    input.payee.trim() !== '' ||
     input.lines.length > 0 ||
     (input.people?.length ?? 0) > 0
   );
@@ -92,6 +98,7 @@ export function withKind(input: PanelInput, kind: EntryKind): PanelInput {
     kind,
     amount: input.amount,
     note: input.note,
+    payee: kind === 'transfer' ? '' : input.payee,
     accountId: input.accountId,
     day: input.day,
     time: input.time,
@@ -124,6 +131,7 @@ export function toggle(
         : {
             ...input,
             people: [],
+            payee: '',
             lines: [],
             monthly: false,
             outside: false,
@@ -162,6 +170,7 @@ export interface PanelContext {
   readonly accounts: readonly AccountView[];
   readonly categories: readonly CategoryView[];
   readonly recents: readonly Recent[];
+  readonly payees: readonly PayeeView[];
   readonly lastUsed: LastUsed;
   readonly today: string;
   /** The time an entry for today gets when the setting fills it in. */
@@ -183,9 +192,9 @@ export interface Resolved {
 
 /**
  * The entry as it stands: what the user chose, then what is usual for the
- * payee, then what was used last. A category is only ever taken from the
- * payee: the last one used says nothing about a new payee, so it is offered
- * first in the list instead.
+ * note, then what was used last. A category is only ever taken from the payee
+ * or else the note: the last one used says nothing about a new one, so it is
+ * offered first in the list instead.
  */
 export function resolve(input: PanelInput, context: PanelContext): Resolved {
   const open = context.accounts.filter((a) => !a.archived).map((a) => a.id);
@@ -233,7 +242,19 @@ export function resolve(input: PanelInput, context: PanelContext): Resolved {
   }
 
   const split = input.lines.length > 0;
-  const suggested = usual?.categoryId ?? '';
+  const fromPayee =
+    input.kind === 'transfer'
+      ? undefined
+      : payeeCategory(
+          payeeNamed(context.payees, input.payee),
+          input.kind,
+          new Set(
+            context.categories
+              .filter((c) => c.kind === input.kind && c.mergedIntoId === null)
+              .map((c) => c.id),
+          ),
+        );
+  const suggested = fromPayee ?? usual?.categoryId ?? '';
   const today = input.day === null || input.day === context.today;
   const time =
     input.people !== null
@@ -252,6 +273,7 @@ export function resolve(input: PanelInput, context: PanelContext): Resolved {
       lines: input.lines,
       tagIds: input.tagIds,
       note: input.note,
+      payee: input.payee,
       occurredOn: input.day ?? '',
       occurredTime: time,
       funding: input.outside ? 'outside' : 'own',
@@ -301,7 +323,7 @@ export type PanelProblem =
       readonly errors: Readonly<Record<number, PersonError>>;
       readonly reason: 'none' | 'person' | 'exceeds';
     }
-  /** A bill is known by its name, so a monthly entry needs a payee. */
+  /** A bill is known by its name, so a monthly entry needs a note. */
   | { readonly at: 'note' };
 
 export type PanelResult =
@@ -366,6 +388,7 @@ export function firstError(
     'toAccountId',
     'received',
     'foreign',
+    'payee',
     ...draft.lines.flatMap(
       (_, i) =>
         [

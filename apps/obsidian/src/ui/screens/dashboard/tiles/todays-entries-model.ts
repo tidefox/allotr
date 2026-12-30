@@ -5,6 +5,7 @@ import type {
   TransactionView,
 } from '@allotr/shared';
 import { entryRows, type EntryRow } from '@/features/today/entries';
+import { rowTexts } from '@/features/ledger/format';
 import { t } from '@/messages/t';
 import type { AmountKind } from '@/components/amount';
 
@@ -16,9 +17,11 @@ export interface DashboardEntry extends EntryRow {
   day: LocalDate;
   /** `HH:MM`, or null when the entry has no time of day. */
   time: string | null;
-  /** The note, else the category, else what kind of entry it is. */
-  payee: string;
-  /** The category, only when the payee column is not already showing it. */
+  /** The payee, else the note, else the category or kind. */
+  main: string;
+  /** The note, when `main` is the payee. */
+  detail: string | null;
+  /** The category, only when `main` is not already showing it. */
   category: string | null;
 }
 
@@ -31,13 +34,17 @@ export function dashboardEntries(
   return entryRows(transactions, accounts, categories).flatMap((row) => {
     const entry = sent.get(row.id);
     if (entry === undefined) return [];
-    const payee = row.note ?? row.title ?? t(`ledger.kinds.${row.kind}`);
+    const { title, detail } = rowTexts(
+      row,
+      row.title ?? t(`ledger.kinds.${row.kind}`),
+    );
     return {
       ...row,
       day: entry.occurredOn,
       time: entry.occurredTime?.slice(0, 5) ?? null,
-      payee,
-      category: row.title === payee ? null : row.title,
+      main: title,
+      detail,
+      category: row.title === title ? null : row.title,
     };
   });
 }

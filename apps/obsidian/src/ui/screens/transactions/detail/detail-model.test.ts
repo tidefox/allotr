@@ -41,6 +41,7 @@ function entry(overrides: Partial<TransactionView>): TransactionView {
     source: 'api',
     categoryId: 'c-cafe',
     note: 'Corner cafe',
+    payee: null,
     funding: 'own',
     postings: [
       {
@@ -111,10 +112,17 @@ describe('categoryPath', () => {
 });
 
 describe('entryDetail', () => {
+  it('has the payee only when the entry does, not the note', () => {
+    const payee = { id: 'p-1', name: 'Corner Cafe' };
+    expect(entryDetail(entry({ payee }), accounts, categories).payee).toBe(
+      'Corner Cafe',
+    );
+  });
+
   it('offers every action on a live expense', () => {
     const model = entryDetail(entry({}), accounts, categories);
     expect(model).toMatchObject({
-      payee: 'Corner cafe',
+      payee: null,
       parts: [{ name: 'Food › Cafe', amount: null }],
       sides: [{ role: 'from', name: 'Everyday', received: null }],
       canEdit: true,

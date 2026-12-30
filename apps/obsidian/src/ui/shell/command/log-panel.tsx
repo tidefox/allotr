@@ -11,7 +11,7 @@ import { closeNewForm, isPanelKind, useCommandState } from './store.ts';
 
 // The log panel (ADR 0041, docs/ui.md §3): one place for spent, got and moved
 // that rises out of the command line at every width. The amount is first and
-// takes typing at once; a payee brings its usual account and category along;
+// takes typing at once; a note brings its usual account and category along;
 // everything rarer is a switch inside.
 
 const kindEdge: Record<EntryKind, string> = {

@@ -73,6 +73,7 @@ const ledgerStatus: Record<LedgerErrorCode, ProblemStatus> = {
   'ledger.not_undone': 409,
   'ledger.out_of_time_order': 409,
   'ledger.different_day': 400,
+  'ledger.payee_not_allowed': 400,
 };
 
 export type PathError = Readonly<{ path: string; message: string }>;

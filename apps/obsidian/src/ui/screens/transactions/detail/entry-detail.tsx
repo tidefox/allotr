@@ -93,7 +93,7 @@ export function EntryDetail({
   onOpen: (id: string) => void;
   /** The entry's place in its day, when the list can move it. */
   order?: DayOrder | undefined;
-  /** In a sheet: the body only, the sheet's title names the payee. */
+  /** In a sheet: the body only, the sheet's title names the entry. */
   bare?: boolean;
 }) {
   const entry = useQuery(entryQuery(entryId));
@@ -260,7 +260,10 @@ function DetailBody({
         />
       )}
       <h3 className="mt-2 font-ui text-big wrap-anywhere">
-        {model.payee ?? row.title ?? t('transactionDetail.noPayee')}
+        {model.payee ??
+          entry.note ??
+          row.title ??
+          t(`ledger.kinds.${row.kind}`)}
         {model.deleted ? (
           <Tag tone="negative" className="ml-2 text-base">
             {t('transactionDetail.tags.deleted')}
@@ -274,6 +277,9 @@ function DetailBody({
           </Tag>
         ) : null}
       </h3>
+      {model.payee === null || entry.note === null ? null : (
+        <p className="font-ui wrap-anywhere text-text-muted">{entry.note}</p>
+      )}
       {remove.isSuccess && model.deleted ? (
         <p role="status" className="text-text-muted">
           {t('transactionDetail.deleted')}

@@ -5,7 +5,10 @@ import type { EntryMeta, Transaction, TransactionId } from './types.ts';
 
 // Undo and edit never change a committed transaction (invariant 2, FR-L4).
 
-export type ReversalMeta = Omit<EntryMeta, 'occurredOn' | 'occurredTime'>;
+export type ReversalMeta = Omit<
+  EntryMeta,
+  'occurredOn' | 'occurredTime' | 'payeeId'
+>;
 
 /**
  * Undoes a transaction with one that negates every posting and references
@@ -77,12 +80,12 @@ export function edit(
 
 export type ReinstateMeta = Omit<
   EntryMeta,
-  'occurredOn' | 'occurredTime' | 'note'
+  'occurredOn' | 'occurredTime' | 'note' | 'payeeId'
 >;
 
 /**
  * Brings back an undone entry as a new copy of it: same kind, date,
- * category, note and postings. The original and its undo stay as they
+ * category, note, payee and postings. The original and its undo stay as they
  * are, so nothing committed changes.
  */
 export function reinstate(
@@ -124,6 +127,7 @@ export function reinstate(
       occurredOn: original.occurredOn,
       occurredTime: original.occurredTime,
       note: original.note,
+      payeeId: original.payeeId,
     },
     kind: original.kind,
     categoryId: original.categoryId,

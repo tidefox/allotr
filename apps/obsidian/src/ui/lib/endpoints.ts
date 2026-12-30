@@ -54,6 +54,9 @@ import {
   categorySummarySchema,
   parsedLineViewSchema,
   payeeReportSchema,
+  payeeListSchema,
+  payeeSchema,
+  updatePayeeBodySchema,
   cycleDayListSchema,
   accountHistorySchema,
   cycleDetailSchema,
@@ -202,6 +205,22 @@ export const endpoints = {
   deleteCategory: endpoint({
     method: 'DELETE',
     path: '/v1/categories/{id}',
+    response: z.unknown(),
+  }),
+  payees: endpoint({
+    method: 'GET',
+    path: '/v1/payees',
+    response: payeeListSchema,
+  }),
+  updatePayee: endpoint({
+    method: 'PATCH',
+    path: '/v1/payees/{id}',
+    body: updatePayeeBodySchema,
+    response: payeeSchema,
+  }),
+  deletePayee: endpoint({
+    method: 'DELETE',
+    path: '/v1/payees/{id}',
     response: z.unknown(),
   }),
   tags: endpoint({

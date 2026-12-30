@@ -7,6 +7,7 @@ import {
   money,
   MoneyError,
   parseMoney,
+  tidyName,
   type AccountView,
   type CreateTransactionBody,
   type Funding,
@@ -49,6 +50,8 @@ export interface QuickEntryDraft {
   readonly lines: readonly SplitLineDraft[];
   readonly tagIds: readonly string[];
   readonly note: string;
+  /** The payee's name; empty for none. Ignored by transfers. */
+  readonly payee: string;
   /** YYYY-MM-DD; empty leaves the day to the server. */
   readonly occurredOn: string;
   /** HH:MM, when entry times are on; empty for none. */
@@ -67,6 +70,9 @@ export interface SplitLineDraft {
   /** As typed, in the category side's currency. */
   readonly amount: string;
 }
+
+/** The longest payee name the server takes. */
+const MAX_PAYEE = 100;
 
 /** The server takes up to 20 lines. */
 export const MAX_SPLIT_LINES = 20;
@@ -112,6 +118,7 @@ export function fieldOrder(draft: QuickEntryDraft): DraftField[] {
     'toAccountId',
     'received',
     'foreign',
+    'payee',
     'categoryId',
     ...draft.lines.flatMap((_, i) => [
       lineField(i, 'categoryId'),
@@ -320,6 +327,11 @@ export function toBody(
       : parseAmount(draft.foreign, draft.foreignCurrency, context.locale);
   if (typeof foreign === 'string') errors.foreign = foreign;
   const lines = splitLines(draft, account, foreign, context, errors);
+  // No one was paid by an adjustment that stays one.
+  const adjusting =
+    draft.adjustment === true && !isSplit(draft) && draft.categoryId === '';
+  const payee = adjusting ? '' : tidyName(draft.payee);
+  if (payee.length > MAX_PAYEE) errors.payee = 'quickEntry.errors.payeeTooLong';
   if (
     Object.keys(errors).length > 0 ||
     account === undefined ||
@@ -339,6 +351,7 @@ export function toBody(
           : { categoryId: draft.categoryId }),
       ...(typeof foreign === 'object' ? { foreignAmount: foreign } : {}),
       ...(draft.kind === 'expense' ? { funding: draft.funding } : {}),
+      ...(payee === '' ? {} : { payee }),
       ...entry,
     },
   };

@@ -10,6 +10,7 @@ import { registerBillRoutes } from './routes/bills.ts';
 import { registerBudgetRoutes } from './routes/budgets.ts';
 import { registerIouRoutes } from './routes/ious.ts';
 import { registerCategoryRoutes } from './routes/categories.ts';
+import { registerPayeeRoutes } from './routes/payees.ts';
 import { registerCycleRoutes } from './routes/cycles.ts';
 import { registerReminderRoutes } from './routes/reminders.ts';
 import { registerReportRoutes } from './routes/reports.ts';
@@ -55,6 +56,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
   registerIouRoutes(app, deps);
   registerPlanRoutes(app, deps);
   registerCategoryRoutes(app, deps);
+  registerPayeeRoutes(app, deps);
   registerTagRoutes(app, deps);
   registerTransactionRoutes(app, deps);
   registerWithdrawalLinkRoutes(app, deps);

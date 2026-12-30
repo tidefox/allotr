@@ -21,6 +21,8 @@ when they disagree, fix one of them in the same PR. All amounts are made up.
 | **Goal** | A target amount on a savings pool or account, e.g. an emergency fund. |
 | **Reconcile** | Compare an account with the bank's balance and post any difference. |
 | **Balance adjustment** | The entry reconciling posts for a difference ([Balance adjustments](#balance-adjustments)). |
+| **Note** | An entry's free text: what it is. |
+| **Payee** | Who was paid, or who paid: an optional record on an expense or income entry, apart from the note ([Payees](#payees)). |
 | **Posting** | One leg of a double-entry transaction. |
 | **Proposal** | A transaction waiting for confirmation (from AI, import or a scoped token). |
 | **IOU** | Money a person owes the user, or the user owes them, recorded by an entry and settled by repayments or a write-off. |
@@ -155,14 +157,17 @@ append-only facts are events so far; configuration entities follow.
 - **Order.** The fold orders events by (`hlc`, `author`, `seq`);
   `compareEvents` is that total order.
 - **Fact events.** Four types carry the facts of the ledger, each with the
-  full payload and a `schema` of 1 (`packages/shared` `fact-events.ts`).
+  full payload and a `schema` (`packages/shared` `fact-events.ts`). It is 1,
+  or 2 for an entry with a payee, whose payload has `payeeId`; without a payee
+  the field is left out.
   Field names are the column names in camelCase (`impliedRate` is
   `fx_rate_implied`), and every amount is an integer in minor units with its
   currency.
   - `transaction.recorded`: an entry that is not a reversal, with every
     `transactions` column (`kind`, `occurredOn`, `occurredTime`, `createdAt`,
     `source`, `client`, `categoryId`, `note`, `funding`, `idempotencyKey`,
-    `impliedRate`, `switchAccountId`, `switchBudgetGroup`) and its `postings`
+    `impliedRate`, `switchAccountId`, `switchBudgetGroup`, and `payeeId` when
+    it has one) and its `postings`
     in order: `id`, `accountId`, `amountMinor`, `currency`, `categoryId`. A
     posting's `position` is its index. Postings are stored as written and
     never recomputed.
@@ -987,6 +992,30 @@ shown for information; nothing depends on it.
 | Reconciling with a difference | The bank's balance is compared with the ledger's at the end of the chosen day. A match is recorded. A difference is only recorded once adjusted: a [balance adjustment](#balance-adjustments) dated that day. If the difference has dropped to zero by the time the adjustment is asked for (the missing entry was logged meanwhile), a match is recorded and nothing is posted. |
 | Reconciling a debt | Statements show a debt as a positive amount owed, so that is what is asked for; it is compared as the negative balance, and a credit is a negative amount owed. An account holds a debt when it is a liability or payable, or its balance is below zero. |
 
+## Payees
+
+A payee is who was paid, or who paid, and is separate from the note
+([ADR 0044](adr/0044-payees-and-notes.md)).
+
+- Only expenses and income can have one, and none needs to. Transfers,
+  balance adjustments, opening balances and lent or borrowed money have none;
+  a bill shared with people keeps it when a part is the user's own spending.
+  Paying a bill writes the bill's name as the note and sets no payee.
+- A name is stored in NFKC form, trimmed, with single spaces, and is unique
+  per user ignoring case (`spellingKey` in `packages/shared`, which compares
+  notes the same way). A new name on an entry makes the payee; using an
+  archived one brings it back.
+- A payee may have a default category for expenses and one for income. A new
+  entry is offered that, else the last category used with the payee, never
+  over a chosen one.
+- Entries store the payee's id. A rename, or a merge (the merged row stays,
+  with `merged_into_id`, so its spelling leads to the other), shows on all
+  past entries without rewriting one. A payee that entries name cannot be
+  deleted.
+- An edit keeps the payee unless it names another or removes it. A restore,
+  a return to an earlier version and a split over categories keep it; an undo
+  carries none.
+
 ## Balance adjustments
 
 The entry reconciling posts for a difference (ADR 0043): an expense (bank
@@ -1075,6 +1104,8 @@ pools(id, user_id, name, kind[spending|savings], counts_toward_daily,
       default_for[on|off], position, archived, colour[series-1..8], icon)
 pool_moves(id, user_id, account_id, pool_id, effective_on, created_at)
                                         -- append-only
+payees(id, user_id, name, name_key, expense_category_id,
+       income_category_id, merged_into_id, archived, created_at, updated_at)
 categories(id, user_id, name, kind[expense|income|transfer], parent_id,
            default_account_id, is_paycheck, colour[series-1..8], icon[Lucide
            name from a fixed set], merged_into_id)
@@ -1084,7 +1115,7 @@ transactions(id, user_id, kind, occurred_on, occurred_time, created_at,
              source, client, category_id, note, funding[own|outside; outside
              on expense entries only], reverses_id, idempotency_key,
              message_id, cycle_id, fx_rate_implied, switch_account_id,
-             switch_budget_group)
+             switch_budget_group, payee_id[expense and income only])
 transaction_ranks(transaction_id, user_id, occurred_on, sort_rank,
                   updated_at)    # place within the day; the only row that
                                  # changes after an entry is committed

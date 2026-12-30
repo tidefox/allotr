@@ -228,10 +228,10 @@ is not built yet; devices exchange whole exports as above.
   first. Every order is total, and a cursor only fits the sort it came
   from (`invalid_cursor` otherwise). It filters by date range,
   account, category (with its subcategories, matching any line of a
-  split), tag, note text, payee (`payee`: the whole note compared as
-  `/v1/reports/payees` compares it, through a `payee_key` SQLite function
-  registered on the connection, so "same payee" lists exactly what the
-  report counted) and type (`type=expense|income`: entries posting to the
+  split), tag, text in the note or the payee's name, payee (`payee`: a name,
+  compared ignoring case and extra spaces, which also finds the payee it was
+  merged into, so "same payee" lists exactly what the report counted)
+  and type (`type=expense|income`: entries posting to the
   expenses or income account, as `totals` reads them; `type=transfer`:
   transfers); an undo
   matches whatever the entry it undoes matches. Every query is scoped to the user, and another
@@ -368,17 +368,23 @@ is not built yet; devices exchange whole exports as above.
   resolve their period with one helper (`report-period.ts`).
 - `GET /v1/reports/payees?period=&cycle=&month=&limit=` gives the top payees
   for the same periods (`limit` 1 to 100, default 10) as the `topPayees`
-  projection in `packages/core`. The ledger has no payee field: a payee is an
-  entry's note, compared ignoring case and extra spaces. Each currency is
+  projection in `packages/core`. It ranks payee records, never notes
+  ([ADR 0044](adr/0044-payees-and-notes.md)). Each currency is
   ranked on its own (`currencies[]`, in code order), by total spent, then
   entry count, then name; nothing is converted or added across currencies.
   A split is one entry. Transfers, income, undone entries (with their
   reversals) and balance adjustments are left out, a written-off loan
   counts as in the category report, and a cover moves no money so it has no
-  effect. Entries without a note are not listed but are reported as
+  effect. Entries without a payee are not listed but are reported as
   `unnamed`, and `total` is the currency's whole net spending so the client
   can show "other" without adding anything up; `more` counts payees cut by
   `limit`.
+- `GET /v1/payees` lists payees with their default and last used categories
+  (`includeArchived=true` for archived ones); `POST`, `PATCH /{id}` (rename,
+  archive, default categories) and `DELETE /{id}` (`?mergeInto=` to merge)
+  manage them. A create or edit of an entry takes `payee`, a name; an edit
+  keeps the payee when it is left out and removes it when it is null. Entries
+  are read with `payee: {id, name}` or null.
 - `GET /v1/parse?line=&defaultAccountId=` says what one line of the command
   grammar means ([grammar.md](grammar.md)). It never writes, and it is a `GET`
   because other methods mark the database as changed (except the two
@@ -483,6 +489,10 @@ expense; core checks each link after the entries and bill payments are in
 (ADR 0038), and an export writes only links that count. Budget and cover names are
 those of budgets in use. Pools, budgets and the cover are refused on a ledger
 that already has any of its own (`ledger_not_empty`).
+Payees (ADR 0044) are additive within version 1 too: `payees: [{name,
+expenseCategory?, incomeCategory?, archived?}]`, and `payee`, a name, on
+expense and income entries (on an `iou` only with `ownShare`). An export
+writes them only when they are used.
 Unknown fields are refused. Other apps' exports are converted to this
 bundle rather than imported directly.
 
@@ -569,12 +579,13 @@ replaces the device's data only when that succeeds.
   A ledger over the import limits exports but does not import back.
 - `csv`: one row per posting, every entry including undos, RFC 4180:
   `date, entry_id, kind, account, amount, currency, category, note, tags,
-  reverses_id, recorded_at, time`, in the user's order within each day.
+  reverses_id, recorded_at, time, payee`, in the user's order within each day.
   System legs are `Expenses`, `Income`,
   `Equity:Opening` and `Equity:Conversion`; text starting with `= + - @`
   gets a leading `'` so spreadsheets do not run it.
 - `beancount`: every entry including undos, with `id`, `kind`, `time` and
-  `reverses` metadata. Accounts are `Assets:`, `Assets:Receivable:`,
+  `reverses` metadata. An entry with a payee has it in the payee position,
+  with the note as narration. Accounts are `Assets:`, `Assets:Receivable:`,
   `Liabilities:`, `Liabilities:Payable:` plus the account name, categories
   `Expenses:<Top>:<Child>` and `Income:…`, write-offs
   `Expenses:Write-off`, and `Equity:Opening-Balances` and

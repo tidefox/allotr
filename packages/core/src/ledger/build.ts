@@ -122,6 +122,14 @@ function checked(
     }
   }
 
+  const payee = draft.meta.payeeId ?? null;
+  if (payee !== null && draft.kind !== 'expense' && draft.kind !== 'income') {
+    throw new LedgerError(
+      'ledger.payee_not_allowed',
+      'Only an expense or income has a payee.',
+    );
+  }
+
   return Object.freeze({
     id: draft.meta.id,
     kind: draft.kind,
@@ -131,6 +139,7 @@ function checked(
     sortRank: draft.meta.sortRank ?? null,
     categoryId: draft.categoryId ?? null,
     note: draft.meta.note ?? null,
+    payeeId: payee,
     postings: Object.freeze(postings),
     reversesId: draft.reversesId ?? null,
     impliedRate: draft.impliedRate ?? null,

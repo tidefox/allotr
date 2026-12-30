@@ -1,6 +1,5 @@
 // The ledger database: sql.js behind Kysely, with the ledger cache, and the
 // forward-only migration runner.
-import { payeeKey } from '@allotr/core';
 import {
   withLedgerCache,
   type DB,
@@ -17,11 +16,8 @@ export interface Migration {
   readonly sql: string;
 }
 
-/** Functions and PRAGMAs a sql.js connection loses whenever export() runs. */
+/** PRAGMAs a sql.js connection loses whenever export() runs. */
 export function prepareConnection(sqlite: Database): void {
-  sqlite.create_function('payee_key', (note: unknown) =>
-    payeeKey(typeof note === 'string' ? note : null),
-  );
   sqlite.run('PRAGMA foreign_keys = ON');
 }
 

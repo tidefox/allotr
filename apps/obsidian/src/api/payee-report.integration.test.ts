@@ -12,7 +12,12 @@ type Report = {
   currencies: {
     currency: string;
     total: Money;
-    payees: { payee: string; count: number; total: Money }[];
+    payees: {
+      payeeId: string;
+      payee: string;
+      count: number;
+      total: Money;
+    }[];
     more: number;
     unnamed: { count: number; total: Money } | null;
   }[];
@@ -58,7 +63,7 @@ describe('GET /v1/reports/payees', () => {
     return (response.body as { id: string }).id;
   };
   const spend = (
-    note: string | undefined,
+    payee: string | undefined,
     amountMinor: number,
     occurredOn: string,
     accountId = everyday,
@@ -70,7 +75,7 @@ describe('GET /v1/reports/payees', () => {
       amount: { amountMinor, currency },
       categoryId: groceries,
       occurredOn,
-      ...(note === undefined ? {} : { note }),
+      ...(payee === undefined ? {} : { payee }),
     });
 
   beforeAll(async () => {
@@ -106,7 +111,7 @@ describe('GET /v1/reports/payees', () => {
         { categoryId: fun, amount: usd(400) },
       ],
       occurredOn: '2026-03-18',
-      note: 'Corner Cafe',
+      payee: 'Corner Cafe',
     });
     await post({
       kind: 'transfer',
@@ -134,6 +139,7 @@ describe('GET /v1/reports/payees', () => {
     expect(body.currencies.map((c) => c.currency)).toEqual(['EUR', 'USD']);
     expect(body.currencies[0]?.payees).toEqual([
       {
+        payeeId: expect.any(String) as string,
         payee: 'Cafe Europa',
         count: 1,
         total: { amountMinor: 900, currency: 'EUR' },
@@ -141,8 +147,18 @@ describe('GET /v1/reports/payees', () => {
     ]);
     const dollars = body.currencies[1];
     expect(dollars?.payees).toEqual([
-      { payee: 'Green Market', count: 2, total: usd(3500) },
-      { payee: 'Corner Cafe', count: 2, total: usd(1450) },
+      {
+        payeeId: expect.any(String) as string,
+        payee: 'Green Market',
+        count: 2,
+        total: usd(3500),
+      },
+      {
+        payeeId: expect.any(String) as string,
+        payee: 'Corner Cafe',
+        count: 2,
+        total: usd(1450),
+      },
     ]);
     expect(dollars?.unnamed).toEqual({ count: 1, total: usd(700) });
     expect(dollars?.total).toEqual(usd(5650));

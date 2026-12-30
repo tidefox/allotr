@@ -2,6 +2,7 @@ import {
   accountId,
   balanceOf,
   budgetSwitch,
+  payeeId,
   writeOff,
   transactionId,
   type TransactionId,
@@ -22,6 +23,7 @@ import { insertAccount } from './accounts.ts';
 import { latestDay } from './bill-carry.ts';
 import { insertBill, insertBillPayment, insertBillSkip } from './bills.ts';
 import { insertCategory } from './categories.ts';
+import { findOrCreatePayee, setPayeeDetails } from './payees.ts';
 import {
   importBudgets,
   importCover,
@@ -178,6 +180,7 @@ function toBody(
     ...(entry.foreignAmount === undefined
       ? {}
       : { foreignAmount: entry.foreignAmount }),
+    ...(entry.payee === undefined ? {} : { payee: entry.payee }),
     ...(entry.kind === 'expense' && entry.funding !== undefined
       ? { funding: entry.funding }
       : {}),
@@ -385,6 +388,39 @@ async function importGoals(
   return goals.length;
 }
 
+/**
+ * The bundle's payees: their default categories and whether they are
+ * archived. Those only entries name were created with the entries.
+ */
+async function importPayees(
+  db: Db,
+  userId: string,
+  bundle: Bundle,
+  category: (path: string) => string,
+  now: Date,
+): Promise<void> {
+  for (const [index, payee] of (bundle.payees ?? []).entries()) {
+    await at(`/payees/${String(index)}`, async () => {
+      const id = await findOrCreatePayee(db, userId, payee.name, now);
+      await setPayeeDetails(
+        db,
+        userId,
+        id,
+        {
+          ...(payee.expenseCategory === undefined
+            ? {}
+            : { expenseCategoryId: category(payee.expenseCategory) }),
+          ...(payee.incomeCategory === undefined
+            ? {}
+            : { incomeCategoryId: category(payee.incomeCategory) }),
+          ...(payee.archived === true ? { archived: true } : {}),
+        },
+        now,
+      );
+    });
+  }
+}
+
 export async function importBundle(
   db: Kysely<DB>,
   userId: string,
@@ -517,6 +553,20 @@ export async function importBundle(
       const place = { time: entry.time, placeAfter };
       const id = await at(`/transactions/${String(index)}`, async () => {
         if (entry.kind === 'iou') {
+          if (entry.payee !== undefined && entry.ownShare === undefined) {
+            throw atPath(
+              new RequestProblem(
+                400,
+                'loan_has_no_payee',
+                'Only a split bill, one with your own share, has a payee.',
+              ),
+              '/payee',
+            );
+          }
+          const payee =
+            entry.payee === undefined
+              ? null
+              : payeeId(await findOrCreatePayee(trx, userId, entry.payee, now));
           const created = await createIouIn(
             trx,
             userId,
@@ -543,7 +593,7 @@ export async function importBundle(
             null,
             'import',
             now,
-            place,
+            { ...place, payeeId: payee },
           );
           entry.people.forEach((p, i) => {
             const made = created.ious[i];
@@ -711,6 +761,9 @@ export async function importBundle(
         );
       }
     }
+
+    // After the entries: using an archived payee would bring it back.
+    await importPayees(trx, userId, bundle, category, now);
 
     const goals = await importGoals(
       trx,

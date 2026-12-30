@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { categoryColourSchema, categoryIconSchema } from './category-style.ts';
 import { localDateSchema, localTimeSchema } from './dates.ts';
+import { entryPayeeSchema, payeeNameSchema } from './payees.ts';
 import {
   currencyCodeSchema,
   moneySchema,
@@ -400,6 +401,11 @@ export const transactionSchema = z.object({
    */
   adjustment: z.literal(true).optional(),
   note: z.string().nullable(),
+  /**
+   * Who was paid, or who paid, when it was given (ADR 0044). Only expenses
+   * and income have one.
+   */
+  payee: entryPayeeSchema.nullable(),
   /** `own` unless it is an expense paid with outside money; an undo is `own`. */
   funding: fundingSchema,
   postings: z.array(postingSchema),
@@ -486,17 +492,19 @@ const notBothCategorySides = (body: {
   lines?: unknown[] | undefined;
 }) => body.categoryId === undefined || body.lines === undefined;
 
-function transactionBody(
+function transactionBody<P extends z.ZodType<string | null | undefined>>(
   categorySide: (body: {
     categoryId?: string | undefined;
     lines?: unknown[] | undefined;
   }) => boolean,
+  payee: P,
 ) {
   return z.discriminatedUnion('kind', [
     z
       .object({
         kind: z.literal('expense'),
         ...spendFields,
+        payee,
         /**
          * `outside` when money that was never the user's to budget paid for
          * it. On an edit, omitted keeps the entry's funding; elsewhere `own`.
@@ -505,7 +513,7 @@ function transactionBody(
       })
       .refine(categorySide, oneCategorySideError),
     z
-      .object({ kind: z.literal('income'), ...spendFields })
+      .object({ kind: z.literal('income'), ...spendFields, payee })
       .refine(categorySide, oneCategorySideError),
     z.object({
       kind: z.literal('transfer'),
@@ -521,13 +529,25 @@ function transactionBody(
   ]);
 }
 
-export const createTransactionBodySchema = transactionBody(oneCategorySide);
+/**
+ * The payee's name. A new name makes a new payee; another spelling of a
+ * known one (case and spaces aside) is that one.
+ */
+export const createTransactionBodySchema = transactionBody(
+  oneCategorySide,
+  payeeNameSchema.optional(),
+);
 /**
  * An edit: as a new entry, except that a balance adjustment kept as one is
  * sent with no category.
  */
-export const editTransactionBodySchema = transactionBody(notBothCategorySides);
+export const editTransactionBodySchema = transactionBody(
+  notBothCategorySides,
+  // Omitted keeps the entry's payee; null removes it.
+  payeeNameSchema.nullable().optional(),
+);
 export type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>;
+export type EditTransactionBody = z.infer<typeof editTransactionBodySchema>;
 
 export const idempotencyHeaderSchema = z.object({
   'idempotency-key': z.string().min(1).max(200).optional(),
@@ -603,16 +623,16 @@ export const listTransactionsQuerySchema = z.object({
   categoryId: idListSchema.optional(),
   tagId: idSchema.optional(),
   /**
-   * Finds entries whose note contains this text; case is ignored for
-   * A–Z only. Undos match through the entry they undo, as with tags.
+   * Finds entries whose note or payee name contains this text; case is
+   * ignored for A–Z only. Undos match through the entry they undo, as with tags.
    */
   q: z.string().trim().min(1).max(100).optional(),
   /**
-   * Finds entries whose payee is this one: the note, compared as
-   * `/v1/reports/payees` compares it (case ignored, spaces collapsed), so
-   * with `type=expense` and `undone=hide` the period's entries are the ones
-   * the report counted for that payee. Undos match through the entry they
-   * undo.
+   * Finds entries with this payee, by name (case and spaces aside, and the
+   * spelling of a payee merged into it), so with `type=expense` and
+   * `undone=hide` the period's entries are the ones `/v1/reports/payees`
+   * counted for it. Notes are not looked at. Undos match through the entry
+   * they undo.
    */
   payee: z.string().trim().min(1).max(500).optional(),
   /**

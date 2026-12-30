@@ -52,7 +52,7 @@ function earlierQuery(today: LocalDate | undefined, enabled: boolean) {
 }
 
 /**
- * Today's entries (docs/ui.md §6): time, icon, payee with its category,
+ * Today's entries (docs/ui.md §6): time, icon, payee or note with its category,
  * amount; the title bar counts them and shows the server's spent today. With
  * a height of its own the pane goes on with the days before.
  */
@@ -189,7 +189,10 @@ function EntryLine({
           />
         ),
         <span key="payee">
-          {row.payee}
+          {row.main}
+          {row.detail === null ? null : (
+            <span className="text-text-muted"> {row.detail}</span>
+          )}
           {row.category === null ? null : (
             <span className="text-text-muted">
               {' · '}

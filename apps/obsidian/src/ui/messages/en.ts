@@ -16,6 +16,7 @@ import { reportsPlan } from './reports-plan.ts';
 import { reportsCalendar } from './reports-calendar.ts';
 import { settingsMoney } from './settings-money.ts';
 import { settingsCategories } from './settings-categories.ts';
+import { settingsPayees } from './settings-payees.ts';
 import { settingsPolicies } from './settings-policies.ts';
 import { settingsApp } from './settings-app.ts';
 import { settingsData } from './settings-data.ts';
@@ -41,6 +42,7 @@ export const en = {
   reportsCalendar,
   settingsMoney,
   settingsCategories,
+  settingsPayees,
   settingsPolicies,
   settingsApp,
   settingsData,
@@ -154,7 +156,7 @@ export const en = {
       uncategorised: 'no category',
       more: 'load more',
       loadingMore: 'loading…',
-      search: 'search notes',
+      search: 'search',
       period: {
         label: 'period',
         all: 'all time',
@@ -195,6 +197,11 @@ export const en = {
       accounts: 'account',
       remove: 'Remove {label}',
     },
+  },
+  payeeField: {
+    label: 'Payee (optional)',
+    hint: { expense: 'who was paid', income: 'who paid' },
+    suggestions: 'Payees used before',
   },
   dashboardTiles: {
     loadFailed: 'Could not load this tile.',
@@ -389,16 +396,16 @@ export const en = {
       title: 'Log an entry',
       kind: 'What happened',
       kinds: { expense: 'spent', income: 'got', transfer: 'moved' },
-      payee: 'Payee or note',
-      payeeHint: {
+      note: 'Note',
+      noteHint: {
         expense: 'where, or what for?',
         income: 'from where?',
         transfer: 'note, if you like',
       },
-      payeeHintShort: { expense: 'where?', income: 'from?', transfer: 'note' },
-      recent: 'Recent payees',
+      noteHintShort: { expense: 'where?', income: 'from?', transfer: 'note' },
+      recent: 'Recent notes',
       matches: 'Matches',
-      newPayee: 'new payee: pick a category once and it is remembered',
+      newNote: 'new note: pick a category once and it is remembered',
       lastTime: 'last time {amount}',
       category: 'category',
       categoryIs: 'Category: {name} {from}',
@@ -420,6 +427,7 @@ export const en = {
         outside: 'gift money',
         foreign: 'other currency',
         tags: 'tags',
+        payee: 'payee',
       },
       people: {
         label: 'Who shares the bill',
@@ -440,8 +448,8 @@ export const en = {
         none: 'No tags yet. Add them in Settings, Policies.',
       },
       monthly: {
-        hint: 'Also makes a bill with this payee and amount, due on day {day} of every month and paid for this one. Change it in Budget, Bills.',
-        needsName: 'A bill needs a name. Type a payee.',
+        hint: 'Also makes a bill with this note and amount, due on day {day} of every month and paid for this one. Change it in Budget, Bills.',
+        needsName: 'A bill needs a name. Type a note.',
         made: '{name} is now a bill, due on day {day}.',
         notMade:
           'The entry is logged, but the bill {name} was not made. {reason}',
@@ -456,7 +464,7 @@ export const en = {
       setAside: 'this uses money set aside: log it anyway?',
       noAccount: 'Add an account first, then log what goes in and out of it.',
       addAccount: 'open accounts',
-      typeAmount: 'type an amount, letters go to the payee',
+      typeAmount: 'type an amount, letters go to the note',
       typeAmountShort: 'type an amount',
       previewNeedsCategory: 'pick a category to see what it leaves',
       previewNeedsCategoryShort: 'pick a category',
@@ -946,6 +954,7 @@ export const en = {
       accountRequired: 'Choose an account.',
       toAccountRequired: 'Choose the account the money goes to.',
       sameAccount: 'Choose two different accounts.',
+      payeeTooLong: 'Use a payee name of 100 characters or fewer.',
       categoryRequired: 'Choose a category.',
       categoryTwice: 'Each line needs its own category.',
       splitMismatch: 'Make the lines add up to the amount.',

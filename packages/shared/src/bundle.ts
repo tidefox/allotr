@@ -82,6 +82,14 @@ const categorySchema = z.strictObject({
   icon: categoryIconSchema.optional(),
 });
 
+/** A payee (ADR 0044), with the categories it brings. */
+const payeeItemSchema = z.strictObject({
+  name: nameSchema,
+  expenseCategory: categoryPathSchema.optional(),
+  incomeCategory: categoryPathSchema.optional(),
+  archived: z.boolean().optional(),
+});
+
 const accountSchema = z.strictObject({
   ...createAccountBodySchema.shape,
   /** Archived once everything else is in; the balance must then be zero. */
@@ -227,6 +235,8 @@ const spendFields = {
     .max(20)
     .optional(),
   foreignAmount: moneySchema.optional(),
+  /** By name; one `payees` does not declare is created. */
+  payee: nameSchema.optional(),
   ...entryFields,
 };
 
@@ -263,6 +273,8 @@ const transactionSchema = z.discriminatedUnion('kind', [
     ownShare: z
       .strictObject({ amount: positiveMoney, category: categoryPathSchema })
       .optional(),
+    /** Of a split bill, the entry that has `ownShare`. */
+    payee: nameSchema.optional(),
     ...entryFields,
   }),
   // A payment that settles IOUs, each by the amount named.
@@ -422,6 +434,8 @@ export const bundleSchema = z.strictObject({
   version: z.literal(1),
   settings: settingsSchema.optional(),
   categories: list(categorySchema),
+  // Left out of an export that has none, as `goals` is.
+  payees: z.array(payeeItemSchema).max(bundleLimits.transactions).optional(),
   accounts: list(accountSchema),
   rates: list(rateItemSchema),
   transactions: list(transactionSchema, bundleLimits.transactions),

@@ -1,22 +1,23 @@
-import type { LocalDate } from '@allotr/shared';
+import { spellingKey, type LocalDate } from '@allotr/shared';
 import type { Chart } from '../ledger/chart.ts';
 import { compareEntries } from '../ledger/order.ts';
 import type {
   AccountId,
   CategoryId,
+  PayeeId,
   Transaction,
   TransactionId,
 } from '../ledger/types.ts';
-import { payeeKey } from './payees.ts';
+import type { Payees } from './payees.ts';
 
-// How a payee was filed the last time: a hint for the command line, which
-// offers it and never uses it by itself. As in the payee report, an entry's
-// payee is its note.
+// How things were filed the last time: by note, a hint for the command line,
+// which offers it and never uses it by itself; and by payee, the category a
+// chosen payee brings when it has no default (ADR 0044).
 
 type Kind = 'expense' | 'income';
 
 export type LastUse = Readonly<{
-  /** The payee as that entry has it. */
+  /** The note as that entry has it. */
   note: string;
   on: LocalDate;
   /** Null for a split, which has no one category. */
@@ -24,7 +25,7 @@ export type LastUse = Readonly<{
   accountId: AccountId | null;
 }>;
 
-/** The latest entry of every payee, the most recent payee first. */
+/** The latest entry of every note, the most recent note first. */
 export type LastUses = Readonly<Record<Kind, ReadonlyMap<string, LastUse>>>;
 
 /**
@@ -34,7 +35,7 @@ export type LastUses = Readonly<Record<Kind, ReadonlyMap<string, LastUse>>>;
 export function lastUses(
   chart: Chart,
   ledger: readonly Transaction[],
-  /** Balance adjustments: no one was paid, so none is a last use. */
+  /** Balance adjustments: nothing was bought, so none is a last use. */
   adjustments: ReadonlySet<TransactionId> = new Set(),
 ): LastUses {
   const undone = new Set<TransactionId>();
@@ -53,7 +54,7 @@ export function lastUses(
   for (const t of latestFirst) {
     if (t.kind !== 'expense' && t.kind !== 'income') continue;
     if (adjustments.has(t.id)) continue;
-    const key = payeeKey(t.note);
+    const key = spellingKey(t.note);
     if (key === null || t.note === null || uses[t.kind].has(key)) continue;
     const own = t.postings.find(
       (p) => chart.get(p.accountId)?.systemRole === null,
@@ -68,11 +69,46 @@ export function lastUses(
   return uses;
 }
 
-/** The shortest text that is looked up as the beginning of a payee. */
+/** The category each payee was last filed under, per kind. */
+export type PayeeCategories = Readonly<
+  Record<Kind, ReadonlyMap<PayeeId, CategoryId>>
+>;
+
+/**
+ * The category of the latest entry of every payee that has one (a split has
+ * none). Undone entries are left out. An adjustment has no payee.
+ */
+export function lastPayeeCategories(
+  ledger: readonly Transaction[],
+  payees: Payees,
+): PayeeCategories {
+  const undone = new Set<TransactionId>();
+  for (const { id, reversesId } of ledger) {
+    if (reversesId === null) continue;
+    undone.add(id);
+    undone.add(reversesId);
+  }
+  const found = {
+    expense: new Map<PayeeId, CategoryId>(),
+    income: new Map<PayeeId, CategoryId>(),
+  };
+  const latestFirst = ledger
+    .filter((t) => t.payeeId !== null && !undone.has(t.id))
+    .sort((a, b) => compareEntries(b, a));
+  for (const t of latestFirst) {
+    if (t.kind !== 'expense' && t.kind !== 'income') continue;
+    const payee = t.payeeId === null ? undefined : payees.get(t.payeeId);
+    if (payee === undefined || t.categoryId === null) continue;
+    if (!found[t.kind].has(payee.id)) found[t.kind].set(payee.id, t.categoryId);
+  }
+  return found;
+}
+
+/** The shortest text that is looked up as the beginning of a note. */
 const minPrefix = 2;
 
 /**
- * The last use of the payee this text names, else of the most recent payee
+ * The last use of the note this text spells, else of the most recent note
  * that begins with it.
  */
 export function findLastUse(
@@ -80,13 +116,13 @@ export function findLastUse(
   kind: Kind,
   text: string,
 ): Readonly<{ use: LastUse; match: 'exact' | 'prefix' }> | null {
-  const key = payeeKey(text);
+  const key = spellingKey(text);
   if (key === null) return null;
   const exact = uses[kind].get(key);
   if (exact !== undefined) return { use: exact, match: 'exact' };
   if (key.length < minPrefix) return null;
-  for (const [payee, use] of uses[kind]) {
-    if (payee.startsWith(key)) return { use, match: 'prefix' };
+  for (const [note, use] of uses[kind]) {
+    if (note.startsWith(key)) return { use, match: 'prefix' };
   }
   return null;
 }

@@ -5,13 +5,13 @@ import {
   type LocalDate,
   type Money,
 } from '@allotr/shared';
-import type { Transaction, TransactionId } from '../ledger/types.ts';
+import type { PayeeId, Transaction, TransactionId } from '../ledger/types.ts';
 import type { LedgerView } from './types.ts';
 
 // Top payees: what a period spent per payee, in each currency on its own.
-// The ledger has no payee field; the payee of an entry is its note, the same
-// free text the transaction search matches. Computed, never stored, and
-// never summed across currencies, so no exchange rate is needed.
+// An entry's payee is the record it names (ADR 0044), never its note.
+// Computed, never stored, and never summed across currencies, so no exchange
+// rate is needed.
 //
 // What counts (docs/architecture.md, GET /v1/reports/payees):
 // - Spending is what an entry posts to the expenses account, so an expense
@@ -23,12 +23,18 @@ import type { LedgerView } from './types.ts';
 // - An entry that was undone, and its reversal, are both left out whatever
 //   their dates, so an edit counts once, as the new entry. Entries posted by
 //   reconciling are left out too: no one was paid.
-// - Entries without a note (or with a blank one) have no payee. They are not
-//   listed, but they are in `unnamed` and in the currency's `total`.
+// - Entries without a payee are not listed, but they are in `unnamed` and in
+//   the currency's `total`.
+
+/** What a payee id counts as now: renames and merges already followed. */
+export type Payees = ReadonlyMap<
+  PayeeId,
+  Readonly<{ id: PayeeId; name: string }>
+>;
 
 /** One payee in one currency. */
 export type PayeeTotal = Readonly<{
-  /** The note as written most often (ties: the first alphabetically). */
+  payeeId: PayeeId;
   payee: string;
   /** Entries, not postings. */
   count: number;
@@ -48,34 +54,9 @@ export type CurrencyPayees = Readonly<{
   unnamed: Readonly<{ count: number; total: Money }> | null;
 }>;
 
-const cleaned = (note: string) =>
-  note.normalize('NFKC').trim().replace(/\s+/gu, ' ');
+type Tally = { count: number; total: number };
 
-/**
- * The key two notes share when they name the same payee: surrounding space
- * trimmed, inner runs of whitespace collapsed, case ignored. Null for a
- * missing or blank note.
- */
-export function payeeKey(note: string | null): string | null {
-  const text = cleaned(note ?? '');
-  return text === '' ? null : text.toLowerCase();
-}
-
-type Tally = { count: number; total: number; names: Map<string, number> };
-
-const tally = (): Tally => ({ count: 0, total: 0, names: new Map() });
-
-function nameOf(names: ReadonlyMap<string, number>): string {
-  let best = '';
-  let uses = 0;
-  for (const [name, n] of names) {
-    if (n > uses || (n === uses && name < best)) {
-      best = name;
-      uses = n;
-    }
-  }
-  return best;
-}
+const tally = (): Tally => ({ count: 0, total: 0 });
 
 const byCode = (a: CurrencyCode, b: CurrencyCode) =>
   a < b ? -1 : a > b ? 1 : 0;
@@ -96,6 +77,7 @@ export function topPayees(
     within?: ((t: Transaction) => boolean) | undefined;
   }>,
   limit: number,
+  payees: Payees,
 ): CurrencyPayees[] {
   const undone = new Set<TransactionId>();
   for (const t of view.ledger) {
@@ -106,13 +88,14 @@ export function topPayees(
   }
   const adjustments = adjustmentEntries(view);
 
-  type Group = { total: number; unnamed: Tally; payees: Map<string, Tally> };
+  type Named = Tally & { id: PayeeId; name: string };
+  type Group = { total: number; unnamed: Tally; payees: Map<PayeeId, Named> };
   const groups = new Map<CurrencyCode, Group>();
   for (const t of view.ledger) {
     if (t.occurredOn < range.from || t.occurredOn > range.to) continue;
     if (range.within?.(t) === false) continue;
     if (undone.has(t.id) || adjustments.has(t.id)) continue;
-    const key = payeeKey(t.note);
+    const payee = t.payeeId === null ? undefined : payees.get(t.payeeId);
     const spent = new Map<CurrencyCode, number>();
     for (const p of t.postings) {
       if (view.chart.get(p.accountId)?.systemRole !== 'expenses') continue;
@@ -125,16 +108,19 @@ export function topPayees(
       const group = groups.get(currency) ?? {
         total: 0,
         unnamed: tally(),
-        payees: new Map<string, Tally>(),
+        payees: new Map<PayeeId, Named>(),
       };
       groups.set(currency, group);
       group.total += amount;
       let into = group.unnamed;
-      if (key !== null && t.note !== null) {
-        into = group.payees.get(key) ?? tally();
-        group.payees.set(key, into);
-        const name = cleaned(t.note);
-        into.names.set(name, (into.names.get(name) ?? 0) + 1);
+      if (payee !== undefined) {
+        const named = group.payees.get(payee.id) ?? {
+          ...tally(),
+          id: payee.id,
+          name: payee.name,
+        };
+        group.payees.set(payee.id, named);
+        into = named;
       }
       into.count += 1;
       into.total += amount;
@@ -144,17 +130,20 @@ export function topPayees(
   return [...groups]
     .sort(([a], [b]) => byCode(a, b))
     .map(([currency, group]) => {
-      const ranked = [...group.payees]
-        .filter(([, p]) => p.total > 0)
+      const ranked = [...group.payees.values()]
+        .filter((p) => p.total > 0)
         .sort(
-          ([ka, a], [kb, b]) =>
-            b.total - a.total || b.count - a.count || (ka < kb ? -1 : 1),
+          (a, b) =>
+            b.total - a.total ||
+            b.count - a.count ||
+            (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1),
         );
       return {
         currency,
         total: money(group.total, currency),
-        payees: ranked.slice(0, limit).map(([, p]) => ({
-          payee: nameOf(p.names),
+        payees: ranked.slice(0, limit).map((p) => ({
+          payeeId: p.id,
+          payee: p.name,
           count: p.count,
           total: money(p.total, currency),
         })),

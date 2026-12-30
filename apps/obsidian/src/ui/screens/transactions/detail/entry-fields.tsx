@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { accountChoicesFor, categoryChoicesFor } from './choices.ts';
 import { ChoiceField, FormRow, lineClass, TextField } from './fields.tsx';
+import { PayeeField } from './payee-field.tsx';
 
 /**
  * The fields of an entry being edited: amount, accounts, category or split
@@ -80,6 +81,10 @@ export function EntryFields({
   const lineCurrency = splitCurrency(draft, accounts);
 
   const transfer = draft.kind === 'transfer';
+  // A difference found when reconciling: no one was paid, and it has no
+  // source of money until it is given a category.
+  const adjusting =
+    draft.adjustment === true && !isSplit(draft) && draft.categoryId === '';
 
   const accountField = (
     <ChoiceField
@@ -119,12 +124,22 @@ export function EntryFields({
         />
       )}
       <TextField
-        label={t('transactionDetail.edit.payee')}
+        label={t('transactionDetail.edit.note')}
         value={draft.note}
         onChange={(note) => {
           patch({ note });
         }}
       />
+      {transfer || withPeople || adjusting ? null : (
+        <PayeeField
+          kind={draft.kind === 'income' ? 'income' : 'expense'}
+          value={draft.payee}
+          onChange={(payee) => {
+            patch({ payee });
+          }}
+          error={errorText('payee')}
+        />
+      )}
       {transfer ? accountField : null}
       {transfer ? (
         <ChoiceField
@@ -279,7 +294,7 @@ export function EntryFields({
               {t('quickEntry.split.start')}
             </Button>
           )}
-          {draft.kind === 'expense' ? (
+          {draft.kind === 'expense' && !adjusting ? (
             <ToggleGroup
               label={t('quickEntry.funding.label')}
               value={draft.funding}
@@ -297,7 +312,7 @@ export function EntryFields({
           ) : null}
         </div>
       )}
-      {draft.funding === 'outside' && draft.kind === 'expense' ? (
+      {draft.funding === 'outside' && draft.kind === 'expense' && !adjusting ? (
         <p className="-mt-1 font-ui text-text-muted">
           {t('quickEntry.funding.outsideHint')}
         </p>

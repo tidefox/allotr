@@ -7,7 +7,7 @@ import {
   type TransactionListView,
   type TransactionView,
 } from '@allotr/shared';
-import { rowTitle } from '@/features/ledger/format';
+import { rowTexts, rowTitle } from '@/features/ledger/format';
 import { formatTerminalDay } from '@/features/today/format';
 import { ledgerRows, type LedgerKind } from '@/features/ledger/rows';
 import { entryCategoryIds } from '@/lib/entry-categories';
@@ -30,7 +30,10 @@ export interface TxRow {
   kind: LedgerKind;
   /** `HH:MM`, or null when the entry has no time of day. */
   time: string | null;
-  payee: string;
+  /** The payee, else the note, else the category or kind. */
+  title: string;
+  /** The note, when the title is the payee. */
+  detail: string | null;
   /** `Parent › Category`, "Split: …", or null. */
   category: string | null;
   /** The same in few characters for the list: `Cafés`, or `Cafés +2`. */
@@ -123,8 +126,9 @@ export function txRows(
       id: row.id,
       kind: row.kind,
       time: entry?.occurredTime?.slice(0, 5) ?? null,
-      payee:
-        row.kind === 'reversal' ? rowTitle(row) : (row.note ?? rowTitle(row)),
+      ...(row.kind === 'reversal'
+        ? { title: rowTitle(row), detail: null }
+        : rowTexts(row, rowTitle(row))),
       category:
         source === undefined ? null : entryCategoryLabel(source, categories),
       categoryShort:

@@ -60,6 +60,7 @@ const draft = (patch: Partial<QuickEntryDraft> = {}): QuickEntryDraft => ({
   categoryId: 'food',
   tagIds: [],
   note: '',
+  payee: '',
   occurredOn: '2026-03-14',
   occurredTime: '',
   funding: 'own',

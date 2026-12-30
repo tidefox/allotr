@@ -404,6 +404,23 @@ async function inUse(db: Db, userId: string, id: string): Promise<boolean> {
   );
 }
 
+// A default only offers a category, so it does not keep one in use. A merged
+// category's defaults are read through the merge.
+async function forgetPayeeDefaults(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<void> {
+  for (const column of ['expense_category_id', 'income_category_id'] as const) {
+    await db
+      .updateTable('payees')
+      .set({ [column]: null })
+      .where('user_id', '=', userId)
+      .where(column, '=', id)
+      .execute();
+  }
+}
+
 /**
  * Deletes an unused category, or merges it into `mergeInto`. A category in
  * use must be merged (docs/domain.md "Edge cases"), which ends its budget.
@@ -432,6 +449,7 @@ export async function deleteCategory(
           'Entries use this category. Choose a category to merge it into.',
         );
       }
+      await forgetPayeeDefaults(trx, userId, id);
       await trx
         .deleteFrom('categories')
         .where('user_id', '=', userId)

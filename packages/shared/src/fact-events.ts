@@ -9,7 +9,15 @@ import { currencyCodeSchema, rateSchema } from './money/schemas.ts';
 // recomputed on read. Field names are the table columns in camelCase
 // (docs/domain.md "Events" lists what is left out and why).
 
-export const factSchemaVersion = 1;
+// Version 2 added `payeeId` (ADR 0044). An event carries the oldest version
+// that can hold it, so a ledger that uses no payees stays readable by builds
+// that know only version 1 (ADR 0035).
+export const factSchemaVersion = 2;
+
+/** The schema number an event with this payload is written with. */
+export function factSchemaOf(payload: object): number {
+  return 'payeeId' in payload && payload.payeeId !== undefined ? 2 : 1;
+}
 
 export const factEventTypes = {
   /** An entry that is not a reversal. */
@@ -58,6 +66,8 @@ export const factTransactionSchema = z.object({
   client: z.enum(['web', 'chat']).nullable(),
   categoryId: idSchema.nullable(),
   note: z.string().nullable(),
+  /** Schema 2: absent, not null, on an entry without a payee. */
+  payeeId: idSchema.optional(),
   funding: fundingSchema,
   reversesId: idSchema.nullable(),
   idempotencyKey: z.string().nullable(),

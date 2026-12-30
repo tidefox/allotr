@@ -1,4 +1,4 @@
-import type { CreateTransactionBody } from '@allotr/shared';
+import type { EditTransactionBody } from '@allotr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { postEntryNotices } from '@/lib/entry-notices';
 import { editTransaction, entryQueryKeys } from '@/lib/ledger';
@@ -15,7 +15,7 @@ export function useSaveEntry(editId: string) {
   };
   return useMutation({
     mutationFn: async (entry: {
-      body: CreateTransactionBody;
+      body: EditTransactionBody;
       /** Still sent by the edit sheet; an edit takes none. */
       idempotencyKey?: string;
     }) => {

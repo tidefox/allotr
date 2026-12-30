@@ -56,3 +56,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0041 Visual language v4: a cube grid, one log panel and the Graphitefox theme](0041-cube-grid-and-graphitefox.md)
 - [0042 One trunk: `main`, with releases as tags](0042-trunk-based-main.md)
 - [0043 Balance adjustments are never spending or income](0043-balance-adjustments.md)
+- [0044 A note and a payee are separate things](0044-payees-and-notes.md)

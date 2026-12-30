@@ -74,6 +74,7 @@ describe('entryRows', () => {
         kind: 'expense',
         title: 'Food',
         note: 'Lunch',
+        payee: null,
         accounts: ['Everyday'],
         amount: usd(-1250),
         moves: false,

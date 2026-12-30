@@ -1,7 +1,7 @@
 import { money } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { account, category, entry } from './fixtures.ts';
-import { recentPayees, suggestionsFor, usualFor } from './recents.ts';
+import { recentNotes, suggestionsFor, usualFor } from './recents.ts';
 
 const accounts = [
   account('main'),
@@ -10,9 +10,9 @@ const accounts = [
 ];
 const categories = [category('food'), category('pay', 'income')];
 
-describe('recentPayees', () => {
+describe('recentNotes', () => {
   it('keeps the latest entry of each payee, whatever its spelling', () => {
-    const recents = recentPayees(
+    const recents = recentNotes(
       [
         entry('Corner Shop', 'card', -500),
         entry('corner  shop', 'main', -900),
@@ -30,7 +30,7 @@ describe('recentPayees', () => {
   });
 
   it('leaves out undone entries, paid bills, other kinds and blank notes', () => {
-    const recents = recentPayees(
+    const recents = recentNotes(
       [
         entry('Undone', 'main', -1, { reversedById: 'x' }),
         entry('Internet', 'main', -2, { billId: 'bill' }),
@@ -46,7 +46,7 @@ describe('recentPayees', () => {
   });
 
   it('does not suggest an archived account or a category that is gone', () => {
-    const [recent] = recentPayees(
+    const [recent] = recentNotes(
       [entry('Kiosk', 'old', -100, { categoryId: 'merged' })],
       'expense',
       accounts,
@@ -56,7 +56,7 @@ describe('recentPayees', () => {
   });
 
   it('knows both sides of a transfer', () => {
-    const [recent] = recentPayees(
+    const [recent] = recentNotes(
       [
         entry('Card payment', 'main', -100, {
           kind: 'transfer',
@@ -80,7 +80,7 @@ describe('recentPayees', () => {
 });
 
 describe('usualFor and suggestionsFor', () => {
-  const recents = recentPayees(
+  const recents = recentNotes(
     ['Green Market', 'Market Hall', 'Cinema', 'A', 'B', 'C', 'D'].map((note) =>
       entry(note, 'main', -100),
     ),
@@ -94,7 +94,7 @@ describe('usualFor and suggestionsFor', () => {
   ];
   const names = (note: string) =>
     suggestionsFor(note, recents, options).map((s) =>
-      s.type === 'payee' ? s.recent.note : `#${s.id}`,
+      s.type === 'note' ? s.recent.note : `#${s.id}`,
     );
 
   it('finds a payee only by its whole name', () => {

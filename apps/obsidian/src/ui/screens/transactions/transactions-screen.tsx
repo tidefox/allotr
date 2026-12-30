@@ -199,7 +199,7 @@ export function TransactionsScreen() {
   const dayMove = useDayMove(
     (id) =>
       model?.flatMap((section) => section.rows).find((row) => row.id === id)
-        ?.payee ?? '',
+        ?.title ?? '',
   );
 
   const select = (entry: string | undefined, replace = false) => {

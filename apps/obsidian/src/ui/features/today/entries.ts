@@ -22,6 +22,8 @@ export interface EntryRow {
   /** Category name, else the note, else nothing (the kind names it). */
   title: string | null;
   note: string | null;
+  /** The payee's name now, when the entry has one. */
+  payee: string | null;
   /** Account names: one for a spend, from and to for a transfer. */
   accounts: string[];
   /** Signed from the user's side: money out is negative. */
@@ -67,6 +69,7 @@ export function entryRows(
       kind: entry.kind,
       title: category ?? null,
       note: entry.note,
+      payee: entry.payee?.name ?? null,
       accounts: ordered.map((p) => accountName.get(p.accountId) ?? ''),
       // A move between the user's own accounts shows what was sent,
       // unsigned. Any other entry is signed from the user's side.

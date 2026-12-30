@@ -543,9 +543,12 @@ function PayeesTile({
     );
   }
   if (payees.data === undefined) return <SkeletonTile rows={4} />;
-  const sections = payees.data.currencies.filter(
-    (c) => c.payees.length > 0 || c.unnamed !== null,
-  );
+  // With no payee at all there is nothing to rank, only how to add one.
+  const sections = payees.data.currencies.some((c) => c.payees.length > 0)
+    ? payees.data.currencies.filter(
+        (c) => c.payees.length > 0 || c.unnamed !== null,
+      )
+    : [];
   const several = sections.length > 1;
   return (
     <Tile

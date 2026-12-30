@@ -23,6 +23,8 @@ export interface LedgerRow {
   /** Category name; for an undo, what the undone entry is called. */
   title: string | null;
   note: string | null;
+  /** The payee's name now, when the entry has one. */
+  payee: string | null;
   /** Account names, from and to for a transfer. */
   accounts: string[];
   /** Signed from the user's side; unsigned for a transfer and its undo. */
@@ -94,8 +96,9 @@ export function ledgerRows(
       kind: entry.kind,
       occurredOn: entry.occurredOn,
       occurredTime: entry.occurredTime,
-      title: category ?? original?.note ?? null,
+      title: category ?? original?.payee?.name ?? original?.note ?? null,
       note: entry.note,
+      payee: entry.payee?.name ?? null,
       accounts:
         entry.budgetSwitch === null
           ? ordered.map((p) => name(p.accountId))

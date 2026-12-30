@@ -28,6 +28,7 @@ import {
   allCategoriesQuery,
 } from '@/lib/ledger';
 import { cn } from '@/lib/utils';
+import { rowTexts } from '@/features/ledger/format';
 import { t } from '@/messages/t';
 import { barFraction } from '@/shell/summary-math';
 import {
@@ -43,7 +44,7 @@ const locale = 'en';
 const DAYS = 30;
 const RECENT = 5;
 
-// The mockup's recent row: date, category icon, payee, amount.
+// The mockup's recent row: date, category icon, payee or note, amount.
 const recentColumns: readonly RowColumn[] = [
   { width: '7ch' },
   { width: 'calc(var(--u) * 2)' },
@@ -406,7 +407,10 @@ function Recent({ accountId }: { accountId: string }) {
         </p>
       );
     return rows.map((row) => {
-      const title = row.note ?? row.title ?? t(`ledger.kinds.${row.kind}`);
+      const { title, detail } = rowTexts(
+        row,
+        row.title ?? t(`ledger.kinds.${row.kind}`),
+      );
       const colour =
         row.style === null ? undefined : seriesNumber(row.style.colour);
       return (
@@ -435,6 +439,9 @@ function Recent({ accountId }: { accountId: string }) {
             ),
             <span key="title" className="font-ui">
               {title}
+              {detail === null ? null : (
+                <span className="text-text-muted"> {detail}</span>
+              )}
             </span>,
             row.amount === null ? null : (
               <span key="amount" className="block text-right">

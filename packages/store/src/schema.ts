@@ -218,6 +218,19 @@ export interface IouSettlements {
   user_id: string;
 }
 
+export interface Payees {
+  archived: Generated<number>;
+  created_at: string;
+  expense_category_id: string | null;
+  id: string;
+  income_category_id: string | null;
+  merged_into_id: string | null;
+  name: string;
+  name_key: string;
+  updated_at: string;
+  user_id: string;
+}
+
 export interface PoolMoves {
   account_id: string;
   created_at: string;
@@ -346,6 +359,7 @@ export interface Transactions {
   note: string | null;
   occurred_on: string;
   occurred_time: string | null;
+  payee_id: string | null;
   reverses_id: string | null;
   source: string;
   switch_account_id: string | null;
@@ -430,6 +444,7 @@ export interface DB {
   invites: Invites;
   iou_settlements: IouSettlements;
   ious: Ious;
+  payees: Payees;
   pool_moves: PoolMoves;
   pools: Pools;
   postings: Postings;

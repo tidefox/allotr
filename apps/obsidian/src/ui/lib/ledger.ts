@@ -1,6 +1,7 @@
 import type {
   CreateAccountBody,
   CreateTransactionBody,
+  EditTransactionBody,
   LocalDate,
   ReconcileBody,
 } from '@allotr/shared';
@@ -40,6 +41,18 @@ export const allCategoriesQuery = queryOptions({
 export const tagsQuery = queryOptions({
   queryKey: ['tags'],
   queryFn: () => call(endpoints.tags),
+});
+
+/** The payees offered for a new entry, by name. */
+export const payeesQuery = queryOptions({
+  queryKey: ['payees'],
+  queryFn: () => call(endpoints.payees),
+});
+
+/** With archived ones, to manage them. */
+export const allPayeesQuery = queryOptions({
+  queryKey: ['payees', { includeArchived: true }],
+  queryFn: () => call(endpoints.payees, { query: { includeArchived: 'true' } }),
 });
 
 export const ledgerSettingsQuery = queryOptions({
@@ -159,6 +172,8 @@ export const entryQueryKeys = [
   ['transactions'],
   ['today'],
   ['accounts'],
+  // An entry can make a payee, and is its last category.
+  ['payees'],
 ] as const;
 
 /** A repeated key returns the entry it first created instead of a new one. */
@@ -173,7 +188,7 @@ export function createTransaction(
 }
 
 /** Replaces an entry: its reversal plus the entry the body describes. */
-export function editTransaction(id: string, body: CreateTransactionBody) {
+export function editTransaction(id: string, body: EditTransactionBody) {
   return call(endpoints.editTransaction, { params: { id }, body });
 }
 

@@ -74,6 +74,7 @@ export function context(more: Partial<PanelContext> = {}): PanelContext {
     accounts: [account('main'), account('card'), account('euro', 'EUR')],
     categories: [category('food'), category('fun'), category('pay', 'income')],
     recents: [],
+    payees: [],
     lastUsed: {},
     today: '2026-03-10',
     now: null,

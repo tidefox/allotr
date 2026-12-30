@@ -23,6 +23,7 @@ import { readLook, type SavedLook } from './appearance-settings.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
 import { loadChart, loadLedger } from './store.ts';
 import { loadRates } from './rates.ts';
+import { entryPayee, payeeBookOf, payeeRows } from './payees.ts';
 import { loadView } from './today.ts';
 import { adjustmentOnlyCategories, loadAdjustments } from './adjustments.ts';
 
@@ -132,7 +133,18 @@ export type SnapshotGoal = Readonly<{
   archived: boolean;
 }>;
 
+export type SnapshotPayee = Readonly<{
+  name: string;
+  expenseCategoryId: string | null;
+  incomeCategoryId: string | null;
+  archived: boolean;
+}>;
+
 export type Snapshot = Readonly<{
+  /** Payees that are not merged away, by name. */
+  payees: readonly SnapshotPayee[];
+  /** The payee's name now, by entry id. */
+  entryPayees: ReadonlyMap<string, string>;
   settings: LedgerSettingsView;
   /** The themes the user chose and made. */
   look: SavedLook;
@@ -176,6 +188,8 @@ export type Snapshot = Readonly<{
 export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
   const settings = await readLedgerSettings(db, userId);
   const look = await readLook(db, userId);
+  const payeeList = await payeeRows(db, userId);
+  const book = payeeBookOf(payeeList);
   const goalRows = await db
     .selectFrom('goals')
     .select([
@@ -485,6 +499,20 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
   }));
 
   return {
+    payees: payeeList
+      .filter((row) => row.merged_into_id === null)
+      .map((row) => ({
+        name: row.name,
+        expenseCategoryId: row.expense_category_id,
+        incomeCategoryId: row.income_category_id,
+        archived: row.archived === 1,
+      })),
+    entryPayees: new Map(
+      entries.flatMap((entry): [string, string][] => {
+        const payee = entryPayee(book, entry.payeeId);
+        return payee === null ? [] : [[entry.id, payee.name]];
+      }),
+    ),
     settings,
     look,
     goals: goalRows.map((row) => ({

@@ -56,6 +56,7 @@ import {
   StyleSheet,
 } from './category-sheets.tsx';
 import { Panes } from './setting-parts.tsx';
+import { PayeesTile } from './payees-tile.tsx';
 import { TagsTile } from './tags-tile.tsx';
 
 type Open =
@@ -70,7 +71,7 @@ type Open =
     }>
   | Readonly<{ sheet: 'archive' | 'merge'; category: CategoryView }>;
 
-// Categories (docs/ui.md §6): a tree per kind, and the tags. Drag a
+// Categories (docs/ui.md §6): a tree per kind, the tags and the payees. Drag a
 // row (press and hold on touch) or use the arrows to reorder it among its
 // siblings; everything else is in the row's menu. The server decides what
 // is allowed; the page only groups rows and numbers siblings.
@@ -177,6 +178,7 @@ export function CategoriesTab() {
           {listOf('income')}
           {listOf('transfer')}
           <TagsTile />
+          <PayeesTile />
         </Stack>
       </Panes>
       {open === null ? null : (

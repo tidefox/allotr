@@ -67,7 +67,8 @@ beforeAll(async () => {
       amount: usd(amountMinor),
       categoryId: groceries,
       occurredOn,
-      ...(note === undefined ? {} : { note }),
+      // The same text as note and as payee: search and the payee filter.
+      ...(note === undefined ? {} : { note, payee: note }),
     });
   await spend(1200, '2026-04-03', 'Corner Market');
   await spend(800, '2026-04-04', '  corner   market ');
@@ -81,6 +82,7 @@ beforeAll(async () => {
     categoryId: paycheck,
     occurredOn: '2026-04-01',
     note: 'Corner Market',
+    payee: 'Corner Market',
   });
   await post({
     kind: 'transfer',
@@ -138,12 +140,12 @@ describe('type filter', () => {
 });
 
 describe('payee filter', () => {
-  it('matches the whole note ignoring case and spaces, not a substring', async () => {
+  it('matches the whole payee ignoring case and spaces, not a substring', async () => {
     const found = await list(h.alice, '?payee=corner%20market');
     const notes = found.transactions.map((t) => t.note);
     expect(notes).not.toContain('Corner Market Deli');
     // 2 expenses, the undone one and its undo (no note of its own), and
-    // the income entry with the same note.
+    // the income entry from the same payee.
     expect(found.transactions).toHaveLength(5);
     expect(notes.filter((n) => n === null)).toHaveLength(1);
   });

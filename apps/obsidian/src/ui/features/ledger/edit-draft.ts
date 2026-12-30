@@ -29,6 +29,7 @@ export function draftFromEntry(
     kind: entry.kind,
     tagIds: entry.tagIds,
     note: entry.note ?? '',
+    payee: entry.payee?.name ?? '',
     occurredOn: entry.occurredOn,
     occurredTime: entry.occurredTime ?? '',
     funding: entry.funding,

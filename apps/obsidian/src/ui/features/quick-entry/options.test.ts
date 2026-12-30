@@ -98,6 +98,7 @@ describe('newDraft', () => {
       categoryId: '',
       tagIds: [],
       note: '',
+      payee: '',
       occurredOn: '2026-03-14',
       occurredTime: '',
       funding: 'own',

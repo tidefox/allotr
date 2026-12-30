@@ -108,7 +108,7 @@ export function inputFromLine(
     ...blankInput,
     kind: line.kind ?? 'expense',
     amount: text(line.amount),
-    // A payee logged before is written the way it was then.
+    // A note logged before is written the way it was then.
     note:
       line.lastUsed?.match === 'exact'
         ? line.lastUsed.note
@@ -155,7 +155,7 @@ export function canOpenPanel(line: ParsedLineView): boolean {
 
 /**
  * True when the only trouble is a category that is missing or unknown, so
- * Enter can go on to choosing one, with the unknown words as the payee.
+ * Enter can go on to choosing one, with the unknown words as the note.
  */
 export function needsOnlyCategory(line: ParsedLineView): boolean {
   return (

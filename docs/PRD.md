@@ -145,7 +145,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-I1 | One command grammar ([grammar.md](grammar.md)) for the command line. Entries, splits, split bills and transfers are parsed (`GET /v1/parse`); the command line reads a line while it is typed and logs it on Enter. The other forms are only recognised, and the command line says what to do instead. | M | Partly |
 | FR-I2 | Multi-line messages log a batch; lines without a date inherit the previous line's date. | M | Planned |
 | FR-I3 | User-editable aliases for accounts and categories. | M | Planned |
-| FR-I4 | Quick entry: one log panel for spending, income and transfers. It suggests the usual account and category of a payee, holds splits, people, repeating, gift money, a foreign price and tags as switches, and opens filled in from a typed line (Tab). | M | Built |
+| FR-I4 | Quick entry: one log panel for spending, income and transfers. It suggests the usual account and category of a note, or those of an optional payee, holds splits, people, repeating, gift money, a foreign price and tags as switches, and opens filled in from a typed line (Tab). | M | Built |
 | FR-I8 | Import CSV, OFX and QIF with column mapping, duplicate detection and review before commit. | S | Planned |
 
 ### 6.4 AI (optional)
