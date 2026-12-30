@@ -2,7 +2,12 @@ import type { LocalDate } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import type { QuickEntryDraft } from '@/features/quick-entry/draft';
 import { account, entry } from '@/features/quick-entry/fixtures';
-import { sidesOfDraft, sidesOfEntry, unsettledBy } from './reconciled.ts';
+import {
+  sidesOfDraft,
+  sidesOfEntry,
+  unsettledBy,
+  unsettledByNew,
+} from './reconciled.ts';
 
 const reconciled = (id: string, on: string) =>
   account(id, 'USD', { lastReconciledOn: on as LocalDate });
@@ -81,5 +86,32 @@ describe('accounts a change puts off their reconciled balance', () => {
     expect(
       unsettledBy(accounts, sidesOfEntry(spent), []).map((a) => a.id),
     ).toEqual(['bank']);
+  });
+});
+
+describe('accounts a new entry lands behind', () => {
+  const added = (draft: Partial<QuickEntryDraft>, today = '2026-03-20') =>
+    unsettledByNew(accounts, sidesOfDraft({ ...base, ...draft }), today).map(
+      (a) => a.id,
+    );
+
+  it('names the account for a day on or before the last reconciled one', () => {
+    expect(added({})).toEqual(['bank']);
+    expect(added({ occurredOn: '2026-03-10' })).toEqual(['bank']);
+    expect(added({ kind: 'transfer', toAccountId: 'cash' })).toEqual([
+      'bank',
+      'cash',
+    ]);
+    // Before an amount is typed, too.
+    expect(added({ amount: '' })).toEqual(['bank']);
+  });
+
+  it('says nothing for a later day or one still being typed', () => {
+    expect(added({ occurredOn: '2026-03-11' })).toEqual([]);
+    expect(added({ occurredOn: '' })).toEqual([]);
+  });
+
+  it('says nothing for today, even when reconciled today', () => {
+    expect(added({ occurredOn: '2026-03-10' }, '2026-03-10')).toEqual([]);
   });
 });

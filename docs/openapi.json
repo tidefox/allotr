@@ -22217,6 +22217,22 @@
                         "currency"
                       ]
                     },
+                    "bills": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
                     "toPlan": {
                       "type": "object",
                       "properties": {
@@ -22336,6 +22352,7 @@
                     "today",
                     "income",
                     "savings",
+                    "bills",
                     "toPlan",
                     "lines",
                     "historyCycles",

@@ -545,17 +545,27 @@ All of these are computed from the ledger and settings when read.
   first in the payday sheet: a fixed amount never exceeds the paycheck, and a
   share is rounded down so the plan never promises more than there is. It
   becomes one transfer to a savings account when the sheet is confirmed.
-- **Payday sheet.** After the savings line, each budget in use is prefilled
-  with this period's plan, or, when it has none, with the suggestion. Every
+- **Bills.** What the cycle's bills take: what is still reserved for them, as
+  the daily number reserves it, plus every due date paid since the cycle
+  opened, at the amount it took (or the bill's amount when it was marked paid
+  without an entry). Each due date counts once, in the cycle that gave its
+  money: a skipped one, one paid before the cycle opened and one paid from
+  savings count nothing. Converted at today's rate. `income = savings + bills +
+  toPlan`, and `toPlan` is below zero when savings and bills are more than the
+  paycheck. The sheet then says by how much the plan passes the paycheck.
+- **Payday sheet.** After the savings line and the bills, each budget in use is
+  prefilled with this period's plan, or, when it has none, with the
+  suggestion. Every
   expense category without a budget that has been spending is offered with a
   suggestion. A suggestion is the average spending of the category per cycle
   over up to the last three closed cycles, each converted at the rate of its
-  last day and rounded down. Confirming sets the amounts from the current
+  last day and rounded down. Linked bill payments, and refunds of them, are
+  left out as budgets leave them out. Confirming sets the amounts from the current
   period on and plans the new budgets. Repeating the confirmation moves no
   second transfer: it carries an idempotency key for the cycle.
 - **Emergency fund.** Target = `emergencyMonths` (3 by default) times average
-  expenses per cycle over the same history; the usual three and six months are
-  reported too. Saved = accounts that do not count toward the daily number.
+  expenses per cycle over the same history, bill payments included; the usual
+  three and six months are reported too. Saved = accounts that do not count toward the daily number.
   Progress is saved over target, capped at 100%. Without a closed cycle there
   is no history and the target is zero.
 - **Net worth.** Every account, savings included, converted to the default

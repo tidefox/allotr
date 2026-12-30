@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/buttons';
 import { Sheet } from '@/components/sheet';
 import { allAccountsQuery, entryQueryKeys, todayQuery } from '@/lib/ledger';
-import { unsettledBy } from '@/features/ledger/reconciled';
+import { unsettledBy, unsettledByNew } from '@/features/ledger/reconciled';
 import { formatMoney } from '@/lib/format-money';
 import { describeProblem } from '@/lib/problem';
 import { randomId } from '@/lib/random-id';
@@ -92,19 +92,25 @@ export function RefundSheet({
   });
 
   const unsettled =
-    target.kind === 'new' || start === null
-      ? []
-      : unsettledBy(
+    target.kind === 'new'
+      ? unsettledByNew(
           accounts.data?.accounts ?? [],
-          [
-            {
-              accountId: side?.accountId ?? '',
-              on: target.refund.occurredOn,
-              amount: formatMoneyInput(start, locale),
-            },
-          ],
-          [{ accountId, on: occurredOn, amount: amount.trim() }],
-        );
+          [{ accountId, on: occurredOn, amount: `+${amount.trim()}` }],
+          today ?? '',
+        )
+      : start === null
+        ? []
+        : unsettledBy(
+            accounts.data?.accounts ?? [],
+            [
+              {
+                accountId: side?.accountId ?? '',
+                on: target.refund.occurredOn,
+                amount: formatMoneyInput(start, locale),
+              },
+            ],
+            [{ accountId, on: occurredOn, amount: amount.trim() }],
+          );
 
   const change = (set: (value: string) => void) => (value: string) => {
     if (save.isError) save.reset();
@@ -189,7 +195,10 @@ export function RefundSheet({
           value={note}
           onChange={change(setNote)}
         />
-        <ReconciledNotice accounts={unsettled} />
+        <ReconciledNotice
+          accounts={unsettled}
+          when={target.kind === 'new' ? 'new' : 'before'}
+        />
         {save.isError ? (
           <p role="alert" className="text-negative">
             {describeProblem(save.error).message}

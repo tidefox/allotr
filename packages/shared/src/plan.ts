@@ -28,7 +28,9 @@ export const paydayPlanSchema = z.object({
   income: moneySchema,
   /** The savings line, first in the plan; zero when none is set. */
   savings: moneySchema,
-  /** The rest of the paycheck after savings. */
+  /** What this cycle's bills take: paid since it opened, and still reserved. */
+  bills: moneySchema,
+  /** The paycheck less savings and bills; below zero when they are more. */
   toPlan: moneySchema,
   lines: z.array(planLineSchema),
   /** Past cycles the suggestions average over; zero means none yet. */
