@@ -1,4 +1,4 @@
-import { dueDates } from '@allotr/core';
+import { billSchedule, scheduleDates } from '@allotr/core';
 import { localDate, type Bundle, type LocalDate } from '@allotr/shared';
 
 // How a bundle carries a bill's `carryFrom` (docs/domain.md "Daily usable").
@@ -28,7 +28,10 @@ export function latestDay(
  * over: an open due date lies between the two.
  */
 export function carryFromMatters(
-  bill: Pick<Bundle['bills'][number], 'dueDay' | 'payments' | 'skips'>,
+  bill: Pick<
+    Bundle['bills'][number],
+    'dueDay' | 'schedule' | 'payments' | 'skips'
+  >,
   carryFrom: string,
   fallback: LocalDate | undefined,
 ): boolean {
@@ -38,7 +41,7 @@ export function carryFromMatters(
   const settled = new Set(
     [...bill.payments, ...(bill.skips ?? [])].map((s) => s.dueOn),
   );
-  return dueDates(bill.dueDay, { from: first, to: end }).some(
+  return scheduleDates(billSchedule(bill), { from: first, to: end }).some(
     (due) => !settled.has(due),
   );
 }

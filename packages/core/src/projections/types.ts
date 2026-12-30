@@ -5,6 +5,7 @@ import type {
   IncomeClass,
   PaydayRule,
   Rate,
+  BillSchedule,
 } from '@allotr/shared';
 import type { Chart } from '../ledger/chart.ts';
 import type {
@@ -54,6 +55,8 @@ export type Bill = Readonly<{
   amount: Money;
   /** Day of the month; shorter months use their last day. */
   dueDay: number;
+  /** Its due dates when they are not every month on `dueDay`. */
+  schedule?: BillSchedule | null | undefined;
   payments: readonly BillPayment[];
   /** The due dates the user said will not be paid. */
   skips?: readonly BillSkip[];

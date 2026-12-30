@@ -6,6 +6,10 @@ import { Button, Tag } from '@/components/buttons';
 import { FormMessage } from '@/components/form-message';
 import { Figure } from '@/components/pixels';
 import { formatTerminalDate } from '@/features/today/format';
+import {
+  formatDateWithYear,
+  scheduleWords,
+} from '@/features/settings/schedule-words';
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
@@ -98,7 +102,9 @@ export function BillDetail({
       {due === undefined ? (
         <p className="text-text-muted">
           {bill.active
-            ? t('billDetail.dueEvery', { day: bill.dueDay })
+            ? t('billDetail.dueEvery', {
+                schedule: scheduleWords(bill.schedule),
+              })
             : t('billForm.pausedHint')}
         </p>
       ) : due.skippedOn !== null ? (
@@ -192,9 +198,14 @@ export function BillDetail({
           {categories?.find((c) => c.id === bill.categoryId)?.name ??
             t('billForm.noCategory')}
         </Fact>
-        <Fact label={t('billDetail.dueDay')}>
-          {t('billDetail.everyMonth', { day: bill.dueDay })}
+        <Fact label={t('billDetail.repeats')}>
+          {scheduleWords(bill.schedule)}
         </Fact>
+        {bill.active && bill.nextDueOn !== null ? (
+          <Fact label={t('billDetail.next')}>
+            {formatDateWithYear(bill.nextDueOn, today)}
+          </Fact>
+        ) : null}
         {bill.price === null ? null : (
           <Fact label={t('billDetail.price')}>
             <Amount amount={bill.price} mode="code" />

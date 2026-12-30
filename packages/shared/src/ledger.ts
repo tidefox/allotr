@@ -2,6 +2,7 @@ import { refundOfSchema } from './refunds.ts';
 import { z } from 'zod';
 import { categoryColourSchema, categoryIconSchema } from './category-style.ts';
 import { localDateSchema, localTimeSchema } from './dates.ts';
+import { billScheduleInputSchema, billScheduleViewSchema } from './schedule.ts';
 import { entryPayeeSchema, payeeNameSchema } from './payees.ts';
 import {
   currencyCodeSchema,
@@ -1390,8 +1391,15 @@ export const billSchema = z.object({
   accountId: idSchema,
   /** The expense category a payment is recorded under. */
   categoryId: idSchema.nullable(),
-  /** Day of the month; shorter months use their last day. */
-  dueDay: z.int().min(1).max(31),
+  /**
+   * The wanted day of the month; shorter months use their last day. Null
+   * for a bill due every so many weeks.
+   */
+  dueDay: z.int().min(1).max(31).nullable(),
+  /** How often it falls due from now on. */
+  schedule: billScheduleViewSchema,
+  /** The next due date, today at the earliest, that is not paid or skipped. */
+  nextDueOn: localDateSchema.nullable(),
   /** Inactive bills are not reserved. */
   active: z.boolean(),
   payments: z.array(billPaymentSchema),
@@ -1409,18 +1417,25 @@ const billPriceSchema = moneySchema.refine((m) => m.amountMinor > 0, {
   error: 'A bill price is greater than zero',
 });
 
-export const createBillBodySchema = z.object({
-  name: nameSchema,
-  amount: moneySchema.refine((m) => m.amountMinor > 0, {
-    error: 'A bill amount is greater than zero',
-  }),
-  /** In a currency other than the account's. */
-  price: billPriceSchema.optional(),
-  accountId: idSchema,
-  /** One of the user's expense categories. */
-  categoryId: idSchema.optional(),
-  dueDay: z.int().min(1).max(31),
-});
+export const createBillBodySchema = z
+  .object({
+    name: nameSchema,
+    amount: moneySchema.refine((m) => m.amountMinor > 0, {
+      error: 'A bill amount is greater than zero',
+    }),
+    /** In a currency other than the account's. */
+    price: billPriceSchema.optional(),
+    accountId: idSchema,
+    /** One of the user's expense categories. */
+    categoryId: idSchema.optional(),
+    /** Every month on this day. Give this or `schedule`. */
+    dueDay: z.int().min(1).max(31).optional(),
+    schedule: billScheduleInputSchema.optional(),
+  })
+  .refine((b) => (b.dueDay === undefined) !== (b.schedule === undefined), {
+    error: 'Give a due day or a schedule, not both',
+    path: ['schedule'],
+  });
 
 export const updateBillBodySchema = z
   .object({
@@ -1432,7 +1447,10 @@ export const updateBillBodySchema = z
       .optional(),
     /** null removes the price; the bill then reserves its amount. */
     price: billPriceSchema.nullable().optional(),
+    /** Moves the day of a monthly or yearly bill. */
     dueDay: z.int().min(1).max(31).optional(),
+    /** A new schedule; due dates up to today stay as they were. */
+    schedule: billScheduleInputSchema.optional(),
     /** Moves the bill to another open account, in the amount's currency. */
     accountId: idSchema.optional(),
     categoryId: idSchema.nullable().optional(),
@@ -1440,7 +1458,24 @@ export const updateBillBodySchema = z
   })
   .refine((body) => Object.values(body).some((v) => v !== undefined), {
     error: 'Change at least one field',
+  })
+  .refine((b) => b.dueDay === undefined || b.schedule === undefined, {
+    error: 'Give a due day or a schedule, not both',
+    path: ['schedule'],
   });
+
+/** The next due date a schedule would give, before it is saved. */
+export const billSchedulePreviewBodySchema = z.object({
+  /** The bill being changed; left out for a new one. */
+  billId: idSchema.optional(),
+  schedule: billScheduleInputSchema,
+});
+export type BillSchedulePreviewBody = z.infer<
+  typeof billSchedulePreviewBodySchema
+>;
+export const billSchedulePreviewSchema = z.object({
+  nextDueOn: localDateSchema.nullable(),
+});
 
 export const createBillPaymentBodySchema = z
   .object({

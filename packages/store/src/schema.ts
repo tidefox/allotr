@@ -68,6 +68,7 @@ export interface Bills {
   name: string;
   price_currency: string | null;
   price_minor: number | null;
+  schedule: string | null;
   updated_at: string;
   user_id: string;
 }

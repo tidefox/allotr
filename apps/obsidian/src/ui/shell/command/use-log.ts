@@ -112,7 +112,7 @@ export function useLogEntry() {
           say({
             text: t('shell.log.monthly.made', {
               name: bill.name,
-              day: bill.dueDay,
+              day: dayOf(created.occurredOn),
             }),
           });
         } catch (failure) {

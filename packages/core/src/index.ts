@@ -254,7 +254,19 @@ export {
 } from './projections/ious.ts';
 export { convertOn, totalOn } from './projections/rates.ts';
 export {
+  changeSchedule,
+  currentRhythm,
+  isDueDate,
+  monthlyOn,
+  nextOpenDue,
+  plainMonthlyDay,
+  scheduleDates,
+  startSchedule,
+  type Rhythm,
+} from './projections/schedule.ts';
+export {
   billAmount,
+  billSchedule,
   carryDeficit,
   defaultPolicies,
   dueDates,

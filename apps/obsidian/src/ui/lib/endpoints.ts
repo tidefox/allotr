@@ -53,6 +53,8 @@ import {
   archiveAccountBodySchema,
   archiveImpactSchema,
   billListSchema,
+  billSchedulePreviewBodySchema,
+  billSchedulePreviewSchema,
   billSchema,
   categoryListSchema,
   categorySchema,
@@ -267,6 +269,12 @@ export const endpoints = {
     path: '/v1/bills',
     body: createBillBodySchema,
     response: billSchema,
+  }),
+  previewBillSchedule: endpoint({
+    method: 'POST',
+    path: '/v1/bills/schedule-preview',
+    body: billSchedulePreviewBodySchema,
+    response: billSchedulePreviewSchema,
   }),
   updateBill: endpoint({
     method: 'PATCH',

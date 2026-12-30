@@ -1,4 +1,5 @@
 import type {
+  BillSchedulePreviewBody,
   CreateBillBody,
   CreateBillPaymentBody,
   CreateCategoryBody,
@@ -98,6 +99,12 @@ export const ratesQuery = queryOptions({
 /** Bills and rates feed the reserve and the conversions in every figure. */
 export const billQueryKeys = [['bills'], ...figureQueryKeys] as const;
 export const rateQueryKeys = [['rates'], ...figureQueryKeys] as const;
+
+export const billPreviewOptions = (body: BillSchedulePreviewBody) =>
+  queryOptions({
+    queryKey: ['bills', 'schedule-preview', body],
+    queryFn: () => call(endpoints.previewBillSchedule, { body }),
+  });
 
 export function createBill(body: CreateBillBody) {
   return call(endpoints.createBill, { body });
