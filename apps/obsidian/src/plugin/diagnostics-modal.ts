@@ -5,6 +5,7 @@ import {
   seedBenchmark,
   type SeedResult,
 } from './diagnostics.ts';
+import { lastCheck } from './backup-check.ts';
 import type { LayoutSnapshot } from './layout.ts';
 import { AllotrModal } from './modal.ts';
 import type { Runtime } from './runtime.ts';
@@ -107,6 +108,7 @@ export class DiagnosticsModal extends AllotrModal {
       layouts: this.host.layouts(),
       pluginVersion: this.host.version,
       bundleNote: this.host.bundleNote,
+      backupCheck: lastCheck(this.app),
     });
   }
 

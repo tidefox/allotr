@@ -26,9 +26,19 @@
 // A snapshot that looks half-delivered (the sidecar and the file disagree, or
 // only a fallback copy is readable) is left for the next check.
 //
+// The newest bundle is restored into a throwaway database about once a day
+// (backup-check.ts). When that fails the user is told, and no dated copy is
+// removed until it works again: an old one may be the last good one.
+//
 // Files are written to `<name>.tmp`, read back, then renamed, so a save that is
 // cut short (the app suspended mid-write) leaves the previous file intact.
 import { App, Platform } from 'obsidian';
+import {
+  checkDue,
+  lastCheck,
+  restoreProblem,
+  saveCheck,
+} from './backup-check.ts';
 import { exportBundle, ledgerSize, notice } from './migrate.ts';
 import { localGet, localSet } from './local-store.ts';
 import { AllotrModal } from './modal.ts';
@@ -432,6 +442,9 @@ export class VaultBackup {
   private lastHash: string | null = null;
   private lastDated = '';
   private warned = false;
+  private checking = false;
+  /** The restore problem the user was last told about, so each is said once a session. */
+  private toldProblem: string | null = null;
   /** Set when a restore was offered and declined: the old latest is kept aside on the first write. */
   private preserveOld = false;
   /** While another device's newer data is undecided, nothing is written to the vault. */
@@ -449,6 +462,7 @@ export class VaultBackup {
   constructor(
     private readonly app: App,
     private readonly identity: () => DeviceIdentity,
+    private readonly version: string,
     private readonly debounceMs = 10_000,
   ) {}
 
@@ -578,7 +592,48 @@ export class VaultBackup {
           );
         }
       });
+    void this.chain.then(() => this.checkRestores(runtime));
     return this.chain;
+  }
+
+  /**
+   * Restores the newest backup into a throwaway database when it is time to
+   * (backup-check.ts). Not part of the write, which must not wait for it, and
+   * not while the app is in the background, where it could be cut short.
+   */
+  private async checkRestores(runtime: Runtime): Promise<void> {
+    const sha256 = this.lastHash;
+    if (
+      sha256 === null ||
+      this.checking ||
+      runtime !== this.runtime ||
+      window.document.visibilityState === 'hidden'
+    )
+      return;
+    const now = { at: Date.now(), version: this.version, sha256 };
+    if (!checkDue(lastCheck(this.app), now)) return;
+    this.checking = true;
+    try {
+      const text = await this.app.vault.adapter.read(
+        latestPath(this.identity().id),
+      );
+      const result = await restoreProblem(text, runtime);
+      // The next write checks what the ledger is by then.
+      if (result === 'changed') return;
+      const { problem } = result;
+      saveCheck(this.app, { ...now, problem });
+      if (problem === null || problem === this.toldProblem) return;
+      this.toldProblem = problem;
+      console.warn('[allotr] the backup cannot be restored', problem);
+      notice(
+        `Allotr saved a backup, but a test restore of it failed. Your data on this device is fine. Until this is fixed, do not reinstall Allotr or replace this device's data; older backups are kept.\n${problem}`,
+        30000,
+      );
+    } catch (error) {
+      console.warn('[allotr] the backup could not be tested', error);
+    } finally {
+      this.checking = false;
+    }
   }
 
   /**
@@ -707,8 +762,10 @@ export class VaultBackup {
     const { adapter } = this.app.vault;
     const listing = await adapter.list(datedDir(id));
     const dated = listing.files.filter((f) => DATED_RE.test(f)).sort();
-    for (const path of dated.slice(0, Math.max(0, dated.length - KEEP_DATED)))
-      await adapter.remove(path);
+    // While the newest backup cannot be restored, an old one may be the last good one.
+    if ((lastCheck(this.app)?.problem ?? null) === null)
+      for (const path of dated.slice(0, Math.max(0, dated.length - KEEP_DATED)))
+        await adapter.remove(path);
     const now = Date.now();
     const age = async (path: string): Promise<number> =>
       now - ((await adapter.stat(path))?.mtime ?? now);

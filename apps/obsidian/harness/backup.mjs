@@ -222,6 +222,115 @@ async function run(engine, browser) {
   const newest = JSON.parse(await read(page, LATEST));
   c('latest has both accounts', newest.accounts.length === 2);
 
+  // 3b. The backup is restored in a throwaway database: the first one passed. Then a ledger whose export an
+  // import refuses (a budget left on a merged category, as an earlier build did): told once, old copies kept.
+  const CHECK = 'allotr-backup-check';
+  const checked = () =>
+    page.evaluate(
+      (k) => JSON.parse(window.harness.app.loadLocalStorage(k) ?? 'null'),
+      CHECK,
+    );
+  const passed = await checked();
+  c(
+    'the backup passed a test restore',
+    passed !== null && passed.problem === null,
+    JSON.stringify(passed),
+  );
+  const planned = await page.evaluate(async () => {
+    const rt = await window.plugin.getRuntime();
+    const headers = {
+      'x-allotr-client': 'web',
+      'content-type': 'application/json',
+    };
+    const { categories } = await (
+      await rt.fetch('/v1/categories', { headers })
+    ).json();
+    const id = (name) => categories.find((x) => x.name === name).id;
+    const statuses = [];
+    for (const name of ['Food', 'Coffee'])
+      statuses.push(
+        (
+          await rt.fetch('/v1/budgets', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              name,
+              target: { kind: 'category', categoryId: id(name) },
+              amount: { amountMinor: 1000, currency: 'EUR' },
+            }),
+          })
+        ).status,
+      );
+    rt.sqlite.run('UPDATE categories SET merged_into_id = ? WHERE id = ?', [
+      id('Food'),
+      id('Coffee'),
+    ]);
+    // A day has passed since the good result.
+    const key = 'allotr-backup-check';
+    const last = JSON.parse(window.harness.app.loadLocalStorage(key));
+    window.harness.app.saveLocalStorage(
+      key,
+      JSON.stringify({ ...last, at: last.at - 25 * 60 * 60 * 1000 }),
+    );
+    rt.markDirty();
+    return statuses;
+  });
+  c(
+    'budgets planned',
+    planned.every((s) => s < 300),
+    String(planned),
+  );
+  const toldCount = () =>
+    page.evaluate(
+      () =>
+        window.harness.state.notices.filter((m) => /test restore/.test(m))
+          .length,
+    );
+  await page.waitForFunction(
+    () => window.harness.state.notices.some((m) => /test restore/.test(m)),
+    null,
+    { timeout: 20000 },
+  );
+  c(
+    'a backup that cannot be restored is reported, and says why',
+    /budget/.test((await checked()).problem),
+    JSON.stringify(await checked()),
+  );
+  const extra = `Allotr/devices/${id}/backups/allotr-2020-01-01.json`;
+  await page.evaluate(
+    (path) => window.harness.app.vault.adapter.write(path, '{}'),
+    extra,
+  );
+  w = await writesCount(page);
+  await page.evaluate(async () => {
+    const rt = await window.plugin.getRuntime();
+    rt.sqlite.run("UPDATE budgets SET name = 'Coffee 2' WHERE name = 'Coffee'");
+    rt.markDirty();
+  });
+  await waitWritten(page, LATEST, w);
+  await page.waitForTimeout(BACKUP_SETTLE_MS);
+  c('old copies are kept while it fails', (await read(page, extra)) !== null);
+  c(
+    'and it is said once',
+    (await toldCount()) === 1,
+    String(await toldCount()),
+  );
+  w = await writesCount(page);
+  await page.evaluate(async () => {
+    const rt = await window.plugin.getRuntime();
+    rt.sqlite.run('DELETE FROM budget_amounts WHERE amount_minor > 0');
+    rt.sqlite.run("DELETE FROM budgets WHERE kind = 'category'");
+    rt.sqlite.run('UPDATE categories SET merged_into_id = NULL');
+    rt.markDirty();
+  });
+  await waitWritten(page, LATEST, w);
+  await page.waitForTimeout(BACKUP_SETTLE_MS);
+  c(
+    'the next good backup clears it',
+    (await checked()).problem === null,
+    JSON.stringify(await checked()),
+  );
+
   // 4. Scheduler: a tick records the weekly review reminder, without push.
   await page.evaluate(() => window.plugin.schedulerTick());
   const reminders = await page.evaluate(async () => {

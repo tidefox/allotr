@@ -1,5 +1,6 @@
 // Spike S1 diagnostics: platform, feature checks, timings, synthetic-data
 // benchmarks, and a Markdown report the maintainer can paste back.
+import type { BackupCheck } from './backup-check.ts';
 import type { App } from 'obsidian';
 import * as obsidian from 'obsidian';
 import { Platform } from 'obsidian';
@@ -196,6 +197,7 @@ export async function buildReport(options: {
   layouts?: readonly LayoutSnapshot[];
   pluginVersion: string;
   bundleNote: string;
+  backupCheck: BackupCheck | null;
 }): Promise<string> {
   const { env, runtime, seeds } = options;
   const lines: string[] = [];
@@ -218,6 +220,14 @@ export async function buildReport(options: {
   for (const [name, value] of Object.entries(featureChecks()))
     lines.push(`- ${name}: ${value}`);
   lines.push(`- Storage: ${await storageEstimate()}`);
+  lines.push('');
+  const { backupCheck } = options;
+  lines.push('## Backup');
+  lines.push(
+    backupCheck === null
+      ? '- test restore: not done yet'
+      : `- test restore: ${backupCheck.problem === null ? 'passed' : `FAILED, ${backupCheck.problem}`} (${new Date(backupCheck.at).toISOString()}, plugin ${backupCheck.version})`,
+  );
   lines.push('');
   lines.push('## Timings (this vault)');
   if (runtime === null)

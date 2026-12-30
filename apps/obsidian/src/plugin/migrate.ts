@@ -78,6 +78,20 @@ export async function importIntoFresh(
   text: string,
   log?: (m: string) => void,
 ): Promise<ImportOutcome> {
+  const outcome = await withImported(
+    text,
+    (fresh, counts) => Promise.resolve({ counts, bytes: fresh.exportBytes() }),
+    log,
+  );
+  return outcome.ok ? { ok: true, ...outcome.value } : outcome;
+}
+
+/** Imports a bundle into a throwaway database, hands that to `use`, and drops it. */
+export async function withImported<T>(
+  text: string,
+  use: (fresh: Runtime, counts: Record<string, number>) => Promise<T>,
+  log?: (m: string) => void,
+): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -107,7 +121,7 @@ export async function importIntoFresh(
     if (!response.ok)
       return { ok: false, message: describeProblem(response.status, reply) };
     const counts = JSON.parse(reply) as Record<string, number>;
-    return { ok: true, counts, bytes: fresh.exportBytes() };
+    return { ok: true, value: await use(fresh, counts) };
   } finally {
     fresh.discard();
   }

@@ -208,7 +208,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | NFR-3 | Privacy | No telemetry. Every outbound call is opt-in, minimal and listed in [privacy.md](privacy.md). |
 | NFR-4 | Security | Threat model and controls in [SECURITY.md](../SECURITY.md). |
 | NFR-5 | Reliability | A save that is cut short leaves the previous file intact; a refused import leaves the data as it was. |
-| NFR-6 | Data safety | Dated copies in the vault and safety copies on the device; a newer database is never opened by an older build. |
+| NFR-6 | Data safety | Dated copies in the vault, tested by restoring the newest one, and safety copies on the device; a newer database is never opened by an older build. |
 | NFR-7 | Portability | One plugin build for desktop and mobile; no Node.js APIs at run time. |
 | NFR-8 | Accessibility | WCAG 2.2 AA; keyboard navigation; reduced-motion support. |
 | NFR-9 | Internationalisation | Locale, timezone and currency settings; UI text translatable. |
