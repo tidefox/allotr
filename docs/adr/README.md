@@ -64,3 +64,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0049 A statement is reviewed, and each movement is recorded once](0049-statement-import.md)
 - [0050 Spending is converted at the rate of its own day](0050-entry-day-rates.md)
 - [0051 A bill payment says how much of an entry paid which due date](0051-bill-parts.md)
+- [0052 The database is saved in pieces](0052-saving-in-pieces.md)

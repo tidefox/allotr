@@ -73,7 +73,8 @@ marked changed and saved.
 
 The database is exported and kept in IndexedDB shortly after a change and when
 the app goes to the background. It is stored in 64 KB pieces with a hash each,
-and a save writes only the pieces that changed, in one transaction. A JSON export
+and a save writes only the pieces that changed, in one transaction
+([ADR 0052](adr/0052-saving-in-pieces.md)). A JSON export
 ([§5.2](#52-export)) then goes into the vault:
 
 ```
