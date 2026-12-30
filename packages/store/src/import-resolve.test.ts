@@ -392,6 +392,27 @@ describe('resolveBundle', () => {
     ]);
   });
 
+  it('checks the account or pool a goal sits on', () => {
+    const target = eur(100);
+    const r = resolveBundle(
+      bundle({
+        accounts: [wallet],
+        pools: [{ name: 'Trips', kind: 'savings' }],
+        goals: [
+          { name: 'A', account: 'wallet', target },
+          { name: 'B', pool: 'trips', target },
+          { name: 'C', account: 'Nowhere', target },
+          { name: 'D', pool: 'Nothing', target },
+        ],
+      }),
+      starters,
+    );
+    expect(r.errors.map((e) => e.path)).toEqual([
+      '/goals/2/account',
+      '/goals/3/pool',
+    ]);
+  });
+
   it('hints at the full path for a child named alone', () => {
     const r = resolveBundle(
       bundle({ accounts: [wallet], transactions: [spend('Groceries')] }),

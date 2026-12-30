@@ -1,8 +1,10 @@
 import type { CoverRequest, Transaction } from '@allotr/core';
 import {
   addDays,
+  DEFAULT_APPEARANCE,
   money,
   nextDayOfMonth,
+  type Appearance,
   type Bundle,
   type BundleTransaction,
   type LocalDate,
@@ -13,6 +15,7 @@ import type {
   SnapshotCategory,
   SnapshotIou,
 } from './export-snapshot.ts';
+import { optionalSettingDefaults } from './ledger-settings.ts';
 
 // The native JSON export (FR-U3): a bundle that `POST /v1/import` takes
 // back on an empty ledger. It holds the ledger as it stands: undone entries
@@ -500,7 +503,18 @@ export function toBundle(snapshot: Snapshot): Bundle {
     if (t.ref !== undefined) kindOfRef.set(t.ref, t.kind);
   }
 
-  const { settings } = snapshot;
+  const goals = snapshot.goals.map((goal) => ({
+    name: goal.name,
+    ...(goal.accountId === null
+      ? { pool: poolNames.get(goal.poolId ?? '') ?? '' }
+      : { account: accountName(goal.accountId) }),
+    target: goal.target,
+    ...(goal.targetOn === null ? {} : { targetOn: goal.targetOn }),
+    ...(goal.archived ? { archived: true } : {}),
+  }));
+
+  const { settings, look } = snapshot;
+  const { appearance } = look;
   return {
     format: 'allotr.bundle',
     version: 1,
@@ -516,6 +530,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
       budgetPeriod: settings.budgetPeriod,
       dailyMode: settings.dailyMode,
       outsideConsumesBudgets: settings.outsideConsumesBudgets,
+      ...changedSettings(settings),
     },
     categories,
     accounts: [...accounts.values()],
@@ -544,7 +559,45 @@ export function toBundle(snapshot: Snapshot): Bundle {
           ]
         : [],
     ),
+    ...(goals.length === 0 ? {} : { goals }),
+    ...(appearance === null || isDefaultLook(appearance) ? {} : { appearance }),
+    ...(look.themes.length === 0 ? {} : { themes: [...look.themes] }),
   };
+}
+
+/**
+ * The settings a bundle carries only when they are not at their default, so
+ * that an earlier build, which refuses fields it does not know, still reads
+ * a ledger that does not use them.
+ */
+function changedSettings(
+  settings: Snapshot['settings'],
+): NonNullable<Bundle['settings']> {
+  const { payYourselfFirst } = settings;
+  const defaults = optionalSettingDefaults;
+  return {
+    ...(payYourselfFirst === null ? {} : { payYourselfFirst }),
+    ...(settings.emergencyMonths === defaults.emergencyMonths
+      ? {}
+      : { emergencyMonths: settings.emergencyMonths }),
+    ...(settings.entryTimes === defaults.entryTimes
+      ? {}
+      : { entryTimes: settings.entryTimes }),
+    ...(settings.reportPeriod === defaults.reportPeriod
+      ? {}
+      : { reportPeriod: settings.reportPeriod }),
+    ...(settings.categoryCards === defaults.categoryCards
+      ? {}
+      : { categoryCards: settings.categoryCards }),
+  };
+}
+
+function isDefaultLook(look: Appearance): boolean {
+  return (
+    look.mode === DEFAULT_APPEARANCE.mode &&
+    look.light === DEFAULT_APPEARANCE.light &&
+    look.dark === DEFAULT_APPEARANCE.dark
+  );
 }
 
 function isDueOn(day: LocalDate, dueDay: number): boolean {

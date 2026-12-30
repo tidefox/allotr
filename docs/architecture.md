@@ -436,6 +436,17 @@ dueOn?}]`, and `ownShare: {amount, category}` for a split bill), `iou_payment`
 `category`), where `iou` is the `ref` of a person line of an earlier entry.
 Settings may carry `iouWriteOffAfterDays`.
 
+Goals, the rest of the settings and the look of the app are additive within
+version 1 too. An export writes them only when they are used, so an earlier
+build still reads a ledger that does not use them. `goals: [{name, account? |
+pool?, target, targetOn?, archived?}]` name one account or one pool of the
+bundle; where a goal sits is not checked again, because its account may have
+left savings since. `settings` may carry `payYourselfFirst`,
+`emergencyMonths`, `entryTimes`, `reportPeriod` and `categoryCards`.
+`appearance: {mode, light, dark}` holds the theme mode and the theme of each
+scheme, and `themes` the user's own themes (at most 20) with the ids
+`appearance` uses. A theme the build does not know shows as the default one.
+
 The budget setup (ADR 0021) is additive within version 1, so a bundle
 without it is still valid and an older build refuses a bundle that has it
 (unknown fields). `settings` may also carry `countSavingsInDaily`,

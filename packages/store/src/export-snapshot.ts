@@ -6,6 +6,7 @@ import {
   type WithdrawalLink,
 } from '@allotr/core';
 import {
+  localDate,
   localDateIn,
   money,
   type CategoryView,
@@ -18,6 +19,7 @@ import { sql } from 'kysely';
 import type { BudgetSetup } from '@allotr/core';
 import type { Db } from './store.ts';
 import { loadBudgetSetup } from './budgets.ts';
+import { readLook, type SavedLook } from './appearance-settings.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
 import { loadChart, loadLedger } from './store.ts';
 import { loadRates } from './rates.ts';
@@ -116,8 +118,21 @@ export type SnapshotPoolMove = Readonly<{
   on: LocalDate;
 }>;
 
+export type SnapshotGoal = Readonly<{
+  name: string;
+  accountId: string | null;
+  poolId: string | null;
+  target: Money;
+  targetOn: LocalDate | null;
+  archived: boolean;
+}>;
+
 export type Snapshot = Readonly<{
   settings: LedgerSettingsView;
+  /** The themes the user chose and made. */
+  look: SavedLook;
+  /** Oldest first, archived ones too. */
+  goals: readonly SnapshotGoal[];
   /** User accounts, oldest first. */
   accounts: readonly SnapshotAccount[];
   /** System accounts by id. */
@@ -151,6 +166,22 @@ export type Snapshot = Readonly<{
 
 export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
   const settings = await readLedgerSettings(db, userId);
+  const look = await readLook(db, userId);
+  const goalRows = await db
+    .selectFrom('goals')
+    .select([
+      'name',
+      'account_id',
+      'pool_id',
+      'target_minor',
+      'currency',
+      'target_on',
+      'archived',
+    ])
+    .where('user_id', '=', userId)
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
   const chart = await loadChart(db, userId);
   const [
     accountRows,
@@ -429,6 +460,15 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
 
   return {
     settings,
+    look,
+    goals: goalRows.map((row) => ({
+      name: row.name,
+      accountId: row.account_id,
+      poolId: row.pool_id,
+      target: money(row.target_minor, row.currency),
+      targetOn: row.target_on === null ? null : localDate(row.target_on),
+      archived: row.archived === 1,
+    })),
     accounts,
     systemRoles,
     categories,

@@ -403,6 +403,18 @@ export function resolveBundle(
     });
   });
 
+  bundle.goals?.forEach((goal, index) => {
+    if (goal.account !== undefined) {
+      checkAccount(['goals', index, 'account'], goal.account);
+    }
+    if (goal.pool !== undefined && !pools.has(nameKey(goal.pool))) {
+      report(
+        ['goals', index, 'pool'],
+        `There is no pool "${goal.pool}" in the bundle.`,
+      );
+    }
+  });
+
   const budgets = new Set<string>();
   const budgetTargets = new Set<string>();
   let buffers = 0;

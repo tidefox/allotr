@@ -49,6 +49,7 @@ export const settingsData = {
       budgets: 'Budgets',
       coverOverrides: 'Cover overrides',
       withdrawalLinks: 'Withdrawal links',
+      goals: 'Goals',
     },
   },
 } as const;

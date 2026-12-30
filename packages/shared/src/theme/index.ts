@@ -1,6 +1,17 @@
 import { z } from 'zod';
-import { DEFAULT_PALETTE_THEME_ID } from './palette-themes.ts';
-import { themeIdSchema } from './themes.ts';
+import {
+  DEFAULT_PALETTE_THEME_ID,
+  familyIdSchema,
+  themeRolesSchema,
+} from './palette-themes.ts';
+import { paletteSchema } from './palette.ts';
+import {
+  customThemeSchema,
+  themeIdSchema,
+  themeNameSchema,
+  themeSchemeSchema,
+} from './themes.ts';
+import { themeTokensSchema } from './tokens.ts';
 
 export {
   composite,
@@ -153,6 +164,35 @@ export const appearanceBodySchema = appearanceSchema.partial({
   dark: true,
 });
 export type AppearanceBody = z.infer<typeof appearanceBodySchema>;
+
+/**
+ * An appearance as it is kept. Values saved before themes had slots hold only
+ * the mode; those users had the built-in themes, now Allotr Classic.
+ */
+export const storedAppearanceSchema = z.object({
+  mode: themeModeSchema,
+  light: themeIdSchema.default('allotr-classic-light'),
+  dark: themeIdSchema.default('allotr-classic-dark'),
+});
+
+/** A custom theme as it is kept since theme file v2. */
+export const storedThemeV2Schema = z.object({
+  id: themeIdSchema,
+  version: z.literal(2),
+  name: themeNameSchema,
+  scheme: themeSchemeSchema,
+  family: familyIdSchema.optional(),
+  palette: paletteSchema,
+  roles: themeRolesSchema.default({}),
+  /** The tokens a v1 body sent, returned as they were. */
+  tokens: themeTokensSchema.optional(),
+});
+export type StoredThemeV2 = z.infer<typeof storedThemeV2Schema>;
+/** The user's custom themes as they are kept, v1 ones too. */
+export const storedThemesSchema = z.array(
+  z.union([storedThemeV2Schema, customThemeSchema]),
+);
+export type StoredTheme = z.infer<typeof storedThemesSchema>[number];
 
 /** What a user gets before choosing: Graphitefox, light and dark. */
 export const DEFAULT_APPEARANCE: Appearance = {
