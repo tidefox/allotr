@@ -9,6 +9,7 @@ export const reminderKindSchema = z.enum([
   'iou_due',
   'iou_overdue',
   'weekly_review',
+  'recurring_due',
 ]);
 export type ReminderKindView = z.infer<typeof reminderKindSchema>;
 

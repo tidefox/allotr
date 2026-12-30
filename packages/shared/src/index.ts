@@ -81,6 +81,7 @@ export * from './refund-requests.ts';
 export * from './payees.ts';
 export * from './parsed-line.ts';
 export * from './plan.ts';
+export * from './recurring.ts';
 export * from './reminders.ts';
 export * from './bundle.ts';
 export * from './schedule.ts';

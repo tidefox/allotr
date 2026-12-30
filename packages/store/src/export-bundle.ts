@@ -191,6 +191,13 @@ export function toBundle(snapshot: Snapshot): Bundle {
       }
     }
   }
+  for (const template of snapshot.recurring) {
+    for (const d of template.dates) {
+      if (d.transactionId !== null && liveIds.has(d.transactionId)) {
+        linked.add(d.transactionId);
+      }
+    }
+  }
   for (const r of snapshot.reconciliations) {
     if (r.adjustmentId !== null && liveIds.has(r.adjustmentId)) {
       linked.add(r.adjustmentId);
@@ -539,6 +546,50 @@ export function toBundle(snapshot: Snapshot): Bundle {
       : bill;
   });
 
+  const recurring = snapshot.recurring.map((template) => {
+    const dates = template.dates.map((d) => {
+      // An entry the bundle leaves out cannot be named: the date waits.
+      const ref =
+        d.transactionId !== null && liveIds.has(d.transactionId)
+          ? d.transactionId
+          : undefined;
+      return {
+        dueOn: d.dueOn,
+        outcome:
+          d.outcome === 'logged' && ref === undefined ? 'open' : d.outcome,
+        ...(ref === undefined ? {} : { transaction: ref }),
+        ...(d.auto ? { auto: true as const } : {}),
+      };
+    });
+    const shared = {
+      amount: template.amount,
+      ...(template.note === null ? {} : { note: template.note }),
+      ...(template.tags.length === 0 ? {} : { tags: [...template.tags] }),
+      mode: template.mode,
+      schedule: [...template.schedule],
+      since: template.since,
+      autoFrom: template.autoFrom,
+      ...(dates.length === 0 ? {} : { dates }),
+    };
+    return template.kind === 'income'
+      ? {
+          kind: 'income' as const,
+          account: accountName(template.accountId),
+          category: path(template.categoryId ?? ''),
+          ...(template.payee === null ? {} : { payee: template.payee }),
+          ...shared,
+        }
+      : {
+          kind: 'transfer' as const,
+          from: accountName(template.accountId),
+          to: accountName(template.toAccountId ?? ''),
+          ...(template.received === null
+            ? {}
+            : { received: template.received }),
+          ...shared,
+        };
+  });
+
   const reconciliations = snapshot.reconciliations.map((r) => ({
     account: accountName(r.accountId),
     on: r.on,
@@ -650,6 +701,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
     ),
     transactions,
     bills: carried,
+    ...(recurring.length === 0 ? {} : { recurring }),
     reconciliations,
     pools,
     budgets,

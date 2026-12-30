@@ -371,7 +371,7 @@ export async function updateCategory(
 // Committed entries, postings or merged categories point at it. A merged
 // subcategory counts too: deleting the parent would delete it with it.
 async function inUse(db: Db, userId: string, id: string): Promise<boolean> {
-  const [transaction, posting, merged, child] = await Promise.all([
+  const [transaction, posting, merged, child, repeating] = await Promise.all([
     db
       .selectFrom('transactions')
       .select('id')
@@ -396,8 +396,16 @@ async function inUse(db: Db, userId: string, id: string): Promise<boolean> {
       .where('user_id', '=', userId)
       .where('parent_id', '=', id)
       .executeTakeFirst(),
+    // A repeating entry needs its category.
+    db
+      .selectFrom('recurring')
+      .select('id')
+      .where('user_id', '=', userId)
+      .where('category_id', '=', id)
+      .executeTakeFirst(),
   ]);
   return (
+    repeating !== undefined ||
     transaction !== undefined ||
     posting !== undefined ||
     merged !== undefined ||

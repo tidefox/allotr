@@ -817,6 +817,61 @@ A bill is due every N weeks (N up to 52), months (up to 36) or years (up to
   and exported as its day alone.
 - Saving a little each cycle toward a yearly bill is not built in.
 
+## Recurring entries
+
+A template for an income (account, amount, category, and optionally a note,
+payee and tags) or a transfer (two accounts, the amount, and what arrives when
+the currencies differ) with a schedule like a bill's ([Bill
+schedules](#bill-schedules)) and a mode
+([ADR 0048](adr/0048-recurring-entries.md)). Repeating expenses are bills.
+
+**Nothing expected is money.** Until a due date is logged it changes no
+balance, daily number, budget, report or forecast, and no predicted payday.
+
+| Mode | On a due date |
+|---|---|
+| `remind` (default) | It waits in "needs attention" and the reminder feed until it is logged (amount and day can be changed) or skipped. |
+| `auto` | The scheduled job records it, dated the due date. |
+| `off` | Paused: nothing waits. Resuming starts from that day. |
+
+- **Due dates count from the day the template was added**, resumed or, for
+  auto-posting, switched to `auto`. Earlier ones are not posted.
+- **Auto-posting** records each date at most once, with the deterministic id
+  and idempotency key of `recurring:<id>:<due date>`. It looks at the last
+  `AUTO_CATCH_UP_DATES` = **3** due dates; older open ones are reminders.
+- **Not auto-posted:** an income in a paycheck category, a transfer between
+  currencies, a template with an archived account (which also cannot be
+  logged), and any date that was ever logged, skipped, held back, undone or
+  unlinked.
+- **A template** can change; open dates log what it says now, and logged ones
+  stay. A new schedule keeps open due dates, as for bills. Deleting it keeps
+  the entries. Merged categories and payees are followed; a category a
+  template uses is in use.
+
+### Already logged
+
+An entry covers a due date when it has the same kind, the same accounts and
+currency, an amount within `MATCH_CLOSE_PERCENT` = 10 %, a date no more than
+`MATCH_DAYS_EARLY` = 7 days before and `MATCH_DAYS_LATE` = 31 days after it,
+and, for income, the same category, or a note or payee spelled like the
+template's. A short schedule narrows the window: at most half the time to the
+next date before, and short of the whole time after. An entry covers one date
+at most. Adjustments, bill payments and entries that already log a date do not
+count.
+
+| Interest 12, into Everyday, category Other income, monthly on the 15th | Covers 15 March |
+|---|---|
+| 12, category Other income, 14 March | yes |
+| 13, note "Interest" (the template's), another category, 2 April | yes |
+| 12, another category, no name | no: the amount alone |
+| 12, into another account | no |
+| 15, category Other income | no: not close |
+
+A covered date is not auto-posted; it waits with "logged?" and the user links
+the entry, logs another anyway or skips. A link follows the entry as a bill
+mark does ([A mark and its entry](#a-mark-and-its-entry)): deleting the entry
+opens the date, and an edit that changes the kind or the accounts does too.
+
 ## Cycles
 
 - A transaction in a *paycheck* income category opens a new cycle and closes
@@ -1280,7 +1335,11 @@ bill_match_dismissals(user_id, bill_id, due_on, transaction_id)
                                  # suggestions turned down; not in the bundle
 withdrawal_links(id, user_id, withdrawal_id, expense_id, amount_minor,
                  currency, created_at, removed_at)  -- a setting, not the ledger
-recurring(id, user_id, template, schedule, mode, next_due)
+recurring(id, user_id, kind, mode, account_id, to_account_id, amount_minor,
+          currency, received_minor, received_currency, category_id, note,
+          payee_id, schedule, since, auto_from)
+recurring_tags(user_id, recurring_id, tag_id)
+recurring_dates(user_id, recurring_id, due_on, outcome, transaction_id, auto)
 goals(id, user_id, name, pool_id | account_id, target_minor, currency,
       target_on, archived)   -- progress is derived, never stored
 counterparties(id, user_id, name)

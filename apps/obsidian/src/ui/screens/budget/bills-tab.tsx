@@ -43,6 +43,7 @@ import {
   type DueItem,
 } from './bills-model.ts';
 import { moneyTrack, textTrack } from './columns.ts';
+import { RecurringTile } from './recurring-tile.tsx';
 
 const locale = 'en';
 
@@ -419,6 +420,8 @@ export function BillsTab() {
       </Tile>
     ),
   );
+  // Money coming in and moving: not bills, and never held back.
+  const repeatingTile = <RecurringTile today={day} />;
   const timeline =
     all.length === 0 ? null : (
       <Tile
@@ -476,6 +479,7 @@ export function BillsTab() {
             <Stack className="flex-1">
               {waitingTile}
               {others}
+              {repeatingTile}
             </Stack>
           ) : (
             <Split
@@ -490,6 +494,7 @@ export function BillsTab() {
                   <Stack className="min-h-full">
                     {waitingTile}
                     {others}
+                    {repeatingTile}
                   </Stack>
                 </OverlayScrollbar>
               }
@@ -502,6 +507,7 @@ export function BillsTab() {
           {waitingTile}
           {timeline}
           {others}
+          {repeatingTile}
         </Stack>
       )}
       {wide ? null : detail}

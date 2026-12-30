@@ -1,7 +1,12 @@
-import { daysBetween, type LocalDate, type Money } from '@allotr/shared';
+import {
+  daysBetween,
+  type LocalDate,
+  type Money,
+  type RecurringView,
+} from '@allotr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { SkeletonTile } from '@/components/bars';
 import { Button, inRowClass, type TagTone } from '@/components/buttons';
 import { Tile } from '@/components/layout';
@@ -23,10 +28,19 @@ import {
 import { useDevicePref } from '@/lib/device-prefs';
 import { formatMoney } from '@/lib/format-money';
 import { todayQuery } from '@/lib/ledger';
+import { formatDay } from '@/features/today/format';
+import { errorMessage } from '@/lib/problem';
+import { recurringQuery } from '@/lib/settings';
 import { markRead, remindersQuery } from '@/lib/reminders';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import { openBudgetSheet } from '@/screens/budget/sheets/store';
+import {
+  RecurringLogSheet,
+  useRecurringAct,
+  useRecurringName,
+  type RecurringAct,
+} from './recurring-attention.tsx';
 import { TileFailed } from './tile-failed.tsx';
 import {
   attentionFolded,
@@ -57,8 +71,35 @@ type Presented = Readonly<{
   href: string;
 }>;
 
-function present(item: AttentionItem, today: LocalDate): Presented {
+function present(
+  item: AttentionItem,
+  today: LocalDate,
+  nameOf: (item: RecurringView) => string,
+): Presented {
   switch (item.kind) {
+    case 'recurring': {
+      const late = daysBetween(item.dueOn, today);
+      return {
+        // Short, as the tile is narrow and the name matters more; the day
+        // is in the link button's name.
+        tag:
+          item.match !== null
+            ? t('recurring.loggedShort')
+            : late > 0
+              ? t('recurring.tagLate', { days: late })
+              : t('recurring.tag'),
+        tone: late > 0 && item.match === null ? 'negative' : 'warning',
+        icon:
+          item.item.kind === 'transfer'
+            ? IconExchangeLine
+            : IconMoneyDollarCircleLine,
+        text: nameOf(item.item),
+        amount: item.item.amount,
+        action:
+          item.match === null ? t('recurring.log') : t('recurring.useEntry'),
+        href: '/budget/bills',
+      };
+    }
     case 'payday-overdue':
       return {
         tag: t('dashboardTiles.needsAttention.tagPayday'),
@@ -134,6 +175,14 @@ export function NeedsAttentionTile({
 }) {
   const today = useQuery(todayQuery);
   const reminders = useQuery(remindersQuery);
+  const recurring = useQuery(recurringQuery);
+  const nameOf = useRecurringName();
+  const act = useRecurringAct();
+  // The due date being logged with another amount or day.
+  const [changing, setChanging] = useState<Extract<
+    AttentionItem,
+    { kind: 'recurring' }
+  > | null>(null);
   const router = useRouter();
   const [fold, setFold] = useDevicePref('attention');
   const width = useFrameWidth();
@@ -148,23 +197,32 @@ export function NeedsAttentionTile({
   });
   const title = t('dashboardTiles.needsAttention.title');
 
-  if (today.isError || reminders.isError) {
+  if (today.isError || reminders.isError || recurring.isError) {
     return (
       <Tile title={title}>
         <TileFailed
           retry={() => {
             void today.refetch();
             void reminders.refetch();
+            void recurring.refetch();
           }}
         />
       </Tile>
     );
   }
-  if (today.data === undefined || reminders.data === undefined) {
+  if (
+    today.data === undefined ||
+    reminders.data === undefined ||
+    recurring.data === undefined
+  ) {
     return <SkeletonTile />;
   }
 
-  const items = attentionItems(today.data, reminders.data.reminders);
+  const items = attentionItems(
+    today.data,
+    reminders.data.reminders,
+    recurring.data.recurring,
+  );
   const first = items[0];
   if (first === undefined) return null;
   const folded = attentionFolded(fold, width);
@@ -172,7 +230,17 @@ export function NeedsAttentionTile({
     if (href === WEEKLY_REVIEW) openBudgetSheet('weekly-review');
     else void router.navigate({ href });
   };
-  const lead = present(first, today.data.today);
+  const lead = present(first, today.data.today, nameOf);
+  const matched = (
+    item: Extract<AttentionItem, { kind: 'recurring' }>,
+  ): RecurringAct => ({
+    kind: 'log',
+    id: item.item.id,
+    dueOn: item.dueOn,
+    body: item.match === null ? {} : { transactionId: item.match.id },
+  });
+  const skipOf = (item: Extract<AttentionItem, { kind: 'recurring' }>) =>
+    ({ kind: 'skip', id: item.item.id, dueOn: item.dueOn }) as const;
   const toggle = (
     <button
       type="button"
@@ -223,8 +291,17 @@ export function NeedsAttentionTile({
       {...(fill && !folded ? { scroll: title, className: 'shrink' } : {})}
     >
       <div>
+        {act.isError ? (
+          <p role="alert" className="px-pad text-negative">
+            {t('recurring.failed', { reason: errorMessage(act.error) })}
+          </p>
+        ) : null}
         {items.map((item) => {
-          const view = present(item, today.data.today);
+          const view = present(item, today.data.today, nameOf);
+          const due = formatDay(
+            item.kind === 'recurring' ? item.dueOn : today.data.today,
+            locale,
+          );
           return (
             <Row
               key={item.id}
@@ -262,13 +339,33 @@ export function NeedsAttentionTile({
                   : formatMoney(view.amount, 'symbol', locale),
                 <Button
                   key="action"
-                  aria-label={t('dashboardTiles.needsAttention.actionOn', {
-                    action: view.action,
-                    item: view.full ?? view.text,
-                  })}
+                  aria-label={
+                    item.kind !== 'recurring'
+                      ? t('dashboardTiles.needsAttention.actionOn', {
+                          action: view.action,
+                          item: view.full ?? view.text,
+                        })
+                      : item.match === null
+                        ? t('recurring.logOf', {
+                            name: nameOf(item.item),
+                            date: due,
+                          })
+                        : t('recurring.useEntryOf', {
+                            name: nameOf(item.item),
+                            date: due,
+                            logged: formatDay(item.match.occurredOn, locale),
+                          })
+                  }
                   className={cn(inRowClass, 'w-full')}
+                  isDisabled={
+                    item.kind === 'recurring' &&
+                    (act.isPending ||
+                      (item.match === null &&
+                        item.item.blocked === 'account_archived'))
+                  }
                   onPress={() => {
-                    go(view.href);
+                    if (item.kind === 'recurring') act.mutate(matched(item));
+                    else go(view.href);
                   }}
                 >
                   {view.action}
@@ -279,13 +376,44 @@ export function NeedsAttentionTile({
                   icon={IconMore2Line}
                   variant="icon"
                 >
-                  <MenuItem
-                    id="open"
-                    label={view.action}
-                    onAction={() => {
-                      go(view.href);
-                    }}
-                  />
+                  {item.kind === 'recurring' ? (
+                    <>
+                      <MenuItem
+                        id="change"
+                        label={
+                          item.match === null
+                            ? t('recurring.change')
+                            : t('recurring.logAnyway')
+                        }
+                        disabled={item.item.blocked === 'account_archived'}
+                        onAction={() => {
+                          setChanging(item);
+                        }}
+                      />
+                      <MenuItem
+                        id="skip"
+                        label={t('recurring.skip')}
+                        onAction={() => {
+                          act.mutate(skipOf(item));
+                        }}
+                      />
+                      <MenuItem
+                        id="open"
+                        label={t('recurring.open')}
+                        onAction={() => {
+                          go(view.href);
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <MenuItem
+                      id="open"
+                      label={view.action}
+                      onAction={() => {
+                        go(view.href);
+                      }}
+                    />
+                  )}
                   {item.kind === 'reminder' ? (
                     <MenuItem
                       id="read"
@@ -301,6 +429,16 @@ export function NeedsAttentionTile({
           );
         })}
       </div>
+      {changing === null ? null : (
+        <RecurringLogSheet
+          item={changing.item}
+          dueOn={changing.dueOn}
+          name={nameOf(changing.item)}
+          onClose={() => {
+            setChanging(null);
+          }}
+        />
+      )}
     </Tile>
   );
 }

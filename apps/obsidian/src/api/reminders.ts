@@ -5,7 +5,12 @@ import {
   type ReminderListView,
 } from '@allotr/shared';
 import type { Kysely } from 'kysely';
-import { type DB, readLedgerSettings, loadView } from '@allotr/store';
+import {
+  type DB,
+  listRecurring,
+  readLedgerSettings,
+  loadView,
+} from '@allotr/store';
 import type { Logger } from './logger.ts';
 import { t } from './messages/t.ts';
 
@@ -14,6 +19,46 @@ import { t } from './messages/t.ts';
 // user's locale and is stored as composed; the web app shows it as it is.
 
 type Texts = Readonly<{ title: string; body: string; url: string }>;
+
+/** Where a repeating entry's reminder leads: the list it is in. */
+const RECURRING_URL = '/budget/bills';
+
+// The due dates of repeating entries that wait for the user (docs/domain.md
+// "Recurring entries"): each is reminded of once.
+async function recurringReminders(
+  db: Kysely<DB>,
+  userId: string,
+  locale: string,
+  now: Date,
+): Promise<(Texts & { key: string })[]> {
+  const waiting = await listRecurring(db, userId, now);
+  if (waiting.every((r) => r.open.length === 0)) return [];
+  const accounts = await db
+    .selectFrom('accounts')
+    .select(['id', 'name'])
+    .where('user_id', '=', userId)
+    .execute();
+  const name = (id: string | null) =>
+    accounts.find((a) => a.id === id)?.name ?? '';
+  return waiting.flatMap((r) =>
+    r.open.map(({ dueOn }) => ({
+      key: `recurring:${r.id}:${dueOn}`,
+      title: t(locale, 'reminders.recurringDue.title', {
+        name:
+          r.note ??
+          r.payee ??
+          (r.kind === 'income'
+            ? name(r.accountId)
+            : `${name(r.accountId)} → ${name(r.toAccountId)}`),
+        date: dueOn,
+      }),
+      body: t(locale, 'reminders.recurringDue.body', {
+        amount: formatMoney(r.amount, locale),
+      }),
+      url: RECURRING_URL,
+    })),
+  );
+}
 
 function describe(
   reminder: DueReminder,
@@ -103,8 +148,17 @@ export async function runReminders(
         .where('user_id', '=', userId)
         .execute();
       const names = new Map(bills.map((b) => [b.id, b.name]));
-      for (const reminder of dueReminders(view, today)) {
-        const texts = describe(reminder, names, locale);
+      const due = [
+        ...dueReminders(view, today).map((reminder) => ({
+          kind: reminder.kind,
+          key: reminder.key,
+          ...describe(reminder, names, locale),
+        })),
+        ...(await recurringReminders(db, userId, locale, now)).map(
+          (reminder) => ({ kind: 'recurring_due' as const, ...reminder }),
+        ),
+      ];
+      for (const reminder of due) {
         const inserted = await db
           .insertInto('reminders')
           .values({
@@ -112,9 +166,9 @@ export async function runReminders(
             user_id: userId,
             kind: reminder.kind,
             dedupe_key: reminder.key,
-            title: texts.title,
-            body: texts.body,
-            url: texts.url,
+            title: reminder.title,
+            body: reminder.body,
+            url: reminder.url,
             created_at: now.toISOString(),
           })
           .onConflict((oc) => oc.columns(['user_id', 'dedupe_key']).doNothing())

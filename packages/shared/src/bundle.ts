@@ -3,6 +3,7 @@ import { budgetPeriodRuleSchema, dailyModeSchema } from './budgets.ts';
 import { categoryColourSchema, categoryIconSchema } from './category-style.ts';
 import { localDateSchema, localTimeSchema } from './dates.ts';
 import { iouDirectionSchema } from './ious.ts';
+import { recurringModeSchema } from './recurring.ts';
 import { billScheduleSchema } from './schedule.ts';
 import { fundingSchema } from './ledger.ts';
 import {
@@ -398,6 +399,60 @@ const billSchema = z.strictObject({
     .default([]),
 });
 
+// A repeating income or transfer and what became of its due dates
+// (docs/domain.md "Recurring entries").
+const recurringFields = {
+  amount: positiveMoney,
+  note: z.string().trim().min(1).max(500).optional(),
+  tags: z.array(nameSchema).max(20).optional(),
+  mode: recurringModeSchema,
+  schedule: billScheduleSchema,
+  /** Due dates are open from this day. */
+  since: localDateSchema,
+  /** Auto-posting records due dates from this day. */
+  autoFrom: localDateSchema.optional(),
+  /** Due dates something happened to; none of them is auto-posted again. */
+  dates: z
+    .array(
+      z
+        .strictObject({
+          dueOn: localDateSchema,
+          /** `open` waits for the user. */
+          outcome: z.enum(['logged', 'skipped', 'open']),
+          /** The `ref` of the entry, of a logged date. */
+          transaction: refSchema.optional(),
+          /** It was auto-posted. */
+          auto: z.literal(true).optional(),
+        })
+        .refine(
+          (d) => (d.outcome === 'logged') === (d.transaction !== undefined),
+          {
+            error: 'A logged date names its entry, others name none',
+            path: ['transaction'],
+          },
+        ),
+    )
+    .max(bundleLimits.items)
+    .optional(),
+};
+
+const recurringItemSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('income'),
+    account: nameSchema,
+    category: categoryPathSchema,
+    payee: nameSchema.optional(),
+    ...recurringFields,
+  }),
+  z.strictObject({
+    kind: z.literal('transfer'),
+    from: nameSchema,
+    to: nameSchema,
+    received: positiveMoney.optional(),
+    ...recurringFields,
+  }),
+]);
+
 const reconciliationSchema = z.strictObject({
   account: nameSchema,
   on: localDateSchema,
@@ -470,6 +525,8 @@ export const bundleSchema = z.strictObject({
   rates: list(rateItemSchema),
   transactions: list(transactionSchema, bundleLimits.transactions),
   bills: list(billSchema),
+  // Left out of an export that has none.
+  recurring: z.array(recurringItemSchema).max(bundleLimits.items).optional(),
   reconciliations: list(reconciliationSchema, bundleLimits.transactions),
   pools: list(poolSchema),
   budgets: list(budgetSchema),
@@ -512,5 +569,6 @@ export const importResultSchema = z.object({
   coverOverrides: z.int().default(0),
   withdrawalLinks: z.int().default(0),
   goals: z.int().default(0),
+  recurring: z.int().default(0),
 });
 export type ImportResult = z.infer<typeof importResultSchema>;

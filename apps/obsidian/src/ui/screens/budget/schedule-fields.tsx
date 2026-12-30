@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import type { BillView, LocalDate } from '@allotr/shared';
+import type {
+  BillScheduleInput,
+  BillScheduleView,
+  LocalDate,
+} from '@allotr/shared';
 import { ChoiceField, TextField } from '@/components/form-fields';
 import {
   formatDateWithYear,
   weekdayName,
 } from '@/features/settings/schedule-words';
-import { billPreviewOptions } from '@/lib/settings';
 import { t } from '@/messages/t';
 import {
   comingDays,
@@ -50,15 +53,23 @@ function datePresets(
       ];
 }
 
+/** What is saved, when editing: a bill's or a repeating entry's. */
+export type SavedSchedule = Readonly<{
+  schedule: BillScheduleView;
+  nextDueOn: LocalDate | null;
+}>;
+
 /**
- * How often a bill repeats and its first or next due date, with the due date
+ * How often it repeats and its first or next due date, with the due date
  * saving would give.
  */
 export function ScheduleFields({
   draft,
   onChange,
   today,
-  bill,
+  saved,
+  previewOf,
+  preview: ask,
   changed,
   everyError,
   dateError,
@@ -66,28 +77,33 @@ export function ScheduleFields({
   draft: ScheduleDraft;
   onChange: (patch: Partial<ScheduleDraft>) => void;
   today: LocalDate | undefined;
-  bill: BillView | undefined;
-  /** The schedule differs from the saved one, or the bill is new. */
+  saved: SavedSchedule | undefined;
+  /** What the preview is of, for the query cache. */
+  previewOf: readonly unknown[];
+  /** Asks the server what a schedule would give. */
+  preview: (
+    schedule: BillScheduleInput,
+  ) => Promise<{ nextDueOn: LocalDate | null }>;
+  /** The schedule differs from the saved one, or it is new. */
   changed: boolean;
   everyError: string | undefined;
   dateError: string | undefined;
 }) {
   const schedule = toSchedule(draft);
+  // Unused while the draft cannot be read.
+  const asked: BillScheduleInput = schedule.ok
+    ? schedule.schedule
+    : { unit: 'month', every: 1, first: today ?? ('' as LocalDate) };
   const preview = useQuery({
-    ...billPreviewOptions({
-      ...(bill === undefined ? {} : { billId: bill.id }),
-      // Unused while the draft cannot be read.
-      schedule: schedule.ok
-        ? schedule.schedule
-        : { unit: 'month', every: 1, first: today ?? ('' as LocalDate) },
-    }),
+    queryKey: [...previewOf, asked],
+    queryFn: () => ask(asked),
     enabled: changed && schedule.ok,
   });
   const next = changed
     ? schedule.ok
       ? preview.data?.nextDueOn
       : null
-    : bill?.nextDueOn;
+    : saved?.nextDueOn;
   const days = dayChoices(draft);
   const fallbackDay = days[0] ?? 1;
   return (
@@ -134,10 +150,10 @@ export function ScheduleFields({
       {today === undefined ? null : (
         <DateChoice
           label={
-            bill === undefined ? t('billForm.firstDue') : t('billForm.nextDue')
+            saved === undefined ? t('billForm.firstDue') : t('billForm.nextDue')
           }
           value={draft.first}
-          presets={datePresets(today, bill?.nextDueOn ?? null)}
+          presets={datePresets(today, saved?.nextDueOn ?? null)}
           typing={draft.typing}
           error={dateError}
           onChange={(first, typing) => {
@@ -179,7 +195,7 @@ export function ScheduleFields({
             })}
           </p>
         )}
-        {bill !== undefined && changed ? (
+        {saved !== undefined && changed ? (
           <p>{t('billForm.keepsOpen')}</p>
         ) : null}
       </div>

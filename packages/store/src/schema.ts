@@ -298,6 +298,43 @@ export interface Reconciliations {
   user_id: string;
 }
 
+export interface Recurring {
+  account_id: string;
+  amount_minor: number;
+  auto_from: string;
+  category_id: string | null;
+  created_at: string;
+  currency: string;
+  id: string;
+  kind: string;
+  mode: string;
+  note: string | null;
+  payee_id: string | null;
+  received_currency: string | null;
+  received_minor: number | null;
+  schedule: string;
+  since: string;
+  to_account_id: string | null;
+  updated_at: string;
+  user_id: string;
+}
+
+export interface RecurringDates {
+  auto: Generated<number>;
+  created_at: string;
+  due_on: string;
+  outcome: string;
+  recurring_id: string;
+  transaction_id: string | null;
+  user_id: string;
+}
+
+export interface RecurringTags {
+  recurring_id: string;
+  tag_id: string;
+  user_id: string;
+}
+
 export interface RefundLinks {
   created_at: string;
   id: string;
@@ -471,6 +508,9 @@ export interface DB {
   postings: Postings;
   push_subscriptions: PushSubscriptions;
   reconciliations: Reconciliations;
+  recurring: Recurring;
+  recurring_dates: RecurringDates;
+  recurring_tags: RecurringTags;
   refund_links: RefundLinks;
   reminders: Reminders;
   schema_migrations: SchemaMigrations;

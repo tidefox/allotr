@@ -54,6 +54,12 @@ import { createTag, listTags } from './tags.ts';
 import { recordTransaction, storeTransaction } from './transactions.ts';
 import { newId } from './ids.ts';
 import { recordRefundIn } from './refunds.ts';
+import {
+  checkRecurringAccounts,
+  insertRecurring,
+  setRecurringDate,
+  type NewRecurring,
+} from './recurring.ts';
 import { importWithdrawalLinks } from './withdrawal-links.ts';
 
 // Fills an empty ledger from a bundle (docs/architecture.md "Import
@@ -61,7 +67,7 @@ import { importWithdrawalLinks } from './withdrawal-links.ts';
 // refusal names the bundle item it came from, and nothing is written.
 
 async function isEmpty(db: Db, userId: string): Promise<boolean> {
-  const first = (table: 'transactions' | 'bills' | 'fx_rates') =>
+  const first = (table: 'transactions' | 'bills' | 'fx_rates' | 'recurring') =>
     db
       .selectFrom(table)
       .select('id')
@@ -77,6 +83,7 @@ async function isEmpty(db: Db, userId: string): Promise<boolean> {
     first('transactions'),
     first('bills'),
     first('fx_rates'),
+    first('recurring'),
     // The pools and the Buffer every user starts with do not count.
     db
       .selectFrom('pools')
@@ -806,6 +813,73 @@ export async function importBundle(
       }
     }
 
+    // Templates and what became of their dates, as they were. Nothing is
+    // posted here: that is the scheduled job's, later.
+    for (const [index, item] of (bundle.recurring ?? []).entries()) {
+      await at(`/recurring/${String(index)}`, async () => {
+        const tags: string[] = [];
+        for (const name of item.tags ?? []) {
+          let id = tagIds.get(nameKey(name));
+          if (id === undefined) {
+            id = (await createTag(trx, userId, name, now)).id;
+            tagIds.set(nameKey(name), id);
+            tagsCreated += 1;
+          }
+          tags.push(id);
+        }
+        const template: NewRecurring = {
+          kind: item.kind,
+          mode: item.mode,
+          ...(item.kind === 'income'
+            ? {
+                accountId: account(item.account),
+                toAccountId: null,
+                received: null,
+                categoryId: category(item.category),
+                payee: item.payee ?? null,
+              }
+            : {
+                accountId: account(item.from),
+                toAccountId: account(item.to),
+                received: item.received ?? null,
+                categoryId: null,
+                payee: null,
+              }),
+          amount: item.amount,
+          note: item.note ?? null,
+          tagIds: [...new Set(tags)],
+          schedule: item.schedule,
+          since: item.since,
+          autoFrom: item.autoFrom ?? item.since,
+        };
+        await checkRecurringAccounts(trx, userId, template, { open: false });
+        // Each a millisecond later, so they keep their order.
+        const id = await insertRecurring(
+          trx,
+          userId,
+          template,
+          new Date(now.getTime() + index),
+        );
+        for (const date of item.dates ?? []) {
+          await setRecurringDate(
+            trx,
+            userId,
+            {
+              recurringId: id,
+              dueOn: date.dueOn,
+              outcome: date.outcome,
+              transactionId:
+                date.transaction === undefined
+                  ? null
+                  : lookup(refs, date.transaction),
+              auto: date.auto,
+            },
+            now,
+          );
+        }
+      });
+    }
+
     // After the entries: using an archived payee would bring it back.
     await importPayees(trx, userId, bundle, category, now);
 
@@ -869,6 +943,7 @@ export async function importBundle(
       coverOverrides,
       withdrawalLinks,
       goals,
+      recurring: bundle.recurring?.length ?? 0,
     };
   });
 }

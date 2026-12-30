@@ -8,6 +8,10 @@ export const en = {
       title: '{name} is due {date}',
       body: '{amount} is set aside for it. Mark it paid when it goes out.',
     },
+    recurringDue: {
+      title: '{name} was expected {date}',
+      body: '{amount}. Log it when it arrives, or skip that date.',
+    },
     iouDue: {
       owedToMe: {
         title: '{person} was due to pay you back today',

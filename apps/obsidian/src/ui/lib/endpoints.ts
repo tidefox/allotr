@@ -105,6 +105,14 @@ import {
   updateBillBodySchema,
   updateCategoryBodySchema,
   updateLedgerSettingsBodySchema,
+  createRecurringBodySchema,
+  loggedRecurringSchema,
+  logRecurringBodySchema,
+  recurringListSchema,
+  recurringPreviewBodySchema,
+  recurringPreviewSchema,
+  recurringSchema,
+  updateRecurringBodySchema,
 } from '@allotr/shared';
 import { z } from 'zod';
 import { endpoint } from './api.ts';
@@ -327,6 +335,50 @@ export const endpoints = {
     method: 'DELETE',
     path: '/v1/bills/{id}/skips/{dueOn}',
     response: billSchema,
+  }),
+  recurring: endpoint({
+    method: 'GET',
+    path: '/v1/recurring',
+    response: recurringListSchema,
+  }),
+  createRecurring: endpoint({
+    method: 'POST',
+    path: '/v1/recurring',
+    body: createRecurringBodySchema,
+    response: recurringSchema,
+  }),
+  previewRecurringSchedule: endpoint({
+    method: 'POST',
+    path: '/v1/recurring/schedule-preview',
+    body: recurringPreviewBodySchema,
+    response: recurringPreviewSchema,
+  }),
+  updateRecurring: endpoint({
+    method: 'PATCH',
+    path: '/v1/recurring/{id}',
+    body: updateRecurringBodySchema,
+    response: recurringSchema,
+  }),
+  deleteRecurring: endpoint({
+    method: 'DELETE',
+    path: '/v1/recurring/{id}',
+    response: z.unknown(),
+  }),
+  logRecurring: endpoint({
+    method: 'POST',
+    path: '/v1/recurring/{id}/dates/{dueOn}/log',
+    body: logRecurringBodySchema,
+    response: loggedRecurringSchema,
+  }),
+  skipRecurring: endpoint({
+    method: 'POST',
+    path: '/v1/recurring/{id}/dates/{dueOn}/skip',
+    response: z.unknown(),
+  }),
+  reopenRecurring: endpoint({
+    method: 'DELETE',
+    path: '/v1/recurring/{id}/dates/{dueOn}',
+    response: z.unknown(),
   }),
   rates: endpoint({
     method: 'GET',

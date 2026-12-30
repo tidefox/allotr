@@ -34,7 +34,7 @@ rules are in [domain.md](domain.md); the reasons for each choice are in the
 | `packages/shared` | Zod schemas, money and currency utilities, ISO 4217 table | Single source for the API and bundle shapes |
 | `packages/parser` | The command grammar ([grammar.md](grammar.md)): one typed line in, fields, positions and problems out | Depends on `shared` only. Pure: today, the time, the locale and the user's names are inputs |
 | `packages/store` | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework or `node:*` imports. The loaded ledger is cached between writes (`withLedgerCache` counts every statement that is not plainly a read and drops what was loaded earlier). Nothing cached depends on "now" |
-| `apps/obsidian/src/api` | Hono routes, database setup and migrations, reminders | Reached only through HTTP-shaped requests |
+| `apps/obsidian/src/api` | Hono routes, database setup and migrations, reminders, auto-posting | Reached only through HTTP-shaped requests |
 | `apps/obsidian/src/ui` | React screens, design system, messages | Computes no money figures ([ADR 0030](adr/0030-display-ratios.md)) |
 | `apps/obsidian/src/plugin` | Views, commands, persistence, vault copies, sync between devices, mobile layout | The only code that uses Obsidian's API |
 
@@ -343,6 +343,15 @@ is not built yet; devices exchange whole exports as above.
   `POST /v1/bills/{id}/skips` skips a due date that will not be paid and
   `DELETE …/skips/{dueOn}` takes that back. A bill's optional `price` in another
   currency makes it reserve what its latest payment took.
+- `GET|POST /v1/recurring` and `PATCH|DELETE /v1/recurring/{id}` manage
+  repeating income and transfers (domain.md "Recurring entries"); the list
+  carries the due dates that wait and the entry that looks to have recorded
+  each. `POST /v1/recurring/schedule-preview` gives the next date a schedule
+  would. `POST …/{id}/dates/{dueOn}/log` records the entry or, with
+  `transactionId`, links one; `…/skip` skips the date; `DELETE
+  …/{id}/dates/{dueOn}` takes a skip or a link back. A logged entry reads back
+  `recurring: {id, dueOn, auto}`, and an edit that no longer fits reports
+  `recurring_unlinked`.
 - `GET /v1/cycles` lists every cycle's snapshot, newest first. Each one has
   income, spending, leftover and savings change in the default currency at
   the rate on the cycle's last day, plus the `amended` flag.
@@ -590,6 +599,28 @@ dates carry over into later cycles (docs/domain.md "Daily usable"). Without
 and skips, but no later than today, and export leaves it out when that would
 say the same.
 
+Repeating income and transfers are in `recurring`, written only when there
+are any, so older builds read the bundles of those who have none. An entry
+they name by `ref`; a date whose entry was undone is written as `open`.
+Importing posts nothing: that is the scheduled job's, on a later run, and it
+leaves alone every date the bundle lists.
+
+```json
+"recurring": [
+  {
+    "kind": "transfer",
+    "from": "Wallet",
+    "to": "Savings",
+    "amount": { "amountMinor": 5000, "currency": "EUR" },
+    "mode": "auto",
+    "schedule": [{ "unit": "month", "every": 1, "day": 1 }],
+    "since": "2026-03-01",
+    "autoFrom": "2026-03-01",
+    "dates": [{ "dueOn": "2026-03-01", "outcome": "skipped" }]
+  }
+]
+```
+
 Errors are problem details whose `errors[].path` is a JSON Pointer into the
 bundle: `invalid_bundle`, `unsupported_bundle_version`, `invalid_reference`
 (all collected, at most 100), or the refused item's usual code while
@@ -659,12 +690,22 @@ the device.
 
 ## 8. Scheduled jobs
 
-One job: reminders. While the plugin is loaded, every 15 minutes, it asks the
-`dueReminders` projection in `packages/core` what is due today (bills due today
-or tomorrow and unpaid, IOUs due today and weekly while overdue, the weekly
-review once per ISO week) and records each once. Nothing is sent outside the
-app. Correctness never depends on the job running, because figures are derived
-from the ledger.
+While the plugin is loaded and its database open, at start (after other
+devices' data is looked at) and every 15 minutes:
+
+1. **Auto-posting** (domain.md "Recurring entries"). One database transaction
+   per template, so one failure does not stop the others. It does not run
+   while another device's data waits for the user's choice.
+2. **Reminders.** The `dueReminders` projection in `packages/core` says what is
+   due today (bills due today or tomorrow and unpaid, IOUs due today and
+   weekly while overdue, the weekly review once per ISO week), and each open
+   date of a repeating entry is added; each is recorded once. Nothing is sent
+   outside the app.
+
+Neither runs while the database is being replaced by another copy (a restore
+or an import into a fresh database waits for a run that had begun). Open views
+are refreshed after a run that wrote. Figures are derived from the ledger, so
+they are right whether or not the job has run.
 
 ## 9. Security and privacy
 

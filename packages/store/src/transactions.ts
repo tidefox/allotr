@@ -42,6 +42,8 @@ import { sql, type Kysely } from 'kysely';
 import type { DB } from './schema.ts';
 import { carryAdjustment, loadAdjustments, restoreKey } from './adjustments.ts';
 import { carryBillPayment, unlinkedByUndo } from './bill-links.ts';
+import { carryRecurring } from './recurring-links.ts';
+import { recurringByEntry } from './recurring.ts';
 import { decodeBase64Url, encodeBase64Url } from './base64url.ts';
 import { atPath, RequestProblem } from './domain-errors.ts';
 import {
@@ -153,6 +155,9 @@ function selectEntries(db: Db, userId: string) {
 const refundOf = (found: TransactionView['refundOf']) =>
   found === undefined ? {} : { refundOf: found };
 
+const logged = (found: TransactionView['recurring']) =>
+  found === undefined ? {} : { recurring: found };
+
 const billDue = (due: string | undefined) =>
   due === undefined ? {} : { billDueOn: due as LocalDate };
 
@@ -175,6 +180,7 @@ async function views(
     adjustments,
     payees,
     refunds,
+    recurring,
   ] = await Promise.all([
     db
       .selectFrom('postings')
@@ -236,6 +242,7 @@ async function views(
     loadAdjustments(db, userId),
     payeeBook(db, userId),
     refundOfByEntry(db, userId, ids),
+    recurringByEntry(db, userId, ids),
   ]);
   const group = <T extends { transaction_id: string }>(items: T[]) => {
     const map = new Map<string, T[]>();
@@ -299,6 +306,7 @@ async function views(
     ...billDue(paid.get(row.id)?.due_on),
     withdrawalLinks: links.get(row.id) ?? [],
     ...refundOf(refunds.get(row.id)),
+    ...logged(recurring.get(row.id)),
   }));
 }
 
@@ -1079,8 +1087,10 @@ export async function recordTransaction(
   now: Date,
   placeAfter?: TransactionId,
   asAdjustment = false,
+  // For a write no person typed: its derived id and idempotency key.
+  derived?: Readonly<{ id: string; key: string }>,
 ): Promise<string> {
-  const { transaction, tagIds, funding } = await build(
+  const built = await build(
     db,
     userId,
     body,
@@ -1088,12 +1098,17 @@ export async function recordTransaction(
     source === 'import' ? (body.occurredTime ?? null) : null,
     asAdjustment,
   );
+  const { tagIds, funding } = built;
+  const transaction =
+    derived === undefined
+      ? built.transaction
+      : { ...built.transaction, id: transactionId(derived.id) };
   await storeTransaction(
     db,
     userId,
     transaction,
     tagIds,
-    null,
+    derived?.key ?? null,
     source,
     placeAfter,
     funding,
@@ -1251,6 +1266,7 @@ export async function restoreTransaction(
     // The copy has a new id; the links follow it (ADR 0038, ADR 0047). The
     // bill mark first: a bill payment takes no withdrawal link.
     await carryBillPayment(trx, userId, id, copy.id);
+    await carryRecurring(trx, userId, id, copy.id);
     await carryWithdrawalLinks(trx, userId, id, copy.id, now);
     await carryAdjustment(trx, userId, id, copy.id);
     return carryRefunds(trx, userId, id, copy.id, now);
@@ -1411,6 +1427,7 @@ export async function editTransaction(
       );
       const notices = [
         ...(await carryBillPayment(trx, userId, id, replacement.id)),
+        ...(await carryRecurring(trx, userId, id, replacement.id)),
         ...(await carryWithdrawalLinks(trx, userId, id, replacement.id, now)),
       ];
       await carryAdjustment(trx, userId, id, replacement.id);
@@ -1495,6 +1512,7 @@ export async function revertTransaction(
           copy.id,
           versionId,
         )),
+        ...(await carryRecurring(trx, userId, current.id, copy.id, versionId)),
         ...(await carryWithdrawalLinks(trx, userId, current.id, copy.id, now)),
       ];
       await carryAdjustment(trx, userId, current.id, copy.id);

@@ -392,6 +392,7 @@ export function resolveBundle(
   });
 
   const linked = new Set<string>();
+  const logged = new Set<string>();
   bundle.bills.forEach((bill, index) => {
     checkAccount(['bills', index, 'account'], bill.account);
     if (bill.category !== undefined) {
@@ -407,6 +408,28 @@ export function resolveBundle(
         report(path, `The entry "${ref}" already pays another due date.`);
       }
       linked.add(ref);
+    });
+  });
+
+  bundle.recurring?.forEach((template, index) => {
+    const at = ['recurring', index] as const;
+    if (template.kind === 'income') {
+      checkAccount([...at, 'account'], template.account);
+      checkCategory([...at, 'category'], template.category, 'income');
+    } else {
+      checkAccount([...at, 'from'], template.from);
+      checkAccount([...at, 'to'], template.to);
+    }
+    template.dates?.forEach((date, d) => {
+      const ref = date.transaction;
+      if (ref === undefined) return;
+      const path = [...at, 'dates', d, 'transaction'];
+      if (!refs.has(ref)) {
+        report(path, `No entry has the ref "${ref}".`);
+      } else if (logged.has(ref)) {
+        report(path, `The entry "${ref}" already logs another due date.`);
+      }
+      logged.add(ref);
     });
   });
 

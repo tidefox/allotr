@@ -7,6 +7,7 @@ import { budgetBills, budgetPools } from './budget-pools-bills.ts';
 import { billDetail, billMatch, billForm, billSchedule } from './bill-form.ts';
 import { budgetForms, budgetMove } from './budget-forms.ts';
 import { budgetGoalsIous } from './budget-goals-ious.ts';
+import { recurring } from './recurring.ts';
 import { transactionDetail } from './transaction-detail.ts';
 import { refunds } from './refunds.ts';
 import { withdrawalLinks } from './withdrawal-links.ts';
@@ -35,6 +36,7 @@ export const en = {
   billForm,
   billDetail,
   billMatch,
+  recurring,
   billSchedule,
   budgetForms,
   budgetMove,

@@ -87,6 +87,7 @@ describe('migration 0024_ledger_id', () => {
       '0031_refund_links',
       '0032_bill_schedules',
       '0033_bill_matches',
+      '0034_recurring',
     ]);
 
     const ledgerIds = names('SELECT ledger_id FROM users ORDER BY id');

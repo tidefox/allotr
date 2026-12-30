@@ -71,7 +71,16 @@ const billPaymentUnlinkedSchema = z.object({
   message: z.string(),
 });
 
+/** The new version is no longer that repeating entry, so its date is open. */
+const recurringUnlinkedSchema = z.object({
+  code: z.literal('recurring_unlinked'),
+  recurringId: idSchema,
+  dueOn: localDateSchema,
+  message: z.string(),
+});
+
 export const entryNoticeSchema = z.discriminatedUnion('code', [
+  recurringUnlinkedSchema,
   withdrawalLinkDroppedSchema,
   billPaymentUnlinkedSchema,
 ]);

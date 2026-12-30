@@ -2,6 +2,7 @@ import {
   currencyCode,
   localDate,
   money,
+  type RecurringView,
   type ReminderView,
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
@@ -131,5 +132,42 @@ describe('attentionFolded', () => {
   it('keeps a stored choice at any width', () => {
     expect(attentionFolded('open', 390)).toBe(false);
     expect(attentionFolded('folded', 1440)).toBe(true);
+  });
+});
+
+describe('repeating entries that wait', () => {
+  const item = (id: string, days: string[]) =>
+    ({
+      id,
+      open: days.map((dueOn) => ({ dueOn: localDate(dueOn), match: null })),
+    }) as unknown as RecurringView;
+
+  it('lists each date after the bills, oldest first, without its reminder', () => {
+    const items = attentionItems(
+      {
+        today: localDate('2026-03-20'),
+        overdue: true,
+        billsDue: [],
+        missingRates: [],
+      },
+      [
+        {
+          id: 'n',
+          kind: 'recurring_due',
+          title: 'Interest',
+          body: 'x',
+          url: '/budget/bills',
+          createdAt: '2026-03-15T00:00:00.000Z',
+          readAt: null,
+        },
+      ],
+      [item('a', ['2026-03-18']), item('b', ['2026-03-01', '2026-03-19'])],
+    );
+    expect(items.map((i) => i.id)).toEqual([
+      'recurring-b-2026-03-01',
+      'recurring-a-2026-03-18',
+      'recurring-b-2026-03-19',
+      'payday-overdue',
+    ]);
   });
 });

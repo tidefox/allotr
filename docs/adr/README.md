@@ -60,3 +60,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0045 A refund belongs to its purchase and lowers that category's spending](0045-linked-refunds.md)
 - [0046 A bill has a schedule, and changing it keeps what is open](0046-bill-schedules.md)
 - [0047 A bill payment is suggested, and stands only while its entry does](0047-bill-payment-matching.md)
+- [0048 Expected income and transfers are not money until they are logged](0048-recurring-entries.md)

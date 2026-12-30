@@ -10,6 +10,10 @@ import type {
   UpdateCategoryBody,
   UpdateLedgerSettingsBody,
   UpdatePayeeBody,
+  CreateRecurringBody,
+  LogRecurringBody,
+  RecurringPreviewBody,
+  UpdateRecurringBody,
 } from '@allotr/shared';
 import {
   queryOptions,
@@ -92,6 +96,49 @@ export const billsQuery = queryOptions({
   queryFn: () => call(endpoints.bills),
 });
 
+/**
+ * Repeating income and transfers. Under ['today'], so that any new or changed
+ * entry asks again what is waiting and what looks logged already.
+ */
+export const recurringQuery = queryOptions({
+  queryKey: ['today', 'recurring'],
+  queryFn: () => call(endpoints.recurring),
+});
+
+export function previewRecurringSchedule(body: RecurringPreviewBody) {
+  return call(endpoints.previewRecurringSchedule, { body });
+}
+
+export function createRecurring(body: CreateRecurringBody) {
+  return call(endpoints.createRecurring, { body });
+}
+
+export function updateRecurring(id: string, body: UpdateRecurringBody) {
+  return call(endpoints.updateRecurring, { params: { id }, body });
+}
+
+export async function deleteRecurring(id: string) {
+  await call(endpoints.deleteRecurring, { params: { id } });
+}
+
+/** Records the entry of a due date, or with `transactionId` links one. */
+export function logRecurring(
+  id: string,
+  dueOn: LocalDate,
+  body: LogRecurringBody,
+) {
+  return call(endpoints.logRecurring, { params: { id, dueOn }, body });
+}
+
+export async function skipRecurring(id: string, dueOn: LocalDate) {
+  await call(endpoints.skipRecurring, { params: { id, dueOn } });
+}
+
+/** Takes back a skip, or unlinks the entry that logged the date. */
+export async function reopenRecurring(id: string, dueOn: LocalDate) {
+  await call(endpoints.reopenRecurring, { params: { id, dueOn } });
+}
+
 export const ratesQuery = queryOptions({
   queryKey: ['rates'],
   queryFn: () => call(endpoints.rates),
@@ -101,11 +148,9 @@ export const ratesQuery = queryOptions({
 export const billQueryKeys = [['bills'], ...figureQueryKeys] as const;
 export const rateQueryKeys = [['rates'], ...figureQueryKeys] as const;
 
-export const billPreviewOptions = (body: BillSchedulePreviewBody) =>
-  queryOptions({
-    queryKey: ['bills', 'schedule-preview', body],
-    queryFn: () => call(endpoints.previewBillSchedule, { body }),
-  });
+export function previewBillSchedule(body: BillSchedulePreviewBody) {
+  return call(endpoints.previewBillSchedule, { body });
+}
 
 export function createBill(body: CreateBillBody) {
   return call(endpoints.createBill, { body });
