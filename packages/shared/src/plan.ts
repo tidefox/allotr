@@ -114,11 +114,14 @@ export const netWorthSchema = z.object({
   /** Every account, savings included; debts count with their sign. */
   amount: moneySchema,
   /**
-   * `amount` less net worth at the end of the day before the first day of
-   * the series (`days` days back from today); negative when it fell.
+   * `amount` less net worth at the first point of the series (`days` days back
+   * from today); negative when it fell.
    */
   change: moneySchema,
-  /** One point a day, oldest first, ending today. */
+  /**
+   * One point a day, oldest first: the opening figure `days` days back, then
+   * each day through today.
+   */
   series: z.array(z.object({ date: localDateSchema, amount: moneySchema })),
   missingRates: missing,
 });

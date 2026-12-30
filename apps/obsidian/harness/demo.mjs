@@ -399,10 +399,19 @@ const demoGoals = [
   },
 ];
 
-/** Fills the empty ledger of a page whose plugin has started. */
-export async function seedDemo(page) {
+/**
+ * Fills the empty ledger of a page whose plugin has started. `currency` writes
+ * the same figures in another one.
+ */
+export async function seedDemo(page, { currency = 'USD' } = {}) {
+  const [bundle, goals] = JSON.parse(
+    JSON.stringify([demoBundle, demoGoals]).replaceAll(
+      '"USD"',
+      JSON.stringify(currency),
+    ),
+  );
   await page.evaluate(
-    async ({ bundle, goals }) => {
+    async ({ bundle, goals, currency }) => {
       const runtime = await window.plugin.getRuntime();
       const call = async (method, path, body) => {
         const response = await runtime.fetch(path, {
@@ -429,15 +438,12 @@ export async function seedDemo(page) {
           ...(account === undefined
             ? { poolId: idOf(pools, pool) }
             : { accountId: idOf(accounts, account) }),
-          target: { amountMinor: target * 100, currency: 'USD' },
+          target: { amountMinor: target * 100, currency },
         });
       // The plugin's own reminder job, which found an empty ledger at the start.
       await window.plugin.schedulerTick();
     },
-    {
-      bundle: demoBundle,
-      goals: demoGoals,
-    },
+    { bundle, goals, currency },
   );
 }
 
@@ -480,7 +486,8 @@ async function settle(page) {
  * and clicks elsewhere; `settle()` waits until data and motion are done.
  * `page.logs` collects the console and page errors. `reducedMotion` turns the
  * motion off, `now` moves the clock, `seed: false` leaves the ledger empty,
- * and `cube` is the cube size chosen on this device.
+ * `cube` is the cube size chosen on this device, and `currency` is the
+ * ledger's.
  */
 export async function openDemo(
   browser,
@@ -494,6 +501,7 @@ export async function openDemo(
     now = DEMO_NOW,
     seed = true,
     cube = 8,
+    currency = 'USD',
   } = {},
 ) {
   const { page, context } = await newHarnessPage(browser, {
@@ -524,7 +532,7 @@ export async function openDemo(
     document.body.classList.toggle('theme-light', !dark);
   }, scheme === 'dark');
   await startPlugin(page);
-  if (seed) await seedDemo(page);
+  if (seed) await seedDemo(page, { currency });
   await page.evaluate(() => window.harness.clickRibbon());
   const app = page.locator('.allotr-host .ar');
   await app.locator('[data-slot=summary]').waitFor();

@@ -5,7 +5,7 @@ import { Button, inRowClass, Tag } from '@/components/buttons';
 import { SectionHead } from '@/components/facts';
 import { FormMessage } from '@/components/form-message';
 import { useBillLink } from '@/features/bill-match/use-bill-link';
-import { formatDay } from '@/features/today/format';
+import { formatDay, formatTerminalDate } from '@/features/today/format';
 import { errorMessage } from '@/lib/problem';
 import { billCandidatesQuery } from '@/lib/settings';
 import { t } from '@/messages/t';
@@ -43,7 +43,9 @@ export function BillCandidates({
     return (
       <li key={entry.id} className="py-1">
         <div className="flex items-center gap-2">
-          <span className="shrink-0 text-text-muted">{date}</span>
+          <span className="shrink-0 text-text-muted">
+            {formatTerminalDate(entry.occurredOn, locale)}
+          </span>
           <span className="min-w-0 flex-1 truncate font-ui" title={says}>
             {says}
           </span>

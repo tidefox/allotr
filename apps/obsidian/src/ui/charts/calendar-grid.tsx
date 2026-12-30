@@ -107,11 +107,12 @@ function markItems(
       key: `bill-${bill.billId}`,
       icon: IconBillLine,
       name: billNames.get(bill.billId) ?? markNames.b ?? '',
-      tone: bill.paid
-        ? 'text-text-muted'
+      ...(bill.paid
+        ? { tone: 'text-text-muted' }
         : day.date < today
-          ? 'text-negative'
-          : 'text-warning',
+          ? { tone: 'text-negative' }
+          : // `warning` is for marks only, so the icon alone takes it.
+            { tone: 'text-text', iconTone: 'text-warning' }),
     })),
     ...day.ious.map((iou) => ({
       key: `iou-${iou.iouId}`,

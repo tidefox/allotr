@@ -1,4 +1,10 @@
-import { useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import {
   Button,
   Header,
@@ -24,7 +30,11 @@ import {
   settingRowClass,
   stripButtonClass,
 } from './buttons.tsx';
-import { menuPresentation } from './menu-placement.ts';
+import {
+  menuPlacement,
+  menuPresentation,
+  type MenuSide,
+} from './menu-placement.ts';
 import { ScrollCubes } from './overlay-scrollbar.tsx';
 import { Sheet } from './sheet.tsx';
 import { useFrameWidth } from './use-frame-width.ts';
@@ -158,8 +168,11 @@ export type MenuButtonProps = {
   chevron?: boolean;
   /** Strip only: a filled count after the text, for example active filters. */
   badge?: string;
-  /** Where the popover opens; the command line opens upwards. */
-  placement?: 'bottom start' | 'top end';
+  /**
+   * Which side the popover opens on; the command line opens upwards. Where it
+   * sits sideways follows the trigger's place in the app.
+   */
+  side?: MenuSide;
   children: ReactNode;
 };
 
@@ -180,7 +193,7 @@ export function MenuButton({
   variant = 'field',
   chevron = true,
   badge,
-  placement = 'bottom start',
+  side = 'bottom',
   children,
 }: MenuButtonProps) {
   const presentation = menuPresentation(useFrameWidth());
@@ -190,6 +203,26 @@ export function MenuButton({
     setOwnOpen(next);
     onOpenChange?.(next);
   };
+
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [placement, setPlacement] = useState(() => menuPlacement(side, 0, 0));
+  // Measured as the menu opens, however it was opened, and before it is painted.
+  useLayoutEffect(() => {
+    const el = trigger.current;
+    if (!open || el === null) return;
+    // The app's frame, which a trigger in a sheet is not inside.
+    const frame = (el.getRootNode() as ParentNode).querySelector('.frame');
+    const centre = (rect: DOMRect) => rect.left + rect.width / 2;
+    setPlacement(
+      menuPlacement(
+        side,
+        centre(el.getBoundingClientRect()),
+        frame === null
+          ? window.innerWidth / 2
+          : centre(frame.getBoundingClientRect()),
+      ),
+    );
+  }, [open, side]);
 
   const strip = variant === 'strip';
   const iconFace = variant === 'icon';
@@ -212,7 +245,7 @@ export function MenuButton({
       ? { 'aria-label': label }
       : {};
   // The arrow points to where the menu opens.
-  const Arrow = placement === 'top end' ? IconArrowUpSLine : IconArrowDownSLine;
+  const Arrow = side === 'top' ? IconArrowUpSLine : IconArrowDownSLine;
   const face = iconFace ? (
     Icon === undefined ? null : (
       <Icon className="size-4" />
@@ -310,7 +343,7 @@ export function MenuButton({
   }
   return (
     <MenuTrigger isOpen={open} onOpenChange={setOpen}>
-      <Button {...named} className={cn(faceClass, className)}>
+      <Button ref={trigger} {...named} className={cn(faceClass, className)}>
         {face}
       </Button>
       <Popover placement={placement} className={popoverClass}>

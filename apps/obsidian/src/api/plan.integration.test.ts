@@ -259,24 +259,31 @@ describe('insights', () => {
     };
     // $3,000 + $800 + $4,000 paychecks less $1,070 spent.
     expect(body.amount).toEqual(usd(300_000 + 80_000 + 400_000 - 107_000));
-    expect(body.series).toHaveLength(10);
-    // The change runs from the end of the day before the first point, which
-    // is the first point of a series one day longer.
-    const longer = (await h.alice.get('/v1/insights/net-worth?days=11'))
-      .body as { series: { amount: Money }[] };
-    expect(body.change).toEqual(
-      usd(
-        body.amount.amountMinor - (longer.series[0]?.amount.amountMinor ?? 0),
-      ),
-    );
+    // The opening balance, then ten days.
+    expect(body.series).toHaveLength(11);
     expect(body.series.at(-1)).toEqual({
       date: '2026-04-02',
       amount: body.amount,
     });
-    expect(body.series[0]?.date).toBe('2026-03-24');
+    expect(body.series[0]?.date).toBe('2026-03-23');
     expect((await h.alice.get('/v1/insights/net-worth?days=0')).status).toBe(
       400,
     );
+  });
+
+  it('starts the series where the change starts', async () => {
+    // Two days back from 2 April: the first of them is a payday.
+    const body = (await h.alice.get('/v1/insights/net-worth?days=2')).body as {
+      change: Money;
+      series: { date: string; amount: Money }[];
+    };
+    const [first] = body.series;
+    const last = body.series.at(-1);
+    expect(first?.date).toBe('2026-03-31');
+    expect(body.change).toEqual(usd(200_000 - 5_000));
+    expect(
+      (last?.amount.amountMinor ?? 0) - (first?.amount.amountMinor ?? 0),
+    ).toBe(body.change.amountMinor);
   });
 
   it('gives the weekly review figures', async () => {

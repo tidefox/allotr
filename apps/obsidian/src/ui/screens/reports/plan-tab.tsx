@@ -248,7 +248,8 @@ function NetWorthTile() {
       ) : (
         <Chart
           label={t('reportsPlan.netWorth.summary', {
-            days: data.series.length,
+            // The first point is the balance the days start from.
+            days: data.series.length - 1,
             end: formatMoney(data.amount, 'symbol', locale),
             change: formatMoney(data.change, 'symbol', locale),
           })}

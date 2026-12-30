@@ -282,8 +282,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/store
       '@fontsource-variable/geist-mono':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.2
+        version: 6.0.2
       '@hono/zod-openapi':
         specifier: 1.7.0
         version: 1.7.0(hono@5.0.5)(zod@4.6.7)
@@ -758,8 +758,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource-variable/geist-mono@5.3.1':
-    resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
+  '@fontsource-variable/geist-mono@6.0.2':
+    resolution: {integrity: sha512-RP9ishAvx0A6oybL9Xw+r/BmeQH7uxGfstap9KNO9UkXc4Ces+yRRoO8vW+GgFl3juKSOE0rqUGarwi07ymJPw==}
 
   '@hono/zod-openapi@1.7.0':
     resolution: {integrity: sha512-D+RiCtLq3mMAgbxBnIggm/e8gXaT3vyN7YWmW2VqCVm9k2VZuFMSHB+5IEQ7CjdUbUzDBXco7LLLvZbTw6HVGg==}
@@ -3049,7 +3049,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource-variable/geist-mono@5.3.1': {}
+  '@fontsource-variable/geist-mono@6.0.2': {}
 
   '@hono/zod-openapi@1.7.0(hono@5.0.5)(zod@4.6.7)':
     dependencies:

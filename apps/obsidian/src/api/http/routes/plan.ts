@@ -74,7 +74,7 @@ const worthRoute = createRoute({
   path: '/v1/insights/net-worth',
   tags: ['Insights'],
   summary: 'Net worth and its daily series',
-  description: `Every account, savings included, with debts counted by their sign. \`days\` (default 30) sets the length of the series, which ends today. \`change\` is \`amount\` less net worth at the end of the day before the series starts. ${figures}`,
+  description: `Every account, savings included, with debts counted by their sign. \`days\` (default 30) sets how far back the series starts; it ends today, with \`days\` + 1 points. \`change\` is \`amount\` less its first point. ${figures}`,
   request: { query: netWorthQuerySchema },
   responses: { 200: json(netWorthSchema, 'The figures.'), ...signedIn },
 });

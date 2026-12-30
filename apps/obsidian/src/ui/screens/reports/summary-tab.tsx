@@ -666,7 +666,7 @@ function DaysTile({ params }: { params: ReportParams }) {
   return (
     <DaysChart
       figures={figures}
-      byAllowance={params.period === 'cycle'}
+      byPace={params.period === 'cycle'}
       today={today}
     />
   );
@@ -678,12 +678,12 @@ const ASIDE_FROM = 96;
 
 function DaysChart({
   figures,
-  byAllowance,
+  byPace,
   today,
 }: {
   figures: readonly DayFigure[];
-  /** A cycle's days have an allowance each, so they can be over it. */
-  byAllowance: boolean;
+  /** A cycle has an even daily pace, so its days can be over it. */
+  byPace: boolean;
   today: string | undefined;
 }) {
   const room = useRef<HTMLDivElement>(null);
@@ -699,7 +699,7 @@ function DaysChart({
         empty
           ? undefined
           : t(
-              byAllowance
+              byPace
                 ? 'reportsSummary.days.subtitle'
                 : 'reportsSummary.days.subtitleMonth',
               { count: chart.days.length },
@@ -727,7 +727,7 @@ function DaysChart({
             days={chart.days}
             today={figures.findIndex((f) => f.date === today)}
             label={
-              byAllowance
+              byPace
                 ? t('reportsSummary.days.summary', { over: chart.overCount })
                 : t('reportsSummary.days.summaryPlain')
             }
@@ -746,7 +746,7 @@ function DaysChart({
                 stacked={aside > 0}
                 className={aside > 0 ? 'min-w-0' : 'mb-2'}
                 figures={[
-                  ...(byAllowance
+                  ...(byPace
                     ? [
                         {
                           id: 'over',

@@ -36,9 +36,10 @@ const cssFile = readdirSync(assets).find((f) => f.endsWith('.css'));
 if (cssFile === undefined) throw new Error('no CSS in the web build');
 let css = readFileSync(join(assets, cssFile), 'utf8');
 
-// 2. Fonts: only the Latin faces (and the mono symbols) are inlined, under
+// 2. Fonts: only the Latin faces (and the mono symbols, `฿` and the arrows)
+// are inlined, under
 // Allotr's own family names; they go to document.head at runtime.
-const keepFont = /(?:^|-)(?:latin|latin-ext|symbols2)-wght-normal/;
+const keepFont = /(?:^|-)(?:latin|latin-ext|symbols2|extra)-wght-normal/;
 const fontFaces = [...css.matchAll(/@font-face\{[^}]*\}/g)].map((m) => m[0]);
 css = css.replace(/@font-face\{[^}]*\}\s*/g, '');
 const fontCss = fontFaces

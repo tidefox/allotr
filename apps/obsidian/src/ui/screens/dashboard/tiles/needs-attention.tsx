@@ -68,6 +68,8 @@ type Presented = Readonly<{
   full?: string;
   amount: Money | null;
   action: string;
+  /** The same as a menu item, which starts with a capital. */
+  menu?: string;
   href: string;
 }>;
 
@@ -108,6 +110,7 @@ function present(
         text: t('dashboardTiles.needsAttention.payday'),
         amount: null,
         action: t('dashboardTiles.needsAttention.actionPayday'),
+        menu: t('dashboardTiles.needsAttention.menuPayday'),
         href: '/settings/money',
       };
     case 'bill-due': {
@@ -122,6 +125,7 @@ function present(
         text: item.name,
         amount: item.amount,
         action: t('dashboardTiles.needsAttention.actionBill'),
+        menu: t('dashboardTiles.needsAttention.menuBill'),
         href: '/budget/bills',
       };
     }
@@ -135,6 +139,7 @@ function present(
         }),
         amount: null,
         action: t('dashboardTiles.needsAttention.actionRate'),
+        menu: t('dashboardTiles.needsAttention.menuRate'),
         href: '/settings/money',
       };
     case 'reminder':
@@ -156,6 +161,7 @@ function present(
           : { text: item.body }),
         amount: null,
         action: t('dashboardTiles.needsAttention.actionOpen'),
+        menu: t('dashboardTiles.needsAttention.menuOpen'),
         // The weekly review is a sheet, not a page.
         href: item.reminderKind === 'weekly_review' ? WEEKLY_REVIEW : item.url,
       };
@@ -408,7 +414,7 @@ export function NeedsAttentionTile({
                   ) : (
                     <MenuItem
                       id="open"
-                      label={view.action}
+                      label={view.menu ?? view.action}
                       onAction={() => {
                         go(view.href);
                       }}

@@ -15,6 +15,7 @@ import { formatLongDay, formatTerminalDate } from '@/features/today/format';
 import { formatMoney } from '@/lib/format-money';
 import { categoryStyles } from '@/lib/category-style';
 import { t } from '@/messages/t';
+import { dailyPace, isOver } from '../dashboard/tiles/this-cycle-model.ts';
 import type { DateRange } from '../transactions/period.ts';
 import type { ReportPeriod } from './reports-search.ts';
 
@@ -309,23 +310,21 @@ export interface DayFigure {
   date: LocalDate;
   /** Null after today. */
   spent: Money | null;
-  /** Passed that day's allowance. */
+  /** Passed the even daily pace. */
   over: boolean;
 }
 
-/** A cycle's days, each against its own allowance. */
+/** A cycle's days, against the same pace as the Dashboard's. */
 export function cycleDayFigures(days: readonly CycleDayView[]): DayFigure[] {
+  const pace = dailyPace(days);
   return days.map((day) => ({
     date: day.date,
     spent: day.spent,
-    over:
-      day.spent !== null &&
-      day.allowance !== null &&
-      day.spent.amountMinor > day.allowance.amountMinor,
+    over: isOver(day, pace),
   }));
 }
 
-/** A month's days; the calendar sends no allowance, so none is marked. */
+/** A month's days; a month has no pace, so none is marked. */
 export function monthDayFigures(calendar: CalendarView): DayFigure[] {
   return calendar.days.map((day) => ({
     date: day.date,
