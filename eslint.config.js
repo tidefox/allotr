@@ -18,6 +18,8 @@ export default tseslint.config(
       '**/test-results/',
       '**/playwright-report/',
       'docs/drafts/',
+      // Other checkouts of this repository, made by coding agents.
+      '.claude/',
       // The plugin shell is linted by its own config with the Obsidian
       // plugin rules, through `pnpm --filter @allotr/obsidian lint`. The
       // rest of apps/obsidian is linted by this one (`pnpm run lint:app`).
@@ -78,7 +80,7 @@ export default tseslint.config(
   },
   {
     // Money is parsed and formatted only in packages/shared (issue #33,
-    // .agent/rules/ledger.md "Money").
+    // packages/AGENTS.md "Money").
     files: [
       'apps/**/*.{ts,tsx}',
       'packages/core/**/*.ts',

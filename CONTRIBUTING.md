@@ -1,25 +1,27 @@
 # Contributing to allotr
 
-Thanks for your interest! allotr is a public project — please keep everything
-you submit (code, test data, screenshots, issue text) free of secrets and real
-financial or personal data. Use made-up amounts and accounts.
+Thanks for your interest! The repository is public and its history is
+permanent, so please use made-up amounts, accounts and names in everything you
+submit: code, test data, screenshots and issue text.
 
 ## Workflow
 
 `main` is the default branch and the only long-lived one (ADR 0042).
 
-- Branch from `main`, named `<type>/<short-description>`, e.g. `feat/thai-numerals`.
-  Keep branches short-lived (a couple of days).
-- **Every PR links an issue.** Open or find one first for anything non-trivial.
-- PRs are squash-merged, so the **PR title becomes the commit on `main`** and
-  must follow Conventional Commits (below).
-- `main` is protected: changes only through PRs with passing checks, no force
-  pushes, no deletion.
-- **Releases** are tags on `main`, named exactly like the plugin's manifest
-  version: `0.2.0`, or `0.2.0-beta.1` for a pre-release. A fix to a released
-  version is a normal PR followed by a new release.
-- **Hard-to-reverse decisions need an ADR** in `docs/adr/` — data model, ledger
-  rules, API contract, storage/export formats, dependencies with lock-in.
+1. For anything bigger than a small fix, open an issue first, so we can agree
+   on the approach.
+2. Branch from `main`, named `<type>/<short-description>`, such as
+   `feat/thai-numerals`. Keep it to one change.
+3. Open a PR into `main`. Its title becomes the commit on `main`, so write it as
+   a Conventional Commit (below).
+4. The PR is squash-merged once the checks pass and review threads are resolved.
+
+A choice that is hard to reverse (data model, ledger rules, file formats, a
+dependency with lock-in) needs an [ADR](docs/adr/README.md). Raise it in an
+issue before you build on it.
+
+You may use AI tools. You are responsible for what you submit: read it, test it
+and be ready to explain it. Coding agents should read [AGENTS.md](AGENTS.md).
 
 ## Development setup
 
@@ -71,10 +73,10 @@ BREAKING CHANGE: <what breaks and how to migrate>
 | `docs`, `test`, `build`, `ci`, `chore` | Everything else | none |
 | `!` or `BREAKING CHANGE:` | Incompatible change | major |
 
-Scopes: `core`, `shared`, `store`, `obsidian`, `api`, `web`,
-`deps`, `adr`.
+Scopes: `core`, `parser`, `shared`, `store`, `api`, `ui`, `obsidian`, `deps`,
+`adr`.
 
-Use the repo's commit template:
+To use the repository's commit template:
 
 ```sh
 git config commit.template .gitmessage
@@ -100,7 +102,7 @@ This appends a trailer that must match the commit author:
 Signed-off-by: Your Name <you@example.com>
 ```
 
-A CI check fails PRs that contain unsigned commits. To fix them:
+A CI check fails PRs with unsigned commits. To fix them:
 
 ```sh
 git commit --amend -s --no-edit              # last commit only
@@ -108,23 +110,22 @@ git rebase --signoff main                    # every commit on the branch
 git push --force-with-lease
 ```
 
-Keep the `Signed-off-by` lines when a PR is squash-merged.
+GitHub keeps the `Signed-off-by` lines in the squash commit.
 
-## Definition of Done
+## What a PR needs
 
-A PR is ready when:
-
-- tests are added or updated, and ledger invariant tests are not skipped;
-- docs (README, `docs/`, OpenAPI) reflect the change;
-- DB migrations are forward-only and documented;
-- CI is green;
-- every commit is signed off (DCO);
-- no secrets or real data are included anywhere.
+- Tests for the change. A bug fix starts with a test that fails. The ledger's
+  invariant tests are never skipped or weakened.
+- The docs that describe what you changed, updated in the same PR.
+- For a schema change, a new forward-only migration.
+- For a new dependency, why it is needed and its licence. Nothing may add
+  telemetry or network calls.
+- For a UI change, screenshots at phone and desktop sizes.
 
 ## Adding a community theme
 
 A community theme is one JSON file in `packages/shared/src/theme/community/`,
-in the same format the web app imports and downloads
+in the format Allotr imports and downloads
 (`{ "format": "allotr-theme", "version": 1, "name", "scheme", "tokens" }`).
 Design it in the theme editor (Settings › Appearance › Create theme), use
 Download, then:
@@ -137,8 +138,8 @@ Download, then:
 
 ## Reporting bugs and parse errors
 
-Use the issue templates. For parsing problems, include the exact input text
-and the expected result — these become regression test cases.
+Use the issue forms. For a parsing problem, give the exact text you typed and
+the result you expected; these become test cases.
 
 ## Security
 

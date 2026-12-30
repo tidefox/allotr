@@ -5,20 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. **This is a public issue tracker.** Do not paste
-        real balances, transactions, account numbers, tokens or API keys —
-        replace them with made-up values.
+        **This is a public issue tracker.** Replace real balances, entries,
+        names and account numbers with made-up ones, in screenshots too.
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened?
-      description: What did you do, and what went wrong?
-    validations:
-      required: true
-  - type: textarea
-    id: expected
-    attributes:
-      label: What did you expect?
+      label: What happened, and what did you expect?
     validations:
       required: true
   - type: textarea
@@ -26,57 +18,44 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Send `-35 food` in Discord
-        2. Open the dashboard
+        1. Log `-35 food`
+        2. Open the Budget screen
         3. ...
     validations:
       required: true
   - type: dropdown
-    id: component
+    id: area
     attributes:
-      label: Component
+      label: Area
       options:
-        - Core ledger / calculations
-        - Parser (grammar)
-        - Parser (LLM)
-        - API server
-        - Web dashboard
-        - Discord bot
-        - Telegram bot
-        - CLI (import / export / backup)
-        - Deployment (Docker / compose)
+        - Daily number, cycles or budgets
+        - Accounts, entries or reports
+        - Command line (typing an entry)
+        - Import or export
+        - Backups or sync between devices
+        - Look and layout
+        - Installing or updating
         - Not sure
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version
-      description: Release tag or commit SHA.
-      placeholder: v0.1.0 or a1b2c3d
+      label: Allotr version
+      description: In Obsidian, under Settings › Community plugins. For your own build, add the commit.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Obsidian version and device
+      placeholder: Obsidian 1.13.0, iPhone, iOS 26
     validations:
       required: true
   - type: textarea
-    id: environment
-    attributes:
-      label: Environment
-      description: Host OS / arch, database, LLM provider and model if relevant.
-      placeholder: |
-        Host: Debian 13, arm64
-        DB: SQLite
-        LLM: Ollama, qwen2.5:7b
-  - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: Relevant log output. Remove secrets and personal data first.
+      label: Console errors
+      description: On desktop, open the developer tools (Ctrl/Cmd+Shift+I) and copy any red lines from the console. Remove personal data first.
       render: text
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Checklist
-      options:
-        - label: I searched existing issues and this is not a duplicate.
-          required: true
-        - label: I removed secrets and real financial data from this report.
-          required: true

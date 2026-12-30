@@ -14,8 +14,9 @@ testdata/private/
 docs/drafts/
 docs/superpowers/
 
-# Claude Code local settings
+# Coding agents: local settings and worktrees
 .claude/settings.local.json
+.claude/worktrees/
 
 # Build and tool output
 node_modules/

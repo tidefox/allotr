@@ -32,7 +32,10 @@ jobs:
               echo "skip ${sha:0:7} ($login, $parents parents)"
               continue
             fi
-            if grep -i '^Signed-off-by:' <<<"$msg" | grep -qiF "<$email>"; then
+            # Not one pipe: grep -q can stop the first grep early, which
+            # pipefail would report as a missing sign-off.
+            signoffs=$(grep -i '^Signed-off-by:' <<<"$msg" || true)
+            if grep -qiF "<$email>" <<<"$signoffs"; then
               echo "ok   ${sha:0:7}"
             else
               echo "::error::Commit ${sha:0:7} has no 'Signed-off-by: Name <$email>' line. See CONTRIBUTING.md#sign-off-dco."

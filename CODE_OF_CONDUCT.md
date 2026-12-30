@@ -8,7 +8,7 @@ Be respectful, assume good intent, and keep discussion about the work.
 ## Reporting
 
 Report unacceptable behavior privately to the maintainer via
-[GitHub Security Advisories](https://github.com/fnnyx/allotr/security/advisories/new)
+[GitHub Security Advisories](https://github.com/tidefox/allotr/security/advisories/new)
 (choose it even though it is not a vulnerability; it is private), or by
-contacting [@fnnyx](https://github.com/fnnyx) on GitHub. Reports are kept
+contacting [@tidefox](https://github.com/tidefox) on GitHub. Reports are kept
 confidential.
