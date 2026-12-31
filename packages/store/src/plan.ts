@@ -190,7 +190,8 @@ export async function getNetWorth(
 ) {
   const { view, today } = await read(db, userId, now);
   const now_ = netWorthOn(view, today);
-  const series = netWorthSeries(view, addDays(today, -(days - 1)), today);
+  // From the day `change` is measured from, so the chart shows all of it.
+  const series = netWorthSeries(view, addDays(today, -days), today);
   const change = netWorthChange(view, today, days);
   return {
     today,

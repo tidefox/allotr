@@ -22,6 +22,7 @@ import {
   statFigures,
   visibleRows,
 } from './summary-model.ts';
+import { cycleView } from '../dashboard/tiles/this-cycle-model.ts';
 
 const money = (amountMinor: number, currency = 'USD'): Money =>
   sharedMoney(amountMinor, currency);
@@ -307,14 +308,17 @@ describe('dayChart', () => {
     forecastHigh: null,
   });
 
-  it('marks days over their allowance and skips days after today', () => {
-    const figures = cycleDayFigures([
-      day('2026-10-01', 500, 400),
-      day('2026-10-02', 100, 400),
-      day('2026-10-03', null, null),
-    ]);
-    const chart = dayChart(figures, 'en');
+  it('marks days over the even pace, as the Dashboard counts them', () => {
+    // An even pace of $4.00 a day; the second day's own allowance is lower
+    // than what it spent, which does not count.
+    const days = [
+      { ...day('2026-10-01', 500, 600), pace: money(400) },
+      { ...day('2026-10-02', 100, 50), pace: money(800) },
+      { ...day('2026-10-03', null, null), pace: money(1200) },
+    ];
+    const chart = dayChart(cycleDayFigures(days), 'en');
     expect(chart.overCount).toBe(1);
+    expect(chart.overCount).toBe(cycleView(days).daysOver);
     expect(chart.spentCount).toBe(2);
     // The day ahead is drawn, without a value.
     expect(chart.days.map((d) => d.value)).toEqual([500, 100, null]);

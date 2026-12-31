@@ -420,7 +420,7 @@ export function CommandLine() {
         )}
       </div>
       <form
-        className="flex min-w-0 flex-1 items-stretch bg-canvas"
+        className="field-pane flex min-w-0 flex-1 items-stretch bg-canvas"
         // Here and not on the field, which would keep Escape to itself.
         onKeyDown={onKeyDown}
         onSubmit={(event) => {
@@ -459,7 +459,7 @@ export function CommandLine() {
             autoCapitalize="off"
             enterKeyHint="done"
             spellCheck={false}
-            className="field h-full w-full min-w-0 truncate bg-canvas placeholder:text-text-muted"
+            className="h-full w-full min-w-0 truncate bg-transparent outline-none placeholder:text-text-muted"
           />
         </TextField>
         <span
@@ -475,7 +475,7 @@ export function CommandLine() {
       </form>
       <MenuButton
         variant="strip"
-        placement="top end"
+        side="top"
         icon={IconWallet3Line}
         label={t('shell.command.into')}
         value={into?.name ?? t('shell.command.intoDefault')}

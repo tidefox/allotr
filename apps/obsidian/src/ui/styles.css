@@ -297,6 +297,17 @@ html::-webkit-scrollbar {
   }
 
   /*
+   * A pane that is typed in as a whole, the command line: nothing at rest, and
+   * the same focus line along the bottom of all of it.
+   */
+  .field-pane:has(input:focus) {
+    background-image: linear-gradient(var(--ring) 0 0);
+    background-position: bottom;
+    background-size: 100% 2px;
+    background-repeat: no-repeat;
+  }
+
+  /*
    * Whole cubes with a 1 px joint (docs/ui.md §4 "Bar"). `.cubes` is cut to
    * the cubes that fit; a `.cubes-lit` child rounds `--w` to the nearest one.
    */
@@ -539,12 +550,14 @@ html::-webkit-scrollbar {
 
 /* Forced colours keep the structure: panes, controls and selection stay visible. */
 @media (forced-colors: active) {
-  .field {
+  .field,
+  .field-pane {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }
   .field:focus,
-  .field:focus-within {
+  .field:focus-within,
+  .field-pane:has(input:focus) {
     outline: 2px solid Highlight;
   }
   .cubes {

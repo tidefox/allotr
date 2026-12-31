@@ -84,8 +84,8 @@ export const transactionDetail = {
   },
   order: {
     group: 'Place in the day',
-    up: 'move up',
-    down: 'move down',
+    up: 'Move up',
+    down: 'Move down',
     blocked: 'Clear the search and filters to change the order of a day.',
   },
   deleted: 'Deleted. This entry no longer counts.',

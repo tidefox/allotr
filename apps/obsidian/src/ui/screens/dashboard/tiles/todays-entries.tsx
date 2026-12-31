@@ -174,7 +174,7 @@ function EntryLine({
       onPress={onOpen}
       cells={[
         <span key="time" className="text-text-muted">
-          {row.time ?? t('dashboardTiles.todaysEntries.noTime')}
+          {row.time}
         </span>,
         row.style?.icon == null ? (
           <IconMoneyDollarCircleLine
