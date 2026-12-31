@@ -4,7 +4,6 @@ import {
   type LocalDate,
   type Money,
 } from '@allotr/shared';
-import type { DateRange } from '../transactions/period.ts';
 
 // The calendar tab's pure helpers. No money is computed here: every amount
 // shown is the server's.
@@ -12,17 +11,6 @@ import type { DateRange } from '../transactions/period.ts';
 /** `YYYY-MM` of a date. */
 export function monthOf(date: LocalDate): string {
   return date.slice(0, 7);
-}
-
-/**
- * The month the tab opens on for a period: the month of its last day that
- * has happened (a running cycle opens on today's month, a closed one on the
- * month it ended in). No dates falls back to today's month.
- */
-export function baseMonth(range: DateRange | null, today: LocalDate): string {
-  const end = range?.to;
-  if (end === undefined) return monthOf(today);
-  return monthOf(end < today ? end : today);
 }
 
 /** The day the list opens on: today in its own month, else the first. */

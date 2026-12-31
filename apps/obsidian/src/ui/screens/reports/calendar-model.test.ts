@@ -1,7 +1,6 @@
 import { localDate, money, type CalendarDayView } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import {
-  baseMonth,
   dayItems,
   defaultPick,
   findDay,
@@ -23,23 +22,6 @@ const day = (over: Partial<CalendarDayView>): CalendarDayView => ({
 
 describe('calendar tab model', () => {
   const today = localDate('2026-10-10');
-
-  it('opens a running period on today and a closed one on its end', () => {
-    expect(baseMonth(null, today)).toBe('2026-10');
-    expect(baseMonth({}, today)).toBe('2026-10');
-    expect(
-      baseMonth(
-        { from: localDate('2026-09-25'), to: localDate('2026-10-24') },
-        today,
-      ),
-    ).toBe('2026-10');
-    expect(
-      baseMonth(
-        { from: localDate('2026-08-25'), to: localDate('2026-09-24') },
-        today,
-      ),
-    ).toBe('2026-09');
-  });
 
   it('picks today in its month, else the first day', () => {
     expect(defaultPick('2026-10', today)).toBe('2026-10-10');

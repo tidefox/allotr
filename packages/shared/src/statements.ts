@@ -78,10 +78,8 @@ export const statementLineErrorSchema = z.object({
 export type StatementLineError = z.infer<typeof statementLineErrorSchema>;
 
 export const statementFormatSchema = z.enum(['csv', 'ofx', 'qif']);
-export type StatementFormat = z.infer<typeof statementFormatSchema>;
 
 export const statementActionSchema = z.enum(['add', 'skip', 'same']);
-export type StatementAction = z.infer<typeof statementActionSchema>;
 
 const idSchema = z.string().min(1).max(100);
 
@@ -171,7 +169,6 @@ export const statementQuestionSchema = z.enum([
   'dateOrder',
   'decimalMark',
 ]);
-export type StatementQuestion = z.infer<typeof statementQuestionSchema>;
 
 export const statementPreviewSchema = z.object({
   format: statementFormatSchema,

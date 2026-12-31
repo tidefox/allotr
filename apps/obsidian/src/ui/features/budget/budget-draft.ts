@@ -14,15 +14,6 @@ export function budgetName(
   return categories.find((c) => c.id === categoryId)?.name ?? '';
 }
 
-/** The category a budget counts, for its row; none for the Buffer or a tag. */
-export function countedCategory(
-  target: BudgetView['target'],
-  categories: readonly CategoryView[],
-): string | undefined {
-  if (target.kind !== 'category') return undefined;
-  return categories.find((c) => c.id === target.categoryId)?.name;
-}
-
 /** A budget started in the current period can still be deleted. */
 export function canDelete(budget: BudgetView, periodFrom: string): boolean {
   return budget.target.kind !== 'buffer' && budget.startedOn >= periodFrom;

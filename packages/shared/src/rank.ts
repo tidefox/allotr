@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 // Sort keys for ordering entries within a day (fractional indexing). A key
 // is a string of base-62 digits, never ending in the lowest digit, so there
 // is always another key between any two. Keys compare as plain strings in
@@ -30,8 +28,6 @@ const RANK = /^[0-9A-Za-z]*[1-9A-Za-z]$/;
 export function isRank(value: string): boolean {
   return value.length <= RANK_MAX_LENGTH && RANK.test(value);
 }
-
-export const rankSchema = z.string().refine(isRank, { error: 'Not a rank' });
 
 function digit(char: string | undefined): number {
   return char === undefined ? 0 : DIGITS.indexOf(char);

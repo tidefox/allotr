@@ -27,23 +27,6 @@ export function formatLongDay(date: LocalDate, locale: string): string {
   ).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** When an entry was typed in, in the user's time zone. */
-export function formatMoment(
-  iso: string,
-  locale: string,
-  timeZone: string,
-): string {
-  return formatter(
-    `moment|${locale}|${timeZone}`,
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone,
-      }),
-  ).format(new Date(iso));
-}
-
 /** Category, else note, else the kind; an undo says what it undoes. */
 export function rowTitle(row: LedgerRow): string {
   if (row.kind === 'reversal') {

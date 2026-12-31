@@ -6,7 +6,7 @@ import {
   type TransactionView,
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import { afterIdAt, byDay, ledgerRows } from './rows.ts';
+import { byDay, ledgerRows } from './rows.ts';
 
 // Made-up accounts, categories and entries.
 const usd = (amountMinor: number) => money(amountMinor, 'USD');
@@ -219,18 +219,5 @@ describe('byDay', () => {
       ['2026-03-12', ['a']],
       ['2026-03-11', ['b', 'c']],
     ]);
-  });
-});
-
-describe('afterIdAt', () => {
-  const day = [{ id: 'c' }, { id: 'b' }, { id: 'a' }];
-
-  it('names the row listed below, which is the one before it in time', () => {
-    expect(afterIdAt(day, 0)).toBe('b');
-    expect(afterIdAt(day, 1)).toBe('a');
-  });
-
-  it('is null at the bottom, the start of the day', () => {
-    expect(afterIdAt(day, 2)).toBeNull();
   });
 });

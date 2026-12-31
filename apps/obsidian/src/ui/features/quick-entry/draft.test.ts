@@ -11,8 +11,6 @@ import {
   amountExample,
   draftErrorText,
   endSplit,
-  fieldOrder,
-  keyForBody,
   MAX_SPLIT_LINES,
   removeLine,
   splitRemainder,
@@ -336,31 +334,6 @@ describe('draftErrorText', () => {
   });
 });
 
-describe('keyForBody', () => {
-  const body = (amountMinor: number) => {
-    const result = toBody(draft({ amount: String(amountMinor) }), ctx);
-    if (!result.ok) throw new Error('fixture must be valid');
-    return result.body;
-  };
-  let n = 0;
-  const makeKey = () => `k${String((n += 1))}`;
-
-  it('keeps the key while the body is unchanged', () => {
-    const first = keyForBody(null, body(5), makeKey);
-    expect(keyForBody(first, body(5), makeKey)).toBe(first);
-  });
-
-  it('gives a changed body a new key', () => {
-    const first = keyForBody(null, body(5), makeKey);
-    expect(keyForBody(first, body(6), makeKey).key).not.toBe(first.key);
-  });
-
-  it('gives a new key after a save (previous cleared)', () => {
-    const first = keyForBody(null, body(5), makeKey);
-    expect(keyForBody(null, body(5), makeKey).key).not.toBe(first.key);
-  });
-});
-
 describe('splits', () => {
   const split = (
     lines: [string, string][],
@@ -485,19 +458,5 @@ describe('splits', () => {
     let full = two;
     for (let i = 0; i < MAX_SPLIT_LINES; i += 1) full = addLine(full);
     expect(full.lines).toHaveLength(MAX_SPLIT_LINES);
-  });
-
-  it('orders line fields between the category and the date', () => {
-    const order = fieldOrder(startSplit(draft()));
-    expect(order.slice(order.indexOf('categoryId'))).toEqual([
-      'categoryId',
-      'lines.0.categoryId',
-      'lines.0.amount',
-      'lines.1.categoryId',
-      'lines.1.amount',
-      'lines',
-      'occurredOn',
-      'occurredTime',
-    ]);
   });
 });

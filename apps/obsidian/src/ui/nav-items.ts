@@ -42,7 +42,6 @@ export const navItems = [
   key: string;
 }[];
 
-export type NavPath = (typeof navItems)[number]['to'];
 export type ScreenKey = (typeof navItems)[number]['key'] | 'settings';
 
 export const settingsItem = {

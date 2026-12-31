@@ -11,7 +11,6 @@ export const reminderKindSchema = z.enum([
   'weekly_review',
   'recurring_due',
 ]);
-export type ReminderKindView = z.infer<typeof reminderKindSchema>;
 
 export const reminderSchema = z.object({
   id: idSchema,
@@ -37,4 +36,3 @@ export const markReadBodySchema = z.object({
   /** Every unread reminder when omitted. */
   ids: z.array(idSchema).min(1).max(100).optional(),
 });
-export type MarkReadBody = z.output<typeof markReadBodySchema>;

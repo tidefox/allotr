@@ -146,12 +146,3 @@ export function byDay(rows: readonly LedgerRow[]): LedgerDay[] {
   }
   return days;
 }
-
-/**
- * The `afterId` for a move, when a day's rows (newest first, as listed)
- * have the moved row now at `to`: the row listed below it is the one
- * before it in time, and none means the start of the day.
- */
-export function afterIdAt(newestFirst: readonly { id: string }[], to: number) {
-  return newestFirst[to + 1]?.id ?? null;
-}

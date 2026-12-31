@@ -45,7 +45,6 @@ export const entryBudgetSchema = z.object({
   /** One per expense line that was counted (a split has several). */
   lines: z.array(entryBudgetLineSchema).min(1),
 });
-export type EntryBudgetView = z.infer<typeof entryBudgetSchema>;
 
 export const transactionDetailSchema = transactionSchema.extend({
   /**

@@ -122,10 +122,6 @@ export const taggedPayloadSchema = z.object({
   tagIds: z.array(idSchema).min(1).max(100),
 });
 
-export type RecordedPayload = z.infer<typeof recordedPayloadSchema>;
-export type ReplacedPayload = z.infer<typeof replacedPayloadSchema>;
-export type TaggedPayload = z.infer<typeof taggedPayloadSchema>;
-
 export const factPayloadSchemas = {
   [factEventTypes.recorded]: recordedPayloadSchema,
   [factEventTypes.reversed]: reversedPayloadSchema,

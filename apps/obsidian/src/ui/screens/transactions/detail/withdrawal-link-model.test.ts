@@ -8,12 +8,10 @@ import { errorCodeMessage, t } from '@/messages/t';
 import {
   candidateTitle,
   canTakeLinks,
-  isLinkRefusal,
   linkBody,
   linkRoleOf,
   otherEntryId,
   sectionRole,
-  showsLinks,
 } from './withdrawal-link-model.ts';
 
 const link = (over: Partial<WithdrawalLinkView> = {}): WithdrawalLinkView => ({
@@ -68,16 +66,8 @@ describe('canTakeLinks', () => {
   });
 });
 
-describe('showsLinks and sectionRole', () => {
+describe('sectionRole', () => {
   const bare = { id: 'e1', withdrawalLinks: [] };
-  it('hides the section for no links and no role', () => {
-    expect(showsLinks(bare, 'none')).toBe(false);
-    expect(showsLinks(bare, undefined)).toBe(false);
-  });
-  it('shows it for a role, or for links that exist', () => {
-    expect(showsLinks(bare, 'expense')).toBe(true);
-    expect(showsLinks({ withdrawalLinks: [link()] }, 'none')).toBe(true);
-  });
   it('prefers the server role, else reads the links', () => {
     expect(sectionRole(bare, 'withdrawal')).toBe('withdrawal');
     expect(sectionRole({ id: 'w1', withdrawalLinks: [link()] }, 'none')).toBe(
@@ -89,11 +79,9 @@ describe('showsLinks and sectionRole', () => {
 describe('messages', () => {
   it('has a refusal message and a not-counting reason for every code', () => {
     for (const code of linkRefusalCodes) {
-      expect(isLinkRefusal(code)).toBe(true);
       expect(errorCodeMessage(code), code).toBeTypeOf('string');
       expect(t(`withdrawalLinks.reasons.${code}`), code).not.toBe('');
     }
-    expect(isLinkRefusal('nope')).toBe(false);
   });
 });
 

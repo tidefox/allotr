@@ -21,7 +21,6 @@ export const withdrawalLinks = {
   },
   candidate: '{date} · {name}',
   room: 'up to {amount}',
-  candidateLabel: '{name}, {date}, {amount}, {room}',
   noName: 'no note',
   save: 'Link',
   saving: 'Linking…',

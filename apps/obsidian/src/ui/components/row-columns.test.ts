@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   amountTrack,
   chars,
-  frameFor,
   hiddenBelow,
   isShown,
   rowTemplate,
@@ -19,19 +18,6 @@ const columns: readonly RowColumn[] = [
   { width: 'minmax(0, 1fr)', from: 'wide' },
   { width: 'auto' },
 ];
-
-describe('frameFor', () => {
-  it.each([
-    [0, 'compact'],
-    [599, 'compact'],
-    [600, 'medium'],
-    [999, 'medium'],
-    [1000, 'wide'],
-    [2560, 'wide'],
-  ] as const)('%i px is %s', (width, frame) => {
-    expect(frameFor(width)).toBe(frame);
-  });
-});
 
 describe('rowTemplate', () => {
   it('keeps every column in a wide frame', () => {

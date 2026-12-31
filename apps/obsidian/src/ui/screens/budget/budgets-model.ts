@@ -201,16 +201,14 @@ export function budgetSections<
   };
 }
 
-/** The entries to show, leaving out children of folded parents. */
-export function visibleEntries(
-  entries: readonly TreeEntry[],
+/** Whether an entry is hidden: a child of a folded parent. */
+export function isFolded(
+  entry: Pick<TreeEntry, 'role' | 'group'>,
   folded: ReadonlySet<string>,
-): readonly TreeEntry[] {
-  return entries.filter(
-    (entry) =>
-      entry.role === 'parent' ||
-      entry.role === 'flat' ||
-      !folded.has(entry.group),
+): boolean {
+  return (
+    (entry.role === 'child' || entry.role === 'last-child') &&
+    folded.has(entry.group)
   );
 }
 
