@@ -2,7 +2,7 @@
 // Obsidian mobile opens its sidebars on that swipe, every sub-tab is in view,
 // and a tall sheet stays on the screen and scrolls.
 import './watchdog.mjs';
-import { engines, newHarnessPage, startPlugin } from './lib.mjs';
+import { engines, newHarnessPage, startPlugin, still } from './lib.mjs';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -377,7 +377,10 @@ await page.evaluate(() => {
   }).observe(document.body, { childList: true });
 });
 await page.getByRole('button', { name: 'Commands' }).tap();
-await page.getByRole('option', { name: 'plan the paycheck' }).tap();
+const paycheck = page.getByRole('option', { name: 'plan the paycheck' });
+await paycheck.waitFor();
+await still(page);
+await paycheck.tap();
 await page.getByRole('dialog', { name: /payday/i }).waitFor();
 await page.waitForTimeout(500);
 const payday = await sheet(/payday/i);

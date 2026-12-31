@@ -30,6 +30,24 @@ function stopDate(now) {
 }
 
 /** A page on a fake https origin; every request is answered from disk. */
+/**
+ * Waits until nothing is sliding in. Motion is in hard steps, so something on
+ * its way holds still for a frame or two, which Playwright takes for stable:
+ * a tap then lands where it was.
+ */
+export function still(page) {
+  return page.waitForFunction(() =>
+    document
+      .querySelector('.allotr-host')
+      .shadowRoot.getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect.getComputedTiming().iterations === Infinity,
+      ),
+  );
+}
+
 export async function newHarnessPage(
   browser,
   {
