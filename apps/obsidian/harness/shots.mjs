@@ -59,6 +59,11 @@ const openLog = async ({ app, press, page }, typed = '') => {
   if (await startOver.isVisible()) await press(startOver);
   await page.keyboard.type(typed);
 };
+/** A phone folds the panel's switches away. */
+const unfold = async ({ app, press }) => {
+  const options = button(app, 'options');
+  if (await options.isVisible()) await press(options);
+};
 const openEntry = ({ app, press }) =>
   press(app.getByText('Green Basket, big shop').first());
 
@@ -84,6 +89,7 @@ const overlays = [
     on: 'dashboard',
     open: async (demo) => {
       await openLog(demo, '42.80Lucky');
+      await unfold(demo);
       await demo.press(button(demo.app, /^payee$/));
       await demo.app
         .getByRole('textbox', { name: 'Payee (optional)' })
@@ -96,6 +102,7 @@ const overlays = [
     on: 'dashboard',
     open: async (demo) => {
       await openLog(demo, '64.20Olive Yard');
+      await unfold(demo);
       await demo.press(button(demo.app, 'split with people'));
       await demo.press(button(demo.app, 'Theo'));
       await demo.press(button(demo.app, 'Maya'));

@@ -9,6 +9,7 @@ import { useNavigate } from '@tanstack/react-router';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,6 +19,7 @@ import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { Button } from '@/components/buttons';
 import { ChoiceField, TextField } from '@/components/form-fields';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
+import { cubeSize } from '@/components/use-cubes';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { sidesOfDraft, unsettledByNew } from '@/features/ledger/reconciled';
 import { typeAmount } from '@/features/quick-entry/amount-text';
@@ -49,12 +51,17 @@ import {
 import { previewRequest, usePreview } from '@/features/quick-entry/preview';
 import {
   categoryChips,
+  gridCategories,
   suggestionsFor,
   usualFor,
   type Suggestion,
 } from '@/features/quick-entry/recents';
 import { formatTerminalDay } from '@/features/today/format';
-import { IconArrowUpDownLine, IconCloseLine } from '@/generated/icons';
+import {
+  IconAddLine,
+  IconArrowUpDownLine,
+  IconCloseLine,
+} from '@/generated/icons';
 import { categoryStyles } from '@/lib/category-style';
 import { useCurrencyOptions } from '@/lib/currency-options';
 import { formatMoney } from '@/lib/format-money';
@@ -69,6 +76,7 @@ import {
   CategoryMark,
   categoryName,
   PanelSwitch,
+  pickClass,
 } from './log-parts.tsx';
 import {
   CategoryTray,
@@ -155,6 +163,30 @@ function firstForeign(
   );
 }
 
+/** Cubes the phone's form needs to show all its rows with the large figure. */
+const ROOMY = 53;
+
+/**
+ * Whether the form has less height than that, as over the keyboard with a
+ * large cube. It then takes the small figure and lower rows.
+ */
+function useIsShort(form: HTMLFormElement | null, phone: boolean): boolean {
+  const [short, setShort] = useState(false);
+  useLayoutEffect(() => {
+    if (form === null || !phone) return;
+    const read = () => {
+      setShort(form.clientHeight < ROOMY * cubeSize(form));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(form);
+    return () => {
+      observer.disconnect();
+    };
+  }, [form, phone]);
+  return phone && short;
+}
+
 type Tray = 'category' | 'day' | null;
 
 /**
@@ -208,6 +240,9 @@ export function LogForm({
 
   const busyRef = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
+  const short = useIsShort(formElement, phone);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const amountInput = useRef<{ focus: () => void }>(null);
   const noteInput = useRef<HTMLInputElement>(null);
 
@@ -335,13 +370,36 @@ export function LogForm({
     chipsFor(input, context),
   );
   const searching = input.note.trim() !== '';
-  // A transfer has two rows of accounts to show on a phone.
+  // A phone's grid keeps to two rows. Its categories stay in reach while a
+  // note is typed, as there is no category button beside it.
+  const inGrid = phone && input.kind !== 'transfer';
+  const matches = searching ? suggestions.slice(0, 3) : [];
+  const grid =
+    inGrid && input.lines.length === 0
+      ? gridCategories(
+          chipsFor(input, context) ?? [],
+          options.map(({ id }) => id),
+          draft.categoryId,
+          matches.length,
+        )
+      : { ids: [], more: false };
+  const chips = suggestionsFor('', [], options, grid.ids);
+  // What the arrows and Enter go through. A transfer has two rows of accounts
+  // to show on a phone.
   const shownSuggestions =
     tray !== null
       ? []
-      : phone && input.kind === 'transfer'
-        ? suggestions.slice(0, 2)
-        : suggestions;
+      : inGrid
+        ? searching
+          ? matches
+          : chips
+        : phone
+          ? suggestions.slice(0, 2)
+          : suggestions;
+  const cells =
+    inGrid && searching && tray === null
+      ? [...matches, ...chips]
+      : shownSuggestions;
   const selected = searching
     ? Math.min(active, shownSuggestions.length - 1)
     : active;
@@ -472,7 +530,20 @@ export function LogForm({
           : {}),
       });
     }
-    noteInput.current?.focus();
+    // On a phone a chip leaves the keyboard that is up as it is.
+    if (!(phone && suggestion.type === 'category' && suggestion.chip === true))
+      noteInput.current?.focus();
+  };
+
+  /** After a tray's pick. On a phone no keyboard comes up over the rest. */
+  const goOn = () => {
+    if (!phone) goTo('note');
+    else if (input.amount === '') goTo('amount');
+    // Always there, so at once: the next Enter is for it.
+    else
+      form.current
+        ?.querySelector<HTMLElement>('button[type="submit"]')
+        ?.focus();
   };
 
   const onAmountKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -555,6 +626,18 @@ export function LogForm({
         ? formatTerminalDay(localDate(input.day), locale)
         : input.day;
 
+  // A phone folds the switches away until one is wanted or on.
+  const folded =
+    phone &&
+    !optionsOpen &&
+    !tagsOpen &&
+    !payeeOpen &&
+    input.people === null &&
+    input.lines.length === 0 &&
+    input.foreignCurrency === '' &&
+    !input.outside &&
+    !input.monthly;
+
   // A transfer and a shared bill have no payee.
   const takesPayee = input.kind !== 'transfer' && input.people === null;
 
@@ -568,7 +651,10 @@ export function LogForm({
 
   return (
     <form
-      ref={form}
+      ref={(element) => {
+        form.current = element;
+        setFormElement(element);
+      }}
       noValidate
       autoComplete="off"
       aria-label={t('shell.log.title')}
@@ -601,7 +687,7 @@ export function LogForm({
           goTo('note');
         }
       }}
-      className="flex min-h-0 flex-col"
+      className={cn('flex min-h-0 flex-col compact:flex-1', short && 'tight')}
     >
       <div className="flex h-strip shrink-0 items-stretch bg-raised">
         <ToggleButtonGroup
@@ -683,10 +769,13 @@ export function LogForm({
               invalid={errors.amount !== undefined}
               describedBy={`${id}-status`}
               onKeyDown={onAmountKey}
+              short={short}
             />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 wide:min-h-52 wide:pl-0">
-            <div className="flex h-10 gap-px bg-chrome">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 wide:min-h-52 wide:pl-0 compact:gap-1.5 compact:px-pad compact:pt-0 compact:pb-1">
+            <div
+              className={cn('flex gap-px bg-chrome', short ? 'h-8' : 'h-10')}
+            >
               <input
                 ref={noteInput}
                 role="combobox"
@@ -714,7 +803,7 @@ export function LogForm({
                 onKeyDown={onNoteKey}
                 className="field h-full min-w-0 flex-1 px-2 font-ui text-big placeholder:text-text-muted"
               />
-              {input.lines.length > 0 ? null : (
+              {input.lines.length > 0 || inGrid ? null : (
                 <button
                   type="button"
                   aria-expanded={tray === 'category'}
@@ -800,7 +889,7 @@ export function LogForm({
                 onPick={(categoryId) => {
                   patch({ categoryId });
                   setTray(null);
-                  goTo('note');
+                  goOn();
                 }}
               />
             ) : tray === 'day' ? (
@@ -818,7 +907,7 @@ export function LogForm({
                   patch({ day: day === context.today ? null : day });
                   if (!done) return;
                   setTray(null);
-                  goTo('note');
+                  goOn();
                 }}
                 onTime={(time) => {
                   patch({ time });
@@ -835,9 +924,12 @@ export function LogForm({
                       ? 'shell.log.recent'
                       : 'shell.log.frequent',
                 )}
-                className="grid min-h-13 grid-cols-3 content-start gap-1 compact:min-h-6 compact:grid-cols-2"
+                className={cn(
+                  'grid min-h-13 grid-cols-3 content-start gap-1 compact:min-h-0 compact:empty:hidden',
+                  input.kind === 'transfer' && 'compact:grid-cols-2',
+                )}
               >
-                {shownSuggestions.map((suggestion, index) => (
+                {cells.map((suggestion, index) => (
                   <SuggestionCell
                     key={
                       suggestion.type === 'note'
@@ -860,7 +952,20 @@ export function LogForm({
                     }}
                   />
                 ))}
-                {shownSuggestions.length > 0 ? null : (
+                {grid.more ? (
+                  <button
+                    type="button"
+                    data-more-categories
+                    onClick={() => {
+                      setTray('category');
+                      goTo('category');
+                    }}
+                    className={cn(pickClass, 'text-text-muted')}
+                  >
+                    {t('shell.log.moreCategories')}
+                  </button>
+                ) : null}
+                {phone || shownSuggestions.length > 0 ? null : (
                   <p className="col-span-full truncate text-text-muted">
                     {usual === undefined
                       ? searching &&
@@ -878,6 +983,7 @@ export function LogForm({
 
             <div data-log-part="accounts" className="flex flex-col gap-2">
               <AccountTiles
+                plain={input.kind !== 'transfer'}
                 label={t(
                   input.kind === 'income' ? 'shell.log.into' : 'shell.log.from',
                 )}
@@ -934,7 +1040,10 @@ export function LogForm({
               </div>
             ) : null}
 
-            <div className="flex flex-wrap gap-x-6">
+            <div
+              data-log-part="switches"
+              className="flex flex-wrap items-center gap-x-6"
+            >
               {input.kind === 'transfer' ? (
                 <button
                   type="button"
@@ -950,7 +1059,29 @@ export function LogForm({
                   {t('shell.log.swap')}
                 </button>
               ) : null}
-              {switchesFor(input.kind).map((name) => (
+              {folded ? (
+                <button
+                  type="button"
+                  aria-expanded={false}
+                  onClick={() => {
+                    setOptionsOpen(true);
+                    // Off the field, so the keyboard makes room for them.
+                    goTo('field:[data-log-part="switches"] button');
+                  }}
+                  className="flex h-hit items-center gap-2 text-text-muted hover:text-text"
+                >
+                  <IconAddLine className="size-4" />
+                  {t('shell.log.options')}
+                </button>
+              ) : null}
+              {folded && usual !== undefined ? (
+                <span className="ml-auto truncate text-text-muted">
+                  {t('shell.log.lastTime', {
+                    amount: formatMoney(usual.amount, 'symbol', locale),
+                  })}
+                </span>
+              ) : null}
+              {(folded ? [] : switchesFor(input.kind)).map((name) => (
                 <PanelSwitch
                   key={name}
                   isOn={
@@ -967,7 +1098,9 @@ export function LogForm({
                   {t(`shell.log.switches.${name}`)}
                 </PanelSwitch>
               ))}
-              {input.kind === 'transfer' || input.people !== null ? null : (
+              {folded ||
+              input.kind === 'transfer' ||
+              input.people !== null ? null : (
                 <PanelSwitch
                   isOn={input.foreignCurrency !== ''}
                   onChange={() => {
@@ -983,7 +1116,7 @@ export function LogForm({
                   {t('shell.log.switches.foreign')}
                 </PanelSwitch>
               )}
-              {takesPayee ? (
+              {takesPayee && !folded ? (
                 <PanelSwitch
                   isOn={payeeOpen}
                   onChange={() => {
@@ -996,16 +1129,18 @@ export function LogForm({
                   {t('shell.log.switches.payee')}
                 </PanelSwitch>
               ) : null}
-              <PanelSwitch
-                isOn={tagsOpen}
-                onChange={() => {
-                  // Closing it takes the tags off, so none are saved unseen.
-                  if (tagsOpen) patch({ tagIds: [] });
-                  setTagsOpen(!tagsOpen);
-                }}
-              >
-                {t('shell.log.switches.tags')}
-              </PanelSwitch>
+              {folded ? null : (
+                <PanelSwitch
+                  isOn={tagsOpen}
+                  onChange={() => {
+                    // Closing it takes the tags off, so none are saved unseen.
+                    if (tagsOpen) patch({ tagIds: [] });
+                    setTagsOpen(!tagsOpen);
+                  }}
+                >
+                  {t('shell.log.switches.tags')}
+                </PanelSwitch>
+              )}
             </div>
 
             <div ref={extras} className="flex flex-col gap-2 empty:hidden">
@@ -1152,7 +1287,15 @@ export function LogForm({
             {unlogged.length === 0 ? null : t('shell.log.unloggedWaits')}
           </p>
         </div>
-        <Button kind="primary" type="submit" className="h-auto px-6">
+        <Button
+          // Still takes a press, which says what is missing.
+          kind={phone && !result.ok ? 'plain' : 'primary'}
+          type="submit"
+          className={cn(
+            'h-auto px-6',
+            phone && !result.ok && 'text-text-muted',
+          )}
+        >
           {asked ? t('shell.log.logAnyway') : t('shell.log.logIt')}
           <span className="compact:hidden" aria-hidden="true">
             [enter]

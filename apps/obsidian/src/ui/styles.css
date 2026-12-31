@@ -208,6 +208,11 @@ html::-webkit-scrollbar {
     font-variant-ligatures: none;
     overflow-x: hidden;
   }
+  /* iOS draws its own blue one otherwise. */
+  input,
+  textarea {
+    caret-color: var(--text);
+  }
   ::selection {
     background-color: var(--selection);
   }
@@ -272,6 +277,13 @@ html::-webkit-scrollbar {
   }
   .scale:not([data-roomy]) .tight {
     --h-hit: calc(var(--u) * 4);
+  }
+}
+
+/* While something is typed on a phone, the tab bar gives its room up. */
+@container frame (width < 600px) {
+  .ar-mobile [data-typing] [data-slot='nav'] {
+    display: none;
   }
 }
 

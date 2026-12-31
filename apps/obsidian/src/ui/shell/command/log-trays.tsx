@@ -51,7 +51,10 @@ export function SuggestionCell({
       role="option"
       aria-selected={isActive}
       aria-checked={isChip ? isChosen : undefined}
-      // The focus stays in the note; the option is only pressed.
+      // The focus stays where it is, and with it the on-screen keyboard.
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       onPointerDown={(event) => {
         event.preventDefault();
       }}
@@ -236,6 +239,21 @@ export function DayTray({
   );
 }
 
+/** A phone's one line on cover: the first budget, and how many more. */
+function CoverLine({ covers }: { covers: CoverPreviewView['covers'] }) {
+  const [first] = covers;
+  if (first === undefined) return null;
+  return (
+    <p className="flex max-w-full min-w-0 gap-2 whitespace-nowrap text-text-muted">
+      <span>{t('shell.log.takesFrom', { amount: show(first.amount) })}</span>
+      <span className="truncate font-ui">{first.name}</span>
+      {covers.length === 1 ? null : (
+        <span>{t('shell.log.takesMore', { count: covers.length - 1 })}</span>
+      )}
+    </p>
+  );
+}
+
 /**
  * What the entry would leave, from the server's preview; where the API has
  * none, what to do next or that the figure follows once it is logged.
@@ -276,7 +294,10 @@ export function Outcome({
             {show(after)}
           </span>
         </p>
-        {preview.covers.length === 0 ? null : (
+        {preview.covers.length === 0 ? null : phone &&
+          !preview.needsConfirmation ? (
+          <CoverLine covers={preview.covers} />
+        ) : (
           <p
             className={cn(
               'flex min-w-0 items-center gap-2',

@@ -126,6 +126,29 @@ export function categoryChips(
   return [...new Set([...first, ...often])].slice(0, SHOWN);
 }
 
+/** What the phone's category grid holds: two rows of three. */
+const GRID = 6;
+
+/**
+ * The categories in the phone's grid, which stays at two rows: the chips, then
+ * the others in their own order, `taken` cells fewer. The chosen one is always
+ * among them. `more` when some are left out: that takes a cell too.
+ */
+export function gridCategories(
+  chips: readonly string[],
+  all: readonly string[],
+  chosenId: string,
+  taken = 0,
+): { ids: string[]; more: boolean } {
+  const known = new Set(all);
+  const order = [...new Set([...chips, ...all])].filter((id) => known.has(id));
+  const more = order.length > GRID - taken;
+  const ids = order.slice(0, Math.max(1, GRID - taken - (more ? 1 : 0)));
+  if (known.has(chosenId) && !ids.includes(chosenId))
+    ids[ids.length - 1] = chosenId;
+  return { ids, more };
+}
+
 /** Whether the text, or a word in it, starts with `query`. */
 function startsAWord(text: string, query: string): boolean {
   const key = noteKey(text);

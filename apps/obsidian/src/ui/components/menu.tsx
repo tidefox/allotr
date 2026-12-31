@@ -55,6 +55,8 @@ export type MenuItemProps = {
   icon?: ComponentType<IconProps>;
   /** A key hint on the right, for example `f`. */
   hint?: string;
+  /** A figure on the right, for example an account's balance. */
+  detail?: ReactNode;
   destructive?: boolean;
   /** A subcategory-style row, set in from its parent. */
   indent?: boolean;
@@ -69,6 +71,7 @@ export function MenuItem({
   named = false,
   icon: Icon,
   hint,
+  detail,
   destructive = false,
   indent = false,
   disabled = false,
@@ -102,6 +105,9 @@ export function MenuItem({
           <span className={cn('min-w-0 flex-1 truncate', named && 'font-ui')}>
             {label}
           </span>
+          {detail === undefined ? null : (
+            <span className="shrink-0 text-text-muted">{detail}</span>
+          )}
           {hint === undefined ? null : (
             <kbd className="shrink-0 text-text-muted">{hint}</kbd>
           )}

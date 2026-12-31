@@ -50,7 +50,7 @@ function Block({ scale }: { scale: 1 | 2 | null }) {
     <span
       data-caret=""
       className={cn(
-        'caret-blink absolute bottom-0 left-0 w-2 bg-primary forced-colors:bg-[CanvasText]',
+        'caret-blink absolute bottom-0 left-0 w-2 bg-text forced-colors:bg-[CanvasText]',
         scale === 2 ? 'h-20' : 'h-10',
       )}
     />
@@ -70,7 +70,7 @@ function Caret({ scale }: { scale: 1 | 2 | null }) {
       {scale === null ? (
         <span
           data-caret=""
-          className="caret-blink absolute bottom-0 -left-px h-10 w-0.5 bg-primary forced-colors:bg-[CanvasText]"
+          className="caret-blink absolute bottom-0 -left-px h-10 w-0.5 bg-text forced-colors:bg-[CanvasText]"
         />
       ) : (
         <span className="absolute bottom-0 -left-2">
@@ -106,6 +106,7 @@ export function LogAmount({
   invalid,
   describedBy,
   onKeyDown,
+  short = false,
 }: {
   ref: Ref<{ focus: () => void }>;
   label: string;
@@ -117,6 +118,8 @@ export function LogAmount({
   invalid: boolean;
   describedBy: string;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** Little height to spare: the figure is drawn in single cubes. */
+  short?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLLabelElement>(null);
@@ -163,7 +166,8 @@ export function LogAmount({
         1 +
         GAP,
     );
-  const scale = widthAt(2) <= width ? 2 : widthAt(1) <= width ? 1 : null;
+  const scale =
+    !short && widthAt(2) <= width ? 2 : widthAt(1) <= width ? 1 : null;
 
   const [start, end] = selection;
   const cursorAt = (index: number) =>
@@ -253,7 +257,10 @@ export function LogAmount({
   return (
     <label
       ref={box}
-      className="relative flex h-24 cursor-text items-center justify-center"
+      className={cn(
+        'relative flex cursor-text items-center justify-center',
+        short ? 'h-12' : 'h-24 compact:h-22',
+      )}
     >
       <span className="sr-only">{label}</span>
       <input
