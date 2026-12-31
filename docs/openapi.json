@@ -63063,6 +63063,21 @@
         ],
         "summary": "Fill an empty ledger from a bundle",
         "description": "Applies the whole bundle in one database transaction: all of it or none of it. Items refer to each other by name. Each error names the failing item as a JSON Pointer in `errors[].path`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "add",
+                "replace"
+              ],
+              "default": "add"
+            },
+            "required": false,
+            "name": "categories",
+            "in": "query"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

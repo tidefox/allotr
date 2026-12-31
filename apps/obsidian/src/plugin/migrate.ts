@@ -112,7 +112,8 @@ export async function withImported<T>(
     ...(log === undefined ? {} : { log }),
   });
   try {
-    const response = await fresh.fetch('/v1/import', {
+    // An export lists every category there is, so the starter ones go.
+    const response = await fresh.fetch('/v1/import?categories=replace', {
       method: 'POST',
       headers: { ...HEADERS, 'content-type': 'application/json' },
       body: text,

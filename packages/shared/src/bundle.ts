@@ -86,12 +86,16 @@ const categorySchema = z.strictObject({
   /** New categories default to false; a match keeps its own. */
   isPaycheck: z.boolean().optional(),
   /**
-   * Only used when the category is created; a match keeps its own. Only an
+   * Only used when the category is created; a match keeps its own unless
+   * the import replaces the categories. Only an
    * income category can be anything but earned. Omitted, a new category
    * takes its parent's class, else `earned`.
    */
   incomeClass: incomeClassSchema.optional(),
-  /** Only used when the category is created; a match keeps its own. */
+  /**
+   * Only used when the category is created; a match keeps its own unless
+   * the import replaces the categories.
+   */
   colour: categoryColourSchema.optional(),
   icon: categoryIconSchema.optional(),
 });
@@ -605,6 +609,18 @@ export const exportFormatSchema = z.enum(['json', 'csv', 'beancount']);
 export type ExportFormat = z.infer<typeof exportFormatSchema>;
 export const exportQuerySchema = z.object({
   format: exportFormatSchema.default('json'),
+});
+
+export const importQuerySchema = z.object({
+  /**
+   * What becomes of the categories a new ledger starts with. `add` keeps
+   * them all and their own look, and creates what the bundle lists besides.
+   * `replace` is for restoring an export, which lists every category: the
+   * others are removed unless the bundle uses them, and a match takes the
+   * bundle's look and income class. A bundle that does not say `isPaycheck`
+   * for each category it lists is not an export, and is added.
+   */
+  categories: z.enum(['add', 'replace']).default('add'),
 });
 
 export const importResultSchema = z.object({

@@ -1,6 +1,7 @@
 import {
   bundleLimits,
   bundleSchema,
+  importQuerySchema,
   importResultSchema,
   maxBundleBytes,
 } from '@allotr/shared';
@@ -31,6 +32,7 @@ const importRoute = createRoute({
   description:
     'Applies the whole bundle in one database transaction: all of it or none of it. Items refer to each other by name. Each error names the failing item as a JSON Pointer in `errors[].path`.',
   request: {
+    query: importQuerySchema,
     body: {
       content: { 'application/json': { schema: bundleSchema } },
       required: true,
@@ -72,7 +74,13 @@ export function registerImportRoutes(
     importRoute,
     async (c) =>
       c.json(
-        await importBundle(db, c.get('user').id, c.req.valid('json'), now()),
+        await importBundle(
+          db,
+          c.get('user').id,
+          c.req.valid('json'),
+          now(),
+          c.req.valid('query'),
+        ),
         201,
       ),
     (result, c) => {

@@ -195,7 +195,37 @@ async function run(engine, browser) {
     JSON.stringify(out) === JSON.stringify(ledger),
   );
 
-  // 5. Saved: survives a reload.
+  // 5. A restore does not bring back a starter category that is gone.
+  const removed = await page.evaluate(async () => {
+    const runtime = await window.plugin.getRuntime();
+    const headers = { 'x-allotr-client': 'web' };
+    const list = await runtime.fetch('/v1/categories', { headers });
+    const { categories } = await list.json();
+    const { id } = categories.find((x) => x.name === 'Transport');
+    const r = await runtime.fetch(`/v1/categories/${id}`, {
+      method: 'DELETE',
+      headers,
+    });
+    return r.status;
+  });
+  c('a starter category is deleted', removed === 204, String(removed));
+  const without = await exported(page);
+  await page.evaluate(
+    (text) => window.harness.addFile('without-transport.json', text),
+    JSON.stringify(without),
+  );
+  n = await importVia(page, 'without-transport.json');
+  await page.locator('.allotr-confirm-replace').click();
+  await waitNotice(page, n, 'import done|refused|failed');
+  ledger = await exported(page);
+  const names = (bundle) => bundle.categories.map((x) => x.name).sort();
+  c(
+    'the restored categories are the exported ones',
+    JSON.stringify(names(ledger)) === JSON.stringify(names(without)),
+    names(ledger).join(', '),
+  );
+
+  // 6. Saved: survives a reload.
   await page.evaluate(() => window.plugin.getRuntime().then((r) => r.flush()));
   await page.reload();
   await startPlugin(page);

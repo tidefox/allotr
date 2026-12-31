@@ -502,7 +502,14 @@ existing one takes the bundle's `isPaycheck`. A new category may carry
 `incomeClass` (`earned`, `passive`, `gift` or `refund`; an income category
 only, default its parent's class, else `earned`) and
 `colour` (`series-1` to `series-8`) and `icon` (a name from the fixed set in
-`packages/shared/src/category-style.ts`); a match keeps its own style. Accounts may carry `colour`, `icon`,
+`packages/shared/src/category-style.ts`); a match keeps its own style. That is for adding to the starter categories;
+`POST /v1/import?categories=replace` restores an export instead: a starter
+category that the bundle neither lists nor uses is removed, so one that was
+merged, deleted or renamed does not come back, and a match takes the bundle's
+income class, `colour` and `icon`. The plugin always asks for this; it
+applies only to a bundle that states `isPaycheck` for every category, as an
+export does, and a shorter list written by hand still adds.
+Accounts may carry `colour`, `icon`,
 `creditLimit`, `dueDay` and `minPayment` (credit accounts only), `subtype`,
 and pools `colour` and
 `icon`, which round-trip through export and import. IOUs travel as their own entry

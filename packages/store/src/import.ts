@@ -32,7 +32,9 @@ import {
 } from './import-budgets.ts';
 import { createIouIn, recordRepaymentIn, writeOffIouIn } from './ious.ts';
 import {
+  categoriesToRemove,
   categoryKey,
+  listsEveryCategory,
   nameKey,
   resolveBundle,
   type ExistingCategory,
@@ -119,6 +121,53 @@ async function existingCategories(
     parentId: row.parent_id,
     isPaycheck: row.is_paycheck === 1,
   }));
+}
+
+/** Removes the starter categories the bundle does not have. */
+async function removeOtherCategories(
+  trx: Db,
+  userId: string,
+  bundle: Bundle,
+): Promise<void> {
+  const removed = categoriesToRemove(
+    bundle,
+    await existingCategories(trx, userId),
+  );
+  if (removed.length === 0) return;
+  // In one statement, so a parent can go together with its children.
+  await trx
+    .deleteFrom('categories')
+    .where('user_id', '=', userId)
+    .where('id', 'in', removed)
+    .execute();
+}
+
+/** Gives each listed category what the bundle says, or the plain default. */
+async function applyCategoryDetails(
+  trx: Db,
+  userId: string,
+  bundle: Bundle,
+  categoryIds: ReadonlyMap<string, string>,
+  now: Date,
+): Promise<void> {
+  for (const { name, parent, incomeClass, colour, icon } of bundle.categories) {
+    const key =
+      parent === undefined
+        ? nameKey(name)
+        : `${nameKey(parent)}/${nameKey(name)}`;
+    await trx
+      .updateTable('categories')
+      .set({
+        name,
+        income_class: incomeClass ?? 'earned',
+        colour: colour ?? null,
+        icon: icon ?? null,
+        updated_at: now.toISOString(),
+      })
+      .where('user_id', '=', userId)
+      .where('id', '=', lookup(categoryIds, key))
+      .execute();
+  }
 }
 
 // Runs one item's write; a refusal points at that item.
@@ -435,6 +484,10 @@ export async function importBundle(
   userId: string,
   bundle: Bundle,
   now: Date,
+  options: {
+    /** `replace`: an export's categories instead of the starter ones. */
+    categories?: 'add' | 'replace' | undefined;
+  } = {},
 ): Promise<ImportResult> {
   return db.transaction().execute(async (trx) => {
     if (!(await isEmpty(trx, userId))) {
@@ -443,6 +496,11 @@ export async function importBundle(
         'ledger_not_empty',
         'Import fills a new ledger. This one already has accounts, entries, bills, rates, pools or budgets.',
       );
+    }
+    const replaces =
+      options.categories === 'replace' && listsEveryCategory(bundle);
+    if (replaces) {
+      await removeOtherCategories(trx, userId, bundle);
     }
     const resolved = resolveBundle(
       bundle,
@@ -498,6 +556,9 @@ export async function importBundle(
         ),
       );
       categoryIds.set(item.key, id);
+    }
+    if (replaces) {
+      await applyCategoryDetails(trx, userId, bundle, categoryIds, now);
     }
 
     const accountIds = new Map<string, string>();
