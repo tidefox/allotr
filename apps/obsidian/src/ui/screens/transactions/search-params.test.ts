@@ -118,3 +118,16 @@ describe('sort', () => {
     expect(searchOf({ sort: 'date-desc' }).sort).toBeUndefined();
   });
 });
+
+describe('deleted entries', () => {
+  it('are left out unless the address asks for them', () => {
+    expect(viewOf({}).deleted).toBe(false);
+    expect(validateTransactionsSearch({ deleted: 'yes' }).deleted).toBe(
+      undefined,
+    );
+    const search = validateTransactionsSearch({ deleted: 'show' });
+    expect(viewOf(search).deleted).toBe(true);
+    expect(searchOf(viewOf(search)).deleted).toBe('show');
+    expect(searchOf({ deleted: false }).deleted).toBeUndefined();
+  });
+});

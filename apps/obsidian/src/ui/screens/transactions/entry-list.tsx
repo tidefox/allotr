@@ -122,7 +122,15 @@ function EntryCells({
         className="min-w-0 truncate font-ui"
         title={row.detail === null ? row.title : `${row.title} · ${row.detail}`}
       >
-        <span data-name="">{row.title}</span>
+        <span
+          data-name=""
+          className={cn(
+            (row.deleted || row.undo) && 'text-text-muted',
+            row.deleted && 'line-through',
+          )}
+        >
+          {row.title}
+        </span>
         {row.detail === null ? null : (
           <span className="text-text-muted"> {row.detail}</span>
         )}
@@ -134,6 +142,9 @@ function EntryCells({
           </span>
         )}
       </span>
+      {row.deleted ? (
+        <Tag className="shrink-0">{t('transactions.list.deletedTag')}</Tag>
+      ) : null}
       {row.bill === null ? null : (
         <Tag className="shrink-0">{t('transactions.list.billTag')}</Tag>
       )}
@@ -161,7 +172,12 @@ function EntryCells({
         ]),
     row.amount === null ? null : (
       <span key="amount" className="block text-right">
-        <Amount amount={row.amount} kind={kindOf(row)} />
+        <Amount
+          amount={row.amount}
+          kind={kindOf(row)}
+          // Neither counts any more: together they come to nothing.
+          {...(row.deleted || row.undo ? { className: 'text-text-muted' } : {})}
+        />
       </span>
     ),
   ];

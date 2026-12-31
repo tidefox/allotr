@@ -67,6 +67,49 @@ check(
   ),
 );
 
+// A deleted entry is listed only on request, and can be brought back.
+await go('transactions');
+const rows = app.locator('main [data-entry]');
+await press(rows.first());
+await settle();
+await press(sheet.getByRole('button', { name: /^delete/i }).first());
+await settle();
+const sure = sheet.getByRole('button', { name: /^delete/i });
+if ((await sure.count()) > 0) await press(sure.last());
+await settle();
+await press(sheet.getByRole('button', { name: 'Close' }).first());
+await settle();
+const struck = rows.filter({ has: app.page().locator('.line-through') });
+check('a deleted entry is not listed', (await struck.count()) === 0);
+const listed = await rows.count();
+await press(app.getByRole('button', { name: /^filter/i }).first());
+await press(
+  app.page().getByRole('menuitemcheckbox', { name: 'deleted entries' }),
+);
+await app.page().keyboard.press('Escape');
+await settle();
+check(
+  'the filter menu lists it with its undo',
+  (await struck.count()) === 1 && (await rows.count()) === listed + 2,
+  `${await struck.count()} struck, ${listed} -> ${await rows.count()} rows`,
+);
+await press(struck.first());
+check(
+  'a deleted entry has restore',
+  await sheet
+    .getByRole('button', { name: /restore/i })
+    .waitFor()
+    .then(
+      () => true,
+      () => false,
+    ),
+);
+await press(sheet.getByRole('button', { name: 'Close' }).first());
+await settle();
+await press(app.getByRole('button', { name: 'Remove deleted entries' }));
+await settle();
+check('removing its chip hides them again', (await rows.count()) === listed);
+
 await go('reports/trends');
 const plot = app.getByRole('img', { name: /trend|categor/i }).first();
 const field = await box(plot);

@@ -147,11 +147,13 @@ describe('reorderBlocked', () => {
     categories: [],
     accounts: [],
     sort: 'date-desc' as const,
+    deleted: false,
   };
   it('allows moves only newest first and unfiltered', () => {
     expect(reorderBlocked(view)).toBe(false);
     expect(reorderBlocked({ ...view, sort: 'date-asc' })).toBe(true);
     expect(reorderBlocked({ ...view, sort: 'amount-desc' })).toBe(true);
     expect(reorderBlocked({ ...view, q: 'a' })).toBe(true);
+    expect(reorderBlocked({ ...view, deleted: true })).toBe(true);
   });
 });

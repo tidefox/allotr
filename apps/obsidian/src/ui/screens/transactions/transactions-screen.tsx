@@ -105,7 +105,7 @@ export function TransactionsScreen() {
     accountId: view.accounts.length === 0 ? undefined : view.accounts.join(','),
     categoryId:
       view.categories.length === 0 ? undefined : view.categories.join(','),
-    undone: 'hide',
+    undone: view.deleted ? 'show' : 'hide',
   };
   const list = useInfiniteQuery({
     ...ledgerQuery(filter),
@@ -145,6 +145,9 @@ export function TransactionsScreen() {
           ? []
           : [{ key: `account:${id}`, label: account.name }];
       }),
+      ...(view.deleted
+        ? [{ key: 'deleted', label: t('transactions.filter.deleted') }]
+        : []),
     ];
   }, [view, wide, allCategories, allAccounts]);
   const filterCount = chips.filter((chip) => chip.key !== 'q').length;
@@ -153,6 +156,7 @@ export function TransactionsScreen() {
     if (key === 'q') change({ q: undefined });
     else if (key === 'payee') change({ payee: undefined });
     else if (key === 'type') change({ type: undefined });
+    else if (key === 'deleted') change({ deleted: false });
     else if (key.startsWith('category:') && allCategories !== undefined) {
       change({
         categories: removeCategory(
@@ -185,8 +189,9 @@ export function TransactionsScreen() {
     });
   }, [pages, allAccounts, allCategories, view.group, view.sort, todayDate]);
 
-  // A filter or search can hide entries of a day it shows, and only the
-  // newest-first order lists a day the way moves read it: no moves then.
+  // A filter or search can hide entries of a day it shows, a deleted entry
+  // has no place to move to, and only the newest-first order lists a day the
+  // way moves read it: no moves then.
   const moveBlocked = reorderBlocked(view);
   const dayRows = useMemo(
     () => reorderableDays(model ?? [], view.group, list.hasNextPage),
@@ -212,6 +217,7 @@ export function TransactionsScreen() {
       type: undefined,
       categories: [],
       accounts: [],
+      deleted: false,
     });
   };
   // From 1000 px the first entry is open by default (replacing the address,

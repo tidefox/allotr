@@ -48,6 +48,8 @@ export interface TransactionsSearch {
   accounts?: string[] | undefined;
   group?: Group | undefined;
   sort?: Sort | undefined;
+  /** Also list deleted entries and their undos. */
+  deleted?: 'show' | undefined;
   /** The entry shown in the detail pane or sheet. */
   entry?: string | undefined;
 }
@@ -109,6 +111,7 @@ export function validateTransactionsSearch(
     accounts: ids(search.accounts),
     group: group === DEFAULT_GROUP ? undefined : group,
     sort: sort === DEFAULT_SORT ? undefined : sort,
+    deleted: oneOf(['show'], search.deleted),
     entry: id(search.entry),
   };
 }
@@ -123,6 +126,8 @@ export interface TransactionsView {
   accounts: readonly string[];
   group: Group;
   sort: Sort;
+  /** Whether deleted entries and their undos are listed too. */
+  deleted: boolean;
   entry: string | undefined;
 }
 
@@ -136,6 +141,7 @@ export function viewOf(search: TransactionsSearch): TransactionsView {
     accounts: search.accounts ?? [],
     group: search.group ?? DEFAULT_GROUP,
     sort: search.sort ?? DEFAULT_SORT,
+    deleted: search.deleted === 'show',
     entry: search.entry,
   };
 }
@@ -153,6 +159,7 @@ export function searchOf(view: Partial<TransactionsView>): TransactionsSearch {
     accounts: merged.accounts.length === 0 ? undefined : [...merged.accounts],
     group: merged.group === DEFAULT_GROUP ? undefined : merged.group,
     sort: merged.sort === DEFAULT_SORT ? undefined : merged.sort,
+    deleted: merged.deleted ? 'show' : undefined,
     entry: merged.entry,
   };
 }

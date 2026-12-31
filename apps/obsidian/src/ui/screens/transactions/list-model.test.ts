@@ -158,6 +158,40 @@ describe('txRows', () => {
   });
 });
 
+describe('deleted entries', () => {
+  it('marks the deleted entry, and names it in its undo', () => {
+    const gone = entry({
+      id: 'e-9',
+      categoryId: 'c-fun',
+      note: 'Arcade',
+      postings: spend(700),
+      reversedById: 'e-10',
+    });
+    const undo = entry({
+      id: 'e-10',
+      kind: 'reversal',
+      postings: spend(-700),
+      reversesId: 'e-9',
+    });
+    const [first, second, third] = txRows(
+      [undo, gone, ...entries],
+      accounts,
+      categories,
+    );
+    expect(first).toMatchObject({
+      title: 'Deleted: Arcade',
+      undo: true,
+      deleted: false,
+    });
+    expect(second).toMatchObject({
+      title: 'Arcade',
+      undo: false,
+      deleted: true,
+    });
+    expect(third).toMatchObject({ undo: false, deleted: false });
+  });
+});
+
 describe('bill tag', () => {
   it('names the bill an entry settled', () => {
     const rows = txRows(entries, accounts, categories);

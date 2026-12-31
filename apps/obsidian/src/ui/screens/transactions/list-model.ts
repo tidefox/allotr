@@ -47,7 +47,9 @@ export interface TxRow {
   /** Which end of a withdrawal link that counts this entry is (ADR 0038). */
   link: 'expense' | 'withdrawal' | null;
   moves: boolean;
-  /** Deleted and shown anyway, or an undo. */
+  /** Deleted, and listed because the user asked for deleted entries. */
+  deleted: boolean;
+  /** The undo that deleted another entry. */
   undo: boolean;
   style: CategoryStyle | null;
 }
@@ -114,7 +116,9 @@ export function txRows(
   categories: readonly CategoryView[],
 ): TxRow[] {
   const byId = new Map(transactions.map((e) => [e.id, e]));
-  return ledgerRows(transactions, accounts, categories).map((row, index) => {
+  const ledger = ledgerRows(transactions, accounts, categories);
+  const rowById = new Map(ledger.map((row) => [row.id, row]));
+  return ledger.map((row, index) => {
     const entry = transactions[index];
     const source =
       entry === undefined
@@ -122,12 +126,23 @@ export function txRows(
         : entry.reversesId === null
           ? entry
           : (byId.get(entry.reversesId) ?? entry);
+    // An undo is named like the row it undoes, when that is loaded too.
+    const undone =
+      row.reversesId === null ? undefined : rowById.get(row.reversesId);
     return {
       id: row.id,
       kind: row.kind,
       time: entry?.occurredTime?.slice(0, 5) ?? null,
       ...(row.kind === 'reversal'
-        ? { title: rowTitle(row), detail: null }
+        ? {
+            title:
+              undone === undefined
+                ? rowTitle(row)
+                : t('ledger.undoOf', {
+                    title: rowTexts(undone, rowTitle(undone)).title,
+                  }),
+            detail: null,
+          }
         : rowTexts(row, rowTitle(row))),
       category:
         source === undefined ? null : entryCategoryLabel(source, categories),
@@ -138,6 +153,7 @@ export function txRows(
       bill: entry?.billId == null ? null : (entry.billName ?? null),
       link: entry === undefined ? null : linkRoleOf(entry, true),
       moves: row.moves,
+      deleted: row.undone,
       undo: row.kind === 'reversal',
       style: row.style,
     };
