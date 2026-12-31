@@ -36,23 +36,28 @@ const cssFile = readdirSync(assets).find((f) => f.endsWith('.css'));
 if (cssFile === undefined) throw new Error('no CSS in the web build');
 let css = readFileSync(join(assets, cssFile), 'utf8');
 
-// 2. Fonts: only the Latin faces (and the mono symbols, `฿` and the arrows)
-// are inlined, under
-// Allotr's own family names; they go to document.head at runtime.
-const keepFont = /(?:^|-)(?:latin|latin-ext|symbols2|extra)-wght-normal/;
+// 2. Fonts (src/ui/fonts.css) are inlined with their licence texts; they go to
+// document.head at runtime, as @font-face is ignored inside a shadow root.
 const fontFaces = [...css.matchAll(/@font-face\{[^}]*\}/g)].map((m) => m[0]);
 css = css.replace(/@font-face\{[^}]*\}\s*/g, '');
-const fontCss = fontFaces
-  .filter((face) => keepFont.test(face))
-  .map((face) =>
-    face.replace(/url\(([^)]+)\)/, (_m, url) => {
+const licences = [
+  '@fontsource-variable/jetbrains-mono',
+  '@fontsource/ibm-plex-sans-thai',
+  '@fontsource-variable/geist-mono',
+].map((pkg) =>
+  readFileSync(join(here, 'node_modules', pkg, 'LICENSE'), 'utf8').trim(),
+);
+const fontCss = [
+  `/*\n${licences.join('\n\n')}\n*/`,
+  ...fontFaces.map((face) =>
+    face.replace(/url\(["']?([^"')]+)["']?\)/, (match, url) => {
+      // Vite inlines a small file itself.
+      if (url.startsWith('data:')) return match;
       const file = join(webDist, url.replace(/^\//, ''));
       return `url(data:font/woff2;base64,${readFileSync(file).toString('base64')})`;
     }),
-  )
-  .join('\n')
-  .replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable');
-css = css.replaceAll('Geist Mono Variable', 'Allotr Geist Mono Variable');
+  ),
+].join('\n');
 
 // 3. @property rules are ignored in shadow roots: hoist them to document.head.
 const properties = [...css.matchAll(/@property\s+--[a-z0-9-]+\{[^}]*\}/g)].map(

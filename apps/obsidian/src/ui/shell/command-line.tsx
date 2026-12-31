@@ -496,6 +496,7 @@ export function CommandLine() {
             key={account.id}
             id={account.id}
             label={account.name}
+            named
           />
         ))}
       </MenuButton>

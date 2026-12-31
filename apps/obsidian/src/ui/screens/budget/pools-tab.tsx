@@ -211,6 +211,7 @@ function PoolCard({
   return (
     <Tile
       title={pool.name}
+      named
       primary={pool.checked}
       className={className}
       actions={

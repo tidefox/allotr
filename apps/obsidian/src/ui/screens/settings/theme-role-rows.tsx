@@ -43,7 +43,7 @@ function Ratio({ role, of }: { role: Role; of: RoleRatio }) {
   return (
     <span className={pass ? 'text-text-muted' : 'text-negative'}>
       <span aria-hidden="true" className={pass ? 'text-positive' : ''}>
-        {pass ? '✓ ' : '✗ '}
+        {pass ? '✓ ' : '✕ '}
       </span>
       {t('themes.ratioOn', {
         ratio: formatContrastRatio(ratio),

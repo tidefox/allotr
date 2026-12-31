@@ -34,6 +34,32 @@ export const budgetLineColumns: readonly RowColumn[] = [
   { width: amountTrack(11) },
 ];
 
+/**
+ * The columns of a list that sizes them over all its rows: the name takes the
+ * free room up to the longest one before the bar does, and the amounts no more
+ * than the longest of them.
+ *
+ * A subgrid row takes its side padding out of the edge columns, so the lead
+ * adds it and the others are as wide as their content.
+ */
+export const fittedLineColumns: readonly RowColumn[] = [
+  { width: 'calc(1.5rem + var(--pad))' },
+  { width: 'max-content' },
+  { width: 'minmax(5rem, max-content)' },
+  { width: 'minmax(2.25rem, 1fr)' },
+  { width: 'max-content', from: 'medium' },
+  { width: 'max-content' },
+];
+
+/** The columns a line has: lead is column 0 and spent column 4. */
+export function lineColumns<T>(
+  list: readonly T[],
+  showLead: boolean,
+  showSpent: boolean,
+): T[] {
+  return list.filter((_, i) => (showLead || i !== 0) && (showSpent || i !== 4));
+}
+
 export function BudgetLine({
   row,
   pace,
@@ -43,6 +69,7 @@ export function BudgetLine({
   setAsideLabel,
   barLabel,
   columns = budgetLineColumns,
+  subgrid = false,
   showSpent = true,
   showLead = true,
   planned,
@@ -60,6 +87,8 @@ export function BudgetLine({
   setAsideLabel?: string | undefined;
   barLabel: string;
   columns?: readonly RowColumn[];
+  /** The columns come from the list around the line (`Row` `subgrid`). */
+  subgrid?: boolean;
   /** False in a narrow tile, where spent has no room beside left. */
   showSpent?: boolean;
   /** False when no row folds or hangs off a parent: the icon then leads. */
@@ -94,13 +123,19 @@ export function BudgetLine({
     </span>
   );
   const overLeft = row.left.amountMinor < 0;
+  // The word after the name wraps out of the one line, and out of sight,
+  // before the name gives up a letter.
   const name = (
-    <>
-      <span data-name="">{row.name}</span>
-      {row.setAside && setAsideLabel !== undefined ? (
-        <span className="font-normal text-text-muted"> {setAsideLabel}</span>
+    <span className="flex h-hit min-w-0 flex-wrap overflow-hidden">
+      <span data-name="" className="h-hit max-w-full content-center truncate">
+        {row.name}
+      </span>
+      {row.setAside && setAsideLabel !== undefined && setAsideLabel !== '' ? (
+        <span className="h-hit content-center pl-[1ch] font-normal whitespace-nowrap text-text-muted">
+          {setAsideLabel}
+        </span>
       ) : null}
-    </>
+    </span>
   );
   const cells: ReactNode[] = [
     lead,
@@ -111,7 +146,7 @@ export function BudgetLine({
     ),
     onSelect === undefined ? (
       <span key="n" className="flex items-center font-ui">
-        <span className="min-w-0 truncate">{name}</span>
+        {name}
         {aside}
       </span>
     ) : (
@@ -120,7 +155,7 @@ export function BudgetLine({
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
-        className="block h-hit w-full truncate text-left font-ui"
+        className="flex h-hit w-full min-w-0 text-left font-ui"
       >
         {name}
       </button>
@@ -162,13 +197,11 @@ export function BudgetLine({
       <Amount amount={row.left} />
     </span>,
   ];
-  // Lead is column 0 and spent column 4.
-  const kept = <T,>(list: readonly T[]) =>
-    list.filter((_, i) => (showLead || i !== 0) && (showSpent || i !== 4));
   return (
     <Row
-      columns={kept(columns)}
-      cells={kept(cells)}
+      columns={lineColumns(columns, showLead, showSpent)}
+      cells={lineColumns(cells, showLead, showSpent)}
+      subgrid={subgrid}
       selected={selected}
       {...(onSelect === undefined ? {} : { onRowClick: onSelect })}
       // A parent row is bold throughout, as the locked design's `.r.parent`.

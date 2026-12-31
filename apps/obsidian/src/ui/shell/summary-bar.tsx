@@ -199,7 +199,7 @@ function PoolCell({
         {icon ? (
           <Icon className={cn('size-4 shrink-0', seriesText[row.color])} />
         ) : null}
-        <span className="min-w-0 truncate">{row.name}</span>
+        <span className="min-w-0 truncate font-ui">{row.name}</span>
         {row.checked ? (
           <span aria-hidden="true" className="size-2 shrink-0 bg-positive" />
         ) : null}

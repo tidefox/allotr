@@ -164,6 +164,8 @@ export function tileSpanClass(span: TileSpan = 1, rows: 1 | 2 = 1): string {
 
 export type TileProps = {
   title: string;
+  /** The title is a name the user gave, so it takes the text face. */
+  named?: boolean | undefined;
   subtitle?: string | undefined;
   /** Controls on the right of the title bar; a `Button` there is `bare`. */
   actions?: ReactNode;
@@ -197,6 +199,7 @@ export type TileProps = {
 /** A pane: a title line, then its content, all on `canvas`. */
 export function Tile({
   title,
+  named,
   subtitle,
   actions,
   primary = false,
@@ -225,7 +228,13 @@ export function Tile({
         className,
       )}
     >
-      <TitleBar id={id} title={title} subtitle={subtitle} actions={actions} />
+      <TitleBar
+        id={id}
+        title={title}
+        named={named}
+        subtitle={subtitle}
+        actions={actions}
+      />
       {folded ? null : scrolls ? (
         <OverlayScrollbar label={scroll} className="flex-1">
           {/* min-h-full lets a body that `grow`s fill a short pane. */}
@@ -245,15 +254,16 @@ export function Tile({
 export function TitleBar({
   id,
   title,
+  named,
   subtitle,
   actions,
-}: Pick<TileProps, 'title' | 'subtitle' | 'actions'> & {
+}: Pick<TileProps, 'title' | 'named' | 'subtitle' | 'actions'> & {
   id?: string;
 }) {
   return (
     <header className="tight flex h-bar min-w-0 shrink-0 items-center justify-between gap-2 overflow-hidden pr-2 pl-pad">
       <div className="min-w-0 truncate">
-        <h2 id={id} className="inline font-semibold">
+        <h2 id={id} className={cn('inline font-semibold', named && 'font-ui')}>
           {title}
         </h2>
         {subtitle === undefined ? null : (

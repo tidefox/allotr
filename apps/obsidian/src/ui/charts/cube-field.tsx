@@ -55,7 +55,7 @@ export function CubeField({
         <rect
           width={width}
           height={height}
-          style={{ fill: 'var(--outline-variant)' }}
+          style={{ fill: 'var(--chart-field)' }}
         />
       ) : null}
       {layers.map(({ id, fill, blocks }) =>

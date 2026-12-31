@@ -189,7 +189,7 @@ function OrderTile({
                       slot="drag"
                       className="sr-only focus-visible:not-sr-only focus-visible:text-primary"
                     >
-                      ⠿
+                      ↕
                     </AriaButton>
                     <span className="w-[3ch] shrink-0 text-text-muted">
                       {t('budgetBudgets.cover.place', { n: index + 1 })}
@@ -346,7 +346,7 @@ function Preview({ preview }: { preview: CoverPreviewView }) {
           <Amount amount={preview.own} />
         </Fact>
         {preview.covers.map((cover) => (
-          <Fact key={cover.source} label={cover.name}>
+          <Fact key={cover.source} label={cover.name} named>
             <Amount amount={cover.amount} />
           </Fact>
         ))}

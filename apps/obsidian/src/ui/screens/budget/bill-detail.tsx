@@ -340,7 +340,7 @@ export function BillDetail({
           {scheduleWords(bill.schedule)}
         </Fact>
         {bill.active && bill.nextDueOn !== null ? (
-          <Fact label={t('billDetail.next')}>
+          <Fact label={t('billDetail.next')} figure>
             {formatDateWithYear(bill.nextDueOn, today)}
           </Fact>
         ) : null}

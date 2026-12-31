@@ -176,7 +176,7 @@ export function StatementSheet({
             }}
           >
             {open.map((a) => (
-              <MenuRadioItem key={a.id} id={a.id} label={a.name} />
+              <MenuRadioItem key={a.id} id={a.id} label={a.name} named />
             ))}
           </MenuButton>
           {accountId === null ? (

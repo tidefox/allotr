@@ -8,7 +8,8 @@ import type { RowColumn } from './row-columns.ts';
 // position. Hidden columns are removed with `display: none` at the frame
 // widths where the template drops them, never wrapped.
 
-function templates(columns: readonly RowColumn[]): CSSProperties {
+/** The per-frame templates a `.row-grid` element picks from. */
+export function rowTemplates(columns: readonly RowColumn[]): CSSProperties {
   return Object.fromEntries(
     FRAME_ORDER.map((frame) => [
       `--cols-${frame}`,
@@ -31,6 +32,11 @@ export type RowProps = {
    * through the cell that does the same thing.
    */
   onRowClick?: () => void;
+  /**
+   * Takes its columns from a parent `.row-grid`, so every row of the list
+   * sizes them together; `columns` then only says which ones hide.
+   */
+  subgrid?: boolean;
   className?: string;
 };
 
@@ -42,15 +48,17 @@ export function Row({
   tall = false,
   onPress,
   onRowClick,
+  subgrid = false,
   className,
 }: RowProps) {
   const body = (
     <div
       className={cn(
-        'row-grid tight grid items-center gap-x-2 px-pad',
+        'tight grid items-center gap-x-2 px-pad',
+        subgrid ? 'col-span-full grid-cols-subgrid' : 'row-grid',
         tall ? 'min-h-10' : 'min-h-row',
       )}
-      style={templates(columns)}
+      style={subgrid ? undefined : rowTemplates(columns)}
     >
       {columns.map((column, index) => (
         <div
@@ -67,6 +75,7 @@ export function Row({
     // `relative` lifts the fill over the edge of a `primary` tile.
     'relative block w-full',
     selected ? 'bg-selection' : interactive && 'press',
+    subgrid && 'col-span-full grid grid-cols-subgrid',
     className,
   );
   // `data-selected` lets a list find the open row to scroll it into view.

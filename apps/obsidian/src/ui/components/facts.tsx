@@ -8,7 +8,7 @@ import { SectionTitle } from './layout.tsx';
 /** A well of `Fact`s across the pane, one line each. */
 export function Facts({ children }: { children: ReactNode }) {
   return (
-    <dl className="-mx-pad my-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 bg-chrome px-pad py-1">
+    <dl className="-mx-pad my-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 bg-raised px-pad py-1">
       {children}
     </dl>
   );
@@ -21,19 +21,26 @@ export function Facts({ children }: { children: ReactNode }) {
 export function Fact({
   label,
   muted = false,
+  figure = false,
+  named = false,
   children,
 }: {
   /** Empty for another value of the key above. */
   label: string;
   muted?: boolean;
+  /** The value is a date or a number, so it keeps the mono face. */
+  figure?: boolean;
+  /** The key is a name the user gave. */
+  named?: boolean;
   children: ReactNode;
 }) {
   return (
     <>
-      <dt className="text-text-muted">{label}</dt>
+      <dt className={cn('text-text-muted', named && 'font-ui')}>{label}</dt>
       <dd
         className={cn(
-          'min-w-0 text-right font-ui wrap-anywhere',
+          'min-w-0 text-right wrap-anywhere',
+          !figure && 'font-ui',
           muted && 'text-text-muted',
         )}
       >

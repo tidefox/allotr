@@ -185,12 +185,14 @@ export function TransactionsToolbar({
                 key={node.category.id}
                 id={`category:${node.category.id}`}
                 label={node.category.name}
+                named
               />,
               ...node.children.map((child) => (
                 <MenuCheckItem
                   key={child.id}
                   id={`category:${child.id}`}
                   label={child.name}
+                  named
                   indent
                 />
               )),
@@ -203,6 +205,7 @@ export function TransactionsToolbar({
               key={account.id}
               id={`account:${account.id}`}
               label={account.name}
+              named
             />
           ))}
         </MenuSection>

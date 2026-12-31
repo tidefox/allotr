@@ -337,7 +337,6 @@ export const en = {
         days: { one: 'day', other: 'days' },
         perDay: 'a day',
         coverUsed: 'cover used',
-        coverFrom: '{budget} ← {source}',
         coverMore: '+{count} more cover',
       },
       noCycle: 'No days in this cycle yet.',

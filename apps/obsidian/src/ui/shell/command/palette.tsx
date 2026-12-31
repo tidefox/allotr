@@ -154,7 +154,7 @@ function PaletteList({ wide }: { wide: boolean }) {
   const groups = [...new Set(items.map((item) => item.group))];
   return (
     <>
-      <div className="flex h-10 shrink-0 items-stretch bg-chrome">
+      <div className="flex h-10 shrink-0 items-stretch bg-raised">
         <span
           aria-hidden="true"
           className="flex items-center pr-2 pl-pad font-bold text-primary"

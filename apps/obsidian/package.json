@@ -43,6 +43,8 @@
     "@allotr/shared": "workspace:*",
     "@allotr/store": "workspace:*",
     "@fontsource-variable/geist-mono": "6.0.1",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "@fontsource/ibm-plex-sans-thai": "6.0.0",
     "@hono/zod-openapi": "1.7.0",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

@@ -326,7 +326,10 @@ export function NeedsAttentionTile({
                 />,
                 // A long name gives way, the tag never does.
                 <span key="text" className="flex min-w-0 gap-2">
-                  <span className="truncate" title={view.full ?? view.text}>
+                  <span
+                    className="truncate font-ui"
+                    title={view.full ?? view.text}
+                  >
                     {view.text}
                   </span>
                   <span

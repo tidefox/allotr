@@ -50,6 +50,8 @@ export const popoverClass =
 export type MenuItemProps = {
   id: string;
   label: string;
+  /** The label is a name the user gave, so it takes the text face. */
+  named?: boolean;
   icon?: ComponentType<IconProps>;
   /** A key hint on the right, for example `f`. */
   hint?: string;
@@ -64,6 +66,7 @@ export type MenuItemProps = {
 export function MenuItem({
   id,
   label,
+  named = false,
   icon: Icon,
   hint,
   destructive = false,
@@ -96,7 +99,9 @@ export function MenuItem({
           {Icon === undefined ? null : (
             <Icon className="size-4 shrink-0 text-text-muted" />
           )}
-          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className={cn('min-w-0 flex-1 truncate', named && 'font-ui')}>
+            {label}
+          </span>
           {hint === undefined ? null : (
             <kbd className="shrink-0 text-text-muted">{hint}</kbd>
           )}
@@ -335,7 +340,12 @@ export function MenuButton({
         >
           {face}
         </Button>
-        <Sheet isOpen={open} onOpenChange={setOpen} title={title ?? label}>
+        <Sheet
+          isOpen={open}
+          onOpenChange={setOpen}
+          title={title ?? label}
+          named={title !== undefined}
+        >
           {menu}
         </Sheet>
       </>

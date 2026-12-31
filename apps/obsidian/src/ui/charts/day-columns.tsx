@@ -133,7 +133,7 @@ export function DayColumns({
     over.push(...fillBlocks(column, wide, within, cubes));
   });
   const layers: CubeLayer[] = [
-    { id: 'field', fill: 'var(--outline-variant)', blocks: field },
+    { id: 'field', fill: 'var(--chart-field)', blocks: field },
     { id: 'ahead', fill: 'var(--card-raised)', blocks: ahead },
     { id: 'pointed', fill: 'var(--outline)', blocks: pointed },
     { id: 'lit', fill: 'var(--text)', blocks: lit },

@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist-mono';
+@import './fonts.css';
 @import './generated/tokens.css';
 
 /* The user's choice, not the device setting, decides dark mode. */
@@ -22,7 +22,8 @@
  *
  * Surfaces are flat and opaque: no radius, no shadow, no alpha (the scrollbar
  * is the one exception). Panes are `canvas`, half a cube of `chrome` shows
- * between them, and controls sit on `card`.
+ * between them, controls sit on `card` and blocks inside a pane on `raised`.
+ * `chrome` is otherwise only a place to type.
  *
  * Size: the cube `--u` is the unit (docs/ui.md §2.3). A character is one cube
  * wide and a line of text three tall. `--spacing` is half a cube, so `p-2` is
@@ -49,7 +50,7 @@ html::-webkit-scrollbar {
  */
 :root {
   --u: 0.5rem;
-  /* Text: a Geist Mono character is 0.6 em wide. */
+  /* Text: a JetBrains Mono character is 0.6 em wide. */
   --fs-base: calc(var(--u) / 0.6);
   --lh-base: calc(var(--u) * 3);
   /* Heights in cubes. */
@@ -65,6 +66,13 @@ html::-webkit-scrollbar {
   --h-topbar: calc(var(--u) * 11);
   /* A pane's side padding. */
   --pad: calc(var(--u) * 2);
+  /* A chart's unlit cubes. */
+  --chart-field: var(--outline-variant);
+}
+/* Graphitefox's divider is too close to its pane to show as cubes, and its
+   colours are locked, so it is mixed towards a control (`applyScheme`). */
+:root[data-field='lifted'] {
+  --chart-field: color-mix(in srgb, var(--outline-variant) 40%, var(--card));
 }
 
 /* The cube size (Settings, App): 7, 8 or 9 px at the usual root size. */
@@ -95,10 +103,14 @@ html::-webkit-scrollbar {
   /* No radius anywhere (ADR 0026). */
   --radius-*: initial;
 
-  --font-num: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-num:
+    'Allotr Symbols', 'Allotr JetBrains Mono', 'Allotr Plex Sans Thai',
+    ui-monospace, monospace;
   /* Content text (names, notes) is marked font-ui or its alias font-sans, so
      a text font setting (ADR 0029) can give it another face. */
-  --font-ui: var(--font-num);
+  --font-ui:
+    'Allotr Symbols', 'Allotr Plex Sans Thai', 'Allotr JetBrains Mono',
+    sans-serif;
   --default-font-family: var(--font-num);
   --font-sans: var(--font-ui);
   --font-mono: var(--font-num);
@@ -134,6 +146,9 @@ html::-webkit-scrollbar {
   --color-chrome: var(--chrome);
   --color-card: var(--card);
   --color-card-raised: var(--card-raised);
+  /* Halfway between a pane and a control: details, title bars of sheets and
+     calendar days. Computed, so the theme file format does not change. */
+  --color-raised: color-mix(in srgb, var(--canvas), var(--card));
   --color-inverse: var(--inverse);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);

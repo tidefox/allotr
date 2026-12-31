@@ -54,6 +54,7 @@ export function Sheet({
   isOpen,
   onOpenChange,
   title,
+  named = false,
   closeLabel = 'Close',
   className,
   children,
@@ -61,6 +62,8 @@ export function Sheet({
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   title?: string;
+  /** The title is a name the user gave, so it takes the text face. */
+  named?: boolean;
   closeLabel?: string;
   className?: string;
   children: ReactNode;
@@ -106,11 +109,14 @@ export function Sheet({
           )}
         >
           <div className="scale" data-roomy={roomy || undefined}>
-            <div className="flex h-strip shrink-0 items-center gap-2 bg-chrome pl-pad">
+            <div className="flex h-strip shrink-0 items-center gap-2 bg-raised pl-pad">
               {title === undefined ? null : (
                 <Heading
                   slot="title"
-                  className="min-w-0 flex-1 truncate font-semibold"
+                  className={cn(
+                    'min-w-0 flex-1 truncate font-semibold',
+                    named && 'font-ui',
+                  )}
                 >
                   {title}
                 </Heading>

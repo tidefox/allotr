@@ -78,7 +78,7 @@ export const reportsSummary = {
     linesTitle: 'category trends',
     perCycle: 'per cycle',
     perMonth: 'per month',
-    leftOut: '{name} ({amount}) left out of scale',
+    leftOut: '({amount}) left out of scale',
     average: 'avg {amount}',
     sparkLabel: '{name} spending, period by period',
     inProgress: '{period} in progress',

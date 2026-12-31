@@ -68,7 +68,7 @@ export function Bar({
         {pace === undefined ? null : (
           <div
             aria-hidden="true"
-            className="absolute -inset-y-1 -ml-px w-0.5 bg-primary"
+            className="absolute -inset-y-1 -ml-0.5 box-content w-0.5 border-x border-canvas bg-primary"
             style={{ left: percent(pace) }}
           />
         )}

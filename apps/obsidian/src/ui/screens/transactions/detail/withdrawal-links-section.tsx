@@ -227,7 +227,7 @@ function LinkLine({
         <div
           role="group"
           aria-label={t('withdrawalLinks.confirm')}
-          className="flex flex-wrap items-center gap-1 bg-chrome px-pad py-2"
+          className="flex flex-wrap items-center gap-1 bg-raised px-pad py-2"
         >
           <p className="mb-1 w-full font-ui">{t('withdrawalLinks.confirm')}</p>
           <Button

@@ -74,7 +74,10 @@ function PoolLine({
             fallback={poolIcon[row.kind]}
             className={cn('size-4', seriesText[row.color])}
           />,
-          <span key="n" className={cn(row.checked && 'font-semibold')}>
+          <span
+            key="n"
+            className={cn('font-ui', row.checked && 'font-semibold')}
+          >
             {row.name}
           </span>,
           <ToggleButton

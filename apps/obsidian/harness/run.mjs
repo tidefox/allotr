@@ -92,7 +92,7 @@ async function scenario(
       fontSize: wrapper && getComputedStyle(wrapper).fontSize,
       cube: cs?.getPropertyValue('--u'),
       containerType: cs && cs.containerType,
-      fontOk: document.fonts.check('12px "Allotr Geist Mono Variable"'),
+      fontOk: document.fonts.check('12px "Allotr JetBrains Mono"'),
       fontFaces: [...document.fonts]
         .filter((f) => f.family.includes('Allotr'))
         .map((f) => f.status)

@@ -28,7 +28,7 @@ export const settingsCategories = {
   },
   none: 'No categories yet',
   noneHint: 'Add one with + category.',
-  hint: 'Drag a row to reorder it (press and hold on touch), or use its ⋮ menu.',
+  hint: 'Drag a row to reorder it (press and hold on touch), or use its menu.',
   saveFailed: 'Could not save the order. It was put back.',
   actionsOf: 'Actions for {name}',
   menu: {

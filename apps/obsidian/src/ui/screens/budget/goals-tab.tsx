@@ -175,6 +175,7 @@ function GoalTile({
   return (
     <Tile
       title={goal.name}
+      named
       primary={first}
       className={cn(
         span.two === 'full' && 'cols2:col-span-2',

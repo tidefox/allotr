@@ -51,7 +51,7 @@ packages/parser → packages/shared` (checked by
 | Database | SQLite compiled to WebAssembly (sql.js), STRICT tables | [0004](adr/0004-sqlite-kysely.md), [0032](adr/0032-local-mode-event-log.md) |
 | Query layer | Kysely, forward-only `.sql` migrations, generated types | [0004](adr/0004-sqlite-kysely.md) |
 | API | Hono, Zod schemas → OpenAPI 3.1, in-process | [0008](adr/0008-api-contract.md), [0037](adr/0037-in-process-runtime.md) |
-| UI | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), Geist Mono, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md), [0041](adr/0041-cube-grid-and-graphitefox.md); spec in [ui.md](ui.md) |
+| UI | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), JetBrains Mono and IBM Plex Sans Thai, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md), [0041](adr/0041-cube-grid-and-graphitefox.md), [0053](adr/0053-two-typefaces-and-raised-surfaces.md); spec in [ui.md](ui.md) |
 | Charts / motion | In-house SVG chart kit; CSS transitions and View Transitions with generated easing tokens | [0028](adr/0028-ui-foundation-v2.md) |
 | Build | esbuild for the plugin, Vite for its stylesheet | |
 | Monorepo | pnpm workspaces + Turborepo | [0003](adr/0003-typescript-node-stack.md) |

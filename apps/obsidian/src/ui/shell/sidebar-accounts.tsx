@@ -40,7 +40,7 @@ function Group({
               title={account.name}
               className="press flex h-6 items-center justify-between gap-2 px-pad"
             >
-              <span className="min-w-0 truncate">{account.name}</span>
+              <span className="min-w-0 truncate font-ui">{account.name}</span>
               <Amount
                 amount={account.balance}
                 locale={locale}

@@ -261,9 +261,9 @@ function MovableDay({
         >
           <AriaButton
             slot="drag"
-            className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0 focus-visible:right-0 focus-visible:z-10 focus-visible:bg-chrome focus-visible:px-2 focus-visible:text-primary"
+            className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0 focus-visible:right-0 focus-visible:z-10 focus-visible:bg-raised focus-visible:px-2 focus-visible:text-primary"
           >
-            ⠿
+            ↕
           </AriaButton>
           <EntryCells
             className="cv-row"

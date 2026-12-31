@@ -54,7 +54,7 @@ export function SuggestionCell({
       className={cn(pickClass, 'cursor-pointer', isActive && 'bg-selection')}
     >
       {categoryId === null ? null : mark(categoryId)}
-      <span className="min-w-0 truncate">
+      <span className="min-w-0 truncate font-ui">
         {isNote ? suggestion.recent.note : lastPart(suggestion.label)}
       </span>
       <span className="ml-auto shrink-0 whitespace-nowrap text-text-muted compact:hidden">
@@ -130,7 +130,7 @@ export function CategoryTray({
           className={cn(pickClass, id === value && 'bg-selection')}
         >
           {mark(id)}
-          <span className="min-w-0 truncate">{lastPart(label)}</span>
+          <span className="min-w-0 truncate font-ui">{lastPart(label)}</span>
           {id === lastId ? (
             <span className="ml-auto shrink-0 text-text-muted compact:hidden">
               {t('shell.log.lastUsed')}

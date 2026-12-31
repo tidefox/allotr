@@ -99,7 +99,12 @@ export function ChoiceField({
         className="h-field w-full"
       >
         {choices.map((choice) => (
-          <MenuRadioItem key={choice.id} id={choice.id} label={choice.label} />
+          <MenuRadioItem
+            key={choice.id}
+            id={choice.id}
+            label={choice.label}
+            named
+          />
         ))}
       </MenuButton>
       {error === undefined ? null : (

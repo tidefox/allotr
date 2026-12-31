@@ -53,7 +53,7 @@ kept in `docs/drafts/`, which git ignores.
 - [0038 Savings withdrawals linked to the purchase they paid for](0038-withdrawal-links.md)
 - [0039 A cycle opens at its paycheck, not at the start of its day](0039-cycle-cut-at-paycheck.md)
 - [0040 The Obsidian plugin is the only product](0040-plugin-only.md)
-- [0041 Visual language v4: a cube grid, one log panel and the Graphitefox theme](0041-cube-grid-and-graphitefox.md)
+- [0041 Visual language v4: a cube grid, one log panel and the Graphitefox theme](0041-cube-grid-and-graphitefox.md) (typeface and surfaces amended by 0053)
 - [0042 One trunk: `main`, with releases as tags](0042-trunk-based-main.md)
 - [0043 Balance adjustments are never spending or income](0043-balance-adjustments.md)
 - [0044 A note and a payee are separate things](0044-payees-and-notes.md)
@@ -65,3 +65,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0050 Spending is converted at the rate of its own day](0050-entry-day-rates.md)
 - [0051 A bill payment says how much of an entry paid which due date](0051-bill-parts.md)
 - [0052 The database is saved in pieces](0052-saving-in-pieces.md)
+- [0053 Two typefaces, and raised surfaces inside panes](0053-two-typefaces-and-raised-surfaces.md)

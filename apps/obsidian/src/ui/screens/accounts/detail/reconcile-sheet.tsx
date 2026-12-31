@@ -184,6 +184,7 @@ export function ReconcileSheet({
                       ? t('accounts.reconcileFlow.ledgerOwed')
                       : t('accounts.reconcileFlow.ledger')
                   }
+                  figure
                 >
                   {fmt(outcome.ledger)}
                 </Fact>
@@ -193,10 +194,11 @@ export function ReconcileSheet({
                       ? t('accounts.reconcileFlow.bankOwed')
                       : t('accounts.reconcileFlow.bank')
                   }
+                  figure
                 >
                   {fmt(outcome.bank)}
                 </Fact>
-                <Fact label={t('accounts.reconcileFlow.difference')}>
+                <Fact label={t('accounts.reconcileFlow.difference')} figure>
                   {fmt(outcome.amount)}
                 </Fact>
               </Facts>
