@@ -45,15 +45,6 @@ describe('generated/tokens.css', () => {
       expect(declared[role], role).toBe(theme?.resolved.roles[role]);
     }
   });
-
-  it('stops springs for reduced motion, from the device or the app', () => {
-    expect(generated).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*{\s*:root:not\(\[data-motion='full'\]\)\s*{[^}]*--dur-snappy:\s*0ms;/,
-    );
-    expect(generated).toMatch(
-      /:root\[data-motion='reduced'\],\s*:root\[data-motion='off'\]\s*{[^}]*--dur-smooth:\s*0ms;/,
-    );
-  });
 });
 
 describe('styles.css', () => {

@@ -336,19 +336,18 @@ html::-webkit-scrollbar {
   }
   .cubes-lit {
     width: var(--w);
+    /* Fills once, when it first appears. */
+    animation: cubes-fill var(--dur-sheet) steps(8, end);
   }
   @supports (width: round(down, 1px, 1px)) {
     .cubes-fit {
       width: round(down, 100%, var(--u));
     }
     .cubes-lit {
-      width: round(nearest, var(--w), var(--u));
+      width: round(nearest, calc(var(--w) * var(--grow)), var(--u));
     }
   }
 
-  .press {
-    transition: background-color var(--dur-snappy) var(--ease-snappy);
-  }
   .press:hover {
     background-color: var(--card);
   }
@@ -368,20 +367,63 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Menus and sheets enter on `snappy`; reduced motion shortens or drops them. */
-@utility enter-pop {
-  animation: enter-pop var(--dur-snappy) var(--ease-snappy);
+/*
+ * Motion (docs/ui.md §5): menus, sheets, the log panel and bars move in hard
+ * steps of whole cubes. Hover changes at once. Reduced motion, below, cuts
+ * every duration.
+ */
+@property --slide {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
 }
-@utility enter-sheet {
-  animation: enter-sheet var(--dur-snappy) var(--ease-snappy);
+@property --grow {
+  /* How much of a bar is filled yet, from 0 to 1. */
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+:root {
+  --dur-menu: 120ms;
+  --dur-sheet: 160ms;
+}
+@utility enter-pop {
+  animation: enter-pop var(--dur-menu) steps(2, end);
+}
+@keyframes cubes-fill {
+  from {
+    --grow: 0;
+  }
+}
+@keyframes share-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/*
+ * The cursor of the log panel's amount: on for the first half, in hard steps.
+ * The delay keeps it solid after a key. Cut to nothing by reduced motion, it
+ * stays solid.
+ */
+@utility caret-blink {
+  animation: caret-blink 1.06s steps(1, end) 0.5s infinite;
+}
+@keyframes caret-blink {
+  50% {
+    visibility: hidden;
+  }
 }
 
 /*
  * Sheets (docs/ui.md §2.1, §4): the overlay dims the page with a backdrop
- * filter (no alpha, no opacity) while the panel slides. Both use the one
- * ease-in-out pair and run on enter and on exit; React Aria keeps the
- * overlay mounted until `data-exiting` finishes. Reduced motion zeroes
- * `--dur-sheet`; the dim itself stays.
+ * filter (no alpha, no opacity) while the panel slides. Both take the same
+ * steps and duration and run on enter and on exit; React Aria keeps the
+ * overlay mounted until `data-exiting` finishes. The dim itself stays when
+ * motion is reduced.
  */
 :root {
   --sheet-dim: 0.5;
@@ -392,16 +434,17 @@ html::-webkit-scrollbar {
 @utility sheet-overlay {
   backdrop-filter: brightness(var(--sheet-dim));
   @apply shown-at-once;
-  animation: sheet-dim-in var(--dur-sheet) var(--ease-sheet);
+  animation: sheet-dim-in var(--dur-sheet) steps(8, end);
   &[data-exiting] {
-    animation: sheet-dim-out var(--dur-sheet) var(--ease-sheet) forwards;
+    animation: sheet-dim-out var(--dur-sheet) steps(8, end) forwards;
   }
 }
 @utility sheet-panel {
   @apply shown-at-once;
-  animation: sheet-in var(--dur-sheet) var(--ease-sheet);
+  translate: 0 round(up, var(--slide), var(--u));
+  animation: sheet-in var(--dur-sheet) steps(8, end);
   &[data-exiting] {
-    animation: sheet-out var(--dur-sheet) var(--ease-sheet) forwards;
+    animation: sheet-out var(--dur-sheet) steps(8, end) forwards;
   }
 }
 /*
@@ -430,22 +473,17 @@ html::-webkit-scrollbar {
 }
 @keyframes sheet-in {
   from {
-    translate: 0 100%;
+    --slide: 100%;
   }
 }
 @keyframes sheet-out {
   to {
-    translate: 0 100%;
+    --slide: 100%;
   }
 }
 @keyframes enter-pop {
   from {
-    translate: 0 calc(var(--u) / -2);
-  }
-}
-@keyframes enter-sheet {
-  from {
-    translate: 0 100%;
+    translate: 0 calc(var(--u) * -2);
   }
 }
 

@@ -320,7 +320,7 @@ is not built yet; devices exchange whole exports as above.
   file), base16 or base24 YAML, and terminal colour configs (TOML, key-value
   lines, JSON or an XML property list of ANSI colours); the shape of the text
   picks the parser. One theme opens in the editor; a family's flavours are
-  saved at once. The default themes' roles and the spring easings are
+  saved at once. The default themes' roles are
   generated into `apps/obsidian/src/ui/generated/tokens.css`
   (`pnpm --filter @allotr/obsidian tokens`; lint fails when it drifts).
   `/v1/settings/setup`

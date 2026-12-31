@@ -1,7 +1,12 @@
 import { money } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { account, category, entry } from './fixtures.ts';
-import { recentNotes, suggestionsFor, usualFor } from './recents.ts';
+import {
+  categoryChips,
+  recentNotes,
+  suggestionsFor,
+  usualFor,
+} from './recents.ts';
 
 const accounts = [
   account('main'),
@@ -114,5 +119,67 @@ describe('usualFor and suggestionsFor', () => {
 
   it('offers nothing once the payee is typed in full', () => {
     expect(names('cinema')).toEqual([]);
+  });
+});
+
+describe('categoryChips', () => {
+  const options = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => ({
+    id,
+  }));
+  const used = (...ids: string[]) =>
+    ids.map((categoryId) => entry('x', 'main', -100, { categoryId }));
+
+  it('puts the last used first, then the most used, ties by latest use', () => {
+    expect(
+      categoryChips(used('a', 'b', 'c', 'c', 'd'), 'expense', options, 'd'),
+    ).toEqual(['d', 'c', 'a', 'b']);
+  });
+
+  it('offers six at most', () => {
+    expect(
+      categoryChips(
+        used('a', 'b', 'c', 'd', 'e', 'f', 'g'),
+        'expense',
+        options,
+        'h',
+      ),
+    ).toEqual(['h', 'a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('leaves out what cannot be chosen, undone entries and paid bills', () => {
+    expect(
+      categoryChips(
+        [
+          ...used('gone'),
+          entry('x', 'main', -1, { categoryId: 'a', reversedById: 'r' }),
+          entry('x', 'main', -1, { categoryId: 'b', billId: 'bill' }),
+          entry('x', 'main', 1, { categoryId: 'c' }),
+        ],
+        'expense',
+        options,
+        'merged',
+      ),
+    ).toEqual([]);
+  });
+
+  it('has none for a transfer', () => {
+    expect(categoryChips(used('a'), 'transfer', options, 'a')).toEqual([]);
+  });
+
+  it('stands in for the recent notes until something is typed', () => {
+    const recents = recentNotes(
+      [entry('Cinema', 'main', -100)],
+      'expense',
+      accounts,
+      categories,
+    );
+    const shown = (note: string, chips?: readonly string[]) =>
+      suggestionsFor(note, recents, [{ id: 'a', label: 'Fun' }], chips).map(
+        (s) => (s.type === 'note' ? s.recent.note : `#${s.id}`),
+      );
+    expect(shown('', ['a'])).toEqual(['#a']);
+    expect(shown('', [])).toEqual([]);
+    expect(shown('')).toEqual(['Cinema']);
+    expect(shown('cin', ['a'])).toEqual(['Cinema']);
   });
 });

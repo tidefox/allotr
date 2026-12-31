@@ -41,19 +41,56 @@ const GAP = 1;
 const glyphWidth = ({ char, scale }: Cell) =>
   (figureGlyph(char)?.width ?? 1) * scale + GAP;
 
-/** Takes no room: it stands in the gap before the character that follows. */
+/**
+ * The cursor: a block one cube wide that blinks in hard steps and stays solid
+ * for a moment after a key (the caller keys it by what was typed and where).
+ */
+function Block({ scale }: { scale: 1 | 2 | null }) {
+  return (
+    <span
+      data-caret=""
+      className={cn(
+        'caret-blink absolute bottom-0 left-0 w-2 bg-primary forced-colors:bg-[CanvasText]',
+        scale === 2 ? 'h-20' : 'h-10',
+      )}
+    />
+  );
+}
+
+/**
+ * Between two characters: takes no room, so no digit moves. In pixels it fills
+ * the cube of joint before the character; type has no joint, so there it is a
+ * thin line.
+ */
 function Caret({ scale }: { scale: 1 | 2 | null }) {
   return (
     <span
       className={cn('relative w-0 self-end', scale === null ? 'h-10' : '-mr-2')}
     >
-      <span
-        className={cn(
-          'absolute bottom-0 w-0.5 bg-text',
-          scale === null ? '-left-px' : '-left-1.25',
-          scale === 2 ? 'h-20' : 'h-10',
-        )}
-      />
+      {scale === null ? (
+        <span
+          data-caret=""
+          className="caret-blink absolute bottom-0 -left-px h-10 w-0.5 bg-primary forced-colors:bg-[CanvasText]"
+        />
+      ) : (
+        <span className="absolute bottom-0 -left-2">
+          <Block scale={scale} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** After the last character: a cube of its own, there with or without it. */
+function EndSlot({ scale, on }: { scale: 1 | 2 | null; on: boolean }) {
+  return (
+    <span
+      className={cn(
+        'relative w-2 shrink-0 self-end',
+        scale === 2 ? 'h-20' : 'h-10',
+      )}
+    >
+      {on ? <Block scale={scale} /> : null}
     </span>
   );
 }
@@ -121,15 +158,29 @@ export function LogAmount({
       (sum, cell) => sum + glyphWidth(cell),
       (sign === '' ? 0 : 3 * scale + GAP) +
         symbol.length * (scale === 2 ? 1.5 : 1) +
+        GAP +
+        // The cursor's own cube after the last character.
+        1 +
         GAP,
     );
   const scale = widthAt(2) <= width ? 2 : widthAt(1) <= width ? 1 : null;
 
   const [start, end] = selection;
+  const cursorAt = (index: number) =>
+    focused && start === end && start === index;
+  // A new key restarts the blink, which begins solid.
+  const pulse = `${value}:${String(start)}`;
   const caret = (index: number) =>
-    focused && start === end && start === index ? (
-      <Caret scale={scale} />
+    cursorAt(index) && index < value.length ? (
+      <Caret key={pulse} scale={scale} />
     ) : null;
+  const slot = (
+    <EndSlot
+      key={pulse}
+      scale={scale}
+      on={value !== '' && cursorAt(value.length)}
+    />
+  );
 
   let drawing: ReactNode;
   if (scale === null)
@@ -158,7 +209,7 @@ export function LogAmount({
             </span>
           </span>
         ))}
-        {caret(value.length)}
+        {slot}
       </span>
     );
   else {
@@ -186,12 +237,15 @@ export function LogAmount({
             </span>
           </span>
         ))}
-        {caret(value.length)}
         {value === '' ? (
-          <span className="text-outline">
-            <PixelGlyphMark char="0" scale={scale} />
-          </span>
+          <>
+            {cursorAt(0) ? <Caret key={pulse} scale={scale} /> : null}
+            <span className="text-outline">
+              <PixelGlyphMark char="0" scale={scale} />
+            </span>
+          </>
         ) : null}
+        {slot}
       </span>
     );
   }

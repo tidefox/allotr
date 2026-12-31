@@ -227,6 +227,14 @@ export function ShareBar({
         height={rows * size}
         shapeRendering="crispEdges"
         className="block"
+        // Fills cube by cube, once: there is one step for each column.
+        style={
+          width === 0
+            ? undefined
+            : {
+                animation: `share-fill var(--dur-sheet) steps(${String(width)}, end)`,
+              }
+        }
         {...(onActive === undefined
           ? {}
           : {
