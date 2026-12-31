@@ -90,6 +90,8 @@ type MarkItem = Readonly<{
   key: string;
   icon: typeof IconBillLine;
   name: string;
+  /** A bill's or a person's name, set in the text face; a label is not. */
+  named?: boolean;
   tone: string;
   iconTone?: string;
 }>;
@@ -107,6 +109,7 @@ function markItems(
       key: `bill-${bill.billId}`,
       icon: IconBillLine,
       name: billNames.get(bill.billId) ?? markNames.b ?? '',
+      named: billNames.has(bill.billId),
       ...(bill.paid
         ? { tone: 'text-text-muted' }
         : day.date < today
@@ -118,6 +121,7 @@ function markItems(
       key: `iou-${iou.iouId}`,
       icon: IconHandCoinLine,
       name: iou.person,
+      named: true,
       tone: 'text-text',
       iconTone: 'text-series-2',
     })),
@@ -233,16 +237,25 @@ export function CalendarGrid(props: CalendarGridProps) {
                       </span>
                     </span>
                   ) : null}
-                  {items.map(({ key, icon: Icon, name, tone, iconTone }) => (
-                    <span
-                      key={key}
-                      title={name}
-                      className={cn('flex min-w-0 items-center gap-1', tone)}
-                    >
-                      <Icon className={cn('size-3.5 shrink-0', iconTone)} />
-                      <span className="truncate compact:hidden">{name}</span>
-                    </span>
-                  ))}
+                  {items.map(
+                    ({ key, icon: Icon, name, named, tone, iconTone }) => (
+                      <span
+                        key={key}
+                        title={name}
+                        className={cn('flex min-w-0 items-center gap-1', tone)}
+                      >
+                        <Icon className={cn('size-3.5 shrink-0', iconTone)} />
+                        <span
+                          className={cn(
+                            'truncate compact:hidden',
+                            named === true && 'font-ui',
+                          )}
+                        >
+                          {name}
+                        </span>
+                      </span>
+                    ),
+                  )}
                 </span>
               </button>
             );
