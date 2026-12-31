@@ -435,11 +435,34 @@ async function faces(browser) {
     'budget/ious',
     'reports',
     'reports/trends',
+    'reports/calendar',
     'settings/categories',
   ]) {
     await go(path);
     await read(path);
   }
+  // A cell may list only labels, so say which names the check judged there.
+  await go('reports/calendar');
+  await settle();
+  const cells = await page.evaluate(() =>
+    [
+      ...document
+        .querySelector('.allotr-host')
+        .shadowRoot.querySelectorAll('button [title]'),
+    ].map((item) => item.textContent.trim()),
+  );
+  const bills = new Set((demoBundle.bills ?? []).map((bill) => bill.name));
+  const people = new Set(
+    demoBundle.transactions.flatMap((entry) =>
+      (entry.people ?? []).map((person) => person.person),
+    ),
+  );
+  check(
+    'reports/calendar: its cells name a bill and an IOU the check knows',
+    cells.some((name) => bills.has(name)) &&
+      cells.some((name) => people.has(name)),
+    cells.join(', '),
+  );
   await go('transactions');
   await press(app.getByText('Green Basket, big shop').first());
   await read('an open entry');
