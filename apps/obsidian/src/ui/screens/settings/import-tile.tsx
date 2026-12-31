@@ -25,7 +25,10 @@ function ImportSheet({
   const queryClient = useQueryClient();
   const run = useMutation({
     mutationFn: (value: unknown) =>
-      call(endpoints.importBundle, { body: value }),
+      call(endpoints.importBundle, {
+        body: value,
+        query: { categories: 'replace' },
+      }),
     onSuccess: async () => {
       // An imported ledger is set up: setup must not ask again.
       const setup = await queryClient.query(setupQuery);

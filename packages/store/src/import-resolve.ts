@@ -58,6 +58,69 @@ export function pointer(path: readonly PropertyKey[]): string {
     .join('');
 }
 
+/** Every category path a bundle's items name, wherever they name it. */
+function categoryRefs(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(categoryRefs);
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, held]: [string, unknown]) =>
+    typeof held === 'string' && /^(category|\w+Category)$/.test(key)
+      ? [held]
+      : categoryRefs(held),
+  );
+}
+
+/**
+ * Whether a bundle lists every category of its ledger, as an export does. An
+ * export says of each whether it is the paycheck one; a short list written
+ * by hand, which only adds some, rarely does.
+ */
+export function listsEveryCategory(bundle: Bundle): boolean {
+  return (
+    bundle.categories.length > 0 &&
+    bundle.categories.every((c) => c.isPaycheck !== undefined)
+  );
+}
+
+/**
+ * The categories to remove when a bundle replaces them: those it neither
+ * lists nor uses, and those whose name it lists for another kind.
+ */
+export function categoriesToRemove(
+  bundle: Bundle,
+  existing: readonly ExistingCategory[],
+): string[] {
+  // The kind each path must have, where the bundle says.
+  const wanted = new Map<string, Kind | undefined>();
+  for (const path of categoryRefs(bundle)) {
+    const key = categoryKey(path);
+    wanted.set(key, undefined);
+    wanted.set(key.split('/')[0] ?? key, undefined);
+  }
+  for (const { name, parent, kind } of bundle.categories) {
+    if (parent === undefined) continue;
+    const parentKey = nameKey(parent);
+    wanted.set(parentKey, undefined);
+    wanted.set(`${parentKey}/${nameKey(name)}`, kind);
+  }
+  for (const { name, parent, kind } of bundle.categories) {
+    if (parent === undefined) wanted.set(nameKey(name), kind);
+  }
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  const kept = (category: ExistingCategory): boolean => {
+    const parent =
+      category.parentId === null ? undefined : byId.get(category.parentId);
+    if (parent !== undefined && !kept(parent)) return false;
+    const key =
+      parent === undefined
+        ? nameKey(category.name)
+        : `${nameKey(parent.name)}/${nameKey(category.name)}`;
+    return (
+      wanted.has(key) && (wanted.get(key) ?? category.kind) === category.kind
+    );
+  };
+  return existing.filter((c) => !kept(c)).map((c) => c.id);
+}
+
 type Report = (path: readonly PropertyKey[], message: string) => void;
 
 type Categories = {
