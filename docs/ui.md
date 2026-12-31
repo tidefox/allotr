@@ -141,7 +141,9 @@ One **cube** is `--u`, 0.5 rem (8 px at the usual root size, ADR 0031), and
 every size follows from it. **Cube size** (settings, app) makes it 7, 8 or
 9 px on this device: `data-cube` on the root sets `--u`, so the type, the
 panes and the overlays grow and shrink together. Tailwind's spacing unit is half a cube, so `h-6`
-is a line of text, `p-2` a cube and `gap-1` the gap between panes. Sizes that
+is a line of text, `p-2` a cube and `gap-1` the gap between panes. A column of
+text is sized in cubes too, with `chars(n)`, and never in CSS `ch`: WebKit
+takes `ch` for half an em with these fonts and cuts the text. Sizes that
 differ by frame have names:
 
 | Token (utility)                      | Cubes (≥ 600) | Phone (< 600)                                                |

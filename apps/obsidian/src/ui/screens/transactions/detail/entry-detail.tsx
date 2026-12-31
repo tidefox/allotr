@@ -21,7 +21,7 @@ import { Tile } from '@/components/layout';
 import { MenuButton, MenuItem, MenuSection } from '@/components/menu';
 import { PixelAmount } from '@/components/pixels';
 import { Row } from '@/components/row';
-import { amountTrack, type RowColumn } from '@/components/row-columns';
+import { chars, amountTrack, type RowColumn } from '@/components/row-columns';
 import {
   IconArrowDownLine,
   IconArrowRightSLine,
@@ -924,7 +924,7 @@ function samePayeeQuery(payee: string) {
 }
 
 const payeeColumns: readonly RowColumn[] = [
-  { width: '7ch' },
+  { width: chars(7) },
   { width: 'minmax(0, 1fr)' },
   { width: amountTrack(9) },
 ];

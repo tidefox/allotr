@@ -44,8 +44,8 @@ The workspace is a pnpm monorepo run by Turborepo. Dependencies point one way:
 `apps/obsidian → packages/parser → packages/shared`), and
 `packages/*` never do I/O; `make lint` checks both.
 
-Before the first `make e2e`, install the browser with
-`pnpm --filter @allotr/obsidian exec playwright install --with-deps chromium`.
+Before the first `make e2e`, install the browsers with
+`pnpm --filter @allotr/obsidian exec playwright install --with-deps chromium webkit`.
 
 CI runs `make lint`, `make test`, the plugin harness and a gitleaks secret scan
 as parallel jobs on every pull request, including stacked PRs that target

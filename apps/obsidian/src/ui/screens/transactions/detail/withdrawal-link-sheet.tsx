@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import {
@@ -33,7 +34,7 @@ const locale = 'en';
 
 // The room is what the choice is about; the whole amount needs a wider sheet.
 const columns: readonly RowColumn[] = [
-  { width: '6ch' },
+  { width: chars(6) },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];

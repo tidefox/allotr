@@ -191,7 +191,7 @@ function OrderTile({
                     >
                       ↕
                     </AriaButton>
-                    <span className="w-[3ch] shrink-0 text-text-muted">
+                    <span className="w-6 shrink-0 text-text-muted">
                       {t('budgetBudgets.cover.place', { n: index + 1 })}
                     </span>
                     {row?.icon == null ? (

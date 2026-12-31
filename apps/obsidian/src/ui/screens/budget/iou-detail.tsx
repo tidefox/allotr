@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   money,
@@ -77,9 +78,9 @@ export function PersonDetail({
       ),
     },
     { width: 'minmax(0, 1fr)' },
-    { width: '8ch' },
+    { width: chars(8) },
     {
-      width: `calc(${moneyTrack(person.ious.map((iou) => iou.amount))} + 1ch)`,
+      width: `calc(${moneyTrack(person.ious.map((iou) => iou.amount))} + var(--u))`,
     },
   ];
   return (

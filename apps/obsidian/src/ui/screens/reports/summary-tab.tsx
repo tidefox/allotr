@@ -1,4 +1,4 @@
-import { amountTrack } from '@/components/row-columns';
+import { chars, amountTrack } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
@@ -71,7 +71,7 @@ const categoryColumns = (spent: number, budget: number) =>
     },
     { width: amountTrack(spent) },
     { width: amountTrack(budget), from: 'medium' },
-    { width: '5ch', at: { compact: '4ch' } },
+    { width: chars(5), at: { compact: chars(4) } },
   ] as const;
 
 // The whole row where the categories leave the payees alone on one.
@@ -79,7 +79,7 @@ const payeeSpan = 'cols2:col-span-2 cols3:col-span-1 cols4:col-span-2';
 
 const payeeColumns = [
   { width: 'minmax(0,1fr)' },
-  { width: '4ch' },
+  { width: chars(4) },
   { width: 'auto' },
 ] as const;
 

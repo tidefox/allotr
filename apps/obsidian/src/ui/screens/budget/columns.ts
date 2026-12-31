@@ -1,4 +1,5 @@
 import type { Money } from '@allotr/shared';
+import { chars } from '@/components/row-columns';
 import { formatMoney } from '@/lib/format-money';
 
 // Every row of a list is its own grid, so a column as wide as its content
@@ -12,7 +13,7 @@ export function textTrack(texts: readonly string[], least = 0): string {
     (n, text) => Math.max(n, Array.from(text).length),
     0,
   );
-  return `${String(Math.max(least, longest))}ch`;
+  return chars(Math.max(least, longest));
 }
 
 /** The track of a column of amounts, as `Amount` writes them. */

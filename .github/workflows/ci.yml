@@ -99,6 +99,11 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @allotr/obsidian exec playwright install --only-shell chromium
 
+      # The engine of Obsidian on an iPhone, for harness:columns. The runner
+      # image lacks some of its system libraries.
+      - name: Install WebKit
+        run: pnpm --filter @allotr/obsidian exec playwright install --with-deps webkit
+
       # The built plugin driven through a fake Obsidian, and the database file
       # compatibility check, side by side.
       - run: pnpm --filter @allotr/obsidian harness

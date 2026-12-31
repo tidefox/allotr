@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BillView, LocalDate, Money } from '@allotr/shared';
@@ -204,10 +205,13 @@ export function BillsTab() {
     { width: textTrack(all.map((line) => line.when)) },
     { width: '1rem' },
     { width: 'minmax(0, 1fr)' },
-    { width: '6ch', from: 'medium' },
+    { width: chars(6), from: 'medium' },
     { width: moneyTrack(all.map((line) => line.amount)) },
     // A late due date has room for skip beside pay.
-    { width: rowSkips && waiting.some((line) => line.late) ? '12ch' : '6ch' },
+    {
+      width:
+        rowSkips && waiting.some((line) => line.late) ? chars(12) : chars(6),
+    },
   ];
 
   const list = (lines: readonly Line[]) => (

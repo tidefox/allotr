@@ -12,6 +12,7 @@
     "lint": "node manifest.mjs && eslint .",
     "harness": "pnpm run --no-bail --workspace-concurrency=10 \"/^harness:/\"",
     "harness:app": "node harness/run.mjs chromium",
+    "harness:columns": "node harness/columns.mjs",
     "harness:backup": "node harness/backup.mjs",
     "harness:bills": "node harness/bill-parts.mjs",
     "harness:devices": "node harness/devices.mjs chromium warnings",

@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { ButtonLink } from '@/components/button-link';
 import { addDays, localDate } from '@allotr/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ const locale = 'en';
 const NONE = localDate('2000-01-01');
 
 const columns = [
-  { width: '7ch' },
+  { width: chars(7) },
   { width: '1rem' },
   { width: 'minmax(0,1fr)' },
   { width: 'auto' },

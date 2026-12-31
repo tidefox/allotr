@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useRef, type CSSProperties } from 'react';
 import { type SeriesColor } from '@/components/bars';
 import { useCubes } from '@/components/use-cubes';
@@ -334,7 +335,7 @@ export function Chart({
       <div
         aria-hidden="true"
         className="relative"
-        style={{ width: `${String(longest)}ch` }}
+        style={{ width: chars(longest) }}
       >
         <div
           className="absolute inset-x-0 bottom-0"

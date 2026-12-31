@@ -25,8 +25,10 @@ export function Sparkline({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, height, size } = useCubes(ref);
-  const columns = width * 2;
-  const rows = height * 2;
+  // Whole pixels: half of an odd cube would slice the squares.
+  const half = Math.ceil(size / 2);
+  const columns = Math.floor((width * size) / half);
+  const rows = Math.floor((height * size) / half);
   const { edge, body } = areaCubes(
     points,
     domainOf(points.map((p) => p.x)),
@@ -44,7 +46,7 @@ export function Sparkline({
       <CubeField
         columns={columns}
         rows={rows}
-        size={size / 2}
+        size={half}
         field={false}
         layers={[
           { id: 'body', fill: 'var(--outline-variant)', blocks: body },
