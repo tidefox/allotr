@@ -2,8 +2,8 @@
 
 Made-up ledgers with hand-worked expected figures. Each directory holds:
 
-- `bundle.json` — an import bundle (docs/architecture.md §5.1); `allotr
-  import bundle.json --server <url>` accepts it as is.
+- `bundle.json` — an import bundle (docs/architecture.md §5.1); the
+  **Import export from vault** command accepts it as is.
 - `replay.json` — what happens after the import and what the figures must
   be, replayed by `apps/obsidian/src/api/replay.integration.test.ts`.
 

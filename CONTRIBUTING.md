@@ -138,17 +138,20 @@ GitHub keeps the `Signed-off-by` lines in the squash commit.
 
 ## Adding a community theme
 
-A community theme is one JSON file in `packages/shared/src/theme/community/`,
-in the format Allotr imports and downloads
-(`{ "format": "allotr-theme", "version": 1, "name", "scheme", "tokens" }`).
-Design it in the theme editor (Settings › Appearance › Create theme), use
-Download, then:
+Design it in the theme editor (settings › app › `editor`), save it and
+download it. A theme lives in `packages/shared/src/theme/families/`, one JSON
+file per family holding a list of its flavours, light ones first:
 
-- name the file after the theme id (`my-theme.json`) and register it in
-  `SHIPPED_THEMES` in `themes.ts`;
-- give it an original name, not the name of another project's theme;
-- run `pnpm --filter @allotr/shared test`: every shipped theme must pass
-  the contrast validator.
+- put the downloaded file in that list and give each flavour the same
+  `family`, an id such as `my-theme`;
+- register the family in `families/index.ts` and its name in `FAMILY_NAMES` in
+  `palette-themes.ts`;
+- give it an original name. A palette from another project needs a licence that
+  allows it, a `credit`, and an entry in
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+  ([ADR 0017](docs/adr/0017-third-party-palettes.md));
+- run `pnpm --filter @allotr/shared exec vitest run -u` and look at the snapshot
+  it adds: every shipped theme must pass the contrast check.
 
 ## Reporting bugs and parse errors
 

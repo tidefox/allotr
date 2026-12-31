@@ -14,7 +14,8 @@ const pageBar = 29;
 const phoneBar = 72;
 
 const desktop = { width: 1440, height: 900 + pageBar, scheme: 'dark' };
-const phone = { width: 390, height: 780, touch: true };
+const phone = { width: 390, height: 780, touch: true, scheme: 'dark' };
+const preview = { width: 1280, height: 800 + pageBar, density: 1 };
 
 const logDinner = async ({ app, press, page }) => {
   await press(app.getByRole('button', { name: 'Log an entry' }).first());
@@ -32,28 +33,50 @@ const pictures = [
   {
     name: 'dashboard-phone',
     on: 'dashboard',
-    view: { ...phone, scheme: 'light' },
+    view: phone,
   },
   {
     name: 'log-phone',
     on: 'dashboard',
-    view: { ...phone, scheme: 'dark' },
+    view: phone,
     open: logDinner,
+  },
+  ...[
+    'catppuccin-mocha',
+    'tokyo-night-night',
+    'gruvbox-dark',
+    'nord',
+    'rose-pine',
+    'dracula',
+    'solarized-dark',
+    'nightfox',
+  ].map((id) => ({
+    name: `theme-${id}`,
+    on: 'dashboard',
+    view: { ...preview, scheme: 'dark', theme: { dark: id } },
+  })),
+  {
+    name: 'theme-graphitefox-light',
+    on: 'dashboard',
+    view: { ...preview, scheme: 'light' },
   },
 ];
 
 const browser = await engines.chromium.launch();
-const sharp = {
-  newContext: (options) =>
-    browser.newContext({ ...options, deviceScaleFactor: 2 }),
-};
 for (const { name, on, view, open } of pictures) {
-  const demo = await openDemo(sharp, view);
+  const { density = 2, ...options } = view;
+  const scaled = {
+    newContext: (context) =>
+      browser.newContext({ ...context, deviceScaleFactor: density }),
+  };
+  const demo = await openDemo(scaled, options);
   await demo.page.addStyleTag({
     content: '.mobile-navbar { box-shadow: none !important; }',
   });
   await demo.go(on);
   await open?.(demo);
+  // Off the app, so that nothing in it is drawn as hovered.
+  if (!view.touch) await demo.page.mouse.move(0, 0);
   await demo.settle();
   await demo.page.screenshot({
     path: join(out, `${name}.png`),

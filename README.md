@@ -5,7 +5,7 @@
 **A budget inside Obsidian that answers one question:<br>how much can I spend today?**
 
 [![CI](https://github.com/tidefox/allotr/actions/workflows/ci.yml/badge.svg)](https://github.com/tidefox/allotr/actions/workflows/ci.yml)
-[![Status: in development](https://img.shields.io/badge/status-in%20development-orange)](#status)
+[![Release](https://img.shields.io/github/v/release/tidefox/allotr)](https://github.com/tidefox/allotr/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-success)](docs/privacy.md)
 
@@ -45,11 +45,34 @@ Everything in these pictures is made up.
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/reports-desktop.png" alt="Reports: spending by category against budgets, top payees and spending per day"></td>
-    <td width="50%" align="center"><img src="docs/images/dashboard-phone.png" alt="The dashboard on a phone, light theme" width="46%"> <img src="docs/images/log-phone.png" alt="Logging an entry on a phone, dark theme" width="46%"></td>
+    <td width="50%" align="center"><img src="docs/images/dashboard-phone.png" alt="The dashboard on a phone" width="46%"> <img src="docs/images/log-phone.png" alt="Logging an entry on a phone" width="46%"></td>
   </tr>
   <tr>
     <td align="center"><b>Reports</b> · categories, payees and pace</td>
     <td align="center"><b>Phone</b> · the same app in Obsidian mobile</td>
+  </tr>
+</table>
+
+### Themes
+
+The pictures above use the default, Graphitefox Dark. These are some of the
+others; most families have a light flavour too.
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="docs/images/theme-catppuccin-mocha.png" alt="The dashboard in Catppuccin Mocha"><br>Catppuccin Mocha</td>
+    <td width="33%" align="center"><img src="docs/images/theme-tokyo-night-night.png" alt="The dashboard in Tokyo Night"><br>Tokyo Night</td>
+    <td width="33%" align="center"><img src="docs/images/theme-gruvbox-dark.png" alt="The dashboard in Gruvbox Dark"><br>Gruvbox Dark</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/images/theme-nord.png" alt="The dashboard in Nord"><br>Nord</td>
+    <td width="33%" align="center"><img src="docs/images/theme-rose-pine.png" alt="The dashboard in Rosé Pine"><br>Rosé Pine</td>
+    <td width="33%" align="center"><img src="docs/images/theme-dracula.png" alt="The dashboard in Dracula"><br>Dracula</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/images/theme-solarized-dark.png" alt="The dashboard in Solarized Dark"><br>Solarized Dark</td>
+    <td width="33%" align="center"><img src="docs/images/theme-nightfox.png" alt="The dashboard in Nightfox"><br>Nightfox</td>
+    <td width="33%" align="center"><img src="docs/images/theme-graphitefox-light.png" alt="The dashboard in Graphitefox Light"><br>Graphitefox Light</td>
   </tr>
 </table>
 
@@ -58,8 +81,9 @@ Everything in these pictures is made up.
 **Budgets from paycheck to paycheck**
 
 - A cycle runs from one payday to the next, not from the first of the month.
-- Bills are reserved before their due date. Budgets cover a category or a tag
-  without moving any money.
+- Bills are reserved before their due date, whether they repeat every few weeks,
+  months or years, and can be paid in parts.
+- Budgets cover a category or a tag without moving any money.
 - When a budget runs out, the shortfall is taken from the places you chose, in
   your order. Bills are never touched.
 - Savings goals, an emergency fund, money lent and borrowed, and split bills.
@@ -68,7 +92,10 @@ Everything in these pictures is made up.
 **Quick to log**
 
 - Type a line on any screen, or open the log panel with `n`.
-- The panel remembers the usual account and category for a payee.
+- The panel remembers the usual account and category for a note or a payee.
+- Repeating income and transfers wait for you to log them, or post themselves.
+- Import a bank statement (CSV, OFX or QIF) and review it before anything is
+  saved.
 
 ```
 -12.50 food                    spend from the account you used last
@@ -82,6 +109,8 @@ Everything in these pictures is made up.
 
 - A double-entry ledger underneath. An edit or a delete is a reversal, so
   earlier versions are kept and can be restored.
+- A refund belongs to its purchase and lowers that category's spending.
+- Reconcile an account with your bank, and adjust the difference in one step.
 - A late entry corrects every figure it affects, closed cycles included.
 - Every ISO 4217 currency, with both real amounts kept when you pay in another
   one.
@@ -100,18 +129,43 @@ track investments.
 
 ## Status
 
-> [!WARNING]
-> Allotr is in active development and has no release yet. Expect breaking
-> changes, and do not let it hold the only copy of your finances.
+**0.1.0 is the first release.** Everything on this page works, on desktop and
+on mobile.
 
+> [!NOTE]
+> Before 1.0, features and settings may still change between versions. An update
+> upgrades your ledger in place, and an older version cannot open it afterwards,
+> so update all your devices together. Keep an export outside your vault:
+> Allotr should not hold the only copy of your finances.
+
+Merging changes made on two devices at once is not built yet: Allotr asks which
+copy to keep, and backs up a device's data before replacing it.
 [What comes next](docs/PRD.md#9-what-comes-next) is in the product
 requirements.
 
 ## Install
 
-Releases will appear on the
-[releases page](https://github.com/tidefox/allotr/releases). Until the first
-one, build the plugin yourself. You need Node.js 24, make and git.
+Allotr needs Obsidian 1.13 or later, on desktop or mobile. It is not in
+Obsidian's plugin directory, so you add it by hand:
+
+1. Download `main.js` and `manifest.json` from the
+   [latest release](https://github.com/tidefox/allotr/releases/latest).
+2. Put both in a new folder, `<your vault>/.obsidian/plugins/allotr/`.
+3. In Obsidian, open **Settings › Community plugins** and turn on **Allotr**.
+   Restart Obsidian if it is not in the list.
+4. Run **Allotr: Open** from the command palette. Setup asks for your accounts
+   and payday, and then shows your first number.
+
+To update, replace the two files and restart Obsidian. On a phone, the easiest
+way is to let your sync tool carry the plugin folder from a computer.
+
+Each file has a signed build attestation, which you can check with
+`gh attestation verify main.js --repo tidefox/allotr`.
+
+<details>
+<summary>Build it yourself</summary>
+
+You need Node.js 24, make and git.
 
 ```sh
 git clone https://github.com/tidefox/allotr.git
@@ -120,13 +174,10 @@ corepack enable
 make build
 ```
 
-1. Copy the folder `docs/drafts/obsidian/build/allotr` into
-   `<your vault>/.obsidian/plugins/`.
-2. In Obsidian, open **Settings › Community plugins** and turn on **Allotr**.
-3. Run **Allotr: Open** from the command palette. Setup asks for your accounts
-   and payday, and then shows your first number.
+Then copy the folder `docs/drafts/obsidian/build/allotr` into
+`<your vault>/.obsidian/plugins/` and go on from step 3.
 
-It needs Obsidian 1.13 or later, on desktop or mobile.
+</details>
 
 ## Your data
 
@@ -165,5 +216,6 @@ the projects apart.
 [MIT](LICENSE)
 
 The plugin bundles the JetBrains Mono and IBM Plex Sans Thai typefaces and
-a few currency signs from Geist Mono, all under the SIL Open Font License 1.1. Other third-party licences are listed in
+a few currency signs from Geist Mono, all under the SIL Open Font License 1.1.
+Other third-party licences are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

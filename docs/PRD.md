@@ -4,7 +4,7 @@
 |---|---|
 | Status | Current |
 | Owner | @tidefox |
-| Last updated | 2026-12-27 |
+| Last updated | 2026-12-31 |
 | Related | [Architecture](architecture.md) · [Domain](domain.md) · [Grammar](grammar.md) · [ADRs](adr/) |
 
 This document says **what** Allotr must do and **why**. How it is built is in
@@ -184,7 +184,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-X1 | All ISO 4217 currencies with correct minor units. | M | Built |
 | FR-X2 | Per-user default (reporting) currency; USD for new installs; switchable without rewriting the ledger. | M | Built |
 | FR-X3 | Cross-currency transfers and purchases record both real amounts. | M | Built |
-| FR-X4 | Exchange rates entered manually (built) or fetched from an opt-in provider (planned); missing rates are flagged, never guessed. | M | Planned |
+| FR-X4 | Exchange rates entered manually (built) or fetched from an opt-in provider (planned); missing rates are flagged, never guessed. | M | Partly |
 | FR-X5 | Spending and income are converted once, at the rate of the day they happened; balances and plans at the day asked about ([ADR 0050](adr/0050-entry-day-rates.md)). | M | Built |
 
 ### 6.7 Data and reminders
@@ -230,12 +230,12 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 
 ## 9. What comes next
 
-1. A release: a plugin manifest and version fit for publishing, and release
-   files.
-2. The event log in the vault and merging between devices (FR-V4).
-3. The rest of the grammar: the forms that are only recognised, batches of
+Version 0.1.0 is the first release: everything marked **Built** above. After it:
+
+1. The event log in the vault and merging between devices (FR-V4).
+2. The rest of the grammar: the forms that are only recognised, batches of
    lines and aliases (FR-I1 to FR-I3).
-4. Optional AI.
+3. Optional AI.
 
 ## 10. Risks
 

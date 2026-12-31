@@ -20,13 +20,21 @@ const usd = (amount) => ({
   currency: 'USD',
 });
 
+/** Recorded as the payee instead of a note, for the payee report to rank. */
+const payees = new Set([
+  'Green Basket',
+  'Corner grocer',
+  'Olive Yard',
+  'Harbour pharmacy',
+  'Paper & Pine Books',
+]);
 const spent = (occurredOn, time, account, category, note, amount, more) => ({
   kind: 'expense',
   occurredOn,
   ...(time === null ? {} : { time }),
   account,
   category,
-  note,
+  ...(payees.has(note) ? { payee: note } : { note }),
   amount: usd(amount),
   ...more,
 });
@@ -403,7 +411,7 @@ const demoGoals = [
  * Fills the empty ledger of a page whose plugin has started. `currency` writes
  * the same figures in another one.
  */
-export async function seedDemo(page, { currency = 'USD' } = {}) {
+export async function seedDemo(page, { currency = 'USD', theme } = {}) {
   const [bundle, goals] = JSON.parse(
     JSON.stringify([demoBundle, demoGoals]).replaceAll(
       '"USD"',
@@ -411,7 +419,7 @@ export async function seedDemo(page, { currency = 'USD' } = {}) {
     ),
   );
   await page.evaluate(
-    async ({ bundle, goals, currency }) => {
+    async ({ bundle, goals, currency, appearance }) => {
       const runtime = await window.plugin.getRuntime();
       const call = async (method, path, body) => {
         const response = await runtime.fetch(path, {
@@ -427,6 +435,11 @@ export async function seedDemo(page, { currency = 'USD' } = {}) {
         return text === '' ? undefined : JSON.parse(text);
       };
       await call('POST', '/v1/import', bundle);
+      if (appearance !== undefined)
+        await call('PUT', '/v1/settings/appearance', {
+          ...(await call('GET', '/v1/settings/appearance')),
+          ...appearance,
+        });
       const [{ accounts }, { pools }] = await Promise.all([
         call('GET', '/v1/accounts'),
         call('GET', '/v1/pools'),
@@ -443,7 +456,7 @@ export async function seedDemo(page, { currency = 'USD' } = {}) {
       // The plugin's own reminder job, which found an empty ledger at the start.
       await window.plugin.schedulerTick();
     },
-    { bundle, goals, currency },
+    { bundle, goals, currency, appearance: theme },
   );
 }
 
@@ -486,8 +499,8 @@ async function settle(page) {
  * and clicks elsewhere; `settle()` waits until data and motion are done.
  * `page.logs` collects the console and page errors. `reducedMotion` turns the
  * motion off, `now` moves the clock, `seed: false` leaves the ledger empty,
- * `cube` is the cube size chosen on this device, and `currency` is the
- * ledger's.
+ * `cube` is the cube size chosen on this device, `currency` is the ledger's,
+ * and `theme` picks a scheme's theme, such as `{ dark: 'nord' }`.
  */
 export async function openDemo(
   browser,
@@ -502,6 +515,7 @@ export async function openDemo(
     seed = true,
     cube = 8,
     currency = 'USD',
+    theme,
   } = {},
 ) {
   const { page, context } = await newHarnessPage(browser, {
@@ -532,7 +546,7 @@ export async function openDemo(
     document.body.classList.toggle('theme-light', !dark);
   }, scheme === 'dark');
   await startPlugin(page);
-  if (seed) await seedDemo(page, { currency });
+  if (seed) await seedDemo(page, { currency, theme });
   await page.evaluate(() => window.harness.clickRibbon());
   const app = page.locator('.allotr-host .ar');
   await app.locator('[data-slot=summary]').waitFor();
