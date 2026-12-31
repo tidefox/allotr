@@ -32,6 +32,7 @@ export function DetailPane({
     return (
       <Tile
         title={title}
+        named
         subtitle={subtitle}
         actions={actions}
         scroll={scroll}
@@ -47,6 +48,7 @@ export function DetailPane({
         if (!open) onClose();
       }}
       title={title}
+      named
       closeLabel={t('budgetForms.close')}
     >
       <div className="px-pad pt-2 pb-4">
@@ -80,7 +82,7 @@ export function ListBreak({
   return (
     <div
       className={cn(
-        'tight flex min-h-6 items-center justify-between gap-2 bg-chrome px-pad text-text-muted',
+        'tight flex min-h-6 items-center justify-between gap-2 bg-raised px-pad text-text-muted',
         className,
       )}
     >

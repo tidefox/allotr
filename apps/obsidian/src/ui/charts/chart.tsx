@@ -75,9 +75,9 @@ export type ChartSeries = Readonly<{
   /**
    * Draw it in cubes instead of as a thin line: `true` is a line of cubes
    * over a faint area, for a balance; `solid` fills the area, for a total
-   * that grows from zero.
+   * that grows from zero; `line` draws no area, for several series at once.
    */
-  area?: boolean | 'solid';
+  area?: boolean | 'solid' | 'line';
   /** Pre-formatted value shown at the end marker. */
   endLabel?: string;
   /** False leaves out the end marker (a plain history line). */
@@ -128,16 +128,17 @@ export type ChartProps = Readonly<{
 }>;
 
 /** The fills of a series in cubes: its line and the area under it. */
-function areaFills(s: ChartSeries): { edge: string; body: string } {
+function areaFills(s: ChartSeries): { edge: string; body: string | null } {
   const color = `var(--${s.color})`;
+  if (s.area === 'line') return { edge: color, body: null };
   if (s.area === 'solid') return { edge: color, body: color };
   return { edge: color, body: areaFill(s.color, 26) };
 }
 
 /**
  * A plot on a field of unlit cubes. A series with an `area` is drawn in
- * cubes; one without is a thin line, because several lines, or a few points
- * far apart, cannot be told apart in cubes. Labels are type beside the marks.
+ * cubes; one without is a thin line, for points too far apart to read in
+ * cubes. Labels are type beside the marks.
  */
 export function Chart({
   label,
@@ -227,10 +228,9 @@ export function Chart({
       continue;
     }
     const fills = areaFills(s);
-    layers.push(
-      { id: `${s.id}-area`, fill: fills.body, blocks: body },
-      { id: s.id, fill: fills.edge, blocks: edge },
-    );
+    if (fills.body !== null)
+      layers.push({ id: `${s.id}-area`, fill: fills.body, blocks: body });
+    layers.push({ id: s.id, fill: fills.edge, blocks: edge });
     // Today's column is the accent, as on the daily columns.
     if (s.area === 'solid' && todayColumn !== null)
       layers.push({

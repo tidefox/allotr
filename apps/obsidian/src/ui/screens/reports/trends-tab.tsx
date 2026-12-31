@@ -5,6 +5,7 @@ import type { SeriesColor } from '@/components/bars';
 import { seriesBg, SkeletonTile } from '@/components/bars';
 import { Grid, SectionTitle, Stack, Tile } from '@/components/layout';
 import { Row } from '@/components/row';
+import { amountTrack } from '@/components/row-columns';
 import { EmptyState } from '@/components/states';
 import { Chart, ChartLegend } from '@/charts/chart';
 import { Sparkline } from '@/charts/sparkline';
@@ -29,12 +30,13 @@ import { useReportRange } from './use-report-range.ts';
 
 const locale = 'en';
 
-// Icon, name with the last period beside it, sparkline, movement.
+// Icon, name with its average beside it, sparkline, movement. The movement
+// has a width of its own, so the sparklines line up down the list.
 const versusColumns = [
   { width: '1rem' },
   { width: 'minmax(0,1fr)' },
   { width: '3.75rem' },
-  { width: 'auto' },
+  { width: amountTrack(7) },
 ] as const;
 
 function Shell({ children }: { children: ReactNode }) {

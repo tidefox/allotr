@@ -471,7 +471,7 @@ function CategoryRow({
         slot="drag"
         className="sr-only focus-visible:not-sr-only focus-visible:text-primary"
       >
-        ⠿
+        ↕
       </AriaButton>
       <span className={cn('truncate font-ui', parent && 'font-semibold')}>
         {category.name}

@@ -356,7 +356,7 @@ function ContrastTile({ check }: { check: DraftCheck }) {
         className={cn('flex gap-2 font-ui', bad && 'text-negative')}
       >
         <span aria-hidden="true" className={bad ? '' : 'text-positive'}>
-          {bad ? '✗' : '✓'}
+          {bad ? '✕' : '✓'}
         </span>
         <span>{summary}</span>
       </p>

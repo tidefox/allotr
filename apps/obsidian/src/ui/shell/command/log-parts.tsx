@@ -21,7 +21,7 @@ const locale = 'en';
 
 /** A cell of the panel's grids: a payee, a category, a day. */
 export const pickClass =
-  'flex h-hit min-w-0 items-center gap-2 bg-chrome px-2 text-left hover:bg-card';
+  'flex h-hit min-w-0 items-center gap-2 bg-card px-2 text-left hover:bg-card-raised';
 
 /** A switch: a cube that lights, and its label. */
 export function PanelSwitch({
@@ -175,7 +175,9 @@ export function AccountTiles({
             >
               {({ isSelected }) => (
                 <>
-                  <span className="truncate font-medium">{account.name}</span>
+                  <span className="truncate font-ui font-medium">
+                    {account.name}
+                  </span>
                   <span
                     className={cn(
                       'whitespace-nowrap',

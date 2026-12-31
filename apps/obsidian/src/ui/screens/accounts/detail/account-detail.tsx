@@ -248,11 +248,11 @@ export function AccountDetail({
           </Fact>
         )}
         {account.nextDueOn === null ? null : (
-          <Fact label={t('accountDetail.fields.due')}>
+          <Fact label={t('accountDetail.fields.due')} figure>
             {formatTerminalDate(account.nextDueOn, locale)}
           </Fact>
         )}
-        <Fact label={t('accountDetail.fields.reconciled')}>
+        <Fact label={t('accountDetail.fields.reconciled')} figure>
           {account.lastReconciledOn === null ? (
             t('accounts.neverReconciled')
           ) : (
@@ -421,7 +421,7 @@ function Recent({ accountId }: { accountId: string }) {
             void navigate({ to: '/transactions', search: { entry: row.id } });
           }}
           cells={[
-            <span key="day" className="font-ui text-text-muted">
+            <span key="day" className="text-text-muted">
               {formatTerminalDate(row.occurredOn, locale)}
             </span>,
             row.style?.icon == null ? (

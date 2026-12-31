@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  contrastRatio,
   DEFAULT_PALETTE_THEME_ID,
   findPaletteTheme,
+  PALETTE_THEMES,
   ROLES,
 } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
@@ -117,12 +119,50 @@ describe('styles.css', () => {
       expect(condition).not.toMatch(/rem|em/);
   });
 
-  it('sets everything in Geist Mono, with a hook for a content font', () => {
-    expect(css).toContain('--font-ui: var(--font-num);');
-    expect(css).toContain("--font-num: 'Geist Mono Variable'");
+  it('sets figures in JetBrains Mono and names in Plex Sans Thai', () => {
+    expect(css).toMatch(
+      /--font-num:\s*'Allotr Symbols',\s*'Allotr JetBrains Mono'/,
+    );
+    expect(css).toMatch(
+      /--font-ui:\s*'Allotr Symbols',\s*'Allotr Plex Sans Thai'/,
+    );
     // font-sans is content text: names, notes and hints.
     expect(css).toContain('--default-font-family: var(--font-num);');
     expect(css).toContain('--font-sans: var(--font-ui);');
+  });
+
+  it('gives every bundled face the same metrics, under our own names', () => {
+    const faces = read('./fonts.css').match(/@font-face\s*{[^}]*}/g) ?? [];
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) {
+      expect(face).toContain("font-family: 'Allotr ");
+      expect(face).toContain('ascent-override: 102%;');
+      expect(face).toContain('descent-override: 30%;');
+      expect(face).toContain('line-gap-override: 0%;');
+    }
+  });
+
+  it('keeps text readable on the raised surface of every theme', () => {
+    expect(css).toContain(
+      '--color-raised: color-mix(in srgb, var(--canvas), var(--card));',
+    );
+    // `color-mix` in sRGB with no percentages is the mean of each channel.
+    const channels = (hex: string) =>
+      [1, 3, 5].map((at) => Number(`0x${hex.slice(at, at + 2)}`));
+    const mix = (a: string, b: string) => {
+      const other = channels(b);
+      const mean = channels(a).map((value, i) =>
+        Math.round((value + (other[i] ?? 0)) / 2),
+      );
+      return `#${mean.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    };
+    const low = PALETTE_THEMES.flatMap(({ id, resolved: { roles } }) =>
+      (['text', 'text-muted'] as const).flatMap((role) => {
+        const ratio = contrastRatio(roles[role], mix(roles.canvas, roles.card));
+        return ratio < 4.5 ? [`${id} ${role} ${String(ratio)}`] : [];
+      }),
+    );
+    expect(low).toEqual([]);
   });
 });
 

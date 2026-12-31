@@ -188,7 +188,7 @@ function EntryLine({
             {...(colour === undefined ? {} : { color: colour })}
           />
         ),
-        <span key="payee">
+        <span key="payee" className="font-ui">
           {row.main}
           {row.detail === null ? null : (
             <span className="text-text-muted"> {row.detail}</span>

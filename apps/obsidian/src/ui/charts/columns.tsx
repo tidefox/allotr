@@ -110,7 +110,7 @@ export function Columns({
             layers={[
               {
                 id: 'field',
-                fill: 'var(--outline-variant)',
+                fill: 'var(--chart-field)',
                 blocks: shown.map((_, i) => [
                   i * slot + left,
                   0,

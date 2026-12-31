@@ -34,7 +34,7 @@ export function BillSuggestion({ entry }: { entry: TransactionDetailView }) {
     <div
       role="group"
       aria-label={t('billMatch.head')}
-      className="my-2 flex flex-col gap-1 bg-chrome p-2"
+      className="my-2 flex flex-col gap-1 bg-raised p-2"
     >
       <p className="font-ui wrap-anywhere">
         {t('billMatch.looksLike', {

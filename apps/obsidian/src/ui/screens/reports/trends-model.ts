@@ -106,6 +106,7 @@ export function trendLines(
           ? undefined
           : styles.get(group.categoryId)?.colour) ?? NO_CATEGORY_COLOUR,
       points: group.points.map((p, x) => ({ x, y: p.amountMinor })),
+      area: 'line',
       hoverLabels: group.points.map(
         (p) =>
           // A wrapped reading keeps a name with its amount.

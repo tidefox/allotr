@@ -511,7 +511,7 @@ function DroppedLinks({ entryId }: { entryId: string }) {
     <div
       role="status"
       aria-label={t('withdrawalLinks.dropped.title')}
-      className="mt-2 flex flex-col gap-1 bg-chrome p-2"
+      className="mt-2 flex flex-col gap-1 bg-raised p-2"
     >
       {notices.map((notice, index) => (
         <p key={index} className="font-ui">
@@ -548,7 +548,7 @@ function EntryFacts({
   const money = (amount: Money) => formatMoney(amount, 'symbol', locale);
   return (
     <Facts>
-      <Fact label={t('transactionDetail.fields.date')}>
+      <Fact label={t('transactionDetail.fields.date')} figure>
         {relative === null ? day : t(`transactions.list.${relative}`, { day })}
         {entry.occurredTime === null
           ? null
@@ -559,20 +559,24 @@ function EntryFacts({
           key={index}
           label={index === 0 ? t('transactionDetail.fields.category') : ''}
         >
-          {part.amount === null
-            ? part.name
-            : `${part.name} · ${money(part.amount)}`}
+          {part.name}
+          {part.amount === null ? null : (
+            <span className="font-num"> · {money(part.amount)}</span>
+          )}
         </Fact>
       ))}
       {model.sides.map((side) => (
         <Fact key={side.role} label={t(`transactionDetail.sides.${side.role}`)}>
-          {side.received === null
-            ? side.name
-            : `${side.name} · ${money(side.received)}`}
+          {side.name}
+          {side.received === null ? null : (
+            <span className="font-num"> · {money(side.received)}</span>
+          )}
         </Fact>
       ))}
       {rate === null ? null : (
-        <Fact label={t('transactionDetail.fields.rate')}>{rate}</Fact>
+        <Fact label={t('transactionDetail.fields.rate')} figure>
+          {rate}
+        </Fact>
       )}
       {entry.funding === 'outside' ? (
         <Fact label={t('transactionDetail.fields.paidWith')}>
@@ -862,7 +866,7 @@ function Version({
       <Row
         columns={versionColumns}
         cells={[
-          <span key="when" className="font-ui">
+          <span key="when">
             {t('transactionDetail.history.version', { n })} ·{' '}
             {formatTerminalDay(version.data.occurredOn, locale)}
           </span>,

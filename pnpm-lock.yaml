@@ -284,6 +284,12 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: 6.0.1
         version: 6.0.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/ibm-plex-sans-thai':
+        specifier: 6.0.0
+        version: 6.0.0
       '@hono/zod-openapi':
         specifier: 1.7.0
         version: 1.7.0(hono@5.0.5)(zod@4.6.7)
@@ -760,6 +766,12 @@ packages:
 
   '@fontsource-variable/geist-mono@6.0.1':
     resolution: {integrity: sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA==}
+
+  '@fontsource-variable/jetbrains-mono@6.0.1':
+    resolution: {integrity: sha512-pEUszzkFWBr/FrxImOcZTdfCiTFD1iZZzgQUfz78UpTJdCBpvJvixxseHjzBzlwPRW31JtKlJ8xT7jCurnUqOg==}
+
+  '@fontsource/ibm-plex-sans-thai@6.0.0':
+    resolution: {integrity: sha512-g/lw6yaJgwnmWG71BLsaxtbC4IDMpJfpK8gMo6Wn+ayRn8XfVypgCDujkpdTXlfxwmsX+CLCeUdqCwDrTRRKSA==}
 
   '@hono/zod-openapi@1.7.0':
     resolution: {integrity: sha512-D+RiCtLq3mMAgbxBnIggm/e8gXaT3vyN7YWmW2VqCVm9k2VZuFMSHB+5IEQ7CjdUbUzDBXco7LLLvZbTw6HVGg==}
@@ -3050,6 +3062,10 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/geist-mono@6.0.1': {}
+
+  '@fontsource-variable/jetbrains-mono@6.0.1': {}
+
+  '@fontsource/ibm-plex-sans-thai@6.0.0': {}
 
   '@hono/zod-openapi@1.7.0(hono@5.0.5)(zod@4.6.7)':
     dependencies:

@@ -9,7 +9,12 @@ import { ChartLegend } from '@/charts/chart';
 import { budgetsQuery } from '@/lib/budgets';
 import { categoriesQuery } from '@/lib/ledger';
 import { t } from '@/messages/t';
-import { BudgetLine } from '@/screens/budget/budget-line';
+import { rowTemplates } from '@/components/row';
+import {
+  BudgetLine,
+  fittedLineColumns,
+  lineColumns,
+} from '@/screens/budget/budget-line';
 import { TileFailed } from './tile-failed.tsx';
 import { budgetRows, periodPace } from './budgets.ts';
 
@@ -55,6 +60,7 @@ export function BudgetsTile() {
       !folded.has(row.group),
   );
   const pace = periodPace(budgets.data);
+  const showLead = rows.some((r) => r.role !== 'flat');
   const toggle = (group: string) => {
     setFolded((before) => {
       const next = new Set(before);
@@ -97,13 +103,19 @@ export function BudgetsTile() {
           hint={t('dashboardTiles.budgets.emptyHint')}
         />
       ) : (
-        <div ref={body}>
+        <div
+          ref={body}
+          className="row-grid grid gap-x-2"
+          style={rowTemplates(lineColumns(fittedLineColumns, showLead, roomy))}
+        >
           {shown.map((row) => (
             <BudgetLine
               key={row.id}
               row={row}
+              columns={fittedLineColumns}
+              subgrid
               showSpent={roomy}
-              showLead={rows.some((r) => r.role !== 'flat')}
+              showLead={showLead}
               pace={pace?.fraction}
               expanded={!folded.has(row.group)}
               onToggle={() => {

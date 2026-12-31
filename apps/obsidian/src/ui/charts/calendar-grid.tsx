@@ -202,7 +202,7 @@ export function CalendarGrid(props: CalendarGridProps) {
                 }}
                 className={cn(
                   'flex min-h-23 min-w-0 flex-col px-1 pb-1 text-left compact:min-h-18 compact:px-0.5',
-                  isPicked ? 'bg-selection' : 'press bg-chrome',
+                  isPicked ? 'bg-selection' : 'press bg-raised',
                 )}
               >
                 <span

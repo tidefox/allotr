@@ -567,7 +567,7 @@ export function LogForm({
       }}
       className="flex min-h-0 flex-col"
     >
-      <div className="flex h-strip shrink-0 items-stretch bg-chrome">
+      <div className="flex h-strip shrink-0 items-stretch bg-raised">
         <ToggleButtonGroup
           aria-label={t('shell.log.kind')}
           selectionMode="single"
@@ -678,7 +678,7 @@ export function LogForm({
                   patch({ note: event.target.value });
                 }}
                 onKeyDown={onNoteKey}
-                className="field h-full min-w-0 flex-1 px-2 text-big placeholder:text-text-muted"
+                className="field h-full min-w-0 flex-1 px-2 font-ui text-big placeholder:text-text-muted"
               />
               {input.lines.length > 0 ? null : (
                 <button
@@ -719,7 +719,7 @@ export function LogForm({
                   ) : (
                     <>
                       <CategoryMark id={draft.categoryId} styles={styles} />
-                      <span className="truncate">
+                      <span className="truncate font-ui">
                         {categoryName(context.categories, draft.categoryId)}
                       </span>
                     </>
@@ -1070,7 +1070,7 @@ export function LogForm({
         </div>
       </OverlayScrollbar>
 
-      <div className="flex min-h-cmd shrink-0 items-stretch bg-chrome compact:min-h-12">
+      <div className="flex min-h-cmd shrink-0 items-stretch bg-raised compact:min-h-12">
         <div
           id={`${id}-status`}
           className="flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-4 py-1 pl-pad"

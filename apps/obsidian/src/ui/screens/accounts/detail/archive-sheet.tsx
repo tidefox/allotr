@@ -212,7 +212,7 @@ function Impact({
           })
         : t('accounts.archiveFlow.impact.transfer', { drop });
   return (
-    <div role="status" className="-mx-pad flex flex-col bg-chrome px-pad py-1">
+    <div role="status" className="-mx-pad flex flex-col bg-raised px-pad py-1">
       <p className="font-ui">
         <Mark tone="warning" /> {text}
       </p>

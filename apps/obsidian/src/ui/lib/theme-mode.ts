@@ -146,11 +146,8 @@ export function roleProperties(roles: RoleColors): [string, string][] {
   return ROLES.map((role) => [`--${role}`, roles[role]]);
 }
 
-function defaultCanvas(scheme: ColorScheme): string {
-  return (
-    findPaletteTheme(DEFAULT_PALETTE_THEME_ID[scheme], [])?.resolved.roles
-      .canvas ?? '#ffffff'
-  );
+function defaultRoles(scheme: ColorScheme): RoleColors | undefined {
+  return findPaletteTheme(DEFAULT_PALETTE_THEME_ID[scheme], [])?.resolved.roles;
 }
 
 /**
@@ -164,12 +161,19 @@ export function applyScheme(
 ): void {
   const root = doc.documentElement;
   root.dataset.theme = scheme;
+  const own = defaultRoles(scheme);
+  // Graphitefox, also under another accent.
+  const isDefault =
+    roles === undefined ||
+    (roles.canvas === own?.canvas &&
+      roles['outline-variant'] === own['outline-variant']);
+  root.dataset.field = isDefault ? 'lifted' : 'plain';
   for (const role of ROLES) {
     const name = `--${role}`;
     if (roles === undefined) root.style.removeProperty(name);
     else root.style.setProperty(name, roles[role]);
   }
-  const canvas = roles?.canvas ?? defaultCanvas(scheme);
+  const canvas = roles?.canvas ?? own?.canvas ?? '#ffffff';
   for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) {
     meta.setAttribute('content', canvas);
   }

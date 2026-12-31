@@ -164,6 +164,6 @@ the projects apart.
 
 [MIT](LICENSE)
 
-The plugin bundles the Geist Mono typeface, licensed under the SIL Open Font
-License 1.1. Other third-party licences are listed in
+The plugin bundles the JetBrains Mono and IBM Plex Sans Thai typefaces and
+one sign from Geist Mono, all under the SIL Open Font License 1.1. Other third-party licences are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

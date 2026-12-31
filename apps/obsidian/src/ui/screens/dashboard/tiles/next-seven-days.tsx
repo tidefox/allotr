@@ -109,7 +109,9 @@ export function NextSevenDaysTile() {
               <span key="i" aria-hidden="true" className="flex">
                 {kindIcon[item.kind]}
               </span>,
-              <span key="n">{item.label}</span>,
+              <span key="n" className="font-ui">
+                {item.label}
+              </span>,
               item.amount === null ? null : (
                 <Amount
                   key="a"

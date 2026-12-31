@@ -59,6 +59,7 @@ function categoryItems(
       key={category.id}
       id={category.id}
       label={category.name}
+      named
       indent={child}
       onAction={() => {
         onChoose({ kind: 'category', categoryId: category.id });
@@ -168,6 +169,7 @@ function RowMenu({
                 key={account.id}
                 id={`to:${account.id}`}
                 label={account.name}
+                named
                 onAction={() => {
                   onChoose({ kind: 'transfer', accountId: account.id });
                 }}
