@@ -203,7 +203,7 @@ export function BillsTab() {
   // list on the tab shares the tracks, so the columns run through.
   const columns: readonly RowColumn[] = [
     { width: textTrack(all.map((line) => line.when)) },
-    { width: '1rem' },
+    { width: 'calc(var(--u) * 2)' },
     { width: 'minmax(0, 1fr)' },
     { width: chars(6), from: 'medium' },
     { width: moneyTrack(all.map((line) => line.amount)) },

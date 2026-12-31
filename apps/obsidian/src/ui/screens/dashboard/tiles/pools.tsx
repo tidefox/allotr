@@ -43,7 +43,7 @@ function useToggleDaily() {
 }
 
 const columns: readonly RowColumn[] = [
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
   { width: amountTrack(11) },

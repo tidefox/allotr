@@ -59,7 +59,7 @@ const layerClass =
   'inline-flex h-hit items-center bg-card px-2 text-text hover:bg-card-raised selected:bg-primary selected:font-semibold selected:text-on-primary';
 
 const columns: readonly RowColumn[] = [
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];

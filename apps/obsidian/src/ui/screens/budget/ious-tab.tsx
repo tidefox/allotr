@@ -88,7 +88,7 @@ export function IousTab() {
   };
   // Both lists share the tracks, so the columns run through the screen.
   const columns: readonly RowColumn[] = [
-    { width: '1rem', from: 'medium' },
+    { width: 'calc(var(--u) * 2)', from: 'medium' },
     { width: 'minmax(0, 1fr)' },
     { width: textTrack(lines.map(statusOf)) },
     { width: moneyTrack(lines.map((line) => line.amount)) },
@@ -313,7 +313,7 @@ function LineRow({
 }
 
 const settledColumns: readonly RowColumn[] = [
-  { width: '1rem', from: 'medium' },
+  { width: 'calc(var(--u) * 2)', from: 'medium' },
   { width: 'minmax(0, 1fr)' },
 ];
 

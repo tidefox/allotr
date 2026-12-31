@@ -50,7 +50,7 @@ export function RecurringTile({ today }: { today: LocalDate }) {
       : t(blockedText[item.blocked]);
   const columns: readonly RowColumn[] = [
     { width: textTrack(items.map(dateOf)) },
-    { width: '1rem' },
+    { width: 'calc(var(--u) * 2)' },
     { width: 'minmax(0, 1fr)' },
     { width: textTrack(items.map(tagOf)), from: 'medium' },
     { width: moneyTrack(items.map((item) => item.amount)) },

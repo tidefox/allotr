@@ -63,7 +63,7 @@ const FALLBACK_DAY = localDate('2000-01-01');
 // The amount tracks take the longest amount of the list, so the bars line up.
 const categoryColumns = (spent: number, budget: number) =>
   [
-    { width: '1rem' },
+    { width: 'calc(var(--u) * 2)' },
     { width: 'minmax(0,1fr)', at: { compact: 'minmax(0,1.6fr)' } },
     {
       width: 'minmax(3.125rem,1.8fr)',
@@ -509,7 +509,7 @@ function CategoryLine({
   if (row.role === 'flat') {
     return (
       <Row
-        columns={[{ width: '1.5rem' }, ...columns]}
+        columns={[{ width: 'calc(var(--u) * 3)' }, ...columns]}
         cells={[null, ...cells]}
       />
     );

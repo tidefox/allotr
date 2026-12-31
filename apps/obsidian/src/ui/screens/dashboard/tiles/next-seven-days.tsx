@@ -28,7 +28,7 @@ const NONE = localDate('2000-01-01');
 
 const columns = [
   { width: chars(7) },
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0,1fr)' },
   { width: 'auto' },
 ] as const;

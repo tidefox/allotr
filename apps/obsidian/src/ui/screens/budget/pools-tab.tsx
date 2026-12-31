@@ -204,7 +204,7 @@ function PoolCard({
 }) {
   const navigate = useNavigate();
   const columns: readonly RowColumn[] = [
-    { width: '1rem' },
+    { width: 'calc(var(--u) * 2)' },
     { width: 'minmax(0, 1fr)' },
     { width: chars(9) },
     { width: balances },

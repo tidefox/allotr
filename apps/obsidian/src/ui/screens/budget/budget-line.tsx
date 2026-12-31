@@ -26,8 +26,8 @@ import type { BudgetRow } from '@/screens/dashboard/tiles/budgets';
  * left.
  */
 export const budgetLineColumns: readonly RowColumn[] = [
-  { width: '1.5rem' },
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 3)' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(5rem, 1.6fr)' },
   { width: 'minmax(2.25rem, 1.4fr)' },
   { width: amountTrack(11), from: 'medium' },
