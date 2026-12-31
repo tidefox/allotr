@@ -48,6 +48,7 @@ import {
 } from '@/features/quick-entry/panel';
 import { previewRequest, usePreview } from '@/features/quick-entry/preview';
 import {
+  categoryChips,
   suggestionsFor,
   usualFor,
   type Suggestion,
@@ -156,6 +157,24 @@ function firstForeign(
 
 type Tray = 'category' | 'day' | null;
 
+/**
+ * What stands under an empty note: category chips, none for an entry split
+ * over categories. `undefined` for a transfer, which offers its recent notes.
+ */
+function chipsFor(
+  input: PanelInput,
+  context: NonNullable<ReturnType<typeof usePanelContext>>,
+): readonly string[] | undefined {
+  if (input.kind === 'transfer') return undefined;
+  if (input.lines.length > 0) return [];
+  return categoryChips(
+    context.entries,
+    input.kind,
+    categoryOptions(context.categories, input.kind),
+    context.lastUsed[input.kind]?.categoryId,
+  );
+}
+
 /** A place an error can send the focus to. */
 type Spot = 'amount' | 'note' | 'category' | 'day' | `field:${string}`;
 
@@ -232,7 +251,11 @@ export function LogForm({
       resolved.draft.categoryId === '' &&
       input.kind !== 'transfer' &&
       input.lines.length === 0;
-    const known = suggestionsFor(input.note, context.recents, []).length > 0;
+    const offered =
+      input.note.trim() === ''
+        ? (chipsFor(input, context) ?? context.recents)
+        : suggestionsFor(input.note, context.recents, []);
+    const known = offered.length > 0;
     if (input.amount !== '' && lacks && !known) setTray('category');
   }
   // A switch opens its part below the others, which on a phone can be out of
@@ -305,7 +328,12 @@ export function LogForm({
   const currency = account?.currency ?? 'USD';
   const styles = categoryStyles(context.categories);
   const options = categoryOptions(context.categories, input.kind);
-  const suggestions = suggestionsFor(input.note, context.recents, options);
+  const suggestions = suggestionsFor(
+    input.note,
+    context.recents,
+    options,
+    chipsFor(input, context),
+  );
   const searching = input.note.trim() !== '';
   // A transfer has two rows of accounts to show on a phone.
   const shownSuggestions =
@@ -421,7 +449,15 @@ export function LogForm({
 
   const take = (suggestion: Suggestion) => {
     setActive(0);
-    if (suggestion.type === 'category') {
+    if (suggestion.type === 'category' && suggestion.chip === true) {
+      // Pressed again it is cleared. A choice of the user's becomes no choice,
+      // so a note can still bring its own; a default is turned down.
+      const { id } = suggestion;
+      patch({
+        categoryId:
+          input.categoryId === id ? null : draft.categoryId === id ? '' : id,
+      });
+    } else if (suggestion.type === 'category') {
       // The words were the category, not a note.
       patch({ categoryId: suggestion.id, note: '' });
     } else {
@@ -665,9 +701,7 @@ export function LogForm({
                 autoCapitalize="words"
                 enterKeyHint="done"
                 value={input.note}
-                placeholder={t(
-                  `shell.log.${phone ? 'noteHintShort' : 'noteHint'}.${input.kind}`,
-                )}
+                placeholder={t('shell.log.noteHint')}
                 onFocus={() => {
                   setTray(null);
                 }}
@@ -795,7 +829,11 @@ export function LogForm({
                 id={listId}
                 role="listbox"
                 aria-label={t(
-                  searching ? 'shell.log.matches' : 'shell.log.recent',
+                  searching
+                    ? 'shell.log.matches'
+                    : input.kind === 'transfer'
+                      ? 'shell.log.recent'
+                      : 'shell.log.frequent',
                 )}
                 className="grid min-h-13 grid-cols-3 content-start gap-1 compact:min-h-6 compact:grid-cols-2"
               >
@@ -809,6 +847,11 @@ export function LogForm({
                     id={optionId(index)}
                     suggestion={suggestion}
                     isActive={index === pointed}
+                    isChosen={
+                      suggestion.type === 'category' &&
+                      suggestion.chip === true &&
+                      suggestion.id === draft.categoryId
+                    }
                     mark={(categoryId) => (
                       <CategoryMark id={categoryId} styles={styles} />
                     )}

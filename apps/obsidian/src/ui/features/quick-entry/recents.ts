@@ -91,10 +91,40 @@ export type Suggestion =
       readonly type: 'category';
       readonly id: string;
       readonly label: string;
+      /** Offered before anything is typed: it sets the category and no more. */
+      readonly chip?: true;
     };
 
 const SHOWN = 6;
 const SHOWN_CATEGORIES = 2;
+
+/**
+ * The categories offered before anything is typed: the last one used, then
+ * the most used over these entries (newest first), ties by the latest use.
+ * `categories` are those that can be chosen for the kind. A transfer has none.
+ */
+export function categoryChips(
+  transactions: readonly TransactionView[],
+  kind: EntryKind,
+  categories: readonly { readonly id: string }[],
+  lastId: string | undefined,
+): string[] {
+  if (kind === 'transfer') return [];
+  const usable = new Set(categories.map(({ id }) => id));
+  // Insertion order is the order of latest use.
+  const uses = new Map<string, number>();
+  for (const entry of transactions) {
+    if (entry.kind !== kind || entry.reversedById !== null) continue;
+    // Bills are paid from the bill, and an adjustment is not logged again.
+    if (entry.billId !== null || entry.adjustment === true) continue;
+    const id = entry.categoryId;
+    if (id === null || !usable.has(id)) continue;
+    uses.set(id, (uses.get(id) ?? 0) + 1);
+  }
+  const often = [...uses].sort(([, a], [, b]) => b - a).map(([id]) => id);
+  const first = lastId !== undefined && usable.has(lastId) ? [lastId] : [];
+  return [...new Set([...first, ...often])].slice(0, SHOWN);
+}
 
 /** Whether the text, or a word in it, starts with `query`. */
 function startsAWord(text: string, query: string): boolean {
@@ -103,16 +133,25 @@ function startsAWord(text: string, query: string): boolean {
 }
 
 /**
- * What the panel offers under the note: the recent ones while nothing is
- * typed, then the notes and categories that start with what is. Nothing once
- * the text is a note in full.
+ * What the panel offers under the note: while nothing is typed the category
+ * `chips`, or the recent notes when there are no chips to speak of (a
+ * transfer); then the notes and categories that start with what is. Nothing
+ * once the text is a note in full.
  */
 export function suggestionsFor(
   note: string,
   recents: readonly Recent[],
   categories: readonly { readonly id: string; readonly label: string }[],
+  chips?: readonly string[],
 ): Suggestion[] {
   const query = noteKey(note);
+  if (query === '' && chips !== undefined)
+    return chips.flatMap((id) => {
+      const found = categories.find((category) => category.id === id);
+      return found === undefined
+        ? []
+        : [{ type: 'category', id, label: found.label, chip: true } as const];
+    });
   if (query === '')
     return recents
       .slice(0, SHOWN)

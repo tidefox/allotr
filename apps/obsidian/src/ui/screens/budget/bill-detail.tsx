@@ -4,12 +4,14 @@ import type { BillView, LocalDate } from '@allotr/shared';
 import { Amount } from '@/components/amount';
 import { Button, Tag } from '@/components/buttons';
 import { FormMessage } from '@/components/form-message';
+import { MenuButton, MenuItem } from '@/components/menu';
 import { Figure } from '@/components/pixels';
 import { formatDay, formatTerminalDate } from '@/features/today/format';
 import {
   formatDateWithYear,
   scheduleWords,
 } from '@/features/settings/schedule-words';
+import { IconMore2Line } from '@/generated/icons';
 import { formatMoney } from '@/lib/format-money';
 import { accountsQuery, categoriesQuery } from '@/lib/ledger';
 import { errorMessage } from '@/lib/problem';
@@ -231,36 +233,39 @@ export function BillDetail({
               >
                 {t('budgetBills.part.other')}
               </Button>
-              <Button
-                kind="plain"
-                isDisabled={paying}
-                onPress={() => {
-                  onPayMore(due, true);
-                }}
+              <MenuButton
+                variant="icon"
+                icon={IconMore2Line}
+                label={t('billDetail.moreOf', { name: bill.name })}
               >
-                {t('budgetBills.part.alsoPay')}
-              </Button>
-              {due.partPaid === null ? (
-                <Button
-                  kind="plain"
-                  isDisabled={paying}
-                  onPress={() => {
-                    onSkip(due);
+                <MenuItem
+                  id="also"
+                  label={t('budgetBills.part.alsoPay')}
+                  disabled={paying}
+                  onAction={() => {
+                    onPayMore(due, true);
                   }}
-                >
-                  {t('budgetBills.skip')}
-                </Button>
-              ) : (
-                <Button
-                  kind="plain"
-                  isDisabled={paying || settle.isPending}
-                  onPress={() => {
-                    settle.mutate(due);
-                  }}
-                >
-                  {t('budgetBills.part.settle')}
-                </Button>
-              )}
+                />
+                {due.partPaid === null ? (
+                  <MenuItem
+                    id="skip"
+                    label={t('budgetBills.skipItem')}
+                    disabled={paying}
+                    onAction={() => {
+                      onSkip(due);
+                    }}
+                  />
+                ) : (
+                  <MenuItem
+                    id="settle"
+                    label={t('budgetBills.part.settle')}
+                    disabled={paying || settle.isPending}
+                    onAction={() => {
+                      settle.mutate(due);
+                    }}
+                  />
+                )}
+              </MenuButton>
             </>
           ) : (
             <>

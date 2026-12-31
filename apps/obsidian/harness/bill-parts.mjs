@@ -51,6 +51,11 @@ async function run(size, options) {
     const dialog = (name) => app.getByRole('dialog', { name });
     const button = (name, root = app) =>
       root.getByRole('button', { name, exact: typeof name === 'string' });
+    /** What the detail keeps in its `⋮` menu. */
+    const more = async (item, name) => {
+      await press(button(`More for ${name}`).first());
+      await press(app.getByRole('menuitem', { name: item }));
+    };
     const shot = async (name) => {
       await settle();
       if (shots !== undefined)
@@ -116,7 +121,7 @@ async function run(size, options) {
     await fits('part-paid detail');
 
     // Two bills with one entry, one of them the rest of the part-paid one.
-    await press(button('also pay…').first());
+    await more('Also pay…', 'Phone plan');
     await sheet.waitFor();
     await press(button(/^Also pay Internet/, sheet));
     await shot('4-combined-sheet');
@@ -178,7 +183,7 @@ async function run(size, options) {
     await closeSheets();
     await go('budget/bills');
     await show('Phone plan');
-    await press(button('that was all of it').first());
+    await more('That was all of it', 'Phone plan');
     await app.getByRole('button', { name: 'undo payment' }).first().waitFor();
     await settle();
     await shot('8-all-of-it');

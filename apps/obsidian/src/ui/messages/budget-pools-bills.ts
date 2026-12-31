@@ -71,6 +71,8 @@ export const budgetBills = {
   paying: 'paying…',
   payFailed: '{name} was not paid. {reason}',
   skip: 'skip',
+  /** The same in a menu. */
+  skipItem: 'Skip',
   skipOf: 'Skip {name}',
   skipFailed: '{name} was not changed. {reason}',
   skipped: {
@@ -91,8 +93,8 @@ export const budgetBills = {
     tag: 'part paid',
     soFar: '{paid} paid, {left} left',
     other: 'other amount…',
-    alsoPay: 'also pay…',
-    settle: 'that was all of it',
+    alsoPay: 'Also pay…',
+    settle: 'That was all of it',
     head: 'parts',
     show: 'show',
     showOf: 'Show the entry of {date}',

@@ -574,15 +574,18 @@ function BillName({
 }) {
   const text: ReactNode = (
     <>
-      <span className="min-w-0 truncate">
-        {name}
+      {/* The schedule gives way first, then the name; `part paid` never. */}
+      {/* Apart by a gap, not spaces: `nowrap` would drop a leading one. */}
+      <span className="flex min-w-0 gap-2">
+        <span className="min-w-0 truncate">{name}</span>
         {partPaid ? (
-          <span className="text-warning"> {t('budgetBills.part.tag')}</span>
+          <span className="shrink-0 whitespace-nowrap text-warning">
+            {t('budgetBills.part.tag')}
+          </span>
         ) : null}
         {/* A phone's row has room for the name only; the detail says both. */}
         {logged === undefined ? (
-          <span className="text-text-muted compact:hidden">
-            {' '}
+          <span className="min-w-0 shrink-999 truncate text-text-muted compact:hidden">
             {schedule} · {account}
           </span>
         ) : null}

@@ -57,6 +57,7 @@ export const billForm = {
 export const billDetail = {
   edit: 'edit',
   editOf: 'Edit {name}',
+  moreOf: 'More for {name}',
   pause: 'pause',
   resume: 'resume',
   due: 'due {date} · {when}',

@@ -8,7 +8,7 @@
 // Everything is seeded through the plugin's own API: one import bundle
 // (docs/architecture.md "Import bundle"), then the goals, which a bundle
 // does not carry. The clock stands still, so every run looks the same.
-import { newHarnessPage, startPlugin } from './lib.mjs';
+import { newHarnessPage, startPlugin, still } from './lib.mjs';
 
 /** Day 21 of the 30 from the September paycheck to the October payday. */
 export const DEMO_NOW = '2026-10-15T14:20:00.000Z';
@@ -537,7 +537,11 @@ export async function openDemo(
   const app = page.locator('.allotr-host .ar');
   await app.locator('[data-slot=summary]').waitFor();
 
-  const press = (locator) => (touch ? locator.tap() : locator.click());
+  const press = async (locator) => {
+    await locator.waitFor();
+    await still(page);
+    await (touch ? locator.tap() : locator.click());
+  };
   const go = async (path) => {
     const [screen, sub = 'all'] = path.split('/');
     const href = screen === 'dashboard' ? '/' : `/${screen}`;

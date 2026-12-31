@@ -37,7 +37,13 @@ function clock(timeZone: string): string {
 export function usePanelContext(
   kind: EntryKind,
   note: string,
-): (PanelContext & { readonly today: LocalDate }) | null {
+):
+  | (PanelContext & {
+      readonly today: LocalDate;
+      /** The latest entries of the kind, newest first. */
+      readonly entries: readonly TransactionView[];
+    })
+  | null {
   const { intoAccountId } = useCommandState();
   const accounts = useQuery(accountsQuery).data?.accounts;
   const categories = useQuery(categoriesQuery).data?.categories;
@@ -80,6 +86,7 @@ export function usePanelContext(
       today,
       lastUsed,
       payees,
+      entries: recent ?? [],
       recents: recentNotes(entries, kind, accounts, categories),
       now:
         settings?.entryTimes === 'prefill-now'

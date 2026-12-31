@@ -2,8 +2,9 @@
 // stay inside the app, the bundled mono faces draw the currency signs, the
 // arrows and the tree lines one cell wide, no amount with its own sign is
 // wider than its box, rows stay whole cubes with names and figures on one
-// baseline, a Thai note is not clipped, and names are set in the text face
-// while figures are not.
+// baseline, a Thai note is not clipped, names are set in the text face while
+// figures are not, the log panel's cursor moves no digit and its chips set
+// only the category, and the panel rises in whole cubes.
 //   node harness/layout.mjs [chromium|webkit]
 import './watchdog.mjs';
 import { demoBundle, openDemo } from './demo.mjs';
@@ -259,6 +260,58 @@ async function rows(browser) {
   await page.context().close();
 }
 
+/** In a bill's row the name must not run into how often it repeats. */
+async function billNames(browser) {
+  const { page, go } = await openDemo(browser, { width: 1348, height: 982 });
+  await go('budget/bills');
+  const gaps = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const root = document.querySelector('.allotr-host').shadowRoot;
+    /** Where the letters of an element start and end, spaces left out. */
+    const ink = (element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const boxes = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const from = node.data.search(/\S/);
+        if (from < 0) continue;
+        range.setStart(node, from);
+        range.setEnd(node, node.data.trimEnd().length);
+        boxes.push(range.getBoundingClientRect());
+      }
+      return {
+        left: Math.min(...boxes.map((box) => box.left)),
+        right: Math.max(...boxes.map((box) => box.right)),
+      };
+    };
+    return [...root.querySelectorAll('span')]
+      .filter((span) => {
+        const style = getComputedStyle(span);
+        return (
+          span.textContent.includes(' · ') &&
+          span.previousElementSibling !== null &&
+          style.textOverflow === 'ellipsis' &&
+          span.getBoundingClientRect().width > 1
+        );
+      })
+      .map((schedule) => {
+        const name = schedule.parentElement.firstElementChild;
+        // A name that was cut shows nothing past its box.
+        const end = Math.min(
+          ink(name).right,
+          name.getBoundingClientRect().right,
+        );
+        return ink(schedule).left - end;
+      });
+  });
+  check(
+    `budget/bills: ${gaps.length} names stand apart from their schedules`,
+    gaps.length > 0 && gaps.every((gap) => gap >= 3),
+    gaps.map((gap) => gap.toFixed(1)).join(' '),
+  );
+  await page.context().close();
+}
+
 /**
  * The budgets tile shares its columns between rows: fold handles, tree lines
  * and icons must be whole inside their cells.
@@ -420,6 +473,159 @@ async function faces(browser) {
   await page.context().close();
 }
 
+/** The log panel's cursor and category chips. */
+async function logPanel(browser, reducedMotion) {
+  const { page, app, press, settle } = await openDemo(browser, {
+    width: 1348,
+    height: 982,
+    reducedMotion,
+  });
+  await press(app.getByRole('button', { name: 'Log an entry' }).first());
+  const log = app.getByRole('dialog', { name: 'Log an entry' });
+  await log.waitFor();
+  await settle();
+  const amount = log.locator('input[name="amount"]');
+
+  if (reducedMotion) {
+    await page.keyboard.type('420');
+    const seen = new Set();
+    // Past the delay and a whole blink.
+    for (let i = 0; i < 20; i++) {
+      seen.add(
+        await log.locator('[data-caret]').evaluate((caret) => {
+          const style = getComputedStyle(caret);
+          return `${style.opacity} ${style.visibility}`;
+        }),
+      );
+      await page.waitForTimeout(90);
+    }
+    check(
+      'reduced motion: the cursor stays solid',
+      seen.size === 1 && seen.has('1 visible'),
+      [...seen].join(', '),
+    );
+    await page.context().close();
+    return;
+  }
+
+  /** Where each drawn glyph is, and the cursor. */
+  const drawn = () =>
+    amount.evaluate((input) => {
+      const drawing = input.parentElement.querySelector('[aria-hidden="true"]');
+      const at = (element) => {
+        const { x, width } = element.getBoundingClientRect();
+        return { x, width };
+      };
+      const caret = drawing.querySelector('[data-caret]');
+      return {
+        glyphs: [...drawing.querySelectorAll('svg')].map((g) => at(g).x),
+        caret: caret === null ? null : at(caret),
+      };
+    });
+  const same = (a, b) => JSON.stringify(a.glyphs) === JSON.stringify(b.glyphs);
+  for (const typed of ['420', '42.50']) {
+    await amount.fill(typed);
+    await amount.focus();
+    await page.keyboard.press('End');
+    const atEnd = await drawn();
+    await page.keyboard.press('ArrowLeft');
+    const inside = await drawn();
+    await amount.blur();
+    const without = await drawn();
+    check(
+      `cursor: the digits of ${typed} stay where they are`,
+      atEnd.glyphs.length > 0 &&
+        atEnd.caret !== null &&
+        inside.caret !== null &&
+        without.caret === null &&
+        same(atEnd, without) &&
+        same(inside, without),
+      `${atEnd.glyphs.join(' ')} / ${without.glyphs.join(' ')}`,
+    );
+    check(
+      `cursor: one cube wide after ${typed}`,
+      Math.abs((atEnd.caret?.width ?? 0) - 8) <= 0.01,
+      String(atEnd.caret?.width),
+    );
+  }
+
+  await amount.fill('420');
+  const account = () =>
+    log
+      .locator('[data-log-part="accounts"] input:checked')
+      .first()
+      .inputValue();
+  const category = () =>
+    log
+      .getByRole('button', { name: /^(category$|Category: )/ })
+      .getAttribute('aria-label');
+  const chips = log.getByRole('option');
+  const count = await chips.count();
+  check('chips: up to six categories', count > 0 && count <= 6, String(count));
+  const chip = log.locator('[role="option"][aria-checked="false"]').last();
+  const name = (await chip.textContent()).trim();
+  const before = { account: await account(), category: await category() };
+  await press(chip);
+  await settle();
+  const chosen = log.getByRole('option', { name });
+  const after = { account: await account(), category: await category() };
+  check(
+    `chips: ${name} sets the category and not the account`,
+    after.category !== before.category &&
+      after.category.includes(name) &&
+      after.account === before.account &&
+      (await chosen.getAttribute('aria-checked')) === 'true' &&
+      (await amount.inputValue()) === '420' &&
+      (await log.getByRole('combobox').inputValue()) === '',
+    `${before.category} -> ${after.category}`,
+  );
+  await press(chosen);
+  await settle();
+  check(
+    'chips: pressed again it is cleared',
+    (await chosen.getAttribute('aria-checked')) === 'false' &&
+      (await category()) === 'category',
+    String(await category()),
+  );
+  await page.context().close();
+}
+
+/** The log panel slides, and a bar fills, in whole cubes. */
+async function motion(browser) {
+  const { page, app, press } = await openDemo(browser, {
+    width: 1348,
+    height: 982,
+  });
+  await press(app.getByRole('button', { name: 'Log an entry' }).first());
+  await app.getByRole('dialog', { name: 'Log an entry' }).waitFor();
+  const { duration, steps } = await page.evaluate(() => {
+    const root = document.querySelector('.allotr-host').shadowRoot;
+    const panel = root.querySelector('.sheet-panel');
+    const [slide] = panel.getAnimations();
+    slide.pause();
+    const { duration } = slide.effect.getComputedTiming();
+    const steps = [];
+    for (let i = 0; i < 8; i++) {
+      slide.currentTime = (duration * (i + 0.5)) / 8;
+      const [, y = '0'] = getComputedStyle(panel).translate.split(' ');
+      // Where it is drawn, whatever the computed value says.
+      const moved = panel.getBoundingClientRect().top;
+      steps.push({ y, moved });
+    }
+    slide.finish();
+    const rest = panel.getBoundingClientRect().top;
+    return { duration, steps: steps.map((s) => s.moved - rest) };
+  });
+  check(
+    `motion: the log panel rises in ${steps.length} whole-cube steps of ${duration} ms`,
+    duration === 160 &&
+      steps.every((y) => Math.abs(y / 8 - Math.round(y / 8)) < 0.01) &&
+      new Set(steps).size > 4,
+    steps.join(' '),
+  );
+  await page.context().close();
+}
+
 const browser = await engines[engine].launch();
 try {
   await menus(browser, 350);
@@ -434,8 +640,12 @@ try {
     await signAmounts(browser, currency, sign);
   await rows(browser);
   await faces(browser);
+  await billNames(browser);
   await budgetTile(browser, 1348, false);
   await budgetTile(browser, 390, true);
+  await logPanel(browser, false);
+  await logPanel(browser, true);
+  await motion(browser);
 } finally {
   await browser.close();
 }

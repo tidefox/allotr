@@ -30,36 +30,48 @@ export function SuggestionCell({
   id,
   suggestion,
   isActive,
+  isChosen,
   mark,
   onTake,
 }: {
   id: string;
   suggestion: Suggestion;
   isActive: boolean;
+  /** A chip whose category the entry has. */
+  isChosen: boolean;
   mark: (categoryId: string) => ReactNode;
   onTake: () => void;
 }) {
   const isNote = suggestion.type === 'note';
   const categoryId = isNote ? suggestion.recent.categoryId : suggestion.id;
+  const isChip = !isNote && suggestion.chip === true;
   return (
     <div
       id={id}
       role="option"
       aria-selected={isActive}
+      aria-checked={isChip ? isChosen : undefined}
       // The focus stays in the note; the option is only pressed.
       onPointerDown={(event) => {
         event.preventDefault();
       }}
       onClick={onTake}
-      className={cn(pickClass, 'cursor-pointer', isActive && 'bg-selection')}
+      className={cn(
+        pickClass,
+        'cursor-pointer',
+        (isActive || isChosen) && 'bg-selection',
+        isChosen && 'edge',
+      )}
     >
       {categoryId === null ? null : mark(categoryId)}
       <span className="min-w-0 truncate font-ui">
         {isNote ? suggestion.recent.note : lastPart(suggestion.label)}
       </span>
-      <span className="ml-auto shrink-0 whitespace-nowrap text-text-muted compact:hidden">
-        {isNote ? show(suggestion.recent.amount) : t('shell.log.category')}
-      </span>
+      {isChip ? null : (
+        <span className="ml-auto shrink-0 whitespace-nowrap text-text-muted compact:hidden">
+          {isNote ? show(suggestion.recent.amount) : t('shell.log.category')}
+        </span>
+      )}
     </div>
   );
 }
