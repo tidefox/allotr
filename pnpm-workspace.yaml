@@ -37,6 +37,3 @@ catalog:
   typescript-eslint: 8.77.0
   vitest: 5.1.2
   zod: 4.6.7
-
-minimumReleaseAgeExclude:
-  - '@fontsource-variable/geist-mono@6.0.2'
