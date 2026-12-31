@@ -147,6 +147,11 @@ export function AccountsScreen() {
     const saving = open.filter(
       (a) => !isCredit(a) && a.budgetGroup === 'off',
     ).length;
+    // Without a card a phone gives net worth the whole row.
+    const noCredit =
+      credit === 0 &&
+      owed.amount.amountMinor === 0 &&
+      owed.missingRates.length === 0;
     const looks = needsReconcile(accounts.data.accounts);
     const firstLook = looks[0];
     const lookName =
@@ -161,6 +166,7 @@ export function AccountsScreen() {
     return [
       {
         label: t('accountsScreen.stats.netWorth'),
+        ...(noCredit ? { phone: 'wide' as const } : {}),
         figure:
           worth.data === undefined ? (
             '…'
@@ -195,6 +201,7 @@ export function AccountsScreen() {
       },
       {
         label: t('accountsScreen.stats.credit'),
+        ...(noCredit ? { phone: 'hide' as const } : {}),
         // Signed as the server sends it: negative while money is owed.
         figure:
           owed.amount.amountMinor === 0 ? (

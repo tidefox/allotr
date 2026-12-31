@@ -785,6 +785,14 @@ export function dailyFiguresOn(
   // are the cycle's (ADR 0039).
   const span = cycleSpan(view.ledger, cycles, cycle, today);
   const todays = spentSums(view, today, today, excluded, span.has).value.kept;
+  // The same day with only the bill payments left out: the difference is them.
+  const unbilled = spentSums(
+    view,
+    today,
+    today,
+    billPaymentEntries(view),
+    span.has,
+  ).value;
   const cycled = spentSums(
     view,
     cycle.openedOn,
@@ -797,6 +805,10 @@ export function dailyFiguresOn(
   const onBudget = toFigure(view, onBudgetNative, today);
   const available = toFigure(view, availableNative, today);
   const spentToday = figureOf(todays, currency);
+  const billsPaidToday = money(
+    Number(unbilled.spent.value - unbilled.kept.value),
+    currency,
+  );
   const cycleSpent = figureOf(cycled.spent, currency);
   const paceSpent = figureOf(cycled.kept, currency);
   // The start of the day counts everything the cycle has dated today except
@@ -831,6 +843,7 @@ export function dailyFiguresOn(
     reserved: minus(onBudget.amount, available.amount),
     startOfDay: base.startOfDay,
     spentToday: spentToday.amount,
+    billsPaidToday,
     todayAllowance,
     leftToday: minus(todayAllowance, base.spentToday),
     liveDaily: perDay(base.available, daysLeft),

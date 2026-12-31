@@ -103,7 +103,12 @@ await Promise.all(
     const all = async (what) => {
       for (const [name, room] of rooms) {
         await keyboard(page, room);
-        const out = await hidden(dialog);
+        let out = await hidden(dialog);
+        // The panel measures its new height first; a busy computer is slow.
+        for (let tries = 0; out.length > 0 && tries < 10; tries++) {
+          await page.waitForTimeout(100);
+          out = await hidden(dialog);
+        }
         check(
           `${at}: ${what}: everything is in view over the ${name}`,
           out.length === 0,

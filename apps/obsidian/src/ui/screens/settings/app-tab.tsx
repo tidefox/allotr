@@ -349,18 +349,20 @@ function InterfaceTile() {
           onChange={setMotion}
         />
       </SettingRow>
-      <PrefCheck pref="hints" label={t('settingsApp.interface.hints')} />
-      <SettingRow label={t('settingsApp.interface.shortcuts')}>
-        <CheckControl
-          label={t('settingsApp.interface.shortcuts')}
-          text={t('settingsApp.interface.on')}
-          checked={shortcuts}
-          onChange={(on) => {
-            saveShortcutsEnabled(deviceStorage(), on);
-            setShortcuts(on);
-          }}
-        />
-      </SettingRow>
+      <div data-slot="keyboard-settings">
+        <PrefCheck pref="hints" label={t('settingsApp.interface.hints')} />
+        <SettingRow label={t('settingsApp.interface.shortcuts')}>
+          <CheckControl
+            label={t('settingsApp.interface.shortcuts')}
+            text={t('settingsApp.interface.on')}
+            checked={shortcuts}
+            onChange={(on) => {
+              saveShortcutsEnabled(deviceStorage(), on);
+              setShortcuts(on);
+            }}
+          />
+        </SettingRow>
+      </div>
       {canVibrate() ? (
         <PrefCheck pref="haptics" label={t('settingsApp.interface.haptics')} />
       ) : null}

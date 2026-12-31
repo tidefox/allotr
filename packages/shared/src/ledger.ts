@@ -997,6 +997,8 @@ export const todaySchema = z.object({
   /** Available before today's spending. */
   startOfDay: moneySchema,
   spentToday: moneySchema,
+  /** Today's payments linked to a bill, which `spentToday` leaves out. */
+  billsPaidToday: moneySchema,
   /** The start of the day split over the days left, rounded down. */
   todayAllowance: moneySchema,
   leftToday: moneySchema,

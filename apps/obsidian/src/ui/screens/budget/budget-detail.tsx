@@ -285,8 +285,15 @@ function Entries({
                 <span key="d" className="text-text-muted">
                   {formatTerminalDate(entry.occurredOn, locale)}
                 </span>,
-                <span key="n" className="font-ui">
-                  {entry.note ?? t('budgetBudgets.detail.noNote')}
+                <span
+                  key="n"
+                  className={
+                    entry.note === null ? 'font-ui text-text-muted' : 'font-ui'
+                  }
+                >
+                  {entry.note ??
+                    entry.fallback ??
+                    t('budgetBudgets.detail.noNote')}
                 </span>,
                 entry.amount === null ? null : (
                   <Amount

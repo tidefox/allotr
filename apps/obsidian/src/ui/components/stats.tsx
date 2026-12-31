@@ -86,12 +86,29 @@ export function Stats({
             'min-w-0 bg-canvas px-pad py-1 compact:last:odd:col-span-2',
             phone === 'hide' && 'compact:hidden',
             phone === 'wide' && 'compact:col-span-2',
+            // Alone on a row, the sub-line goes beside the label on a phone.
+            stats.length === 1 &&
+              'compact:grid compact:grid-cols-[minmax(0,1fr)_auto] compact:gap-x-2',
           )}
         >
           <div className="truncate text-text-muted">{label}</div>
-          <StatFigure className={tone && toneClass[tone]}>{figure}</StatFigure>
+          <StatFigure
+            className={cn(
+              tone && toneClass[tone],
+              stats.length === 1 && 'compact:col-span-2',
+            )}
+          >
+            {figure}
+          </StatFigure>
           {sub === undefined ? null : (
-            <div className="truncate text-text-muted">{sub}</div>
+            <div
+              className={cn(
+                'truncate text-text-muted',
+                stats.length === 1 && 'compact:col-start-2 compact:row-start-1',
+              )}
+            >
+              {sub}
+            </div>
           )}
           {bar === undefined ? null : (
             <Bar
@@ -100,7 +117,7 @@ export function Stats({
               {...(bar.fillClassName === undefined
                 ? {}
                 : { fillClassName: bar.fillClassName })}
-              className="my-1"
+              className={cn('my-1', stats.length === 1 && 'compact:col-span-2')}
             />
           )}
         </div>

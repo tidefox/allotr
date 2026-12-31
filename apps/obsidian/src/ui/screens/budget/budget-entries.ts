@@ -16,6 +16,8 @@ export type BudgetEntry = Readonly<{
   id: string;
   occurredOn: LocalDate;
   note: string | null;
+  /** The payee, else the category, for an entry without a note. */
+  fallback: string | null;
   /** What it took, as money going out; null when the entry needs opening. */
   amount: Money | null;
 }>;
@@ -58,6 +60,7 @@ export function budgetEntries(
     });
     if (lines.length === 0) return [];
     const [first, second] = lines;
+    const categoryId = first?.categoryId ?? entry.categoryId;
     return [
       {
         id: entry.id,
@@ -65,6 +68,10 @@ export function budgetEntries(
         note:
           entry.note ??
           (entry.refundOf === undefined ? null : t('refunds.title')),
+        fallback:
+          entry.payee?.name ??
+          categories.find((c) => c.id === categoryId)?.name ??
+          null,
         amount:
           first === undefined || second !== undefined
             ? null

@@ -381,6 +381,8 @@ function CategoriesTile({ params }: { params: ReportParams }) {
             <CategoryLine
               key={row.key}
               row={row}
+              // Nothing to fold, no room for handles.
+              flat={groups.length === 0}
               columns={columns}
               pace={pace?.fraction}
               folded={folded.has(row.group)}
@@ -436,12 +438,14 @@ function CategoriesTile({ params }: { params: ReportParams }) {
 
 function CategoryLine({
   row,
+  flat,
   columns,
   pace,
   folded,
   onToggle,
 }: {
   row: CategoryRow;
+  flat: boolean;
   columns: ReturnType<typeof categoryColumns>;
   pace: number | undefined;
   folded: boolean;
@@ -501,6 +505,7 @@ function CategoryLine({
       {share}
     </span>,
   ];
+  if (flat) return <Row columns={columns} cells={cells} />;
   if (row.role === 'flat') {
     return (
       <Row

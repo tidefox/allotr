@@ -247,6 +247,8 @@ export type DailyFigures = Readonly<{
   /** `available` before today's spending: what today's allowance splits. */
   startOfDay: Money;
   spentToday: Money;
+  /** Today's payments linked to a bill, which `spentToday` leaves out. */
+  billsPaidToday: Money;
   todayAllowance: Money;
   leftToday: Money;
   liveDaily: Money;

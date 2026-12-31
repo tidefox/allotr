@@ -373,6 +373,7 @@ export const en = {
       empty: 'Nothing logged today.',
       emptyHint: 'Entries you add today appear here.',
       subtitle: '{count} · {spent}',
+      subtitleBills: '{count} · {spent} + {bills} in bills',
       yesterday: 'yesterday',
     },
   },

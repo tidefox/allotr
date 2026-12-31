@@ -277,6 +277,9 @@ export function CalendarTab() {
               }}
               locale={locale}
             />
+            <p className="hidden pt-1 text-text-muted compact:block">
+              {t('reportsCalendar.layers.note')}
+            </p>
           </Tile>
         }
         detail={
@@ -408,7 +411,7 @@ function LayerBar({
       <span
         role="group"
         aria-label={t('reportsCalendar.layers.label')}
-        className="inline-flex gap-1"
+        className="tight inline-flex gap-1"
       >
         <ToggleButton
           isSelected={showHeat}
@@ -426,7 +429,8 @@ function LayerBar({
         </ToggleButton>
       </span>
       {showDue ? <Legend /> : null}
-      <span>{t('reportsCalendar.layers.note')}</span>
+      {/* A phone says it under the month. */}
+      <span className="compact:hidden">{t('reportsCalendar.layers.note')}</span>
     </Toolbar>
   );
 }

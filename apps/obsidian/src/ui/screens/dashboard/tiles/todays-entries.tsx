@@ -34,11 +34,11 @@ const locale = 'en';
 const EARLIER = 30;
 
 const columns: readonly RowColumn[] = [
-  { width: chars(5) },
   { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'max-content' },
 ];
+const timedColumns: readonly RowColumn[] = [{ width: chars(5) }, ...columns];
 
 /** Under ['transactions'], so any new entry refreshes it. */
 function earlierQuery(today: LocalDate | undefined, enabled: boolean) {
@@ -110,10 +110,16 @@ export function TodaysEntriesTile({
   const rows = read(entries.data.transactions);
   const before = fill ? byDay(read(earlier.data?.transactions ?? [])) : [];
   const yesterday = addDays(today.data.today, -1);
+  // No room is kept for times when no entry in the list has one.
+  const timed = [...rows, ...before.flatMap((d) => d.entries)].some(
+    (row) => row.time !== null,
+  );
+  const bills = today.data.billsPaidToday;
   const line = (row: DashboardEntry) => (
     <EntryLine
       key={row.id}
       row={row}
+      timed={timed}
       onOpen={() => {
         void navigate({ to: '/transactions', search: { entry: row.id } });
       }}
@@ -126,10 +132,16 @@ export function TodaysEntriesTile({
       subtitle={
         rows.length === 0
           ? undefined
-          : t('dashboardTiles.todaysEntries.subtitle', {
-              count: rows.length,
-              spent: formatMoney(today.data.spentToday, 'symbol', locale),
-            })
+          : t(
+              bills.amountMinor > 0
+                ? 'dashboardTiles.todaysEntries.subtitleBills'
+                : 'dashboardTiles.todaysEntries.subtitle',
+              {
+                count: rows.length,
+                spent: formatMoney(today.data.spentToday, 'symbol', locale),
+                bills: formatMoney(bills, 'symbol', locale),
+              },
+            )
       }
       bodyClassName="px-0"
       {...room}
@@ -162,21 +174,27 @@ export function TodaysEntriesTile({
 
 function EntryLine({
   row,
+  timed,
   onOpen,
 }: {
   row: DashboardEntry;
+  timed: boolean;
   onOpen: () => void;
 }) {
   const colour =
     row.style === null ? undefined : seriesNumber(row.style.colour);
   return (
     <Row
-      columns={columns}
+      columns={timed ? timedColumns : columns}
       onPress={onOpen}
       cells={[
-        <span key="time" className="text-text-muted">
-          {row.time}
-        </span>,
+        ...(timed
+          ? [
+              <span key="time" className="text-text-muted">
+                {row.time}
+              </span>,
+            ]
+          : []),
         row.style?.icon == null ? (
           <IconMoneyDollarCircleLine
             key="icon"
@@ -196,7 +214,7 @@ function EntryLine({
           )}
           {row.category === null ? null : (
             <span className="text-text-muted">
-              {' · '}
+              {row.detail === null ? ' ' : ' · '}
               {row.category}
             </span>
           )}
