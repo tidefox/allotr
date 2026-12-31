@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { categoryTree } from '@/features/settings/categories-model';
 import {
   applyFilterKeys,
+  DELETED_KEY,
   filterKeys,
   categoryChips,
   removeCategory,
@@ -71,7 +72,12 @@ describe('chips', () => {
 });
 
 describe('applyFilterKeys', () => {
-  const none = { type: undefined, categories: [], accounts: [] };
+  const none = {
+    type: undefined,
+    categories: [],
+    accounts: [],
+    deleted: false,
+  };
 
   it('treats the type section as radio buttons', () => {
     const first = applyFilterKeys(none, new Set(['type:expense']), tree);
@@ -107,5 +113,17 @@ describe('applyFilterKeys', () => {
     expect(on.accounts).toEqual(['a1']);
     expect(filterKeys(on)).toEqual(new Set(['account:a1']));
     expect(applyFilterKeys(on, new Set(), tree).accounts).toEqual([]);
+  });
+
+  it('switches deleted entries on and off, and keeps the rest', () => {
+    const on = applyFilterKeys(
+      { ...none, type: 'expense' },
+      new Set(['type:expense', DELETED_KEY]),
+      tree,
+    );
+    expect(on).toMatchObject({ type: 'expense', deleted: true });
+    expect(filterKeys(on)).toEqual(new Set(['type:expense', DELETED_KEY]));
+    const off = applyFilterKeys(on, new Set(['type:expense']), tree);
+    expect(off).toMatchObject({ type: 'expense', deleted: false });
   });
 });

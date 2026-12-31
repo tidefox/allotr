@@ -65,7 +65,7 @@ export function toggleCategory(
 }
 
 export interface FilterChip {
-  /** `category:ID`, `account:ID` or `type`. */
+  /** `category:ID`, `account:ID`, `type` or `deleted`. */
   key: string;
   label: string;
 }
@@ -106,13 +106,18 @@ export interface FilterState {
   type: EntryType | undefined;
   categories: readonly string[];
   accounts: readonly string[];
+  deleted: boolean;
 }
+
+/** The menu key of the switch that lists deleted entries. */
+export const DELETED_KEY = 'deleted:show';
 
 export function filterKeys(state: FilterState): Set<string> {
   return new Set([
     ...(state.type === undefined ? [] : [`type:${state.type}`]),
     ...state.categories.map((id) => `category:${id}`),
     ...state.accounts.map((id) => `account:${id}`),
+    ...(state.deleted ? [DELETED_KEY] : []),
   ]);
 }
 
@@ -142,7 +147,7 @@ export function applyFilterKeys(
       accounts = accounts.filter((a) => a !== id);
     }
   }
-  return { type, categories, accounts };
+  return { type, categories, accounts, deleted: next.has(DELETED_KEY) };
 }
 
 function splitKey(key: string): [string, string] {

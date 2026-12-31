@@ -18,7 +18,7 @@ import { categoryTree } from '@/features/settings/categories-model';
 import { t } from '@/messages/t';
 import { StripControls } from '@/shell/strip-controls';
 import { onFilterMenuRequest } from '@/shell/filter-menu';
-import { applyFilterKeys, filterKeys } from './filter-model.ts';
+import { applyFilterKeys, DELETED_KEY, filterKeys } from './filter-model.ts';
 import {
   GROUPS,
   PERIODS,
@@ -166,6 +166,7 @@ export function TransactionsToolbar({
             type: next.type,
             categories: next.categories,
             accounts: next.accounts,
+            deleted: next.deleted,
           });
         }}
       >
@@ -177,6 +178,13 @@ export function TransactionsToolbar({
               label={t(`transactions.filter.types.${type}`)}
             />
           ))}
+        </MenuSection>
+        {/* Before the long lists, where it is seen without scrolling. */}
+        <MenuSection title={t('transactions.filter.show')}>
+          <MenuCheckItem
+            id={DELETED_KEY}
+            label={t('transactions.filter.deleted')}
+          />
         </MenuSection>
         <MenuSection title={t('transactions.filter.categories')}>
           {[...tree.expense, ...tree.income, ...tree.transfer].flatMap(

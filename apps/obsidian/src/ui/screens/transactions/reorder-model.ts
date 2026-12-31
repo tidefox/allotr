@@ -120,15 +120,15 @@ export function hidesDayEntries(
 }
 
 /**
- * Moves are off when the list hides entries of a day, and for any order but
- * newest first: the row listed below another is then not the entry that
+ * Moves are off when the list hides entries of a day or shows deleted ones,
+ * and for any order but newest first: the row listed below another is then not the entry that
  * follows it in time (or there are no days at all, sorted by amount).
  */
 export function reorderBlocked(
   view: Pick<
     TransactionsView,
-    'q' | 'payee' | 'type' | 'categories' | 'accounts' | 'sort'
+    'q' | 'payee' | 'type' | 'categories' | 'accounts' | 'sort' | 'deleted'
   >,
 ): boolean {
-  return hidesDayEntries(view) || view.sort !== 'date-desc';
+  return hidesDayEntries(view) || view.deleted || view.sort !== 'date-desc';
 }

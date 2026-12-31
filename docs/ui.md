@@ -487,7 +487,8 @@ Mar 5. Mark it paid?` with `[mark paid]` and `[not this bill]` (which is
     title is the payee, else the note, else the category or kind; under a
     payee the note follows, muted.
 - **Filters.** A filter menu with type (radio), category tree (checkbox, where
-  a parent sets all its children) and accounts (checkbox). Active filters
+  a parent sets all its children), accounts (checkbox) and a switch that
+  lists deleted entries too. Active filters
   show as chips and in the button's count badge. Period, group by and sort
   are separate menus. A payee filter (`?payee=`, the key the payee report
   ranks by) is set by the Reports › Summary payee rows and shows as a chip.
@@ -648,6 +649,11 @@ settings, so no ledger read is made that the server would refuse.
   amount column is as wide as the list's widest amount, so all columns line
   up from day to day, and the title gives way first. The open row has the
   `selection` fill.
+- `show: deleted entries` in the filter menu (`?deleted=show`) also lists
+  deleted entries and the undo of each, named `Deleted: …`. Both are muted,
+  and a deleted entry is struck through and tagged `deleted`; opening it has
+  restore. The figures stay the same, since the two cancel out, but the count
+  includes them. `[clear all]` turns it off again.
 - The sort menu sends `sort=date-desc|date-asc|amount-desc|amount-asc`; it is in
   the URL (`?sort=`, default left out). By amount the list is flat (no day
   headers or totals) and same-day reordering is off, as it is for `date-asc`.
@@ -687,7 +693,7 @@ like Rent, due Mar 5.` · `[mark paid]` `[not this bill]`).
   no visible handle. The drag key appears on focus, and the detail's
   `[⋮]` has `move up` and `move down`. The day that continues on an unloaded page
   is not movable. With a search or a payee, type, account or category filter
-  on, moving is off (drag and the menu, which says why): the list may hide
+  on, or with deleted entries shown, moving is off (drag and the menu, which says why): the list may hide
   entries of a day, so a visible neighbour is not the neighbour in time. The
   server refuses a move that would break the time order
   of timed entries. A move never changes a date.
