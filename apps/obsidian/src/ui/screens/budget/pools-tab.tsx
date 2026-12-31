@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -205,7 +206,7 @@ function PoolCard({
   const columns: readonly RowColumn[] = [
     { width: '1rem' },
     { width: 'minmax(0, 1fr)' },
-    { width: '9ch' },
+    { width: chars(9) },
     { width: balances },
   ];
   return (

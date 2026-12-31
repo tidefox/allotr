@@ -17,7 +17,7 @@ import { Amount, type AmountKind } from '@/components/amount';
 import { Button, Chip, Tag } from '@/components/buttons';
 import { Toolbar } from '@/components/layout';
 import { Row, type RowProps } from '@/components/row';
-import { amountTrack, type RowColumn } from '@/components/row-columns';
+import { chars, amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon, EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
 import { IconFilter3Line, IconMoneyDollarCircleLine } from '@/generated/icons';
@@ -48,17 +48,17 @@ const ICON = 'calc(var(--u) * 2)';
  * of the list, so every column lines up from row to row.
  */
 function rowColumns(amount: number, roomy: boolean) {
-  const names = roomy ? '16ch' : '13ch';
+  const names = roomy ? chars(16) : chars(13);
   const money = amountTrack(Math.max(9, amount));
   const lead: readonly RowColumn[] = [
-    { width: '5ch', from: 'medium' },
+    { width: chars(5), from: 'medium' },
     { width: ICON },
     { width: 'minmax(0, 1fr)' },
   ];
   return {
     entry: [
       ...lead,
-      { width: names, at: { medium: '22ch' }, from: 'medium' },
+      { width: names, at: { medium: chars(22) }, from: 'medium' },
       { width: names, from: 'wide' },
       { width: money, at: { compact: 'auto' } },
     ],
@@ -68,7 +68,7 @@ function rowColumns(amount: number, roomy: boolean) {
       ...lead,
       {
         width: `calc(${names} * 2 + var(--u))`,
-        at: { medium: '22ch' },
+        at: { medium: chars(22) },
         from: 'medium',
       },
       { width: money, at: { compact: 'auto' } },

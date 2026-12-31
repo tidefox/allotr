@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import type { RefundCandidatesView } from '@allotr/shared';
@@ -22,7 +23,7 @@ import { FormActions } from './fields.tsx';
 const locale = 'en';
 
 const columns: readonly RowColumn[] = [
-  { width: '7ch' },
+  { width: chars(7) },
   { width: 'minmax(0, 1fr)' },
   { width: 'auto' },
 ];

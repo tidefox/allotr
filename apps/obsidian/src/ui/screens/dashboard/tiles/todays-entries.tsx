@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { addDays, type LocalDate } from '@allotr/shared';
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -33,7 +34,7 @@ const locale = 'en';
 const EARLIER = 30;
 
 const columns: readonly RowColumn[] = [
-  { width: '5ch' },
+  { width: chars(5) },
   { width: '1rem' },
   { width: 'minmax(0, 1fr)' },
   { width: 'max-content' },

@@ -24,11 +24,20 @@ export type RowColumn = Readonly<{
 }>;
 
 /**
- * The track of an amount: `ch` characters, so amounts line up down a list,
+ * The width of `count` characters of `text-base`. A character is one cube
+ * wide, and the cube is the unit here, not CSS `ch`: with these fonts WebKit
+ * takes `ch` for half an em, and the text is cut on an iPhone.
+ */
+export function chars(count: number): string {
+  return `calc(var(--u) * ${String(count)})`;
+}
+
+/**
+ * The track of an amount: `count` characters, so amounts line up down a list,
  * and wider for one that needs it. An amount is never cut.
  */
-export function amountTrack(ch: number): string {
-  return `minmax(${String(ch)}ch, max-content)`;
+export function amountTrack(count: number): string {
+  return `minmax(${chars(count)}, max-content)`;
 }
 
 export function isShown(column: RowColumn, frame: Frame): boolean {

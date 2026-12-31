@@ -131,7 +131,7 @@ export function BudgetLine({
         {row.name}
       </span>
       {row.setAside && setAsideLabel !== undefined && setAsideLabel !== '' ? (
-        <span className="h-hit content-center pl-[1ch] font-normal whitespace-nowrap text-text-muted">
+        <span className="h-hit content-center pl-2 font-normal whitespace-nowrap text-text-muted">
           {setAsideLabel}
         </span>
       ) : null}

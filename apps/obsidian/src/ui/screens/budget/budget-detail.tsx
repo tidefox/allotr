@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -242,7 +243,7 @@ function Entries({
     categories,
   ).slice(0, SHOWN);
   const columns: readonly RowColumn[] = [
-    { width: '6ch' },
+    { width: chars(6) },
     { width: 'minmax(0, 1fr)' },
     { width: moneyTrack(rows.map((r) => r.amount)) },
   ];

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountTrack,
+  chars,
   frameFor,
   hiddenBelow,
   isShown,
@@ -51,10 +53,10 @@ describe('rowTemplate', () => {
   it("uses a column's own track at a frame that names one", () => {
     const sized = [
       { width: 'minmax(0, 1fr)' },
-      { width: '18ch', at: { medium: '16ch' }, from: 'medium' as const },
+      { width: '18rem', at: { medium: '16rem' }, from: 'medium' as const },
     ];
-    expect(rowTemplate(sized, 'wide')).toBe('minmax(0, 1fr) 18ch');
-    expect(rowTemplate(sized, 'medium')).toBe('minmax(0, 1fr) 16ch');
+    expect(rowTemplate(sized, 'wide')).toBe('minmax(0, 1fr) 18rem');
+    expect(rowTemplate(sized, 'medium')).toBe('minmax(0, 1fr) 16rem');
     expect(rowTemplate(sized, 'compact')).toBe('minmax(0, 1fr)');
   });
 
@@ -63,6 +65,13 @@ describe('rowTemplate', () => {
       columns.filter((c) => isShown(c, frame)).length;
     expect(count('compact')).toBeLessThanOrEqual(count('medium'));
     expect(count('medium')).toBeLessThanOrEqual(count('wide'));
+  });
+});
+
+describe('chars', () => {
+  it('counts in cubes, which every engine measures alike', () => {
+    expect(chars(7)).toBe('calc(var(--u) * 7)');
+    expect(amountTrack(9)).toBe('minmax(calc(var(--u) * 9), max-content)');
   });
 });
 

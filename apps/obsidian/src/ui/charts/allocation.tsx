@@ -93,7 +93,7 @@ export function Allocation({
                 {formatMoney(s.amount, mode, locale)}
               </span>
               <span
-                className={cn('w-[6ch] text-right', !dim && 'text-text-muted')}
+                className={cn('w-12 text-right', !dim && 'text-text-muted')}
               >
                 {shareText(s.shareBp)}
               </span>

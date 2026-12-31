@@ -1,3 +1,4 @@
+import { chars } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { IouDirectionView } from '@allotr/shared';
@@ -91,7 +92,7 @@ export function IousTab() {
     { width: 'minmax(0, 1fr)' },
     { width: textTrack(lines.map(statusOf)) },
     { width: moneyTrack(lines.map((line) => line.amount)) },
-    { width: '10ch' },
+    { width: chars(10) },
   ];
   const tileOf = (direction: IouDirectionView) => {
     const toMe = direction === 'owed-to-me';

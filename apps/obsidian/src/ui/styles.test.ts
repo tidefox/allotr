@@ -189,3 +189,17 @@ describe('state variants', () => {
     if (used) expect(css).toContain(`@custom-variant ${state} (`);
   });
 });
+
+describe('the sources', () => {
+  // WebKit takes `ch` for half an em with the bundled fonts, so text sized by
+  // it is cut on an iPhone. `chars()` in row-columns.ts counts in cubes.
+  it('size nothing in ch', () => {
+    const root = new URL('.', import.meta.url).pathname;
+    const found = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((path) => /\.(tsx?|css)$/.test(path) && !path.includes('.test.'))
+      .filter((path) =>
+        /[\d}]ch\b/.test(readFileSync(join(root, path), 'utf8')),
+      );
+    expect(found).toEqual([]);
+  });
+});

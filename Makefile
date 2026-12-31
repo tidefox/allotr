@@ -14,7 +14,7 @@ test: install
 	pnpm run test
 
 # Builds the plugin and drives it in a fake Obsidian; needs `pnpm --filter
-# @allotr/obsidian exec playwright install chromium` once.
+# @allotr/obsidian exec playwright install chromium webkit` once.
 e2e: build
 	pnpm --filter @allotr/obsidian harness
 

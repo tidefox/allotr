@@ -11,7 +11,7 @@ import { Tile } from '@/components/layout';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { PixelAmount } from '@/components/pixels';
 import { Row } from '@/components/row';
-import { amountTrack, type RowColumn } from '@/components/row-columns';
+import { chars, amountTrack, type RowColumn } from '@/components/row-columns';
 import { CategoryIcon } from '@/components/states';
 import { Chart } from '@/charts/chart';
 import { formatDay, formatTerminalDate } from '@/features/today/format';
@@ -46,7 +46,7 @@ const RECENT = 5;
 
 // The mockup's recent row: date, category icon, payee or note, amount.
 const recentColumns: readonly RowColumn[] = [
-  { width: '7ch' },
+  { width: chars(7) },
   { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0, 1fr)' },
   { width: amountTrack(9) },

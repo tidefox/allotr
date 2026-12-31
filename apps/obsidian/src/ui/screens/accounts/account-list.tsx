@@ -12,7 +12,7 @@ import { Bar, seriesText } from '@/components/bars';
 import { Glyph } from '@/components/glyph';
 import { MenuButton, MenuItem } from '@/components/menu';
 import { Row } from '@/components/row';
-import { amountTrack, type RowColumn } from '@/components/row-columns';
+import { chars, amountTrack, type RowColumn } from '@/components/row-columns';
 import { Sparkline } from '@/charts/sparkline';
 import type { ChartColor } from '@/charts/chart';
 import { formatTerminalDate } from '@/features/today/format';
@@ -52,15 +52,18 @@ function rowColumns(balance: number, header = false): readonly RowColumn[] {
   return [
     {
       width: 'minmax(0, 1fr)',
-      at: { medium: 'minmax(22ch, 1fr)', wide: 'minmax(22ch, 1fr)' },
+      at: {
+        medium: `minmax(${chars(22)}, 1fr)`,
+        wide: `minmax(${chars(22)}, 1fr)`,
+      },
     },
     {
-      width: 'minmax(0, 8ch)',
+      width: `minmax(0, ${chars(8)})`,
       at: { medium: 'minmax(0, 1fr)', wide: 'minmax(0, 1fr)' },
       // A phone gives a group's own words the room of its bar.
       ...(header ? { from: 'medium' as const } : {}),
     },
-    { width: '12ch', from: 'wide' },
+    { width: chars(12), from: 'wide' },
     { width: amountTrack(Math.max(9, balance) + 1) },
     { width: 'calc(var(--u) * 3)' },
   ];

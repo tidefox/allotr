@@ -1,4 +1,4 @@
-import { amountTrack } from '@/components/row-columns';
+import { chars, amountTrack } from '@/components/row-columns';
 import { useQuery } from '@tanstack/react-query';
 import { Amount } from '@/components/amount';
 import { SkeletonTile } from '@/components/bars';
@@ -30,7 +30,7 @@ const tableColumns = (spent: number, saved: number) =>
     { width: amountTrack(spent) },
     { width: amountTrack(saved) },
     { width: amountTrack(7), at: { compact: amountTrack(6) } },
-    { width: '6ch', from: 'medium' },
+    { width: chars(6), from: 'medium' },
   ] as const;
 
 /** Cubes a phone's row spends on padding, gaps and the rate. */
