@@ -226,8 +226,8 @@ function TreeTile({
   // Lead, icon, name, bar, spent, left. A phone drops spent: left is the
   // figure to act on, and the detail has both.
   const columns: readonly RowColumn[] = [
-    { width: '1.5rem' },
-    { width: '1rem' },
+    { width: 'calc(var(--u) * 3)' },
+    { width: 'calc(var(--u) * 2)' },
     { width: 'minmax(0, 1.3fr)', at: { compact: 'minmax(0, 1.6fr)' } },
     { width: 'minmax(4.5rem, 1fr)', at: { compact: 'minmax(3rem, 1fr)' } },
     {

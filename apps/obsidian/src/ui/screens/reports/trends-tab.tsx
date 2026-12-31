@@ -33,7 +33,7 @@ const locale = 'en';
 // Icon, name with its average beside it, sparkline, movement. The movement
 // has a width of its own, so the sparklines line up down the list.
 const versusColumns = [
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0,1fr)' },
   { width: '3.75rem' },
   { width: amountTrack(7) },

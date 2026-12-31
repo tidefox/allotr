@@ -144,6 +144,7 @@ const structure = await page.evaluate(() => {
   ].map((s) => root.querySelector(s).getBoundingClientRect());
   return {
     stacked: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 1),
+    gaps: rows.slice(1).map((r, i) => r.top - rows[i].bottom),
     tabs: [...root.querySelectorAll('[data-slot=nav] a')].map((a) =>
       a.getAttribute('href'),
     ),
@@ -155,6 +156,11 @@ check(
   structure.stacked &&
     structure.tabs.join() === '/,/accounts,/transactions,/budget,/reports',
   JSON.stringify(structure.tabs),
+);
+check(
+  'the gaps between the five rows are the same',
+  structure.gaps.every((gap) => Math.abs(gap - structure.gaps[0]) < 0.6),
+  structure.gaps.map((gap) => gap.toFixed(1)).join(' '),
 );
 const order = ['today’s entries', 'budgets', 'this cycle', 'next 7 days'].map(
   (title) => structure.tiles.findIndex((t) => t.startsWith(title)),

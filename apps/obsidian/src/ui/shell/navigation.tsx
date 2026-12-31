@@ -51,7 +51,7 @@ export function Navigation() {
           <Logo short={!wide} />
         </Link>
       </div>
-      <div className="col-start-1 row-start-6 flex min-h-0 min-w-0 flex-col gap-1 medium:row-span-2 medium:row-start-2">
+      <div className="col-start-1 row-start-5 flex min-h-0 min-w-0 flex-col gap-1 medium:row-span-2 medium:row-start-2">
         <nav
           aria-label={t('nav.label')}
           data-slot="nav"

@@ -54,8 +54,8 @@ export function PlanTab() {
 // narrow the bar, as left is the figure to act on (the budget rows of the
 // locked design, without actions).
 const budgetColumns = (spent: number, left: number): readonly RowColumn[] => [
-  { width: '1.5rem' },
-  { width: '1rem' },
+  { width: 'calc(var(--u) * 3)' },
+  { width: 'calc(var(--u) * 2)' },
   { width: 'minmax(0, 1.4fr)' },
   { width: 'minmax(3.75rem, 2fr)', at: { compact: 'minmax(2.25rem, 1fr)' } },
   { width: amountTrack(spent), from: 'medium' },
