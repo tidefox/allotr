@@ -249,7 +249,7 @@ export function BillDetail({
                 {due.partPaid === null ? (
                   <MenuItem
                     id="skip"
-                    label={t('budgetBills.skip')}
+                    label={t('budgetBills.skipItem')}
                     disabled={paying}
                     onAction={() => {
                       onSkip(due);

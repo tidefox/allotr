@@ -29,7 +29,6 @@ function stopDate(now) {
   });
 }
 
-/** A page on a fake https origin; every request is answered from disk. */
 /**
  * Waits until nothing is sliding in. Motion is in hard steps, so something on
  * its way holds still for a frame or two, which Playwright takes for stable:
@@ -48,6 +47,7 @@ export function still(page) {
   );
 }
 
+/** A page on a fake https origin; every request is answered from disk. */
 export async function newHarnessPage(
   browser,
   {

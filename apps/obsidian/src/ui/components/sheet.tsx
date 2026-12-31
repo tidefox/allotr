@@ -8,13 +8,13 @@ import { useFrameWidth } from './use-frame-width.ts';
 import { useKeyboardInset } from './use-keyboard-inset.ts';
 
 /**
- * A bottom sheet: a title bar on `chrome` over a `canvas` body that scrolls,
+ * A bottom sheet: a title bar on `raised` over a `canvas` body that scrolls,
  * up to 84 % of the height (docs/ui.md §4). The page behind is dimmed by a
  * `backdrop-filter: brightness()` on the overlay (docs/ui.md §2.1): a filter
  * on what is behind, never a translucent surface. The slide and the dim
- * share one ease-in-out token pair (`--ease-sheet`, `--dur-sheet`) on enter
- * and on exit; React Aria keeps the overlay mounted while `data-exiting`
- * animations run.
+ * take the same hard steps and duration (`--dur-sheet`) on enter and on
+ * exit; React Aria keeps the overlay mounted while `data-exiting` animations
+ * run.
  *
  * Most screens mount a sheet only while it is open (`isOpen` stays true and
  * the parent drops it), so there is no state change for React Aria to

@@ -276,8 +276,8 @@ html::-webkit-scrollbar {
 }
 
 /*
- * Press feedback (ADR 0028): the colour steps up one tier on `snappy`, no
- * transform. Reduced motion zeroes the duration through the tokens.
+ * Press feedback (ADR 0028): the colour steps up one tier at once, no
+ * transform.
  */
 @layer components {
   /* A half-cube accent edge (`--edge`, `primary` by default) on the left. */

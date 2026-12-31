@@ -121,7 +121,7 @@ async function run(size, options) {
     await fits('part-paid detail');
 
     // Two bills with one entry, one of them the rest of the part-paid one.
-    await more('also pay…', 'Phone plan');
+    await more('Also pay…', 'Phone plan');
     await sheet.waitFor();
     await press(button(/^Also pay Internet/, sheet));
     await shot('4-combined-sheet');
@@ -183,7 +183,7 @@ async function run(size, options) {
     await closeSheets();
     await go('budget/bills');
     await show('Phone plan');
-    await more('that was all of it', 'Phone plan');
+    await more('That was all of it', 'Phone plan');
     await app.getByRole('button', { name: 'undo payment' }).first().waitFor();
     await settle();
     await shot('8-all-of-it');

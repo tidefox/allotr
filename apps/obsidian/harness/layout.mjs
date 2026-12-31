@@ -260,6 +260,58 @@ async function rows(browser) {
   await page.context().close();
 }
 
+/** In a bill's row the name must not run into how often it repeats. */
+async function billNames(browser) {
+  const { page, go } = await openDemo(browser, { width: 1348, height: 982 });
+  await go('budget/bills');
+  const gaps = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const root = document.querySelector('.allotr-host').shadowRoot;
+    /** Where the letters of an element start and end, spaces left out. */
+    const ink = (element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const boxes = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const from = node.data.search(/\S/);
+        if (from < 0) continue;
+        range.setStart(node, from);
+        range.setEnd(node, node.data.trimEnd().length);
+        boxes.push(range.getBoundingClientRect());
+      }
+      return {
+        left: Math.min(...boxes.map((box) => box.left)),
+        right: Math.max(...boxes.map((box) => box.right)),
+      };
+    };
+    return [...root.querySelectorAll('span')]
+      .filter((span) => {
+        const style = getComputedStyle(span);
+        return (
+          span.textContent.includes(' · ') &&
+          span.previousElementSibling !== null &&
+          style.textOverflow === 'ellipsis' &&
+          span.getBoundingClientRect().width > 1
+        );
+      })
+      .map((schedule) => {
+        const name = schedule.parentElement.firstElementChild;
+        // A name that was cut shows nothing past its box.
+        const end = Math.min(
+          ink(name).right,
+          name.getBoundingClientRect().right,
+        );
+        return ink(schedule).left - end;
+      });
+  });
+  check(
+    `budget/bills: ${gaps.length} names stand apart from their schedules`,
+    gaps.length > 0 && gaps.every((gap) => gap >= 3),
+    gaps.map((gap) => gap.toFixed(1)).join(' '),
+  );
+  await page.context().close();
+}
+
 /**
  * The budgets tile shares its columns between rows: fold handles, tree lines
  * and icons must be whole inside their cells.
@@ -588,6 +640,7 @@ try {
     await signAmounts(browser, currency, sign);
   await rows(browser);
   await faces(browser);
+  await billNames(browser);
   await budgetTile(browser, 1348, false);
   await budgetTile(browser, 390, true);
   await logPanel(browser, false);
