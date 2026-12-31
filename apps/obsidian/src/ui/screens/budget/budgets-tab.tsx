@@ -32,7 +32,7 @@ import { BudgetConfirmSheet } from './budget-confirm-sheet.tsx';
 import { BudgetDetail, type BudgetAction } from './budget-detail.tsx';
 import { BudgetLine } from './budget-line.tsx';
 import { BudgetSheet } from './budget-sheet.tsx';
-import { budgetSections, freeCategories } from './budgets-model.ts';
+import { budgetSections, freeCategories, isFolded } from './budgets-model.ts';
 import { moneyTrack, textTrack } from './columns.ts';
 import { CoverTile } from './cover-tile.tsx';
 import { ListBreak } from './detail-parts.tsx';
@@ -239,11 +239,7 @@ function TreeTile({
   ];
   const line = (row: BudgetRow, inSetAside: boolean): ReactNode => {
     const { budget } = row;
-    if (
-      (row.role === 'child' || row.role === 'last-child') &&
-      folded.has(row.group)
-    )
-      return null;
+    if (isFolded(row, folded)) return null;
     // A header with no budget of its own opens a new one under it.
     const subs =
       budget === null && row.categoryId !== null

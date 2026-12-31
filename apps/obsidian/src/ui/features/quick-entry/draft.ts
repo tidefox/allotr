@@ -110,26 +110,6 @@ export function draftErrorText(key: DraftErrorKey, example: string): string {
     : t(key);
 }
 
-/** Fields in form order, for moving focus to the first invalid one. */
-export function fieldOrder(draft: QuickEntryDraft): DraftField[] {
-  return [
-    'amount',
-    'accountId',
-    'toAccountId',
-    'received',
-    'foreign',
-    'payee',
-    'categoryId',
-    ...draft.lines.flatMap((_, i) => [
-      lineField(i, 'categoryId'),
-      lineField(i, 'amount'),
-    ]),
-    'lines',
-    'occurredOn',
-    'occurredTime',
-  ];
-}
-
 export function isSplit(draft: QuickEntryDraft): boolean {
   return draft.lines.length > 0;
 }
@@ -392,27 +372,4 @@ function splitLines(
   )
     errors.lines = 'quickEntry.errors.splitMismatch';
   return lines.filter((line) => line !== undefined);
-}
-
-export interface DraftKey {
-  readonly fingerprint: string;
-  readonly key: string;
-}
-
-/**
- * The Idempotency-Key for a request body. The server answers a repeated key
- * with the entry it first created without comparing bodies, so a retry of
- * the same body keeps its key and any change gets a new one. Pass null after
- * a successful save.
- */
-export function keyForBody(
-  previous: DraftKey | null,
-  body: CreateTransactionBody,
-  makeKey: () => string,
-): DraftKey {
-  // Relies on toBody building bodies in a stable key order.
-  const fingerprint = JSON.stringify(body);
-  return previous?.fingerprint === fingerprint
-    ? previous
-    : { fingerprint, key: makeKey() };
 }

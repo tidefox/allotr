@@ -225,14 +225,6 @@ export function writeGeneration(db: Db): number | null {
   return stateOf(db)?.generation ?? null;
 }
 
-/** Drops everything cached for this instance. */
-export function clearLedgerCache(db: Db): void {
-  const state = stateOf(db);
-  if (state === undefined) return;
-  state.users.clear();
-  state.stamp = null;
-}
-
 async function stampOf(db: Db, state: CacheState): Promise<Stamp> {
   const { rows } = await sql<{
     data_version: number;

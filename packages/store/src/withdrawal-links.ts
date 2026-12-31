@@ -57,8 +57,6 @@ const messages: Record<LinkRefusal, string> = {
     'The links on this expense would add up to more than it paid from the budget.',
 };
 
-export const refusalMessage = (code: LinkRefusal): string => messages[code];
-
 function refusalStatus(code: LinkRefusal): 404 | 409 | 422 {
   if (code === 'withdrawal_missing' || code === 'expense_missing') return 404;
   if (code === 'withdrawal_exceeded' || code === 'expense_exceeded') return 409;

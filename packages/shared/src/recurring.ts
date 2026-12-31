@@ -75,7 +75,6 @@ export const recurringMatchSchema = z.object({
   payee: z.string().nullable(),
   amount: moneySchema,
 });
-export type RecurringMatchView = z.infer<typeof recurringMatchSchema>;
 
 export const recurringOpenSchema = z.object({
   dueOn: localDateSchema,
@@ -123,7 +122,6 @@ export type RecurringView = z.infer<typeof recurringSchema>;
 export const recurringListSchema = z.object({
   recurring: z.array(recurringSchema),
 });
-export type RecurringListView = z.infer<typeof recurringListSchema>;
 
 /**
  * Log a due date: link the entry that already recorded it, or record the

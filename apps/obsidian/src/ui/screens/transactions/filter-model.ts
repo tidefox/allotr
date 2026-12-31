@@ -7,8 +7,6 @@ import type { CategoryNode } from '@/features/settings/categories-model';
 // children, so a selected parent alone would match the same entries, but
 // keeping the children listed keeps the checkboxes honest.
 
-export type Selected = ReadonlySet<string>;
-
 const childIds = (node: CategoryNode) => node.children.map((c) => c.id);
 
 /** Toggles a top-level category together with its subcategories. */

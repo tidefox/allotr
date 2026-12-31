@@ -22,8 +22,6 @@ export const settingsMoney = {
     localeUnknown: 'Use a tag such as en-US or de-DE.',
     timeZone: 'time zone',
     timeZoneHint: 'Decides where one day ends and the next begins.',
-    timeZoneTitle: 'time zone',
-    currencyTitle: 'default currency',
   },
   payday: {
     title: 'payday',
@@ -32,7 +30,6 @@ export const settingsMoney = {
       other: 'Next payday {date}, {count} days left in this cycle.',
     },
     rule: 'payday rule',
-    ruleTitle: 'how payday is set',
     rules: {
       fixed: 'fixed day of the month',
       'last-working-day': 'last working day',
@@ -45,7 +42,6 @@ export const settingsMoney = {
     },
     day: 'payday each month',
     dayManual: 'stand-in day',
-    dayTitle: 'day of the month',
     dayHint: 'Shorter months use their last day.',
     override: 'this cycle',
     overrideNone: 'follows the rule',
@@ -63,7 +59,6 @@ export const settingsMoney = {
     periodHint: 'Budgets and summaries follow this.',
     periods: { cycle: 'payday cycle', month: 'calendar month' },
     mode: 'daily number',
-    modeTitle: 'the daily number divides',
     modes: {
       free: 'free money',
       'pool-minus-bills': 'counted pools less bills',
@@ -96,7 +91,6 @@ export const settingsMoney = {
     choose: 'Choose',
     rate: 'Rate',
     rateOf: '{quote} for 1 {base}',
-    rateHint: 'For example 1.0856.',
     asOf: 'Used from',
     asOfHint: 'YYYY-MM-DD. A later rate replaces it from its own date.',
     save: 'Save rate',

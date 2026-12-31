@@ -95,16 +95,6 @@ export function newDraft(defaults: DraftDefaults): QuickEntryDraft {
 }
 
 /**
- * An income entry in the paycheck category, for recording the first
- * paycheck. Without a paycheck category it is a plain income draft.
- */
-export function paycheckDraft(defaults: DraftDefaults): QuickEntryDraft {
-  const draft = switchKind(newDraft(defaults), 'income', defaults);
-  const paycheck = paycheckCategory(defaults);
-  return paycheck === undefined ? draft : { ...draft, categoryId: paycheck.id };
-}
-
-/**
  * Keeps what was typed; accounts and category follow the new kind. Income
  * starts in the paycheck category until another one has been used.
  */
@@ -120,21 +110,6 @@ export function switchKind(
     lines: [],
     ...choicesFor(kind, defaults),
   };
-}
-
-/**
- * The draft as the user sees it: until the date is edited it is the latest
- * `today` from the server, since the form can open on a cached day that a
- * background refetch then corrects.
- */
-export function withToday(
-  draft: QuickEntryDraft,
-  today: string,
-  dateEdited: boolean,
-): QuickEntryDraft {
-  return dateEdited || draft.occurredOn === today
-    ? draft
-    : { ...draft, occurredOn: today };
 }
 
 /**

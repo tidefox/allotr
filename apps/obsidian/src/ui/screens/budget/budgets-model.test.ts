@@ -4,9 +4,9 @@ import {
   budgetSections,
   budgetTree,
   freeCategories,
+  isFolded,
   subCandidates,
   tierOf,
-  visibleEntries,
 } from './budgets-model.ts';
 
 const money = (amountMinor: number) =>
@@ -176,12 +176,12 @@ describe('budgetTree', () => {
   });
 });
 
-describe('visibleEntries', () => {
+describe('isFolded', () => {
   it('hides the children of a folded parent', () => {
     const tree = budgetTree([budget('b1', 'groceries')], categories);
-    expect(visibleEntries(tree, new Set(['food'])).map((e) => e.key)).toEqual([
-      'food',
-    ]);
+    const folded = new Set(['food']);
+    const shown = tree.filter((e) => !isFolded(e, folded));
+    expect(shown.map((e) => e.key)).toEqual(['food']);
   });
 });
 

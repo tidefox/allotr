@@ -1,7 +1,7 @@
 import { money, type AccountView } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { newAccountDraft, toCreateBody } from './create-draft.ts';
-import { groupAccounts, transferTargets } from './groups.ts';
+import { transferTargets } from './groups.ts';
 
 function account(
   id: string,
@@ -203,22 +203,6 @@ describe('toCreateBody', () => {
     ).toEqual({
       ok: false,
       errors: { openedOn: 'accounts.create.errors.dateInvalid' },
-    });
-  });
-});
-
-describe('groupAccounts', () => {
-  it('splits open accounts by today’s group and lists archived ones apart', () => {
-    const everyday = account('everyday', 'USD');
-    const savings = account('savings', 'USD', { budgetGroup: 'off' });
-    const closed = account('closed', 'USD', {
-      budgetGroup: 'off',
-      archived: true,
-    });
-    expect(groupAccounts([everyday, closed, savings])).toEqual({
-      on: [everyday],
-      off: [savings],
-      archived: [closed],
     });
   });
 });

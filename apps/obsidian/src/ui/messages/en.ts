@@ -980,12 +980,10 @@ export const en = {
       other: 'Payday {date}, {count} days left.',
     },
     overdue: 'Payday has passed without a paycheck.',
-    noCategory: 'No category',
   },
   charts: {
     showTable: 'Show as table',
     showChart: 'Show as chart',
-    none: '—',
     day: 'Day',
     category: 'Category',
     spent: 'Spent',
@@ -993,15 +991,7 @@ export const en = {
     pace: 'Even pace',
     allowance: 'Allowance',
     overAllowance: 'Over the allowance',
-    overShort: 'Over',
     status: 'Status',
-    other: {
-      one: 'Other ({count} category)',
-      other: 'Other ({count} categories)',
-    },
-  },
-  savings: {
-    thisCycle: 'This cycle',
   },
   themes: {
     import: {

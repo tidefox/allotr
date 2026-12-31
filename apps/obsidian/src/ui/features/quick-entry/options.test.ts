@@ -4,10 +4,8 @@ import { readLastUsed, rememberChoice } from './last-used.ts';
 import {
   categoryOptions,
   newDraft,
-  paycheckDraft,
   switchKind,
   withTime,
-  withToday,
   type DraftDefaults,
 } from './options.ts';
 
@@ -289,59 +287,6 @@ describe('last used', () => {
     expect(() => {
       rememberChoice(blocked, newDraft(defaults()));
     }).not.toThrow();
-  });
-});
-
-describe('withToday', () => {
-  const draft = newDraft(defaults());
-
-  it('follows the latest today until the date was edited', () => {
-    expect(withToday(draft, '2026-03-15', false).occurredOn).toBe('2026-03-15');
-  });
-
-  it('keeps an edited date, even an emptied one', () => {
-    const edited = { ...draft, occurredOn: '2026-03-01' };
-    expect(withToday(edited, '2026-03-15', true)).toBe(edited);
-    const emptied = { ...draft, occurredOn: '' };
-    expect(withToday(emptied, '2026-03-15', true).occurredOn).toBe('');
-  });
-
-  it('returns the same draft when nothing changes', () => {
-    expect(withToday(draft, '2026-03-14', false)).toBe(draft);
-  });
-});
-
-describe('paycheckDraft', () => {
-  const defaults = (list: CategoryView[]): DraftDefaults => ({
-    accounts: [account('Savings', 'off'), account('Everyday', 'on')],
-    categories: list,
-    today: '2026-03-15',
-    lastUsed: {},
-  });
-
-  it('is an income entry in the paycheck category, from an on-budget account', () => {
-    const pay = { ...category('Pay', 'income', null, 1), isPaycheck: true };
-    const draft = paycheckDraft(
-      defaults([category('Gift', 'income', null, 0), pay]),
-    );
-    expect(draft).toMatchObject({
-      kind: 'income',
-      categoryId: 'Pay',
-      accountId: 'Everyday',
-      occurredOn: '2026-03-15',
-      amount: '',
-    });
-  });
-
-  it('skips a merged paycheck category and falls back to plain income', () => {
-    const merged = {
-      ...category('Old', 'income', null, 1, 'Pay'),
-      isPaycheck: true,
-    };
-    expect(paycheckDraft(defaults([merged]))).toMatchObject({
-      kind: 'income',
-      categoryId: '',
-    });
   });
 });
 

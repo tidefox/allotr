@@ -7,13 +7,6 @@ export type Frame = 'compact' | 'medium' | 'wide';
 
 export const FRAME_ORDER: readonly Frame[] = ['compact', 'medium', 'wide'];
 
-/** The frame class for a container width in CSS px (600 / 1000). */
-export function frameFor(width: number): Frame {
-  if (width >= 1000) return 'wide';
-  if (width >= 600) return 'medium';
-  return 'compact';
-}
-
 export type RowColumn = Readonly<{
   /** A CSS grid track: `1fr`, `minmax(0, 2fr)`, `4.5rem`, `auto`. */
   width: string;

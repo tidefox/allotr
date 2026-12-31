@@ -1,6 +1,6 @@
 import { money, type BudgetView, type CategoryView } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
-import { budgetName, canDelete, countedCategory } from './budget-draft.ts';
+import { budgetName, canDelete } from './budget-draft.ts';
 
 const category = (id: string, name: string) => ({ id, name }) as CategoryView;
 const categories = [category('c1', 'Groceries'), category('c2', 'Transport')];
@@ -23,21 +23,6 @@ describe('budgetName', () => {
 
   it('has no name before a category is chosen', () => {
     expect(budgetName('', '', categories)).toBe('');
-  });
-});
-
-describe('countedCategory', () => {
-  it('names the category a budget counts', () => {
-    expect(
-      countedCategory({ kind: 'category', categoryId: 'c1' }, categories),
-    ).toBe('Groceries');
-  });
-
-  it('says nothing for the Buffer or a tag', () => {
-    expect(countedCategory({ kind: 'buffer' }, categories)).toBeUndefined();
-    expect(
-      countedCategory({ kind: 'tag', tagId: 't1' }, categories),
-    ).toBeUndefined();
   });
 });
 

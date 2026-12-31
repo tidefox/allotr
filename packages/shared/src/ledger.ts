@@ -1663,7 +1663,6 @@ export type CreateRateBody = z.input<typeof createRateBodySchema>;
 export type CreateBillBody = z.input<typeof createBillBodySchema>;
 export type UpdateBillBody = z.input<typeof updateBillBodySchema>;
 export type CreateBillPaymentBody = z.input<typeof createBillPaymentBodySchema>;
-export type CreateBillSkipBody = z.input<typeof createBillSkipBodySchema>;
 
 export const reconcileResultSchema = z.object({
   on: localDateSchema,

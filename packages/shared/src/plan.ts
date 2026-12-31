@@ -103,8 +103,6 @@ export const emergencyFundSchema = z.object({
   missingRates: missing,
 });
 
-export type EmergencyFundView = z.infer<typeof emergencyFundSchema>;
-
 export const netWorthQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(731).optional(),
 });

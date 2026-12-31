@@ -1,7 +1,5 @@
 import {
-  linkRefusalCodes,
   type CreateWithdrawalLinkBody,
-  type LinkRefusalCode,
   type TransactionView,
   type WithdrawalLinkView,
 } from '@allotr/shared';
@@ -44,17 +42,6 @@ export function canTakeLinks(
   );
 }
 
-/** Does the section show: links to list, or a role with a way to add one? */
-export function showsLinks(
-  entry: Pick<TransactionView, 'withdrawalLinks'>,
-  candidateRole: 'expense' | 'withdrawal' | 'none' | undefined,
-): boolean {
-  return (
-    entry.withdrawalLinks.length > 0 ||
-    (candidateRole !== undefined && candidateRole !== 'none')
-  );
-}
-
 /** The role the section is written for: the server's, else from the links. */
 export function sectionRole(
   entry: Pick<TransactionView, 'id' | 'withdrawalLinks'>,
@@ -63,11 +50,6 @@ export function sectionRole(
   if (candidateRole === 'expense' || candidateRole === 'withdrawal')
     return candidateRole;
   return linkRoleOf(entry) ?? 'expense';
-}
-
-/** Is `code` one of the refusals the server names? */
-export function isLinkRefusal(code: string): code is LinkRefusalCode {
-  return (linkRefusalCodes as readonly string[]).includes(code);
 }
 
 /** `Note · From → To`: what a candidate is called in the picker. */

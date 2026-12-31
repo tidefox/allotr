@@ -53,7 +53,6 @@ export const statements = {
     new: 'new {n}',
     logged: 'logged {n}',
     leftOut: 'left out {n}',
-    logLong: 'Already logged',
   },
   empty: 'No rows here.',
   more: 'show {n} more',
