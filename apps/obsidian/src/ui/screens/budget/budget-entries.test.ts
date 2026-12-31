@@ -12,7 +12,11 @@ const usd = (minor: number) => money(minor, 'USD');
 const budget = (id: string, categoryId: string) =>
   ({ id, target: { kind: 'category', categoryId } }) as BudgetView;
 const category = (id: string, parentId: string | null) =>
-  ({ id, parentId }) as CategoryView;
+  ({
+    id,
+    parentId,
+    name: `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+  }) as CategoryView;
 const accounts = [
   { id: 'daily', budgetGroup: 'on' },
   { id: 'savings', budgetGroup: 'off' },
@@ -71,8 +75,22 @@ describe('budgetEntries', () => {
         id: 'shop',
         occurredOn: '2026-10-03',
         note: 'shop',
+        fallback: 'Groceries',
         amount: usd(-1250),
       },
+    ]);
+  });
+  it('names an entry without a note by its payee, else its category', () => {
+    const plain = entry('a', [['groceries', 100]], { note: null });
+    const paid = entry('b', [['groceries', 100]], {
+      note: null,
+      payee: { id: 'p', name: 'Corner grocer' },
+    });
+    expect(
+      list(groceries, [plain, paid]).map((e) => [e.note, e.fallback]),
+    ).toEqual([
+      [null, 'Groceries'],
+      [null, 'Corner grocer'],
     ]);
   });
   it('leaves a sub-budget its own entries', () => {

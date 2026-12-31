@@ -45,7 +45,7 @@ function Option({
 }) {
   return (
     <RadioField value={value} aria-label={label} className="contents">
-      <RadioButton className={cn(choice, wide && 'w-auto px-2')}>
+      <RadioButton className={cn(choice, wide && 'w-auto px-2 compact:w-auto')}>
         {children}
       </RadioButton>
     </RadioField>

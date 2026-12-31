@@ -285,6 +285,10 @@ html::-webkit-scrollbar {
   .ar-mobile [data-typing] [data-slot='nav'] {
     display: none;
   }
+  /* What only a keyboard uses. */
+  .ar-mobile [data-slot='keyboard-settings'] {
+    display: none;
+  }
 }
 
 /*

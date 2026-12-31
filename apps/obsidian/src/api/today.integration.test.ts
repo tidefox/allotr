@@ -17,6 +17,7 @@ type Today = {
   available: Money;
   startOfDay: Money;
   spentToday: Money;
+  billsPaidToday: Money;
   todayAllowance: Money;
   leftToday: Money;
   liveDaily: Money;
@@ -147,6 +148,7 @@ describe('today for a new user', () => {
       reservedIous: usd(0),
       startOfDay: usd(0),
       spentToday: usd(0),
+      billsPaidToday: usd(0),
       todayAllowance: usd(0),
       leftToday: usd(0),
       liveDaily: usd(0),
@@ -293,6 +295,11 @@ describe('daily figures', () => {
       });
       expect(payment?.transactionId).toMatch(/./);
       expect((await today(h.alice)).available).toEqual(usd(137500));
+      // The payment is named apart from the day's spending.
+      expect(await today(h.alice)).toMatchObject({
+        spentToday: usd(2500),
+        billsPaidToday: usd(30000),
+      });
       expect((await today(h.alice)).cycleBills).toEqual([
         {
           billId: rent.id,
@@ -317,6 +324,7 @@ describe('daily figures', () => {
       expect(undone.status).toBe(200);
       expect((undone.body as Bill).payments).toEqual([]);
       expect((await today(h.alice)).available).toEqual(usd(137500));
+      expect((await today(h.alice)).billsPaidToday).toEqual(usd(0));
       expect((await today(h.alice)).cycleBills).toEqual([
         {
           billId: rent.id,

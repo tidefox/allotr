@@ -140,6 +140,7 @@ export function TrendsTab() {
           table={lines.table}
           height={170}
           grow
+          labelsBeside
           className="px-0"
         />
         <ChartLegend

@@ -22,6 +22,7 @@
     "harness:layout": "node harness/layout.mjs",
     "harness:migrate": "node harness/migrate.mjs",
     "harness:phone": "node harness/phone.mjs",
+    "harness:phone-screens": "node harness/phone-screens.mjs",
     "harness:popout": "node harness/popout-layout.mjs",
     "harness:quick-log": "node harness/quick-log.mjs",
     "harness:recurring": "node harness/recurring.mjs",

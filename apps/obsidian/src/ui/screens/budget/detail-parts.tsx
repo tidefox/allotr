@@ -21,7 +21,7 @@ export function DetailPane({
   sheet: boolean;
   title: string;
   subtitle?: string | undefined;
-  /** In the pane's title bar; the last row of a sheet. */
+  /** In the pane's title bar; at the foot of a sheet, always in view. */
   actions?: ReactNode;
   /** The accessible name of the pane's scroll area. */
   scroll: string;
@@ -51,13 +51,13 @@ export function DetailPane({
       named
       closeLabel={t('budgetForms.close')}
     >
-      <div className="px-pad pt-2 pb-4">
+      <div className={cn('px-pad pt-2', actions === undefined && 'pb-4')}>
         {subtitle === undefined ? null : (
           <p className="text-text-muted">{subtitle}</p>
         )}
         {children}
         {actions === undefined ? null : (
-          <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          <div className="sticky bottom-0 -mx-pad mt-2 flex flex-wrap items-center justify-end gap-2 bg-canvas px-pad py-2">
             {actions}
           </div>
         )}

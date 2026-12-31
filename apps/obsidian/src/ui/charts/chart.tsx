@@ -121,6 +121,8 @@ export type ChartProps = Readonly<{
   height?: number;
   /** Grow to fill a flex column, with `height` as the least. */
   grow?: boolean;
+  /** End labels in a column right of the plot, for lines that end close. */
+  labelsBeside?: boolean;
   /** Height classes for the plot, in place of those `height` gives. */
   plotClassName?: string;
   /** The data as text, for people who cannot see the plot. */
@@ -153,6 +155,7 @@ export function Chart({
   today,
   height,
   grow = false,
+  labelsBeside = false,
   plotClassName,
   table,
   className,
@@ -274,13 +277,23 @@ export function Chart({
     if (e.text === undefined) return [];
     const width = charsOf(e.text).length + 1;
     // Ends at its mark when there is room for it, else starts there.
-    const left =
-      e.column + 1 >= width
+    const left = labelsBeside
+      ? columns
+      : e.column + 1 >= width
         ? e.column + 1 - width
         : Math.min(e.column, columns - width);
-    return [{ ...e, text: e.text, left, width, bottom: e.row + 1 }];
+    return [
+      {
+        ...e,
+        text: e.text,
+        left,
+        width,
+        bottom: labelsBeside ? e.row : e.row + 1,
+      },
+    ];
   });
   const bottoms = spreadLabels(named, rows);
+  const beside = labelsBeside ? Math.max(0, ...named.map((n) => n.width)) : 0;
 
   // Under their mark, inside the plot. The ends and today come first where
   // there is no room for every one.
@@ -355,6 +368,7 @@ export function Chart({
       <div
         ref={plot}
         className={cn('relative min-w-0', plotHeight, plotClassName)}
+        style={beside === 0 ? undefined : { marginRight: u(beside) }}
       >
         <div
           {...reading.props}
