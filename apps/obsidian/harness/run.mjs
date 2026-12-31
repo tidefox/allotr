@@ -366,7 +366,11 @@ async function scenario(
   await page.keyboard.press('Enter');
   await dialog.getByRole('alert').getByText('Choose a category.').waitFor();
   await dialog.locator('[data-tray=category] button').first().press('Enter');
-  await dialog.getByRole('button', { name: /^Category: / }).waitFor();
+  // A phone marks it in its grid of categories instead of on a button.
+  await dialog
+    .getByRole('button', { name: /^Category: / })
+    .or(dialog.locator('[role=option][aria-checked=true]'))
+    .waitFor();
   await page.keyboard.press('Enter');
   await dialog.waitFor({ state: 'hidden' });
   await page.waitForTimeout(1200);

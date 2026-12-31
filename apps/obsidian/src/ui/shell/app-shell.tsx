@@ -9,6 +9,7 @@ import { StatusLine } from './status-line.tsx';
 import { SummaryBar } from './summary-bar.tsx';
 import { TitleStrip } from './title-strip.tsx';
 import { useScrollPosition } from './use-scroll-position.ts';
+import { useTyping } from './use-typing.ts';
 import { useShortcuts } from './use-shortcuts.ts';
 
 // The signed-in frame (docs/ui.md §3). One CSS grid places the navigation
@@ -31,6 +32,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   useShortcuts();
   const content = useRef<HTMLElement>(null);
   useScrollPosition(content);
+  const { typing, onFocus, onBlur } = useTyping();
   return (
     <Frame className="h-dvh">
       <a
@@ -41,6 +43,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
       </a>
       <div
         data-shell
+        data-typing={typing || undefined}
+        onFocus={onFocus}
+        onBlur={onBlur}
         className={[
           'grid h-full min-h-0 gap-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_var(--h-strip)_minmax(0,1fr)_auto_auto_auto]',
           'medium:grid-cols-[calc(var(--u)*7)_minmax(0,1fr)] medium:grid-rows-[var(--h-topbar)_var(--h-strip)_minmax(0,1fr)_auto_auto]',

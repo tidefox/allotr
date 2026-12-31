@@ -427,6 +427,8 @@ export const en = {
       lastUsed: 'last used',
       moreAccounts: '{count} more',
       swap: 'swap',
+      options: 'options',
+      moreCategories: 'more…',
       switches: {
         people: 'split with people',
         categories: 'several categories',
@@ -468,6 +470,8 @@ export const en = {
       leaves: 'left today',
       takes: 'takes {parts}',
       takesPart: '{amount} from {name}',
+      takesFrom: 'takes {amount} from',
+      takesMore: '+{count} more',
       setAside: 'this uses money set aside: log it anyway?',
       noAccount: 'Add an account first, then log what goes in and out of it.',
       addAccount: 'open accounts',

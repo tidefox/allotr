@@ -1,5 +1,5 @@
 import type { AccountView, CategoryView } from '@allotr/shared';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   Label,
   RadioButton,
@@ -8,6 +8,7 @@ import {
   ToggleButton,
 } from 'react-aria-components';
 import { CategoryIcon } from '@/components/states';
+import { useCubes } from '@/components/use-cubes';
 import { useFrameWidth } from '@/components/use-frame-width';
 import type { Source } from '@/features/quick-entry/panel';
 import { seriesNumber, type CategoryStyle } from '@/lib/category-style';
@@ -87,8 +88,10 @@ export function sourceText(source: Source): string {
   return source === 'last' ? t('shell.log.lastUsed') : '';
 }
 
-/** Tiles shown before the rest wait behind "more". */
-const TILES = { phone: 6, wide: 10 } as const;
+/** Tiles shown before the rest wait behind "more". A phone shows one row. */
+const TILES = 10;
+/** The most tiles in a phone's row. */
+const PHONE_ROW = 4;
 
 /**
  * The accounts as tiles with their balances, one chosen. The balances are the
@@ -101,8 +104,11 @@ export function AccountTiles({
   source,
   disabledId,
   onChange,
+  plain = false,
 }: {
   label: string;
+  /** The only row of accounts: a phone leaves its label out. */
+  plain?: boolean;
   /** Open accounts only. */
   accounts: readonly AccountView[];
   value: string;
@@ -111,7 +117,22 @@ export function AccountTiles({
   disabledId?: string | undefined;
   onChange: (id: string) => void;
 }) {
-  const tiles = useFrameWidth() < 600 ? TILES.phone : TILES.wide;
+  const phone = useFrameWidth() < 600;
+  const grid = useRef<HTMLDivElement>(null);
+  const { width } = useCubes(grid);
+  const balance = (account: AccountView) =>
+    formatMoney(account.balance, 'symbol', locale).replace('-', '−');
+  // As many as fit with every balance whole.
+  const columns = Math.min(
+    PHONE_ROW,
+    Math.max(
+      1,
+      Math.floor(
+        width / Math.max(...accounts.map((a) => balance(a).length + 2)),
+      ),
+    ),
+  );
+  const tiles = phone ? columns - 1 : TILES;
   // "1 more" would take the place of that one.
   const limit = accounts.length === tiles + 1 ? tiles + 1 : tiles;
   const [all, setAll] = useState(false);
@@ -125,8 +146,6 @@ export function AccountTiles({
         ? first
         : [...first.slice(0, limit - 1), chosen];
   const why = sourceText(source);
-  const balance = (account: AccountView) =>
-    formatMoney(account.balance, 'symbol', locale).replace('-', '−');
   // A tile is as wide as the longest balance, so none is cut, and as a name
   // of up to thirteen characters. Fourteen cubes let five share a laptop's row.
   const tile = Math.max(
@@ -139,16 +158,24 @@ export function AccountTiles({
       value={value === '' ? null : value}
       onChange={onChange}
       orientation="horizontal"
-      className="flex items-start gap-2 compact:flex-col compact:items-stretch compact:gap-0"
+      className="flex items-start gap-2 compact:items-center"
     >
-      <Label className="flex w-20 shrink-0 flex-col compact:w-auto compact:flex-row compact:gap-2">
+      <Label
+        className={cn(
+          'flex w-20 shrink-0 flex-col compact:w-8',
+          plain && 'compact:sr-only',
+        )}
+      >
         <span>{label}</span>
-        <span className="text-text-muted">{why}</span>
+        <span className="text-text-muted compact:sr-only">{why}</span>
       </Label>
       <div
+        ref={grid}
         className="grid min-w-0 flex-1 gap-px"
         style={{
-          gridTemplateColumns: `repeat(auto-fit, minmax(calc(var(--u) * ${String(tile)}), 1fr))`,
+          gridTemplateColumns: phone
+            ? `repeat(${String(Math.min(columns, accounts.length))}, minmax(0, 1fr))`
+            : `repeat(auto-fit, minmax(calc(var(--u) * ${String(tile)}), 1fr))`,
         }}
       >
         {shown.map((account) => (

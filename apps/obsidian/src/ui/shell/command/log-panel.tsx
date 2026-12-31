@@ -76,21 +76,22 @@ export function LogPanel() {
       {({ isExiting }) => (
         <div className="scale" data-roomy={wide || undefined}>
           {/* The frame and the summary bar stay lit: the summary shows what
-              the entry would leave. */}
+              the entry would leave. A phone has no room for either: the
+              panel takes the whole screen and says it in its foot. */}
           <div
             data-exiting={isExiting || undefined}
-            className="sheet-overlay absolute inset-x-0 top-[calc(var(--u)*11.5)] bottom-0 medium:bottom-[calc(var(--u)*3.5)] medium:left-[calc(var(--u)*7.5)] wide:left-[calc(var(--u)*27.5)]"
+            className="sheet-overlay absolute inset-x-0 top-[calc(var(--u)*11.5)] bottom-0 compact:top-0 medium:bottom-[calc(var(--u)*3.5)] medium:left-[calc(var(--u)*7.5)] wide:left-[calc(var(--u)*27.5)]"
           />
           <div
             className="pointer-events-none absolute inset-0 flex items-end overflow-hidden medium:bottom-[calc(var(--u)*3.5)] medium:left-[calc(var(--u)*7.5)] wide:left-[calc(var(--u)*27.5)]"
             // The panel stands on the on-screen keyboard, not behind it.
             style={keyboard === 0 ? undefined : { bottom: keyboard }}
           >
-            <Modal className="sheet-panel pointer-events-auto flex max-h-[84dvh] w-full flex-col pt-1">
+            <Modal className="sheet-panel pointer-events-auto flex max-h-[84dvh] w-full flex-col pt-1 compact:h-full compact:max-h-none">
               <Dialog
                 aria-label={t('shell.log.title')}
                 className={cn(
-                  'relative flex min-h-0 flex-col bg-canvas text-text outline-none',
+                  'relative flex min-h-0 flex-col bg-canvas compact:flex-1 text-text outline-none',
                   'before:absolute before:inset-x-0 before:-top-1 before:h-1',
                   kindEdge[kind],
                 )}

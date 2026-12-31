@@ -497,6 +497,7 @@ export function CommandLine() {
             id={account.id}
             label={account.name}
             named
+            detail={<Amount amount={account.balance} locale={locale} />}
           />
         ))}
       </MenuButton>

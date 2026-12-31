@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { account, category, entry } from './fixtures.ts';
 import {
   categoryChips,
+  gridCategories,
   recentNotes,
   suggestionsFor,
   usualFor,
@@ -181,5 +182,45 @@ describe('categoryChips', () => {
     expect(shown('', [])).toEqual([]);
     expect(shown('')).toEqual(['Cinema']);
     expect(shown('cin', ['a'])).toEqual(['Cinema']);
+  });
+});
+
+describe('gridCategories', () => {
+  const all = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+  it('puts the chips first and leaves a cell for the rest', () => {
+    expect(gridCategories(['c', 'a'], all, '')).toEqual({
+      ids: ['c', 'a', 'b', 'd', 'e'],
+      more: true,
+    });
+  });
+
+  it('shows six when there are no others', () => {
+    expect(gridCategories([], all.slice(0, 6), '')).toEqual({
+      ids: all.slice(0, 6),
+      more: false,
+    });
+  });
+
+  it('always has the chosen one', () => {
+    expect(gridCategories(['c'], all, 'h').ids).toEqual([
+      'c',
+      'a',
+      'b',
+      'd',
+      'h',
+    ]);
+    expect(gridCategories(['c'], all, 'a').ids).toContain('e');
+  });
+
+  it('gives way to matches of what is typed', () => {
+    expect(gridCategories(['c'], all, 'h', 3)).toEqual({
+      ids: ['c', 'h'],
+      more: true,
+    });
+  });
+
+  it('is empty without categories', () => {
+    expect(gridCategories(['gone'], [], '')).toEqual({ ids: [], more: false });
   });
 });
