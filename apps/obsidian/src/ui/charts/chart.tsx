@@ -482,6 +482,10 @@ function readingRow(row: number, rows: number): number {
 
 export type LegendItem = Readonly<{
   label: string;
+  /** The label is a name the user gave, so it takes the text face. */
+  named?: boolean;
+  /** Words and figures after the label, in the mono face. */
+  after?: string;
   /**
    * A cube (`band` is the same, for a range), a dashed `primary` line, the
    * 2 px `primary` pace tick, or just text.
@@ -521,7 +525,12 @@ export function ChartLegend({
               )}
             />
           )}
-          {item.label}
+          {item.named ? (
+            <span className="font-ui">{item.label}</span>
+          ) : (
+            item.label
+          )}
+          {item.after === undefined ? null : ` ${item.after}`}
         </span>
       ))}
     </p>

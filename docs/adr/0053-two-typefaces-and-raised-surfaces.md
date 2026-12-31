@@ -24,8 +24,8 @@ Daily use of the cube grid showed two problems.
 - **Names, notes and hints are set in IBM Plex Sans Thai,** which covers Latin
   and Thai. Amounts, dates and times never are.
 - **A character that a face lacks comes from a bundled face,** never from the
-  system, when the interface itself uses it. The baht sign comes from a small
-  subset of Geist Mono.
+  system, when the interface itself uses it. The currency signs `฿ ₪ ₱ ₴ ₹`
+  come from two small subsets of Geist Mono.
 - **All bundled faces share one set of vertical metrics,** set in CSS, so rows
   stay whole cubes and baselines line up. The font files are not modified.
 - **All faces are under the SIL Open Font License 1.1** and ship in the plugin

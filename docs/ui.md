@@ -126,7 +126,8 @@ with one set of vertical metrics (`ascent-override: 102%`,
 `descent-override: 30%`, `line-gap-override: 0%`), so rows stay whole cubes
 and baselines line up across the two. A character a face lacks comes from
 another bundled face, never from the system, when the interface itself uses
-it: `฿` from Geist Mono, `✓` from Plex. A new symbol in the interface needs a
+it: the currency signs `฿ ₪ ₱ ₴ ₹` from Geist
+Mono, `✓` from Plex. A new symbol in the interface needs a
 face that has it.
 
 Interface labels are lower case, as a terminal shows them: navigation,

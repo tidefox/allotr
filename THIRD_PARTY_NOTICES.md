@@ -464,7 +464,7 @@ SOFTWARE.
 
 ### Geist Mono
 
-- Use: the baht sign, via `@fontsource-variable/geist-mono`
+- Use: the currency signs `฿ ₪ ₱ ₴ ₹`, via `@fontsource-variable/geist-mono`
 - Source: <https://github.com/vercel/geist-font>
 - Licence: SIL Open Font License 1.1 (below)
 - Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)

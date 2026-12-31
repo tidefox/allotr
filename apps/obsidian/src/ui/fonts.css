@@ -2,8 +2,9 @@
  * The bundled faces (ADR 0053), under Allotr's own family names. build.mjs
  * inlines them and puts them in document.head. They share one set of vertical
  * metrics, so rows stay whole cubes and baselines line up. The unicode ranges
- * are the packages' own, except those of `Allotr Symbols`: the two characters
- * JetBrains Mono lacks, `฿` from Geist Mono and `✓` from Plex.
+ * are the packages' own, except those of `Allotr Symbols`: characters that
+ * JetBrains Mono lacks or Plex draws wider than a cube, `฿ ₪ ₱ ₴ ₹` from
+ * Geist Mono and `✓` from Plex.
  */
 
 @font-face {
@@ -14,6 +15,19 @@
   src: url('../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-extra-wght-normal.woff2')
     format('woff2-variations');
   unicode-range: U+E3F;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Allotr Symbols';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+20AA, U+20B1, U+20B4, U+20B9;
   ascent-override: 102%;
   descent-override: 30%;
   line-gap-override: 0%;

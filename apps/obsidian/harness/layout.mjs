@@ -1,8 +1,9 @@
 // Layout checks on the built plugin with the demo ledger, in numbers: menus
-// stay inside the app, the bundled mono faces draw `฿`, the arrows and the
-// tree lines one cell wide, no baht amount is wider than its box, rows stay
-// whole cubes with names and figures on one baseline, a Thai note is not
-// clipped, and names are set in the text face while figures are not.
+// stay inside the app, the bundled mono faces draw the currency signs, the
+// arrows and the tree lines one cell wide, no amount with its own sign is
+// wider than its box, rows stay whole cubes with names and figures on one
+// baseline, a Thai note is not clipped, and names are set in the text face
+// while figures are not.
 //   node harness/layout.mjs [chromium|webkit]
 import './watchdog.mjs';
 import { demoBundle, openDemo } from './demo.mjs';
@@ -75,7 +76,7 @@ async function menus(browser, offset) {
   await page.context().close();
 }
 
-/** `฿`, arrows and tree lines must be as wide as a digit, or columns drift. */
+/** Currency signs, arrows and tree lines must be as wide as a digit, or columns drift. */
 async function glyphs(page) {
   const widths = await page.evaluate(async () => {
     const root = document.querySelector('.allotr-host').shadowRoot;
@@ -87,7 +88,7 @@ async function glyphs(page) {
     for (const weight of [400, 600]) {
       span.style.fontWeight = String(weight);
       out[weight] = {};
-      for (const char of ['0', '฿', '→', '←', '↔', '−', '├', '└']) {
+      for (const char of '0฿₹₱₪₴→←↔−├└') {
         span.textContent = char.repeat(20);
         await document.fonts.load(
           `${weight} 16px ${getComputedStyle(span).fontFamily}`,
@@ -115,12 +116,12 @@ async function glyphs(page) {
     );
 }
 
-/** No baht amount is wider than the box that holds it. */
-async function bahtAmounts(browser) {
+/** No amount in a currency with its own sign is wider than its box. */
+async function signAmounts(browser, currency, sign) {
   const { page, go } = await openDemo(browser, {
     width: 1348,
     height: 982,
-    currency: 'THB',
+    currency,
   });
   await glyphs(page);
   for (const path of [
@@ -131,14 +132,14 @@ async function bahtAmounts(browser) {
     'budget/ious',
   ]) {
     await go(path);
-    const { seen, cut } = await page.evaluate(() => {
+    const { seen, cut } = await page.evaluate((sign) => {
       const root = document.querySelector('.allotr-host').shadowRoot;
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       const cut = [];
       let seen = 0;
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.data.includes('฿')) continue;
+        if (!node.data.includes(sign)) continue;
         let box = node.parentElement;
         while (box && getComputedStyle(box).display === 'inline')
           box = box.parentElement;
@@ -157,9 +158,9 @@ async function bahtAmounts(browser) {
         if (over > 0.01) cut.push(`${node.data} by ${over.toFixed(2)}`);
       }
       return { seen, cut };
-    });
+    }, sign);
     check(
-      `${path}: ${seen} baht amounts fit`,
+      `${path}: ${seen} ${currency} amounts fit`,
       seen > 0 && cut.length === 0,
       cut.slice(0, 5).join(', '),
     );
@@ -345,7 +346,9 @@ async function faces(browser) {
         const text = node.data.trim();
         const element = node.parentElement;
         const box = element.getBoundingClientRect();
-        if (text === '' || box.width <= 1 || element.closest('style')) continue;
+        // Not what is only read out, such as a chart's table.
+        if (text === '' || box.width <= 1 || element.closest('style, .sr-only'))
+          continue;
         const family = getComputedStyle(element).fontFamily;
         const ui =
           family.includes('Plex') &&
@@ -378,6 +381,7 @@ async function faces(browser) {
     'budget/goals',
     'budget/ious',
     'reports',
+    'reports/trends',
     'settings/categories',
   ]) {
     await go(path);
@@ -420,7 +424,14 @@ const browser = await engines[engine].launch();
 try {
   await menus(browser, 350);
   await menus(browser, 0);
-  await bahtAmounts(browser);
+  for (const [currency, sign] of [
+    ['THB', '฿'],
+    ['ILS', '₪'],
+    ['PHP', '₱'],
+    ['UAH', '₴'],
+    ['INR', '₹'],
+  ])
+    await signAmounts(browser, currency, sign);
   await rows(browser);
   await faces(browser);
   await budgetTile(browser, 1348, false);

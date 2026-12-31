@@ -134,10 +134,8 @@ export function Formula({
             <span key={`${item.budget}\u0000${item.source}`}>
               {f('coverUsed')}{' '}
               <b className="font-medium text-text">{money(item.amount)}</b>{' '}
-              {t('dashboardTiles.thisCycle.formula.coverFrom', {
-                budget: item.budget,
-                source: item.source,
-              })}
+              <span className="font-ui">{item.budget}</span> ←{' '}
+              <span className="font-ui">{item.source}</span>
             </span>
           ))}
           {coverUsed.length > COVER_NOTES ? (

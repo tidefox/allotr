@@ -146,6 +146,7 @@ export function TrendsTab() {
           items={[
             ...lines.series.map((s) => ({
               label: s.label,
+              named: true,
               mark: 'line' as const,
               color: seriesBg[s.color as SeriesColor],
             })),
@@ -153,8 +154,9 @@ export function TrendsTab() {
               ? []
               : [
                   {
-                    label: t('reportsSummary.trends.leftOut', {
-                      name: lines.leftOut.name,
+                    label: lines.leftOut.name,
+                    named: true,
+                    after: t('reportsSummary.trends.leftOut', {
                       amount: formatMoney(
                         lines.leftOut.amount,
                         'symbol',
