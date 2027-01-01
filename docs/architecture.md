@@ -60,6 +60,13 @@ packages/parser → packages/shared` (checked by
 The build writes one `main.js`, with the WASM, fonts and CSS inlined, and
 `manifest.json`. It fails on any `node:` import.
 
+Obsidian parses all of `main.js` at every launch, so the build replaces library
+code the plugin cannot reach with stubs: zod's locales other than English,
+`z.compile`, and the accessibility strings of React Aria other than `en-US`,
+which every device language then gets. Dates and amounts are formatted by
+`Intl` and are not affected. The build fails if a stub no longer matches its
+library, or if `main.js` grows past the size budget in `apps/obsidian/build.mjs`.
+
 ## 4. Flows
 
 ### 4.1 A request
