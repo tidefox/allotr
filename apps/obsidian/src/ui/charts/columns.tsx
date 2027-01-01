@@ -138,6 +138,7 @@ export function Columns({
                 id: d.id,
                 fill: `var(--${d.color ?? 'text'})`,
                 blocks: fillBlocks(i * slot + left, wide, 0, cubes[i] ?? 0),
+                motion: 'plot' as const,
               })),
             ]}
           />

@@ -1,3 +1,4 @@
+import { DEVICE_PREFS, type MotionPref } from '@/lib/device-prefs';
 import { formatSigned } from '@/lib/format-money';
 import { t } from '@/messages/t';
 import { navItems, settingsItem, subTabs } from '../../nav-items.ts';
@@ -15,8 +16,9 @@ export type PaletteAction =
   | { readonly type: 'go'; readonly to: string }
   | {
       readonly type: 'toggle';
-      readonly what: 'hints' | 'motion' | 'shortcuts';
-    };
+      readonly what: 'hints' | 'shortcuts';
+    }
+  | { readonly type: 'motion'; readonly to: MotionPref };
 
 export interface PaletteItem {
   readonly id: string;
@@ -26,6 +28,8 @@ export interface PaletteItem {
   readonly words: string;
   /** The key that does the same. */
   readonly hint?: string;
+  /** Listed only before anything is typed, or only after. */
+  readonly when?: 'idle' | 'typed';
   readonly action: PaletteAction;
 }
 
@@ -100,15 +104,36 @@ export function paletteItems(state: {
     }
   }
 
-  const views: PaletteItem[] = (['hints', 'motion', 'shortcuts'] as const).map(
-    (what) => ({
-      id: `view-${what}`,
+  const toggle = (what: 'hints' | 'shortcuts'): PaletteItem => ({
+    id: `view-${what}`,
+    group: 'view',
+    label: t(`shell.palette.${what}.${state[what] ? 'off' : 'on'}`),
+    words: '',
+    action: { type: 'toggle', what },
+  });
+  const views: PaletteItem[] = [
+    toggle('hints'),
+    // One switch in the list; `motion off` and the others once typed.
+    {
+      id: 'view-motion',
       group: 'view',
-      label: t(`shell.palette.${what}.${state[what] ? 'off' : 'on'}`),
+      label: t(`shell.palette.motion.${state.motion ? 'off' : 'on'}`),
       words: '',
-      action: { type: 'toggle', what },
-    }),
-  );
+      when: 'idle',
+      action: { type: 'motion', to: state.motion ? 'off' : 'full' },
+    },
+    ...DEVICE_PREFS.motion.schema.options.map((to): PaletteItem => ({
+      id: `motion-${to}`,
+      group: 'view',
+      label: t('shell.palette.motion.set', {
+        mode: t(`settingsApp.interface.motions.${to}`),
+      }),
+      words: t('shell.palette.motion.words'),
+      when: 'typed',
+      action: { type: 'motion', to },
+    })),
+    toggle('shortcuts'),
+  ];
   return [...makes, ...go, ...views];
 }
 
@@ -121,7 +146,7 @@ export function filterItems(
   query: string,
 ): PaletteItem[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [...items];
+  if (words.length === 0) return items.filter((i) => i.when !== 'typed');
   const rank = (item: PaletteItem): number | null => {
     let worst = 0;
     for (const word of words) {
@@ -142,6 +167,7 @@ export function filterItems(
   };
   const groups: PaletteGroup[] = ['do', 'go', 'view'];
   return items
+    .filter((item) => item.when !== 'idle')
     .map((item, index) => ({ item, index, rank: rank(item) }))
     .filter((x): x is typeof x & { rank: number } => x.rank !== null)
     .sort(

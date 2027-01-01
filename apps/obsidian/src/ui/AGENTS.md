@@ -28,7 +28,9 @@ patterns and every screen. These are the points most often missed.
   is the one exception), no shadows, no rounded corners.
 - Bars and gauges fill whole cubes, with the exact value written beside them or
   in the accessible name.
-- Motion is CSS only and respects reduced motion.
+- Motion is CSS only, uses the `--dur-*` tokens and respects reduced motion.
+  Navigation, selection and hover never move, and an entry never plays a whole
+  plot again (docs/ui.md §5).
 
 ## Controls
 

@@ -34,7 +34,8 @@ export function Palette() {
         if (!open) closePalette();
       }}
       isDismissable
-      className="frame sheet-overlay fixed inset-0 z-50"
+      // The dim goes with the palette.
+      className="frame sheet-overlay fixed inset-0 z-50 [--dur-overlay:var(--dur-snap)]"
     >
       <div className="scale" data-roomy={wide || undefined}>
         <div
@@ -43,13 +44,13 @@ export function Palette() {
         >
           <Modal
             className={cn(
-              'pointer-events-auto flex max-h-[84dvh] min-h-0 w-full max-w-[calc(var(--u)*84)] flex-col',
-              wide ? 'shown-at-once enter-pop h-fit' : 'sheet-panel',
+              'shown-at-once pointer-events-auto flex max-h-[84dvh] min-h-0 w-full max-w-[calc(var(--u)*84)] flex-col',
+              wide && 'h-fit',
             )}
           >
             <Dialog
               aria-label={t('shell.palette.open')}
-              className="flex min-h-0 flex-col bg-canvas text-text outline-none"
+              className="enter-snap flex min-h-0 origin-top flex-col bg-canvas text-text outline-none compact:origin-bottom"
             >
               <PaletteList wide={wide} />
             </Dialog>
@@ -112,11 +113,13 @@ function PaletteList({ wide }: { wide: boolean }) {
         break;
       case 'toggle':
         if (action.what === 'hints') setHints(hints === 'on' ? 'off' : 'on');
-        else if (action.what === 'motion') setMotion(motion ? 'off' : 'full');
         else {
           saveShortcutsEnabled(deviceStorage(), !shortcuts);
           setShortcuts(!shortcuts);
         }
+        break;
+      case 'motion':
+        setMotion(action.to);
         break;
     }
     closePalette();

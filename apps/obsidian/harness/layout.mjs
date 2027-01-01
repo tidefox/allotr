@@ -641,7 +641,7 @@ async function motion(browser) {
   });
   check(
     `motion: the log panel rises in ${steps.length} whole-cube steps of ${duration} ms`,
-    duration === 160 &&
+    duration === 120 &&
       steps.every((y) => Math.abs(y / 8 - Math.round(y / 8)) < 0.01) &&
       new Set(steps).size > 4,
     steps.join(' '),

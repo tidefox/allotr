@@ -1,5 +1,5 @@
 import type { Money } from '@allotr/shared';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   formatMoney,
   formatSigned,
@@ -20,13 +20,27 @@ import { charsOf } from '@/lib/chars';
 // Pixel figures (ADR 0041, docs/ui.md §4): left today, the amount being
 // entered, one entry's amount and the logo. Everything else is type.
 
-function Glyph({ glyph, scale }: { glyph: PixelGlyph; scale: number }) {
+function Glyph({
+  glyph,
+  scale,
+  turns = false,
+}: {
+  glyph: PixelGlyph;
+  scale: number;
+  /** It takes the place of another one, and is drawn row by row. */
+  turns?: boolean;
+}) {
+  // As it was when it came: the glyphs that stay do not turn over later.
+  const [turning] = useState(turns);
   return (
     <svg
       aria-hidden="true"
       viewBox={`0 0 ${String(glyph.width)} 5`}
       shapeRendering="crispEdges"
-      className="block shrink-0 overflow-visible fill-current"
+      className={cn(
+        'block shrink-0 overflow-visible fill-current',
+        turning && 'glyph-turn',
+      )}
       style={{
         width: `calc(var(--u) * ${String(glyph.width * scale)})`,
         height: `calc(var(--u) * ${String(5 * scale)})`,
@@ -57,20 +71,30 @@ export function PixelGlyphMark({
 export function PixelText({
   text,
   scale = 1,
+  turns = false,
   className,
 }: {
   text: string;
   scale?: 1 | 2;
+  /** A digit that differs from the one before it is drawn row by row. */
+  turns?: boolean;
   className?: string;
 }) {
+  const runs = pixelRuns(text);
   return (
     <span
       aria-hidden="true"
       className={cn('flex w-max gap-2', scale === 2 && 'gap-4', className)}
     >
-      {pixelRuns(text).map((run, index) =>
+      {runs.map((run, index) =>
         run.kind === 'glyph' ? (
-          <Glyph key={index} glyph={run.glyph} scale={scale} />
+          <Glyph
+            // Counted from the end, where the places of two amounts line up.
+            key={`${String(runs.length - index)} ${run.glyph.path}`}
+            glyph={run.glyph}
+            scale={scale}
+            turns={turns}
+          />
         ) : (
           <span
             key={index}
@@ -124,6 +148,7 @@ export function Figure({
 export function PixelAmount({
   amount,
   signed = false,
+  turns = false,
   mode = 'symbol',
   locale,
   className,
@@ -132,6 +157,8 @@ export function PixelAmount({
   amount: Money;
   /** Writes `+` before money that came in. */
   signed?: boolean;
+  /** When the amount changes, the digits that differ turn over. */
+  turns?: boolean;
   mode?: CurrencyDisplay;
   locale?: string;
   /** The colour, `text` by default. */
@@ -143,12 +170,16 @@ export function PixelAmount({
     ? formatSigned(amount, mode, locale)
     : formatMoney(amount, mode, locale).replace('-', '−');
   const fits = pixelWidth(pixelRuns(text)) <= width;
+  // Not as it first appears.
+  const [first] = useState(text);
+  const [changed, setChanged] = useState(false);
+  if (!changed && text !== first) setChanged(true);
   return (
     <span ref={ref} className={cn('block h-10 w-full min-w-0', className)}>
       {fits ? (
         <>
           <span className="sr-only">{text}</span>
-          <PixelText text={text} />
+          <PixelText text={text} turns={turns && changed} />
         </>
       ) : (
         <Figure text={text} className="font-semibold" />

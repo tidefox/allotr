@@ -1,6 +1,7 @@
 import { use, type ComponentType, type ReactNode } from 'react';
 import {
   Button as AriaButton,
+  SelectionIndicator,
   ToggleButton,
   ToggleButtonGroup,
   type ButtonProps as AriaButtonProps,
@@ -28,7 +29,7 @@ const kinds: Record<ButtonKind, string> = {
 /** The face of a `Button`, for a link that looks like one. */
 export function buttonClass(kind: ButtonKind = 'plain'): string {
   return cn(
-    'inline-flex h-hit min-w-hit shrink-0 items-center justify-center gap-2 px-2 align-top whitespace-nowrap',
+    'keycap inline-flex h-hit min-w-hit shrink-0 items-center justify-center gap-2 px-2 align-top whitespace-nowrap',
     kinds[kind],
   );
 }
@@ -93,7 +94,7 @@ export const stripButtonClass =
 
 /** A choice: muted label, value, ▾ on `card`. The menu is in menu.tsx. */
 export const menuButtonClass =
-  'inline-flex h-hit min-w-hit max-w-full items-center gap-2 bg-card px-2 align-top whitespace-nowrap hover:bg-card-raised';
+  'keycap inline-flex h-hit min-w-hit max-w-full items-center gap-2 bg-card px-2 align-top whitespace-nowrap hover:bg-card-raised';
 
 /**
  * A settings row that is itself the control: label, value, ▾. Capped at a
@@ -134,7 +135,10 @@ export type ToggleOption<Id extends string> = Readonly<{
   icon?: ComponentType<IconProps>;
 }>;
 
-/** A few choices side by side; the chosen one is filled `primary`. */
+/**
+ * A few choices side by side; the chosen one is filled `primary`. The fill
+ * slides over from the choice before it, and the choice itself counts at once.
+ */
 export function ToggleGroup<Id extends string>({
   label,
   options,
@@ -165,10 +169,12 @@ export function ToggleGroup<Id extends string>({
           key={id}
           id={id}
           className={cn(
-            'inline-flex h-hit min-w-hit items-center justify-center gap-2 bg-card px-3 hover:bg-card-raised',
-            'selected:bg-primary selected:font-semibold selected:text-on-primary',
+            'keycap relative isolate inline-flex h-hit min-w-hit items-center justify-center gap-2 bg-card px-3 hover:bg-card-raised',
+            // Over its neighbours, so the fill is seen on its way from them.
+            'selected:z-[1] selected:font-semibold selected:text-on-primary',
           )}
         >
+          <SelectionIndicator className="absolute inset-0 -z-1 bg-primary transition-[translate,width,height] duration-(--dur-snap) ease-tui-snap" />
           {Icon === undefined ? null : <Icon className="size-4 shrink-0" />}
           <span className="truncate">{text}</span>
         </ToggleButton>

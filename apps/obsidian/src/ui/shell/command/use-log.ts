@@ -7,6 +7,7 @@ import {
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { PanelBody } from '@/features/quick-entry/panel';
+import { markFresh } from '@/lib/fresh-entry';
 import { haptic } from '@/lib/haptics';
 import { createIou, iouQueryKeys } from '@/lib/ious';
 import {
@@ -191,6 +192,7 @@ export function useLogEntry() {
         haptic('save');
         dismissLogged();
         await show(created);
+        markFresh(created.id);
         refresh([...entryQueryKeys, ...iouQueryKeys]);
         const entry = body.body;
         if (!monthly && created.kind === 'expense') void suggest(created);
