@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { CategoryView, PayeeView } from '@allotr/shared';
 import { Tag } from '@/components/buttons';
 import { Tile } from '@/components/layout';
@@ -25,15 +25,103 @@ const columns = [
   { width: 'var(--h-hit)' },
 ] as const;
 
+const NO_CATEGORIES: readonly CategoryView[] = [];
+
 type Open = Readonly<{
   sheet: 'rename' | 'categories' | 'merge' | 'delete';
   payee: PayeeView;
 }>;
 
+/** One payee. Memoised: opening a sheet leaves the list as it is. */
+const PayeeRow = memo(function PayeeRow({
+  payee,
+  categories,
+  alone,
+  onShow,
+  onArchive,
+}: {
+  payee: PayeeView;
+  categories: readonly CategoryView[];
+  /** There is no other payee to merge into. */
+  alone: boolean;
+  onShow: (open: Open) => void;
+  onArchive: (payee: PayeeView) => void;
+}) {
+  return (
+    <div role="listitem">
+      <Row
+        columns={columns}
+        cells={[
+          <span key="name" className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-ui" title={payee.name}>
+              {payee.name}
+            </span>
+            {payee.archived ? <Tag>{t('settingsPayees.archived')}</Tag> : null}
+          </span>,
+          <span key="defaults" className="truncate text-text-muted">
+            {defaultsOf(payee, categories)}
+          </span>,
+          <MenuButton
+            key="menu"
+            variant="icon"
+            icon={IconMore2Line}
+            label={t('settingsPayees.actionsOf', { name: payee.name })}
+            title={payee.name}
+          >
+            <MenuItem
+              id="rename"
+              label={t('settingsPayees.menu.rename')}
+              onAction={() => {
+                onShow({ sheet: 'rename', payee });
+              }}
+            />
+            <MenuItem
+              id="categories"
+              label={t('settingsPayees.menu.categories')}
+              onAction={() => {
+                onShow({ sheet: 'categories', payee });
+              }}
+            />
+            <MenuSeparator />
+            <MenuItem
+              id="merge"
+              label={t('settingsPayees.menu.merge')}
+              disabled={alone}
+              onAction={() => {
+                onShow({ sheet: 'merge', payee });
+              }}
+            />
+            <MenuItem
+              id="archive"
+              label={t(
+                `settingsPayees.menu.${payee.archived ? 'restore' : 'archive'}`,
+              )}
+              onAction={() => {
+                onArchive(payee);
+              }}
+            />
+            {payee.inUse ? null : (
+              <MenuItem
+                id="delete"
+                destructive
+                label={t('settingsPayees.menu.delete')}
+                onAction={() => {
+                  onShow({ sheet: 'delete', payee });
+                }}
+              />
+            )}
+          </MenuButton>,
+        ]}
+      />
+    </div>
+  );
+});
+
 /** The payees, beside the categories: who was paid, or who paid. */
 export function PayeesTile() {
   const payees = useQuery(allPayeesQuery);
-  const categories = useQuery(categoriesQuery).data?.categories ?? [];
+  const categories =
+    useQuery(categoriesQuery).data?.categories ?? NO_CATEGORIES;
   const [open, show, close] = useSheet<Open>();
   const queryClient = useQueryClient();
   const archive = useMutation({
@@ -62,74 +150,14 @@ export function PayeesTile() {
       ) : (
         <div role="list" aria-label={t('settingsPayees.title')}>
           {list.map((payee) => (
-            <div key={payee.id} role="listitem">
-              <Row
-                columns={columns}
-                cells={[
-                  <span key="name" className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-ui" title={payee.name}>
-                      {payee.name}
-                    </span>
-                    {payee.archived ? (
-                      <Tag>{t('settingsPayees.archived')}</Tag>
-                    ) : null}
-                  </span>,
-                  <span key="defaults" className="truncate text-text-muted">
-                    {defaultsOf(payee, categories)}
-                  </span>,
-                  <MenuButton
-                    key="menu"
-                    variant="icon"
-                    icon={IconMore2Line}
-                    label={t('settingsPayees.actionsOf', { name: payee.name })}
-                    title={payee.name}
-                  >
-                    <MenuItem
-                      id="rename"
-                      label={t('settingsPayees.menu.rename')}
-                      onAction={() => {
-                        show({ sheet: 'rename', payee });
-                      }}
-                    />
-                    <MenuItem
-                      id="categories"
-                      label={t('settingsPayees.menu.categories')}
-                      onAction={() => {
-                        show({ sheet: 'categories', payee });
-                      }}
-                    />
-                    <MenuSeparator />
-                    <MenuItem
-                      id="merge"
-                      label={t('settingsPayees.menu.merge')}
-                      disabled={list.length < 2}
-                      onAction={() => {
-                        show({ sheet: 'merge', payee });
-                      }}
-                    />
-                    <MenuItem
-                      id="archive"
-                      label={t(
-                        `settingsPayees.menu.${payee.archived ? 'restore' : 'archive'}`,
-                      )}
-                      onAction={() => {
-                        archive.mutate(payee);
-                      }}
-                    />
-                    {payee.inUse ? null : (
-                      <MenuItem
-                        id="delete"
-                        destructive
-                        label={t('settingsPayees.menu.delete')}
-                        onAction={() => {
-                          show({ sheet: 'delete', payee });
-                        }}
-                      />
-                    )}
-                  </MenuButton>,
-                ]}
-              />
-            </div>
+            <PayeeRow
+              key={payee.id}
+              payee={payee}
+              categories={categories}
+              alone={list.length < 2}
+              onShow={show}
+              onArchive={archive.mutate}
+            />
           ))}
         </div>
       )}
