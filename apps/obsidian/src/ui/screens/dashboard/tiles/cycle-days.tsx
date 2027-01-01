@@ -25,7 +25,10 @@ import {
 const locale = 'en';
 const money = (amount: Money) => formatMoney(amount, 'symbol', locale);
 
-/** Rows of cubes where the page scrolls and the plot sets its own height. */
+/**
+ * Rows of cubes where the page scrolls and the plot sets its own height. Beside
+ * the figures it is as tall as they are, and at least this.
+ */
 const BESIDE = 26;
 const ABOVE = 20;
 
@@ -66,16 +69,15 @@ export function CycleDays({
           ),
     ),
   ].map(figureWidth);
+  const beside = Math.max(BESIDE, all.length * FIGURE_ROWS);
   const above = figureRows(all, width) * FIGURE_ROWS + 1;
   const aside = figuresAside(
     all,
     days.length,
     width,
-    fill
-      ? { beside: height, above: height - above }
-      : { beside: BESIDE, above: ABOVE },
+    fill ? { beside: height, above: height - above } : { beside, above: ABOVE },
   );
-  const rows = aside > 0 ? BESIDE : ABOVE + above;
+  const rows = aside > 0 ? beside : ABOVE + above;
   return (
     <div
       ref={room}

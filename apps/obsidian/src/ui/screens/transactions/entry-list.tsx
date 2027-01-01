@@ -28,6 +28,7 @@ import { t } from '@/messages/t';
 import type { FilterChip } from './filter-model.ts';
 import {
   amountWidth,
+  namesWidth,
   summaryLines,
   summaryText,
   type SummaryPart,
@@ -41,25 +42,60 @@ const ROOMY_FROM = 1400;
 
 const ICON = 'calc(var(--u) * 2)';
 
+/** What the rows of a list ask of its columns, in cubes. */
+type Needs = Readonly<{
+  amount: number;
+  category: number;
+  account: number;
+  /** `from → to`, over the category and the account. */
+  move: number;
+  /** Whether any entry has a time of day. */
+  timed: boolean;
+}>;
+
+function needsOf(sections: readonly TxSection[]): Needs {
+  const rows = sections.flatMap((section) => section.rows);
+  const entries = rows.filter((row) => !isMove(row));
+  return {
+    amount: amountWidth(rows),
+    category: namesWidth(entries.map((row) => row.categoryShort ?? '')),
+    account: namesWidth(entries.map((row) => row.account)),
+    move: namesWidth(rows.filter(isMove).map((row) => row.account)),
+    timed: rows.some((row) => row.time !== null),
+  };
+}
+
+const within = (least: number, value: number, most: number) =>
+  Math.min(most, Math.max(least, value));
+
 /**
  * A row's columns: time, icon, title, category, account, amount. Time and
- * category go below 600 px, the account below 1000 px, and the title gives
- * way before anything else. The amount column is as wide as the widest amount
- * of the list, so every column lines up from row to row.
+ * category go below 600 px, the account below 1000 px, and there is no time
+ * when no entry has one. The category and account are as wide as the longest
+ * in the list, up to a limit, and the amount as the widest, so every column
+ * lines up from row to row; the title has the rest.
  */
-function rowColumns(amount: number, roomy: boolean) {
-  const names = roomy ? chars(16) : chars(13);
+function rowColumns(
+  { amount, category, account, move, timed }: Needs,
+  roomy: boolean,
+) {
+  const accounts = within(8, account, roomy ? 16 : 13);
+  const categories = within(
+    10,
+    Math.max(category, move - accounts - 1),
+    roomy ? 26 : 22,
+  );
   const money = amountTrack(Math.max(9, amount));
   const lead: readonly RowColumn[] = [
-    { width: chars(5), from: 'medium' },
+    ...(timed ? [{ width: chars(5), from: 'medium' } as const] : []),
     { width: ICON },
     { width: 'minmax(0, 1fr)' },
   ];
   return {
     entry: [
       ...lead,
-      { width: names, at: { medium: chars(22) }, from: 'medium' },
-      { width: names, from: 'wide' },
+      { width: chars(categories), at: { medium: chars(22) }, from: 'medium' },
+      { width: chars(accounts), from: 'wide' },
       { width: money, at: { compact: 'auto' } },
     ],
     // Money moved between accounts has no category: the two accounts take
@@ -67,7 +103,7 @@ function rowColumns(amount: number, roomy: boolean) {
     move: [
       ...lead,
       {
-        width: `calc(${names} * 2 + var(--u))`,
+        width: chars(categories + 1 + accounts),
         at: { medium: chars(22) },
         from: 'medium',
       },
@@ -75,7 +111,7 @@ function rowColumns(amount: number, roomy: boolean) {
     ],
   } satisfies Record<string, readonly RowColumn[]>;
 }
-type Columns = ReturnType<typeof rowColumns>;
+type Columns = ReturnType<typeof rowColumns> & Readonly<{ timed: boolean }>;
 
 function kindOf(row: TxRow): AmountKind {
   if (row.moves) return 'transfer';
@@ -100,9 +136,13 @@ function EntryCells({
   const move = isMove(row);
   const aside = move ? row.account : row.categoryShort;
   const cells = [
-    <span key="time" className="text-text-muted">
-      {row.time}
-    </span>,
+    ...(columns.timed
+      ? [
+          <span key="time" className="text-text-muted">
+            {row.time}
+          </span>,
+        ]
+      : []),
     row.style?.icon == null ? (
       <IconMoneyDollarCircleLine
         key="icon"
@@ -490,12 +530,17 @@ export function EntryList({
   const sentinel = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const width = useFrameWidth();
-  const widest = useMemo(
-    () => sections.reduce((n, { rows }) => Math.max(n, amountWidth(rows)), 0),
-    [sections],
-  );
   const roomy = width >= ROOMY_FROM;
-  const columns = useMemo(() => rowColumns(widest, roomy), [widest, roomy]);
+  const needs = useMemo(() => needsOf(sections), [sections]);
+  // The same object until a width changes, so the sections do not draw again.
+  const { amount, category, account, move, timed } = needs;
+  const columns = useMemo<Columns>(
+    () => ({
+      ...rowColumns({ amount, category, account, move, timed }, roomy),
+      timed,
+    }),
+    [amount, category, account, move, timed, roomy],
+  );
   // The same two functions for every section and every draw.
   const latest = useRef({ onSelect, onMove });
   useEffect(() => {

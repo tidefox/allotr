@@ -168,12 +168,18 @@ export function ThisCycleTile({
             figures={[
               spent,
               ...spread,
-              {
-                id: 'even',
-                label: t('dashboardTiles.thisCycle.evenPace'),
-                figure: cycle.pace === null ? '—' : money(cycle.pace),
-                tone: 'muted',
-              },
+              // On a phone it would stand alone on a second line; the plot
+              // has the line, and the next figure the distance to it.
+              ...(compact
+                ? []
+                : [
+                    {
+                      id: 'even',
+                      label: t('dashboardTiles.thisCycle.evenPace'),
+                      figure: cycle.pace === null ? '—' : money(cycle.pace),
+                      tone: 'muted' as const,
+                    },
+                  ]),
               against,
               over,
             ]}

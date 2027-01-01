@@ -238,13 +238,13 @@ describe('totals', () => {
     expect(text(summaryParts(totals(2550, 0, 3)))).toEqual([
       '3 entries',
       'spent $25.50',
-      'got $0.00',
+      'income $0.00',
       'net −$25.50',
     ]);
     expect(text(summaryParts(totals(2550, 10000, 4)))).toEqual([
       '4 entries',
       'spent $25.50',
-      'got $100.00',
+      'income $100.00',
       'net +$74.50',
     ]);
     expect(groupTotal(totals(450, 0, 1))).toBe('$4.50');

@@ -21,6 +21,7 @@
     "harness:devices-retention": "node harness/devices.mjs chromium retention",
     "harness:layout": "node harness/layout.mjs",
     "harness:migrate": "node harness/migrate.mjs",
+    "harness:panes": "node harness/panes.mjs",
     "harness:phone": "node harness/phone.mjs",
     "harness:phone-screens": "node harness/phone-screens.mjs",
     "harness:popout": "node harness/popout-layout.mjs",

@@ -38,7 +38,7 @@ export function PanelSwitch({
     <ToggleButton
       isSelected={isOn}
       onChange={onChange}
-      className="flex h-hit items-center gap-2 text-text-muted hover:text-text selected:text-text"
+      className="flex h-hit min-w-0 items-center gap-2 text-text-muted hover:text-text selected:text-text"
     >
       <span
         aria-hidden="true"
@@ -49,7 +49,7 @@ export function PanelSwitch({
       >
         {isOn ? <span className="size-1.5 bg-primary" /> : null}
       </span>
-      {children}
+      <span className="truncate">{children}</span>
     </ToggleButton>
   );
 }

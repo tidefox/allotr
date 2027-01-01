@@ -58,7 +58,7 @@ describe('filterItems', () => {
   });
 
   it('finds an action by another word for it', () => {
-    expect(labels('salary')).toContain('log money received');
+    expect(labels('salary')).toContain('log income');
   });
 
   it('puts a match at the start of a word first', () => {

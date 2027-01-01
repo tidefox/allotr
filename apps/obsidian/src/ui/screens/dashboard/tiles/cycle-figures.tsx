@@ -40,7 +40,13 @@ export function CycleFigures({
     <dl
       className={cn(
         'flex shrink-0',
-        stacked ? 'flex-col' : 'flex-wrap gap-x-8',
+        stacked
+          ? 'flex-col'
+          : // A phone spreads a row over the whole width; four go two by two.
+            cn(
+              'flex-wrap gap-x-8 compact:gap-x-2 compact:[&>*]:grow',
+              figures.length === 4 && 'compact:[&>*]:basis-[40%]',
+            ),
         className,
       )}
     >

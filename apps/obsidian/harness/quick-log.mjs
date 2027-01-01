@@ -162,9 +162,9 @@ await Promise.all(
 
     await press(app.getByRole('button', { name: 'Log an entry' }));
     await dialog.waitFor();
-    await dialog.getByRole('radio', { name: 'moved' }).tap();
+    await dialog.getByRole('radio', { name: 'transfer' }).tap();
     await settle();
-    await all('moved');
+    await all('transfer');
 
     const errors = page.logs.filter((l) => /^(pageerror|error)/.test(l));
     check(
