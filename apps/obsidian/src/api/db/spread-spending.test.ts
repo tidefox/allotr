@@ -100,6 +100,7 @@ it('adds the choice without changing what is recorded', () => {
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0037_spread_spending',
     '0038_spread_choice',
+    '0039_drop_postings_user_index',
   ]);
   expect(postings()).toEqual(
     kept.map((row) => ({ ...row, spread_choice: null })),

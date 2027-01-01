@@ -92,6 +92,7 @@ describe('migration 0024_ledger_id', () => {
       '0036_bill_parts',
       '0037_spread_spending',
       '0038_spread_choice',
+      '0039_drop_postings_user_index',
     ]);
 
     const ledgerIds = names('SELECT ledger_id FROM users ORDER BY id');
