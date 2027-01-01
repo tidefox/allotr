@@ -61,6 +61,11 @@ export type Posting = Readonly<{
   amount: Money;
   /** Set on the balancing leg of an expense or income. */
   categoryId: CategoryId | null;
+  /**
+   * On an expense leg: the daily number takes it from every day left instead
+   * of from its own day (docs/domain.md "Spread spending").
+   */
+  spread?: true;
 }>;
 
 export type TransactionKind =

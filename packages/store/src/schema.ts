@@ -131,6 +131,7 @@ export interface Categories {
   name: string;
   parent_id: string | null;
   position: Generated<number>;
+  spread: number | null;
   updated_at: string;
   user_id: string;
 }
@@ -274,6 +275,7 @@ export interface Postings {
   currency: string;
   id: string;
   position: number;
+  spread: Generated<number>;
   transaction_id: string;
   user_id: string;
 }

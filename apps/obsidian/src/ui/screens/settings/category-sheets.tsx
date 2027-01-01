@@ -398,6 +398,87 @@ export function StyleSheet({
   );
 }
 
+type Counts = 'follow' | 'today' | 'spread';
+
+/** Whether new spending here counts against its day or is spread (ADR 0054). */
+export function SpreadSheet({
+  category,
+  parent,
+  onClose,
+}: {
+  category: CategoryView;
+  parent: CategoryView | null;
+  onClose: () => void;
+}) {
+  const was: Counts =
+    category.spread === null
+      ? parent === null
+        ? 'today'
+        : 'follow'
+      : category.spread
+        ? 'spread'
+        : 'today';
+  const [value, setValue] = useState(was);
+  const save = useWrite(
+    (spread: boolean | null) => updateCategory(category.id, { spread }),
+    categoryQueryKeys,
+    onClose,
+  );
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (value === was) onClose();
+    else save.mutate(value === 'follow' ? null : value === 'spread');
+  };
+  return (
+    <CategorySheet
+      title={t('settingsCategories.spread.title', { name: category.name })}
+      onClose={onClose}
+    >
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3 px-pad py-3"
+      >
+        <ToggleGroup<Counts>
+          label={t('settingsCategories.spread.label')}
+          options={[
+            ...(parent === null
+              ? []
+              : [
+                  {
+                    id: 'follow' as const,
+                    label: t('settingsCategories.spread.follow', {
+                      parent: parent.name,
+                    }),
+                  },
+                ]),
+            { id: 'today', label: t('settingsCategories.spread.today') },
+            { id: 'spread', label: t('settingsCategories.spread.spread') },
+          ]}
+          value={value}
+          onChange={setValue}
+          className="flex-wrap self-start"
+        />
+        <p className="font-ui text-text-muted">
+          {t('settingsCategories.spread.hint')}
+        </p>
+        <p className="font-ui text-text-muted">
+          {t('settingsCategories.spread.newOnly')}
+        </p>
+        <Failure
+          message={save.isError ? t('settingsCategories.spread.failed') : null}
+        />
+        <Actions
+          onCancel={onClose}
+          pending={save.isPending}
+          label={t('settingsCategories.spread.save')}
+          working={t('settingsCategories.spread.saving')}
+        />
+      </form>
+    </CategorySheet>
+  );
+}
+
 /** Moves a category under another top-level one of its kind, or to the top. */
 export function MoveSheet({
   category,

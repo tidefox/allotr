@@ -35,6 +35,7 @@ function category(id: string, parentId: string | null): CategoryView {
     parentId,
     isPaycheck: false,
     incomeClass: 'earned',
+    spread: null,
     position: 0,
     colour: null,
     icon: null,

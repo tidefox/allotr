@@ -579,5 +579,36 @@
         }
       ]
     }
+  },
+  {
+    "input": "-60 dinner !spread owe:alex 30",
+    "why": "my own share is spread",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "owe",
+      "kind": "expense",
+      "amount": "60.00 USD",
+      "account": "Main (default)",
+      "category": "Dinner",
+      "people": [
+        {
+          "name": "Alex",
+          "known": true,
+          "amount": "30.00 USD"
+        }
+      ],
+      "ownShare": "30.00 USD",
+      "date": "2026-10-15",
+      "funding": "own",
+      "spread": true,
+      "pieces": [
+        "amount: -60",
+        "category: dinner",
+        "spread: !spread",
+        "person: owe:alex",
+        "person-amount: 30"
+      ]
+    }
   }
 ]

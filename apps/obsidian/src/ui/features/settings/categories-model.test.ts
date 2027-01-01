@@ -18,6 +18,7 @@ function category(
     parentId: null,
     isPaycheck: false,
     incomeClass: 'earned',
+    spread: null,
     position: 0,
     colour: null,
     icon: null,

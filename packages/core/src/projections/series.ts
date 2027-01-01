@@ -15,6 +15,7 @@ import {
   lessReserved,
   onBudgetSums,
   owedSums,
+  everyday,
   paceExclusions,
   perDay,
   spentSums,
@@ -168,7 +169,8 @@ export function cycleDays(
       }
     }
     const { value } = spentSums(view, date, date, excluded, span.has, today);
-    merge(cumulative, value.kept);
+    const own = everyday(value);
+    merge(cumulative, own);
     const available = lessReserved(
       view,
       cycles,
@@ -178,17 +180,19 @@ export function cycleDays(
       owedSums(view, date, balances),
       cycle,
     );
-    // The start of the day counts everything dated that day but spending,
-    // as today's allowance does.
+    // The start of the day counts everything dated that day but the day's own
+    // spending, as today's allowance does.
     const availableEnd = figure(available, date);
     const start = money(
-      availableEnd.amountMinor + spentFigure(value.spent).amountMinor,
+      availableEnd.amountMinor +
+        spentFigure(value.spent).amountMinor -
+        spentFigure(value.spread).amountMinor,
       currency,
     );
     const daysLeft = Math.max(1, daysBetween(date, cycleEndOn(cycle, date)));
     past.push({
       date,
-      spent: spentFigure(value.kept),
+      spent: spentFigure(own),
       cumulativeSpent: spentFigure(cumulative),
       availableEnd,
       allowance: perDay(start, daysLeft),
@@ -275,7 +279,7 @@ function spendingHistory(
     date = addDays(date, 1)
   ) {
     const { value } = spentSums(view, date, date, excluded, undefined, today);
-    before.push({ date, spent: Number(value.kept.value) });
+    before.push({ date, spent: Number(everyday(value).value) });
   }
   const full = [
     ...before,

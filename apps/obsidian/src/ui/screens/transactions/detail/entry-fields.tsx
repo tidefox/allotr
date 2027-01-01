@@ -17,6 +17,7 @@ import {
   type DraftField,
   type QuickEntryDraft,
 } from '@/features/quick-entry/draft';
+import { spreadsByDefault } from '@/features/quick-entry/spread';
 import { IconCloseLine } from '@/generated/icons';
 import { formatMoney } from '@/lib/format-money';
 import { cn } from '@/lib/utils';
@@ -312,6 +313,32 @@ export function EntryFields({
           ) : null}
         </div>
       )}
+      {draft.kind === 'expense' &&
+      !adjusting &&
+      !withPeople &&
+      !isSplit(draft) &&
+      draft.funding === 'own' ? (
+        <div className="flex flex-col items-start gap-1">
+          <ToggleGroup
+            label={t('quickEntry.spread.label')}
+            value={
+              (draft.spread ?? spreadsByDefault(categories, draft.categoryId))
+                ? 'spread'
+                : 'today'
+            }
+            options={[
+              { id: 'today' as const, label: t('quickEntry.spread.today') },
+              { id: 'spread' as const, label: t('quickEntry.spread.spread') },
+            ]}
+            onChange={(value) => {
+              patch({ spread: value === 'spread' });
+            }}
+          />
+          <p className="font-ui text-text-muted">
+            {t('quickEntry.spread.hint')}
+          </p>
+        </div>
+      ) : null}
       {draft.funding === 'outside' && draft.kind === 'expense' && !adjusting ? (
         <p className="-mt-1 font-ui text-text-muted">
           {t('quickEntry.funding.outsideHint')}

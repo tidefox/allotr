@@ -279,6 +279,12 @@ export const categorySchema = z.object({
   parentId: idSchema.nullable(),
   isPaycheck: z.boolean(),
   incomeClass: incomeClassSchema,
+  /**
+   * What new spending here does to the daily number (ADR 0054): true spreads
+   * it over the days left, false counts it against its day, and null follows
+   * the parent (a top-level category then counts against the day).
+   */
+  spread: z.boolean().nullable(),
   position: z.int(),
   /** A chart series role; null follows the parent, else a default. */
   colour: categoryColourSchema.nullable(),
@@ -305,6 +311,8 @@ export const createCategoryBodySchema = z.object({
   isPaycheck: z.boolean().default(false),
   /** Defaults to the parent's class, else `earned`. */
   incomeClass: incomeClassSchema.optional(),
+  /** Expense categories only; omitted or null follows the parent. */
+  spread: z.boolean().nullable().optional(),
   position: z.int().min(0).max(10_000).optional(),
   colour: categoryColourSchema.optional(),
   icon: categoryIconSchema.optional(),
@@ -316,6 +324,8 @@ export const updateCategoryBodySchema = z
     parentId: idSchema.nullable().optional(),
     isPaycheck: z.boolean().optional(),
     incomeClass: incomeClassSchema.optional(),
+    /** For new entries; those already recorded stay as they are. */
+    spread: z.boolean().nullable().optional(),
     position: z.int().min(0).max(10_000).optional(),
     /** null clears it. */
     colour: categoryColourSchema.nullable().optional(),
@@ -365,6 +375,11 @@ export const postingSchema = z.object({
     .nullable(),
   amount: moneySchema,
   categoryId: idSchema.nullable(),
+  /**
+   * On an expense line: the daily number takes it from every day left in
+   * the cycle, not from its own day (ADR 0054). Left out otherwise.
+   */
+  spread: z.literal(true).optional(),
 });
 
 /**
@@ -487,6 +502,8 @@ export const splitLineSchema = z.object({
   categoryId: idSchema,
   /** In the foreign price's currency if there is one, else the account's. */
   amount: moneySchema,
+  /** Spending only, and for this line: as `spread` on the entry. */
+  spread: z.boolean().optional(),
 });
 
 const spendFields = {
@@ -538,6 +555,13 @@ function transactionBody<P extends z.ZodType<string | null | undefined>>(
          * it. On an edit, omitted keeps the entry's funding; elsewhere `own`.
          */
         funding: fundingSchema.optional(),
+        /**
+         * Whether the daily number takes it from every day left (true) or
+         * from its own day (false); ADR 0054. A line's own `spread` wins.
+         * Omitted, an edit keeps what the entry had in that category, and
+         * otherwise the category says.
+         */
+        spread: z.boolean().optional(),
       })
       .refine(categorySide, oneCategorySideError),
     z
@@ -999,7 +1023,10 @@ export const todaySchema = z.object({
   reservedIous: moneySchema,
   /** Available before today's spending. */
   startOfDay: moneySchema,
+  /** Spending that counts against today; what is spread is not in it. */
   spentToday: moneySchema,
+  /** Today's spending that is spread over the days left (ADR 0054). */
+  spreadToday: moneySchema,
   /** Today's payments linked to a bill, which `spentToday` leaves out. */
   billsPaidToday: moneySchema,
   /** The start of the day split over the days left, rounded down. */
@@ -1020,10 +1047,12 @@ export const todaySchema = z.object({
   /** Spending since the cycle opened, today included. */
   cycleSpent: moneySchema,
   /**
-   * `cycleSpent` without payments linked to a bill and reconcile
-   * adjustments, which still lower `available`: what the pace reads.
+   * `cycleSpent` without payments linked to a bill, reconcile adjustments
+   * and spread spending, which still lower `available`: what the pace reads.
    */
   paceSpent: moneySchema,
+  /** The cycle's spending that was spread; `cycleSpent` counts it too. */
+  cycleSpread: moneySchema,
   /** The open cycle's on-budget start split into its parts. */
   allocation: cycleAllocationSchema,
   /**

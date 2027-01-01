@@ -134,6 +134,7 @@ it('moves a mark to the version that stands, and adds dismissals', () => {
     '0034_recurring',
     '0035_statement_import',
     '0036_bill_parts',
+    '0037_spread_spending',
   ]);
   expect(
     sqlite

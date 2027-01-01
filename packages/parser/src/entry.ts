@@ -55,12 +55,21 @@ type Kind = 'expense' | 'income';
 
 /** The pieces after the category, in the order the grammar has them. */
 type Tail =
-  'account' | 'date' | 'time' | 'outside' | 'tag' | 'owe' | 'from' | 'note';
+  | 'account'
+  | 'date'
+  | 'time'
+  | 'outside'
+  | 'spread'
+  | 'tag'
+  | 'owe'
+  | 'from'
+  | 'note';
 const order: readonly Tail[] = [
   'account',
   'date',
   'time',
   'outside',
+  'spread',
   'tag',
   'owe',
 ];
@@ -68,9 +77,9 @@ const order: readonly Tail[] = [
 // What each form takes. A split takes nothing after its shares, and a split
 // bill keeps no funding (docs/domain.md "IOUs").
 const allowed: Readonly<Record<'entry' | 'split' | 'owe', readonly Tail[]>> = {
-  entry: ['account', 'date', 'time', 'outside', 'tag', 'note'],
+  entry: ['account', 'date', 'time', 'outside', 'spread', 'tag', 'note'],
   split: [],
-  owe: ['account', 'date', 'time', 'tag', 'owe', 'note'],
+  owe: ['account', 'date', 'time', 'spread', 'tag', 'owe', 'note'],
 };
 
 type Share = {
@@ -283,12 +292,18 @@ function readWords(
       case 'time':
         if (place('time', token)) takeTime(draft, token);
         break;
-      case 'marker':
-        if (readMarker(draft, token) && place('outside', token)) {
+      case 'marker': {
+        const marker = readMarker(draft, token);
+        if (marker === 'outside') {
+          if (!place('outside', token)) break;
           result.funding = 'outside';
           addPiece(draft, 'funding', token);
+        } else if (marker !== null && place('spread', token)) {
+          result.spread = marker === 'spread';
+          addPiece(draft, 'spread', token);
         }
         break;
+      }
       case 'tag': {
         const { span, count, known } = readTag(draft, tokens, at);
         if (known) place('tag', span);
@@ -477,7 +492,8 @@ function checkTail(draft: Draft, seen: Seen): void {
   for (const { piece, span } of seen.tail) {
     const fits =
       allowed[form].includes(piece) &&
-      (kind !== 'income' || (piece !== 'outside' && piece !== 'owe'));
+      (kind !== 'income' ||
+        (piece !== 'outside' && piece !== 'spread' && piece !== 'owe'));
     if (fits) continue;
     const code: LineProblemCode = `${piece}-not-allowed`;
     addProblem(draft, code, span, '');
@@ -550,6 +566,9 @@ export function parseEntry(
   readShares(draft, seen, currency, foreign);
   readPeople(draft, seen, foreign);
   checkTail(draft, seen);
-  if (kind === 'income') result.funding = null;
+  if (kind === 'income') {
+    result.funding = null;
+    result.spread = null;
+  }
   settleTime(draft);
 }

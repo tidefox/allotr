@@ -75,6 +75,17 @@ export function ThisCycleTile({
     figure: money(pace.amount),
     tone: pace.status === 'over' ? 'negative' : 'positive',
   };
+  // Out of the pace, but it lowered every day's number, so it is said.
+  const spread: readonly CycleFigure[] =
+    figures.cycleSpread.amountMinor === 0
+      ? []
+      : [
+          {
+            id: 'spread',
+            label: t('dashboardTiles.thisCycle.spread'),
+            figure: money(figures.cycleSpread),
+          },
+        ];
   const over: CycleFigure = {
     id: 'over',
     label: t('dashboardTiles.thisCycle.daysOver'),
@@ -133,6 +144,7 @@ export function ThisCycleTile({
           fill={fill}
           figures={[
             spent,
+            ...spread,
             against,
             over,
             // A phone has it in the formula under the plot.
@@ -155,6 +167,7 @@ export function ThisCycleTile({
           <CycleFigures
             figures={[
               spent,
+              ...spread,
               {
                 id: 'even',
                 label: t('dashboardTiles.thisCycle.evenPace'),

@@ -71,6 +71,7 @@ import { readLedgerSettings } from './ledger-settings.ts';
 import { aggregateGroups, aggregateTotals } from './transaction-totals.ts';
 import { loadView } from './today.ts';
 import { recordImpliedRate, releaseImpliedRate } from './rates.ts';
+import { categorySpreads, spreadOfEntry } from './spread.ts';
 import { isUniqueViolation } from './sqlite-errors.ts';
 import {
   appendTransaction,
@@ -220,6 +221,7 @@ async function views(
         'postings.amount_minor',
         'postings.currency',
         'postings.category_id',
+        'postings.spread',
         'accounts.system_role',
       ])
       .where('postings.user_id', '=', userId)
@@ -325,6 +327,7 @@ async function views(
         p.system_role as TransactionView['postings'][number]['systemRole'],
       amount: { amountMinor: p.amount_minor, currency: p.currency },
       categoryId: adjusts(row.id) ? null : p.category_id,
+      ...(p.spread === 1 ? { spread: true as const } : {}),
     })) as TransactionView['postings'],
     reversesId: row.reverses_id,
     reversedById: undoneBy.get(row.id) ?? null,
@@ -903,6 +906,9 @@ async function build(
   asAdjustment = false,
   // The payee of the entry an edit replaces, kept when the body names none.
   keptPayee: PayeeId | null = null,
+  // What the entry an edit replaces had spread, by category, kept when the
+  // body does not say.
+  keptSpread: ReadonlyMap<string, boolean> = new Map(),
 ): Promise<{
   transaction: Transaction;
   chart: Chart;
@@ -974,12 +980,23 @@ async function build(
         : payeeId(await findOrCreatePayee(db, userId, body.payee, now));
   const make = body.kind === 'expense' ? expense : income;
   const kind = body.kind;
-  const side =
+  // Outside money was never in the daily number to begin with.
+  const spreads = async (category: string, said: boolean | undefined) =>
+    body.kind === 'expense' &&
+    (said ??
+      body.spread ??
+      keptSpread.get(category) ??
+      (body.funding !== 'outside' &&
+        (await categorySpreads(db, userId, category))));
+  const only =
     body.lines === undefined
+      ? await resolveCategory(db, userId, body.categoryId ?? '', kind)
+      : null;
+  const side =
+    body.lines === undefined || only !== null
       ? {
-          categoryId: categoryId(
-            await resolveCategory(db, userId, body.categoryId ?? '', kind),
-          ),
+          categoryId: categoryId(only ?? ''),
+          spread: await spreads(only ?? '', undefined),
         }
       : {
           lines: await Promise.all(
@@ -991,7 +1008,11 @@ async function build(
                   line.categoryId,
                   kind,
                 );
-                return { categoryId: categoryId(id), amount: line.amount };
+                return {
+                  categoryId: categoryId(id),
+                  amount: line.amount,
+                  spread: await spreads(id, line.spread),
+                };
               } catch (error) {
                 if (!(error instanceof RequestProblem)) throw error;
                 throw atPath(error, `/lines/${String(index)}/categoryId`);
@@ -1475,6 +1496,7 @@ export async function editTransactionIn(
     await timeOf(trx, userId, id),
     adjusting,
     await payeeOf(trx, userId, id),
+    await spreadOfEntry(trx, userId, id),
   );
   const ledger = await loadLedger(trx, userId, built.chart);
   const [reversal, replacement] = edit(

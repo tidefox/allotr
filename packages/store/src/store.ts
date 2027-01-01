@@ -159,6 +159,7 @@ async function readLedger(
         'amount_minor',
         'currency',
         'category_id',
+        'spread',
       ])
       .where('user_id', '=', userId)
       .orderBy('transaction_id')
@@ -172,6 +173,7 @@ async function readLedger(
       accountId: accountId(row.account_id),
       amount: money(row.amount_minor, row.currency),
       categoryId: row.category_id === null ? null : categoryId(row.category_id),
+      spread: row.spread === 1,
     });
     legs.set(row.transaction_id, list);
   }
@@ -335,6 +337,7 @@ async function appendTransactionRows(
     amountMinor: posting.amount.amountMinor,
     currency: posting.amount.currency,
     categoryId: posting.categoryId,
+    ...(posting.spread === true ? { spread: true as const } : {}),
   }));
   await db
     .insertInto('transactions')
@@ -379,6 +382,7 @@ async function appendTransactionRows(
           currency: posting.currency,
           category_id: posting.categoryId,
           position,
+          spread: posting.spread === true ? 1 : 0,
         })),
       )
       .execute();

@@ -93,6 +93,12 @@ const categorySchema = z.strictObject({
    */
   incomeClass: incomeClassSchema.optional(),
   /**
+   * Whether new spending here is spread over the days left (ADR 0054);
+   * omitted, it follows the parent. Only used when the category is created
+   * or the import replaces the categories.
+   */
+  spread: z.boolean().optional(),
+  /**
    * Only used when the category is created; a match keeps its own unless
    * the import replaces the categories.
    */
@@ -247,7 +253,12 @@ const spendFields = {
   /** A split (FR-L5): each line in the category side's currency. */
   lines: z
     .array(
-      z.strictObject({ category: categoryPathSchema, amount: moneySchema }),
+      z.strictObject({
+        category: categoryPathSchema,
+        amount: moneySchema,
+        /** Spending only: spread over the days left (ADR 0054). */
+        spread: z.literal(true).optional(),
+      }),
     )
     .min(2)
     .max(20)
@@ -289,7 +300,11 @@ const transactionSchema = z.discriminatedUnion('kind', [
     account: nameSchema,
     people: z.array(iouPersonSchema).min(1).max(20),
     ownShare: z
-      .strictObject({ amount: positiveMoney, category: categoryPathSchema })
+      .strictObject({
+        amount: positiveMoney,
+        category: categoryPathSchema,
+        spread: z.literal(true).optional(),
+      })
       .optional(),
     /** Of a split bill, the entry that has `ownShare`. */
     payee: nameSchema.optional(),
@@ -327,6 +342,8 @@ const transactionSchema = z.discriminatedUnion('kind', [
       ...spendFields,
       /** Paid with money that was never the user's to budget; own when omitted. */
       funding: fundingSchema.optional(),
+      /** Spread over the days left (ADR 0054); a split says it per line. */
+      spread: z.literal(true).optional(),
     })
     .refine(oneCategorySide, oneCategorySideError),
   z

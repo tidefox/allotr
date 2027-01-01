@@ -24,6 +24,7 @@ function cat(
     parentId: null,
     isPaycheck: false,
     incomeClass: 'earned',
+    spread: null,
     colour: null,
     icon: null,
     mergedIntoId: null,

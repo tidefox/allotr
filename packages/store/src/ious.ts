@@ -58,6 +58,7 @@ import {
 import { carryRefunds } from './refunds.ts';
 import { carryWithdrawalLinks } from './withdrawal-links.ts';
 import { iouLinks } from './iou-links.ts';
+import { categorySpreads } from './spread.ts';
 import {
   ensureSystemAccounts,
   newEntry,
@@ -312,20 +313,7 @@ async function buildCreate(
       tagIds,
     };
   }
-  const own =
-    body.ownShare === undefined
-      ? undefined
-      : {
-          amount: body.ownShare.amount,
-          categoryId: categoryId(
-            await resolveCategory(
-              db,
-              userId,
-              body.ownShare.categoryId,
-              'expense',
-            ),
-          ),
-        };
+  const own = await ownShareOf(db, userId, body);
   return {
     transaction: lend(chart, entry, {
       accountId: account,
@@ -333,6 +321,18 @@ async function buildCreate(
       ...(own === undefined ? {} : { own }),
     }),
     tagIds,
+  };
+}
+
+/** The user's own share of a split bill, as `lend` takes it. */
+async function ownShareOf(db: Db, userId: string, body: CreateIouBody) {
+  const share = body.ownShare;
+  if (share === undefined) return undefined;
+  const id = await resolveCategory(db, userId, share.categoryId, 'expense');
+  return {
+    amount: share.amount,
+    categoryId: categoryId(id),
+    spread: share.spread ?? (await categorySpreads(db, userId, id)),
   };
 }
 
@@ -551,6 +551,7 @@ export async function convertToIou(
               ownShare: {
                 amount: money(own, currency),
                 categoryId: body.categoryId ?? original.categoryId,
+                spread: spent.spread === true,
               },
             }),
         occurredOn: original.occurredOn,
@@ -614,20 +615,7 @@ export async function previewIouCover(
       ...baseSystemRoles,
       'receivables',
     ]);
-    const own =
-      body.ownShare === undefined
-        ? undefined
-        : {
-            amount: body.ownShare.amount,
-            categoryId: categoryId(
-              await resolveCategory(
-                trx,
-                userId,
-                body.ownShare.categoryId,
-                'expense',
-              ),
-            ),
-          };
+    const own = await ownShareOf(trx, userId, body);
     const entry = lend(chart, newEntry(now, body.occurredOn ?? today), {
       accountId: account,
       owed: body.people.map((p) => p.amount),
@@ -815,6 +803,9 @@ export async function recordRepaymentIn(
         accountId: account,
         amount: money(extra, currency),
         categoryId: categoryId(category),
+        ...(toMe
+          ? {}
+          : { spread: await categorySpreads(trx, userId, category) }),
       },
     );
     await storeTransaction(trx, userId, spare, tagIds, null, source);

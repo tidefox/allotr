@@ -83,6 +83,7 @@ export type SnapshotCategory = Readonly<{
   parentId: string | null;
   isPaycheck: boolean;
   incomeClass: IncomeClass;
+  spread: boolean | null;
   colour: CategoryView['colour'];
   icon: CategoryView['icon'];
   mergedIntoId: string | null;
@@ -415,6 +416,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
         'parent_id',
         'is_paycheck',
         'income_class',
+        'spread',
         'colour',
         'icon',
         'merged_into_id',
@@ -588,6 +590,7 @@ export async function loadSnapshot(db: Db, userId: string): Promise<Snapshot> {
     parentId: row.parent_id,
     isPaycheck: row.is_paycheck === 1,
     incomeClass: row.income_class as IncomeClass,
+    spread: row.spread === null ? null : row.spread === 1,
     colour: row.colour as SnapshotCategory['colour'],
     icon: row.icon as SnapshotCategory['icon'],
     mergedIntoId: row.merged_into_id,

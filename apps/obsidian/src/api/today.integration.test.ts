@@ -149,6 +149,8 @@ describe('today for a new user', () => {
       reservedIous: usd(0),
       startOfDay: usd(0),
       spentToday: usd(0),
+      spreadToday: usd(0),
+      cycleSpread: usd(0),
       billsPaidToday: usd(0),
       todayAllowance: usd(0),
       leftToday: usd(0),

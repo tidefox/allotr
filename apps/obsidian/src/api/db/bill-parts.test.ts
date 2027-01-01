@@ -126,6 +126,7 @@ it('keeps every mark as it was and lets a due date be paid in parts', () => {
 
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0036_bill_parts',
+    '0037_spread_spending',
   ]);
   expect(others()).toEqual(kept);
   expect(all('SELECT * FROM bill_payments ORDER BY id')).toEqual(

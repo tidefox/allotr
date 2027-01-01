@@ -92,7 +92,10 @@ export function draftFromEntry(
             amount: formatMoneyInput(unsigned(p.amount), locale),
           })),
         }
-      : {}),
+      : entry.kind === 'expense' && entry.adjustment !== true
+        ? // A split keeps what each line had; the server sees to it.
+          { spread: categorySide[0]?.spread === true }
+        : {}),
     ...(foreign === undefined
       ? {}
       : {

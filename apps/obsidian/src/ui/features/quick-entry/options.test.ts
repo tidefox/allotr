@@ -42,6 +42,7 @@ function category(
     parentId,
     isPaycheck: false,
     incomeClass: 'earned',
+    spread: null,
     position,
     colour: null,
     icon: null,

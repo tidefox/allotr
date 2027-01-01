@@ -64,7 +64,7 @@ export type LendInput = Readonly<{
    * The user's own share of a split bill: an expense in its category, so the
    * entry is one payment with the rest receivable. None for a plain loan.
    */
-  own?: Readonly<{ amount: Money; categoryId: CategoryId }>;
+  own?: Readonly<{ amount: Money; categoryId: CategoryId; spread?: boolean }>;
 }>;
 
 /**
@@ -107,6 +107,7 @@ export function lend(
               accountId: systemAccount(chart, 'expenses', lent.currency).id,
               amount: own.amount,
               categoryId: own.categoryId,
+              spread: own.spread === true,
             },
           ]),
       ...input.owed.map((amount) => ({ accountId: receivables, amount })),

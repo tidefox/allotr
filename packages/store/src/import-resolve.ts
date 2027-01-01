@@ -221,6 +221,13 @@ function resolveCategories(
       );
       continue;
     }
+    if (category.spread !== undefined && kind !== 'expense') {
+      report(
+        [...at, 'spread'],
+        'Only an expense category says how spending counts in the daily number.',
+      );
+      continue;
+    }
     const existingId = existingIds.get(key);
     if (existingId !== undefined) {
       const flag = byId.get(existingId)?.isPaycheck;

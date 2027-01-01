@@ -23,7 +23,7 @@ import {
   type SpendLine,
   type TagId,
 } from './budgets.ts';
-import { budgetFold, dailyFiguresOn } from './daily.ts';
+import { budgetFold, dailyFiguresOn, minus } from './daily.ts';
 import type { LedgerView } from './types.ts';
 
 // What the Budget view reads (ADR 0021): every budget's figures for the
@@ -398,6 +398,12 @@ export type CoverPreview = Readonly<{
   /** A second tap is needed: it reaches set-aside money or is uncovered. */
   needsConfirmation: boolean;
   leftToday: Readonly<{ before: Money; after: Money }>;
+  /** The day's allowance, which spread spending lowers. */
+  allowance: Readonly<{ before: Money; after: Money; change: Money }>;
+  /** The days the allowance is for, today included. */
+  daysLeft: number;
+  /** The part of the entry that is spread over those days. */
+  spread: Money;
 }>;
 
 /**
@@ -424,8 +430,8 @@ export function coverPreview(
           },
         }),
   };
-  const before = dailyFiguresOn(view, today).leftToday;
-  const after = dailyFiguresOn(withEntry, today).leftToday;
+  const before = dailyFiguresOn(view, today);
+  const after = dailyFiguresOn(withEntry, today);
   const fold = budgetFold(withEntry, today);
   const lines = (fold?.spend ?? []).filter((l) => l.entryId === entry.id);
   const setAside = new Set(
@@ -457,6 +463,13 @@ export function coverPreview(
     reachesSetAside,
     overspend: uncovered > 0n,
     needsConfirmation: reachesSetAside || uncovered > 0n,
-    leftToday: { before, after },
+    leftToday: { before: before.leftToday, after: after.leftToday },
+    allowance: {
+      before: before.todayAllowance,
+      after: after.todayAllowance,
+      change: minus(after.todayAllowance, before.todayAllowance),
+    },
+    daysLeft: after.daysLeft,
+    spread: minus(after.cycleSpread, before.cycleSpread),
   };
 }

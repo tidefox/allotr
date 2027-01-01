@@ -246,7 +246,10 @@ export type DailyFigures = Readonly<{
   reserved: Money;
   /** `available` before today's spending: what today's allowance splits. */
   startOfDay: Money;
+  /** Spending that counts against today; what is spread is not in it. */
   spentToday: Money;
+  /** Today's spending that is spread over the days left (ADR 0054). */
+  spreadToday: Money;
   /** Today's payments linked to a bill, which `spentToday` leaves out. */
   billsPaidToday: Money;
   todayAllowance: Money;
@@ -256,9 +259,12 @@ export type DailyFigures = Readonly<{
   cycleSpent: Money;
   /**
    * `cycleSpent` without the entries pace leaves out: payments linked to a
-   * bill, outside-funded expenses, and their undos.
+   * bill, outside-funded expenses, and their undos. Nor is spread spending
+   * in it, which the daily number already carries.
    */
   paceSpent: Money;
+  /** The cycle's spending that was spread; `cycleSpent` counts it too. */
+  cycleSpread: Money;
   /** Bills in the cycle due by today and not yet paid. */
   billsDue: readonly BillDue[];
   /** Every due date the cycle reserves, paid or not, earliest first. */

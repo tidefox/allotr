@@ -21,7 +21,8 @@ chosen beside it, else the one last used).
 
 ```
 entry     := amount ws category [ws "@" account [ws number]] [ws date]
-             [ws time] [ws "!outside"] [ws "#" tag]* [ws "//" note]
+             [ws time] [ws "!outside"] [ws ("!spread" | "!today")]
+             [ws "#" tag]* [ws "//" note]
 amount    := ("+" | "-") [symbol] number [ws code]     # -12.50 · -€45 · -45 EUR
 split     := amount ws (category ws number)+           # -80 groceries 60 home 20
 iou       := entry ws "owe:" name ws number            # part of an entry owed to me
@@ -62,6 +63,12 @@ code      := ISO 4217 alphabetic code, case-insensitive
   It is only valid on spending: on income, a transfer, `lend:` or `borrow:`
   the line fails with the closest valid form. The marker's spelling is one
   constant in the parser.
+- `!spread` takes a spending entry from every day left to payday instead of
+  from its own day, and `!today` counts it against its day when its category
+  says to spread (domain.md "Spread spending"). Without either the category
+  decides. They go with spending in one category, `owe:` included, where they
+  are about the user's own share. On income, a transfer or a split across
+  categories the line fails.
 - Names (accounts, categories) resolve through the user's aliases,
   case-insensitively.
 - The number in `bal` is the bank's balance; for an account holding a debt
@@ -78,6 +85,8 @@ code      := ISO 4217 alphabetic code, case-insensitive
 -80 groceries 60 home 20          split across two categories
 -60 dinner owe:alex 30            paid $60; $30 is owed back by Alex
 -39.83 shoes !outside             paid with a gift, so it is not cycle spending
+-120 home !spread                 lowers each day to payday a little, not today
+-9 home !today                    counts today, though Home is set to spread
 lend:alex 50 @card                lent Alex $50 from Daily Card
 lend:alex 50 due:15/11            the same, due back on 15 November
 borrow:sam 80 @card               Sam lent me $80; reserved until I pay it back

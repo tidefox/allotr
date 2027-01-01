@@ -12,8 +12,9 @@ import { currencyCodeSchema, rateSchema } from './money/schemas.ts';
 // Version 2 added `payeeId` (ADR 0044) and version 3 the refund, an expense
 // with negative category legs (ADR 0045). An event carries the oldest version
 // that can hold it, so a ledger that uses neither stays readable by builds
-// that know only version 1 (ADR 0035).
-export const factSchemaVersion = 3;
+// that know only version 1 (ADR 0035). Version 4 added `spread` on a posting
+// (ADR 0054).
+export const factSchemaVersion = 4;
 
 function isRefundPayload(payload: object): boolean {
   const entry = payload as Partial<Pick<FactTransaction, 'kind' | 'postings'>>;
@@ -27,6 +28,14 @@ function isRefundPayload(payload: object): boolean {
 
 /** The schema number an event with this payload is written with. */
 export function factSchemaOf(payload: object): number {
+  // A build before spread spending would count it all against its own day.
+  if (
+    (payload as Partial<Pick<FactTransaction, 'postings'>>).postings?.some(
+      (p) => p.spread === true,
+    ) === true
+  ) {
+    return 4;
+  }
   // A build before refunds would add one to its figures but could not tell
   // what it is: editing it there would turn money back into money spent.
   if (isRefundPayload(payload)) return 3;
@@ -59,6 +68,8 @@ export const factPostingSchema = z.object({
   }),
   currency: currencyCodeSchema,
   categoryId: idSchema.nullable(),
+  /** Schema 4: absent, not false, on a posting that is not spread. */
+  spread: z.literal(true).optional(),
 });
 
 export const factTransactionSchema = z.object({

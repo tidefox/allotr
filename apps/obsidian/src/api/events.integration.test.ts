@@ -95,6 +95,7 @@ async function rowsOf(userId: string) {
         amountMinor: row.amount_minor,
         currency: row.currency,
         categoryId: row.category_id,
+        ...(row.spread === 1 ? { spread: true } : {}),
         transactionId: row.transaction_id,
         position: row.position,
       }))

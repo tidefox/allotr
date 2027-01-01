@@ -258,6 +258,7 @@ export async function todayFigures(
     reservedIous: reservedSplit.ious,
     startOfDay: figures.startOfDay,
     spentToday: figures.spentToday,
+    spreadToday: figures.spreadToday,
     billsPaidToday: figures.billsPaidToday,
     todayAllowance: figures.todayAllowance,
     leftToday: figures.leftToday,
@@ -267,6 +268,7 @@ export async function todayFigures(
     dailyBase: figures.dailyBase,
     cycleSpent: figures.cycleSpent,
     paceSpent: figures.paceSpent,
+    cycleSpread: figures.cycleSpread,
     paceDiff: paceDiff({
       cycle: figures.cycle,
       cycleEnd: figures.cycleEnd,

@@ -24,6 +24,7 @@ export type PostingDraft = Readonly<{
   accountId: AccountId;
   amount: Money;
   categoryId?: CategoryId | null;
+  spread?: boolean;
 }>;
 
 export type TransactionDraft = Readonly<{
@@ -102,6 +103,13 @@ function checked(
         `Account ${accountId} holds ${account.currency}, not ${amount.currency}.`,
       );
     }
+    const spread = draftPosting.spread === true;
+    if (spread && account.systemRole !== 'expenses') {
+      throw new LedgerError(
+        'ledger.invalid_transaction',
+        'Only spending can be spread over the days left.',
+      );
+    }
     sums.set(
       amount.currency,
       (sums.get(amount.currency) ?? 0n) + BigInt(amount.amountMinor),
@@ -110,6 +118,8 @@ function checked(
       accountId,
       amount,
       categoryId: draftPosting.categoryId ?? null,
+      // Absent, not false, so an entry that is not spread is as it was.
+      ...(spread ? { spread: true as const } : {}),
     });
   });
 
@@ -210,6 +220,8 @@ export type SplitLine = Readonly<{
   categoryId: CategoryId;
   /** In the currency of the category side: the foreign price if any. */
   amount: Money;
+  /** Spending only: taken from every day left, not from its own. */
+  spread?: boolean;
 }>;
 
 export type SpendInput = Readonly<
@@ -220,8 +232,8 @@ export type SpendInput = Readonly<
     /** The price in another currency when it differs from the account's. */
     foreignAmount?: Money;
   } & (
-    | { categoryId: CategoryId; lines?: never }
-    | { categoryId?: never; lines: readonly SplitLine[] }
+    | { categoryId: CategoryId; spread?: boolean; lines?: never }
+    | { categoryId?: never; spread?: never; lines: readonly SplitLine[] }
   )
 >;
 
@@ -230,7 +242,13 @@ export type SpendInput = Readonly<
 // it exactly.
 function categoryLines(input: SpendInput, total: Money): readonly SplitLine[] {
   if (input.lines === undefined) {
-    return [{ categoryId: input.categoryId, amount: total }];
+    return [
+      {
+        categoryId: input.categoryId,
+        amount: total,
+        spread: input.spread === true,
+      },
+    ];
   }
   const { lines } = input;
   if (
@@ -287,6 +305,7 @@ export function expense(
         accountId: expenses,
         amount: line.amount,
         categoryId: line.categoryId,
+        spread: line.spread === true,
       })),
     ],
   });

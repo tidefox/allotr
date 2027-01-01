@@ -100,6 +100,9 @@ function LeftToday({ data }: { data: TodayView }) {
       : [
           t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
           t('shell.summary.spent', { amount: money(data.spentToday) }),
+          ...(data.spreadToday.amountMinor === 0
+            ? []
+            : [t('shell.summary.spread', { amount: money(data.spreadToday) })]),
           ...(change === null
             ? []
             : [

@@ -27,6 +27,7 @@ import {
 import type { LastUsed } from './last-used.ts';
 import { newDraft, switchKind } from './options.ts';
 import { usualFor, type Recent } from './recents.ts';
+import { spreadsByDefault } from './spread.ts';
 
 // The log panel's state (ADR 0041). `PanelInput` holds only what the user
 // said; `resolve` fills the rest from what the payee brings, then what is
@@ -50,8 +51,10 @@ export interface PanelInput {
   readonly foreign: string;
   readonly foreignCurrency: string;
   readonly outside: boolean;
+  /** Spread over the days left or not; null follows the category. */
+  readonly spread: boolean | null;
   readonly tagIds: readonly string[];
-  /** Two or more lines when the entry is spread over categories. */
+  /** Two or more lines when the entry is split across categories. */
   readonly lines: readonly SplitLineDraft[];
   /** Null unless the bill is split with people. */
   readonly people: readonly PersonDraft[] | null;
@@ -73,6 +76,7 @@ export const blankInput: PanelInput = {
   foreign: '',
   foreignCurrency: '',
   outside: false,
+  spread: null,
   tagIds: [],
   lines: [],
   people: null,
@@ -106,11 +110,12 @@ export function withKind(input: PanelInput, kind: EntryKind): PanelInput {
   };
 }
 
-export type Switch = 'people' | 'categories' | 'monthly' | 'outside';
+export type Switch = 'people' | 'categories' | 'monthly' | 'outside' | 'spread';
 
 /** The switches a kind has, in the order they show. */
 export function switchesFor(kind: EntryKind): readonly Switch[] {
-  if (kind === 'expense') return ['people', 'categories', 'monthly', 'outside'];
+  if (kind === 'expense')
+    return ['people', 'categories', 'spread', 'monthly', 'outside'];
   return kind === 'income' ? ['categories'] : [];
 }
 
@@ -118,11 +123,15 @@ export function switchesFor(kind: EntryKind): readonly Switch[] {
  * Turns a switch over. A bill shared with people is one request that carries
  * one category and neither a foreign price, outside money nor a bill, so
  * those switches put each other out instead of being dropped on saving.
+ * Neither a bill nor outside money is in the daily number's spending, so they
+ * are not spread either. `spreads` is whether the entry is spread as it
+ * stands.
  */
 export function toggle(
   input: PanelInput,
   name: Switch,
   categoryId: string,
+  spreads = input.spread ?? false,
 ): PanelInput {
   switch (name) {
     case 'people':
@@ -158,11 +167,26 @@ export function toggle(
     case 'monthly':
       return input.monthly
         ? { ...input, monthly: false }
-        : { ...input, monthly: true, people: null, lines: [], outside: false };
+        : {
+            ...input,
+            monthly: true,
+            people: null,
+            lines: [],
+            outside: false,
+            spread: null,
+          };
     case 'outside':
       return input.outside
         ? { ...input, outside: false }
-        : { ...input, outside: true, people: null, monthly: false };
+        : {
+            ...input,
+            outside: true,
+            people: null,
+            monthly: false,
+            spread: null,
+          };
+    case 'spread':
+      return { ...input, spread: !spreads, outside: false, monthly: false };
   }
 }
 
@@ -277,12 +301,31 @@ export function resolve(input: PanelInput, context: PanelContext): Resolved {
       occurredOn: input.day ?? '',
       occurredTime: time,
       funding: input.outside ? 'outside' : 'own',
+      ...(input.spread === null ? {} : { spread: input.spread }),
     },
     accountFrom,
     toAccountFrom,
     categoryFrom:
       !split && input.categoryId === null && suggested !== '' ? 'usual' : null,
   };
+}
+
+/** Whether the entry is spread as it stands: as said, else by category. */
+export function isSpread(
+  input: PanelInput,
+  draft: QuickEntryDraft,
+  categories: readonly CategoryView[],
+): boolean {
+  if (input.kind !== 'expense' || input.outside || input.monthly) return false;
+  if (input.spread !== null) return input.spread;
+  const chosen = (
+    draft.lines.length > 0
+      ? draft.lines.map((line) => line.categoryId)
+      : [draft.categoryId]
+  ).filter((id) => id !== '');
+  return (
+    chosen.length > 0 && chosen.every((id) => spreadsByDefault(categories, id))
+  );
 }
 
 /** The one line without an amount: it takes what the others leave. */

@@ -140,6 +140,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-C18 | Refunds: money back for a purchase is recorded against it, in part or in full, and lowers that category's spending on the day it arrives ([ADR 0045](adr/0045-linked-refunds.md)). It is not income. An income entry can be linked to a purchase and unlinked. | M | Built |
 | FR-C19 | A bill payment logged as a plain expense is suggested for the open due date it looks like, never linked by itself: after logging, on the due date, on the entry and on the bills list. A turned-down suggestion does not return. A due date stays paid only while its entry does. | M | Built |
 | FR-C20 | A due date can be paid in parts, and one entry can pay several due dates, of one bill or several, with amounts that add up to it ([ADR 0051](adr/0051-bill-parts.md)). What is left of a part-paid due date stays reserved and due. A payment is a part only when the user says so. | M | Built |
+| FR-C21 | An expense can be spread: it lowers the daily number for every day left to payday instead of using up today. A category says whether its new entries are, and one entry can differ. The log panel shows the daily number before and after. Cycle spending, budgets and reports count it in full; no spending is ever left out of the daily number. | M | Built |
 
 ### 6.3 Input
 

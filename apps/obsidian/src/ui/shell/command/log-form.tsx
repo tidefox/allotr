@@ -40,6 +40,7 @@ import {
   blankInput,
   firstError,
   hasContent,
+  isSpread,
   resolve,
   switchesFor,
   toggle,
@@ -635,6 +636,7 @@ export function LogForm({
     input.people === null &&
     input.lines.length === 0 &&
     input.foreignCurrency === '' &&
+    input.spread === null &&
     !input.outside &&
     !input.monthly;
 
@@ -642,7 +644,14 @@ export function LogForm({
   const takesPayee = input.kind !== 'transfer' && input.people === null;
 
   const setSwitch = (name: ReturnType<typeof switchesFor>[number]) => {
-    patch(toggle(input, name, draft.categoryId));
+    patch(
+      toggle(
+        input,
+        name,
+        draft.categoryId,
+        isSpread(input, draft, context.categories),
+      ),
+    );
     if (name === 'people' && input.people === null)
       goTo('field:[data-log-part="people"] button, [data-log-field="person"]');
     if (name === 'categories' && input.lines.length === 0)
@@ -1089,7 +1098,9 @@ export function LogForm({
                       ? input.people !== null
                       : name === 'categories'
                         ? input.lines.length > 0
-                        : input[name]
+                        : name === 'spread'
+                          ? isSpread(input, draft, context.categories)
+                          : input[name]
                   }
                   onChange={() => {
                     setSwitch(name);

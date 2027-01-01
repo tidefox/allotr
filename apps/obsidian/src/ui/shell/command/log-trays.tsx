@@ -254,6 +254,30 @@ function CoverLine({ covers }: { covers: CoverPreviewView['covers'] }) {
   );
 }
 
+/** What spreading the entry does to each day left, from the same preview. */
+function SpreadLine({
+  preview: { spread, allowance, daysLeft },
+  isPending,
+}: {
+  preview: CoverPreviewView;
+  isPending: boolean;
+}) {
+  if (spread.amountMinor === 0) return null;
+  const { before, after, change } = allowance;
+  return (
+    <p className={cn(isPending && 'text-text-muted')}>
+      {change.amountMinor === 0
+        ? t('shell.log.spreadStays', { after: show(after) })
+        : t('shell.log.spreads', {
+            before: show(before),
+            after: show(after),
+            change: show(change),
+            count: daysLeft,
+          })}
+    </p>
+  );
+}
+
 /**
  * What the entry would leave, from the server's preview; where the API has
  * none, what to do next or that the figure follows once it is logged.
@@ -294,6 +318,7 @@ export function Outcome({
             {show(after)}
           </span>
         </p>
+        <SpreadLine preview={preview} isPending={isPending} />
         {preview.covers.length === 0 ? null : phone &&
           !preview.needsConfirmation ? (
           <CoverLine covers={preview.covers} />

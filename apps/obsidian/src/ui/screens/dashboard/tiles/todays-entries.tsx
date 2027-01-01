@@ -115,6 +115,7 @@ export function TodaysEntriesTile({
     (row) => row.time !== null,
   );
   const bills = today.data.billsPaidToday;
+  const spread = today.data.spreadToday;
   const line = (row: DashboardEntry) => (
     <EntryLine
       key={row.id}
@@ -132,16 +133,27 @@ export function TodaysEntriesTile({
       subtitle={
         rows.length === 0
           ? undefined
-          : t(
-              bills.amountMinor > 0
-                ? 'dashboardTiles.todaysEntries.subtitleBills'
-                : 'dashboardTiles.todaysEntries.subtitle',
-              {
+          : [
+              t('dashboardTiles.todaysEntries.subtitle', {
                 count: rows.length,
                 spent: formatMoney(today.data.spentToday, 'symbol', locale),
-                bills: formatMoney(bills, 'symbol', locale),
-              },
-            )
+              }),
+              // What else is in the list, but not in today's spending.
+              ...(bills.amountMinor > 0
+                ? [
+                    t('dashboardTiles.todaysEntries.andBills', {
+                      bills: formatMoney(bills, 'symbol', locale),
+                    }),
+                  ]
+                : []),
+              ...(spread.amountMinor > 0
+                ? [
+                    t('dashboardTiles.todaysEntries.andSpread', {
+                      spread: formatMoney(spread, 'symbol', locale),
+                    }),
+                  ]
+                : []),
+            ].join('')
       }
       bodyClassName="px-0"
       {...room}
