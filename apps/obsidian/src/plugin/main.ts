@@ -75,10 +75,12 @@ class AllotrView extends ItemView {
       const mounted = await core.mountView(this.contentEl, () => !this.torn);
       if (mounted === null) return;
       this.mounted = mounted;
-      void drawn(mounted.shadow).then(() => {
+      void drawn(mounted.shadow).then(async () => {
         if (this.torn) return;
         screen.remove();
         this.screen = null;
+        // The uncovered app is painted before the start-up check competes with it.
+        await painted(this.contentEl);
         core.firstScreenDrawn();
       });
     } catch (error) {

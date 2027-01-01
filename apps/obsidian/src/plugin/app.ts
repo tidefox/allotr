@@ -487,10 +487,13 @@ export class AllotrApp {
       );
       if (summary.posted + summary.held + summary.reminders === 0) return;
       console.debug('[allotr] scheduled work', summary);
-      // Open views show what was posted at once.
+      // Open views show what was posted at once. A run that only recorded
+      // reminders changes nothing else, so nothing else is read again.
       await (
         runtime.shared['queryClient'] as QueryClient | undefined
-      )?.invalidateQueries();
+      )?.invalidateQueries(
+        summary.posted + summary.held === 0 ? { queryKey: ['reminders'] } : {},
+      );
     } catch (error) {
       console.warn('[allotr] scheduled work failed', error);
     }
