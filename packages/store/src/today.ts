@@ -3,7 +3,7 @@ import {
   cycleAllocation,
   dailyFigures,
   dailyFiguresOn,
-  paceDiff,
+  paceToday,
   reservedParts,
   transactionId,
   type CategoryId,
@@ -230,6 +230,7 @@ export async function todayFigures(
       billNames: await loadBillNames(trx, userId),
     }));
   const figures = dailyFigures(view, now, timeZone);
+  const pace = paceToday(figures);
   const allocation = cycleAllocation(view, figures.today);
   const reservedSplit = reservedParts(view, figures.today);
   const yesterday = addDays(figures.today, -1);
@@ -258,6 +259,7 @@ export async function todayFigures(
     reservedIous: reservedSplit.ious,
     startOfDay: figures.startOfDay,
     spentToday: figures.spentToday,
+    spreadToday: figures.spreadToday,
     billsPaidToday: figures.billsPaidToday,
     todayAllowance: figures.todayAllowance,
     leftToday: figures.leftToday,
@@ -267,13 +269,9 @@ export async function todayFigures(
     dailyBase: figures.dailyBase,
     cycleSpent: figures.cycleSpent,
     paceSpent: figures.paceSpent,
-    paceDiff: paceDiff({
-      cycle: figures.cycle,
-      cycleEnd: figures.cycleEnd,
-      today: figures.today,
-      paceSpent: figures.paceSpent,
-      available: figures.available,
-    }),
+    cycleSpread: figures.cycleSpread,
+    paceDiff: pace.diff,
+    catchUp: pace.catchUp,
     allowanceChange,
     allocation: {
       start: allocation.start,

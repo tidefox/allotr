@@ -95,6 +95,7 @@ export const pieceFieldSchema = z.enum([
   'date',
   'time',
   'funding',
+  'spread',
   'tag',
   'person',
   'person-amount',
@@ -176,6 +177,7 @@ export const lineProblemCodeSchema = z.enum([
   'date-not-allowed',
   'time-not-allowed',
   'outside-not-allowed',
+  'spread-not-allowed',
   'tag-not-allowed',
   'note-not-allowed',
   'owe-not-allowed',
@@ -258,6 +260,11 @@ export const parsedLineSchema = z.object({
   note: z.string().nullable(),
   /** Spending only. */
   funding: fundingSchema.nullable(),
+  /**
+   * Spending only: typed to be spread over the days left (true) or to count
+   * against its own day (false), ADR 0054. Null leaves it to the category.
+   */
+  spread: z.boolean().nullable(),
   /**
    * Where each understood piece was typed, in line order. A field without a
    * piece was filled from a default.

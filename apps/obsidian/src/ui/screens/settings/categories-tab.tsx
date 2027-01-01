@@ -54,6 +54,7 @@ import {
   MoveSheet,
   RenameSheet,
   StyleSheet,
+  SpreadSheet,
 } from './category-sheets.tsx';
 import { Panes } from './setting-parts.tsx';
 import { PayeesTile } from './payees-tile.tsx';
@@ -66,7 +67,7 @@ type Open =
       parent: CategoryView | null;
     }>
   | Readonly<{
-      sheet: 'rename' | 'style' | 'move';
+      sheet: 'rename' | 'style' | 'spread' | 'move';
       category: CategoryView;
     }>
   | Readonly<{ sheet: 'archive' | 'merge'; category: CategoryView }>;
@@ -212,6 +213,16 @@ function Sheets({
       return <RenameSheet category={open.category} onClose={onClose} />;
     case 'style':
       return <StyleSheet category={open.category} onClose={onClose} />;
+    case 'spread':
+      return (
+        <SpreadSheet
+          category={open.category}
+          parent={
+            categories.find((c) => c.id === open.category.parentId) ?? null
+          }
+          onClose={onClose}
+        />
+      );
     case 'move':
       return (
         <MoveSheet
@@ -485,6 +496,11 @@ function CategoryRow({
       {category.isPaycheck ? (
         <Tag>{t('settingsCategories.paycheckTag')}</Tag>
       ) : null}
+      {category.spread === true ? (
+        <Tag>{t('settingsCategories.spreadTag')}</Tag>
+      ) : category.spread === false && !parent ? (
+        <Tag>{t('settingsCategories.todayTag')}</Tag>
+      ) : null}
     </span>
   );
   const addSub = parent ? (
@@ -521,6 +537,15 @@ function CategoryRow({
           onOpen({ sheet: 'style', category });
         }}
       />
+      {category.kind === 'expense' ? (
+        <MenuItem
+          id="spread"
+          label={t('settingsCategories.menu.spread')}
+          onAction={() => {
+            onOpen({ sheet: 'spread', category });
+          }}
+        />
+      ) : null}
       <MenuSeparator />
       <MenuItem
         id="up"

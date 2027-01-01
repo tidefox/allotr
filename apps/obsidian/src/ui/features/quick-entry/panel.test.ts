@@ -5,6 +5,7 @@ import {
   blankInput,
   firstError,
   hasContent,
+  isSpread,
   resolve,
   switchesFor,
   toggle,
@@ -209,6 +210,45 @@ describe('switches', () => {
       lines: [],
       categoryId: 'food',
     });
+  });
+
+  it('spreads an entry as its category says, until the switch is used', () => {
+    const base = context();
+    const ctx = {
+      ...base,
+      categories: base.categories.map((c) =>
+        c.id === 'fun' ? { ...c, spread: true } : c,
+      ),
+    };
+    const spreads = (typed: PanelInput) =>
+      isSpread(typed, resolve(typed, ctx).draft, ctx.categories);
+    const body = (typed: PanelInput) => {
+      const result = toRequest(typed, resolve(typed, ctx).draft, ctx);
+      return result.ok ? result.request.body : null;
+    };
+    const fun = input({ amount: '5', categoryId: 'fun' });
+    expect(spreads(fun)).toBe(true);
+    expect(spreads(input({ categoryId: 'food' }))).toBe(false);
+    // Left alone, the server decides.
+    expect(body(fun)).not.toHaveProperty('spread');
+
+    const off = toggle(fun, 'spread', 'fun', true);
+    expect(spreads(off)).toBe(false);
+    expect(body(off)).toMatchObject({ spread: false });
+    // Back to what the category says: it follows it again.
+    const back = toggle(off, 'spread', 'fun', true);
+    expect(back.spread).toBeNull();
+    expect(spreads(back)).toBe(true);
+  });
+
+  it('never spreads gift money or a monthly bill', () => {
+    const spread = input({ categoryId: 'food', spread: true });
+    for (const name of ['outside', 'monthly'] as const) {
+      expect(toggle(spread, name, 'food').spread).toBeNull();
+      expect(
+        toggle(input({ [name]: true }), 'spread', 'food', false),
+      ).toMatchObject({ spread: true, [name]: false });
+    }
   });
 
   it('offers only what a kind can do', () => {

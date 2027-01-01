@@ -24,6 +24,7 @@ function line(more: Record<string, unknown> = {}): ParsedLineView {
     time: null,
     tags: [],
     funding: null,
+    spread: null,
     pieces: [],
     unknown: [],
     missing: [],
@@ -65,6 +66,25 @@ describe('bodyFromLine', () => {
         ownShare: { categoryId: 'food', amount: money(440, 'USD') },
       },
     });
+  });
+
+  it('sends how it counts only when it was typed', () => {
+    expect(bodyFromLine(line())?.body).not.toHaveProperty('spread');
+    for (const spread of [true, false])
+      expect(bodyFromLine(line({ spread }))).toMatchObject({
+        body: { spread },
+      });
+    expect(
+      bodyFromLine(
+        line({
+          spread: true,
+          people: [{ name: 'Sam', known: true, amount: money(400, 'USD') }],
+          ownShare: money(440, 'USD'),
+        }),
+      ),
+    ).toMatchObject({ body: { ownShare: { spread: true } } });
+    expect(inputFromLine(line({ spread: false }), 'en').spread).toBe(false);
+    expect(inputFromLine(line(), 'en').spread).toBeNull();
   });
 
   it('never sends a line that is not ready', () => {

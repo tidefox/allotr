@@ -178,8 +178,14 @@ export function parseTransfer(
     } else if (shape === 'number') {
       addProblem(draft, 'unexpected-number', token);
     } else if (shape === 'marker') {
-      if (readMarker(draft, token)) {
-        addProblem(draft, 'outside-not-allowed', token, '');
+      const marker = readMarker(draft, token);
+      if (marker !== null) {
+        addProblem(
+          draft,
+          marker === 'outside' ? 'outside-not-allowed' : 'spread-not-allowed',
+          token,
+          '',
+        );
       }
     } else {
       addProblem(draft, `${shape}-not-allowed`, token, '');

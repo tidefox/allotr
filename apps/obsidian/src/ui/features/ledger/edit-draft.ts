@@ -92,7 +92,10 @@ export function draftFromEntry(
             amount: formatMoneyInput(unsigned(p.amount), locale),
           })),
         }
-      : {}),
+      : categorySide[0]?.spreadChoice === undefined
+        ? {}
+        : // A split keeps what each line had; the server sees to it.
+          { spread: categorySide[0].spreadChoice }),
     ...(foreign === undefined
       ? {}
       : {

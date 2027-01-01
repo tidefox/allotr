@@ -40,6 +40,7 @@ import type { DB } from './schema.ts';
 import { RequestProblem } from './domain-errors.ts';
 import { readLedgerSettings } from './ledger-settings.ts';
 import { uniquely } from './sqlite-errors.ts';
+import { loadCategorySpreads, spreadOf } from './spread.ts';
 import { newEntry, userToday, withSystemAccounts, type Db } from './store.ts';
 import { loadView } from './today.ts';
 import { newId } from './ids.ts';
@@ -812,6 +813,10 @@ export async function previewCover(
     accountId: account.id,
     amount: input.amount,
     categoryId: categoryId(input.categoryId),
+    ...spreadOf(
+      input.spread,
+      (await loadCategorySpreads(db, userId))(input.categoryId),
+    ),
   });
   return coverPreviewView({ ...view, chart }, today, entry, tagIds);
 }

@@ -169,6 +169,9 @@ export function toSplitBody(
             ownShare: {
               amount: money(own, expense.amount.currency),
               categoryId: expense.categoryId,
+              ...(expense.spread === undefined
+                ? {}
+                : { spread: expense.spread }),
             },
           }),
       ...(expense.occurredOn === undefined

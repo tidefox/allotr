@@ -7,7 +7,7 @@ import {
   type LocalDate,
   type Money,
 } from '@allotr/shared';
-import type { AccountId, TransactionId } from '../ledger/types.ts';
+import type { AccountId, CategoryId, TransactionId } from '../ledger/types.ts';
 import { accountBalances } from '../ledger/balances.ts';
 import type { Transaction } from '../ledger/types.ts';
 import {
@@ -34,6 +34,7 @@ import { totalOn } from './rates.ts';
 import {
   count,
   figureOf,
+  merge,
   valuationOf,
   valued,
   type Valued,
@@ -253,6 +254,56 @@ function refundEntries(view: LedgerView): ReadonlySet<TransactionId> {
 }
 
 /**
+ * The part of an entry's spending that is spread over the days left, in the
+ * default currency, when the entry counts `worth` in all. What savings paid
+ * comes off the first lines first, as it does for budgets. An undo's legs are
+ * negative, and so is its part.
+ */
+function spreadPart(
+  t: Transaction,
+  values: readonly (bigint | null)[],
+  groups: ReadonlyMap<AccountId, string>,
+  expenseAccounts: ReadonlySet<AccountId>,
+  worth: bigint,
+): bigint {
+  const lines = t.postings.flatMap((p, i) =>
+    expenseAccounts.has(p.accountId)
+      ? [{ spread: p.spread === true, value: values[i] ?? 0n }]
+      : [],
+  );
+  if (!lines.some((line) => line.spread)) return 0n;
+  if (lines.every((line) => line.spread)) return worth;
+  const sign = t.kind === 'reversal' ? -1n : 1n;
+  let fromSavings = 0n;
+  for (const [i, p] of t.postings.entries()) {
+    const value = sign * (values[i] ?? 0n);
+    if (groups.get(p.accountId) === 'off' && value < 0n) fromSavings -= value;
+  }
+  let part = 0n;
+  for (const line of lines) {
+    const full = sign * line.value;
+    const cut = fromSavings < full ? fromSavings : full;
+    fromSavings -= cut;
+    if (line.spread) part += full - cut;
+  }
+  const most = sign * worth;
+  return sign * (part < most ? part : most);
+}
+
+/** Spending that counts against its own day: `kept` less what is spread. */
+export function everyday(
+  value: Readonly<{ kept: Valued; spread: Valued }>,
+): Valued {
+  const own = valued();
+  merge(own, value.kept);
+  own.value -= value.spread.value;
+  for (const [code, amount] of value.spread.unvalued) {
+    count(own, null, code, -amount);
+  }
+  return own;
+}
+
+/**
  * What left the budget as spending from `from` through `to`: the on-budget
  * side of every entry that reaches an Expenses account, less its undo;
  * balance adjustments are not spending and never count. Each entry counts by
@@ -265,7 +316,8 @@ function refundEntries(view: LedgerView): ReadonlySet<TransactionId> {
  * `returned`, so neither figure is ever below zero because of a refund.
  *
  * The figures come per currency and as `value`, in the default currency:
- * what each entry cost as seen on `asOf` (ADR 0050).
+ * what each entry cost as seen on `asOf` (ADR 0050). `value.spread` is the
+ * part of `value.kept` that is spread over the days left (ADR 0054).
  */
 export function spentSums(
   input: LedgerView,
@@ -280,7 +332,7 @@ export function spentSums(
   spent: Sums;
   kept: Sums;
   returned: Sums;
-  value: { spent: Valued; kept: Valued; returned: Valued };
+  value: { spent: Valued; kept: Valued; returned: Valued; spread: Valued };
 } {
   const view = budgetView(input);
   const valuation = valuationOf(view, asOf);
@@ -305,7 +357,12 @@ export function spentSums(
   );
   const spent: Sums = new Map();
   const kept: Sums = new Map();
-  const value = { spent: valued(), kept: valued(), returned: valued() };
+  const value = {
+    spent: valued(),
+    kept: valued(),
+    returned: valued(),
+    spread: valued(),
+  };
   const adjustments = adjustmentEntries(view);
   // A refund and its undo are left out here and read below.
   const refundIds = refundEntries(view);
@@ -315,6 +372,9 @@ export function spentSums(
     spent: Sums;
     kept: Sums;
     value: [bigint, bigint];
+    /** The spread part of its kept value, and the categories it is in. */
+    spread: bigint;
+    spreadIn: ReadonlySet<CategoryId | null>;
   };
   const counted = new Map<TransactionId, Own>();
   // A chart reads one day at a time, so a single day is looked up.
@@ -355,6 +415,10 @@ export function spentSums(
       spent: new Map(),
       kept: new Map(),
       value: [0n, 0n],
+      spread: 0n,
+      spreadIn: new Set(
+        t.postings.filter((p) => p.spread === true).map((p) => p.categoryId),
+      ),
     };
     counted.set(t.id, own);
     let paidAny = false;
@@ -370,6 +434,20 @@ export function spentSums(
       if (unvalued) {
         count(value.spent, null, currency, amount);
         if (keep) count(value.kept, null, currency, amount);
+        // Without a rate there is no value to divide, so the lines' own
+        // amounts say how much of it is spread.
+        if (keep && own.spreadIn.size > 0) {
+          const legs = t.postings.filter((p) =>
+            expenseAccounts.has(p.accountId),
+          );
+          const sum = (of: typeof legs) =>
+            of.reduce((s, p) => s + BigInt(p.amount.amountMinor), 0n);
+          const all = sum(legs);
+          const part = sum(legs.filter((p) => p.spread === true));
+          if (all !== 0n) {
+            count(value.spread, null, currency, (amount * part) / all);
+          }
+        }
       }
     }
     if (!unvalued && paidAny) {
@@ -379,6 +457,8 @@ export function spentSums(
       if (keep) {
         value.kept.value += worth;
         own.value[1] = worth;
+        own.spread = spreadPart(t, values, groups, expenseAccounts, worth);
+        value.spread.value += own.spread;
       }
     }
   }
@@ -424,7 +504,25 @@ export function spentSums(
           return give;
         };
         value.returned.value += worth - takeValue(0, value.spent);
-        takeValue(1, value.kept);
+        const keptBack = takeValue(1, value.kept);
+        if (sameDay === undefined || sameDay.spread === 0n) continue;
+        // The refund of a spread line comes off the spread part, as far as
+        // each part reaches.
+        const legs = refund.postings.filter((r) =>
+          expenseAccounts.has(r.accountId),
+        );
+        const sum = (of: typeof legs) =>
+          of.reduce((s, r) => s + BigInt(r.amount.amountMinor), 0n);
+        const all = sum(legs);
+        const inSpread = sum(
+          legs.filter((r) => sameDay.spreadIn.has(r.categoryId)),
+        );
+        const everydayLeft = sameDay.value[1] + keptBack - sameDay.spread;
+        let give = all === 0n ? 0n : (keptBack * inSpread) / all;
+        if (give < keptBack - everydayLeft) give = keptBack - everydayLeft;
+        if (give > sameDay.spread) give = sameDay.spread;
+        sameDay.spread -= give;
+        value.spread.value -= give;
       }
     }
   }
@@ -694,6 +792,8 @@ function dailyBase(
     (line) =>
       line.date === today &&
       !line.loan &&
+      // Spread spending already left free money and counts against no day.
+      !line.spread &&
       figures.todaysEntries.has(line.entryId),
   );
   // Today's refunds of today's purchases take their spending back.
@@ -704,9 +804,13 @@ function dailyBase(
       figures.todaysEntries.has(refill.refund.entryId) &&
       todays.some((line) => line.entryId === refill.refund?.purchaseId),
   );
-  const fromHolds =
+  const paidByHolds =
     todays.reduce((sum, line) => sum + line.fromHold, 0n) -
     returned.reduce((sum, r) => sum + (r.refund?.toHold ?? 0n), 0n);
+  // A partly refunded split can leave the holds more than the day's own part.
+  const spentOwn = BigInt(figures.spentToday.amountMinor);
+  const fromHolds =
+    paidByHolds > spentOwn && spentOwn >= 0n ? spentOwn : paidByHolds;
   const common = { mode, fold, held: money(Number(held), currency), free };
   if (mode === 'pool-minus-bills') {
     return {
@@ -784,7 +888,7 @@ export function dailyFiguresOn(
   // On the day a paycheck opens the cycle, only entries from the paycheck on
   // are the cycle's (ADR 0039).
   const span = cycleSpan(view.ledger, cycles, cycle, today);
-  const todays = spentSums(view, today, today, excluded, span.has).value.kept;
+  const todays = spentSums(view, today, today, excluded, span.has).value;
   // The same day with only the bill payments left out: the difference is them.
   const unbilled = spentSums(
     view,
@@ -804,13 +908,17 @@ export function dailyFiguresOn(
 
   const onBudget = toFigure(view, onBudgetNative, today);
   const available = toFigure(view, availableNative, today);
-  const spentToday = figureOf(todays, currency);
+  // What is spread over the days left is not today's: it only lowers what
+  // is available, so the allowance carries it.
+  const spentToday = figureOf(everyday(todays), currency);
+  const spreadToday = figureOf(todays.spread, currency);
   const billsPaidToday = money(
     Number(unbilled.spent.value - unbilled.kept.value),
     currency,
   );
   const cycleSpent = figureOf(cycled.spent, currency);
-  const paceSpent = figureOf(cycled.kept, currency);
+  const paceSpent = figureOf(everyday(cycled), currency);
+  const cycleSpread = figureOf(cycled.spread, currency);
   // The start of the day counts everything the cycle has dated today except
   // spending, so a paycheck that lands today is in today's allowance.
   const startOfDay = money(
@@ -843,12 +951,14 @@ export function dailyFiguresOn(
     reserved: minus(onBudget.amount, available.amount),
     startOfDay: base.startOfDay,
     spentToday: spentToday.amount,
+    spreadToday: spreadToday.amount,
     billsPaidToday,
     todayAllowance,
     leftToday: minus(todayAllowance, base.spentToday),
     liveDaily: perDay(base.available, daysLeft),
     cycleSpent: cycleSpent.amount,
     paceSpent: paceSpent.amount,
+    cycleSpread: cycleSpread.amount,
     billsDue: billsDueOn(view, cycle, today),
     cycleBills: billsInCycle(view, cycle, today),
     held: base.held,

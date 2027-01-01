@@ -20,6 +20,8 @@ export const settingsCategories = {
   addSubOf: 'Add a subcategory to {name}',
   foldOf: 'Subcategories of {name}',
   paycheckTag: 'paycheck',
+  spreadTag: 'spread',
+  todayTag: 'today',
   incomeClasses: {
     earned: 'Earned',
     passive: 'Passive',
@@ -34,6 +36,7 @@ export const settingsCategories = {
   menu: {
     rename: 'Rename',
     style: 'Icon and colour',
+    spread: 'Daily number',
     moveUp: 'Move up',
     moveDown: 'Move down',
     move: 'Move under…',
@@ -72,6 +75,19 @@ export const settingsCategories = {
       'Colours follow the theme. Auto uses the parent’s or a default.',
     icon: 'Icon',
     noIcon: 'None',
+    save: 'Save',
+    saving: 'Saving…',
+    failed: 'Could not save the category.',
+  },
+  spread: {
+    title: 'How {name} counts',
+    label: 'Counts against',
+    follow: 'Same as {parent}',
+    today: 'Today',
+    spread: 'Every day to payday',
+    hint: 'Spread suits the odd larger purchase: it lowers your daily number a little for each day left, instead of using up today. Cycle spending, budgets and reports count it all the same.',
+    newOnly:
+      'Entries you have already logged change too, except the ones where you chose for yourself.',
     save: 'Save',
     saving: 'Saving…',
     failed: 'Could not save the category.',

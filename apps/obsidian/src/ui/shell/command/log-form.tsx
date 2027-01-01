@@ -40,7 +40,9 @@ import {
   blankInput,
   firstError,
   hasContent,
+  isSpread,
   resolve,
+  spreadsByCategory,
   switchesFor,
   toggle,
   toRequest,
@@ -635,6 +637,7 @@ export function LogForm({
     input.people === null &&
     input.lines.length === 0 &&
     input.foreignCurrency === '' &&
+    input.spread === null &&
     !input.outside &&
     !input.monthly;
 
@@ -642,7 +645,14 @@ export function LogForm({
   const takesPayee = input.kind !== 'transfer' && input.people === null;
 
   const setSwitch = (name: ReturnType<typeof switchesFor>[number]) => {
-    patch(toggle(input, name, draft.categoryId));
+    patch(
+      toggle(
+        input,
+        name,
+        draft.categoryId,
+        spreadsByCategory(draft, context.categories),
+      ),
+    );
     if (name === 'people' && input.people === null)
       goTo('field:[data-log-part="people"] button, [data-log-field="person"]');
     if (name === 'categories' && input.lines.length === 0)
@@ -1089,7 +1099,9 @@ export function LogForm({
                       ? input.people !== null
                       : name === 'categories'
                         ? input.lines.length > 0
-                        : input[name]
+                        : name === 'spread'
+                          ? isSpread(input, draft, context.categories)
+                          : input[name]
                   }
                   onChange={() => {
                     setSwitch(name);
@@ -1265,6 +1277,11 @@ export function LogForm({
               }
               asked={asked}
               phone={phone}
+              fromSavings={
+                isSpread(input, draft, context.categories) &&
+                open.find((a) => a.id === draft.accountId)?.budgetGroup ===
+                  'off'
+              }
             />
           ) : (
             <p role="alert" className="text-negative">

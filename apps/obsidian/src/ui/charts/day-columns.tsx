@@ -27,6 +27,8 @@ export type DayColumn = Readonly<{
   value: number | null;
   /** Passed the limit: the cubes above it are `negative`. */
   over: boolean;
+  /** The day's own limit, where it is not the same for every day. */
+  limit?: number;
   /** The day and its exact figure, read under the pointer. */
   reading: string;
 }>;
@@ -81,9 +83,15 @@ export function DayColumns({
   const rows = Math.max(0, height - AXIS);
   const most = rows * wide;
   const line = Math.max(0, limit?.value ?? 0);
+  const lineOf = (day: DayColumn) =>
+    limit === undefined ? 0 : Math.max(0, day.limit ?? line);
   // Air over the tallest day, and over the line for its label.
   const worth = cubeWorth(
-    Math.max(line * 1.2, ...days.map((d) => (d.value ?? 0) * 1.04)),
+    Math.max(
+      line * 1.2,
+      ...days.map((d) => lineOf(d) * 1.05),
+      ...days.map((d) => (d.value ?? 0) * 1.04),
+    ),
     most,
   );
   // The gap after the last day is not part of the plot.
@@ -105,9 +113,10 @@ export function DayColumns({
   const now: Block[] = [];
   const over: Block[] = [];
   const pointed: Block[] = [];
-  const limitCubes = worth === 0 ? 0 : line / worth;
+  const cubesOf = (value: number) => (worth === 0 ? 0 : value / worth);
   shown.forEach((day, index) => {
     const column = index * slot;
+    const limitCubes = cubesOf(lineOf(day));
     field.push([column, 0, wide, rows]);
     if (index === reading.at) pointed.push([column, 0, wide, rows]);
     else if (index === todayAt) ahead.push([column, 0, wide, rows]);
@@ -145,7 +154,18 @@ export function DayColumns({
     slot,
     todayAt,
   );
-  const lineRows = Math.min(rows, limitCubes / wide);
+  const rowsOf = (value: number) => Math.min(rows, cubesOf(value) / wide);
+  const lineRows = rowsOf(line);
+  // One stretch of line for the days that share a limit.
+  const stretches: { from: number; to: number; rows: number }[] = [];
+  shown.forEach((day, index) => {
+    const at = rowsOf(lineOf(day));
+    const from = index * slot;
+    const to = Math.min(columns, from + slot);
+    const last = stretches.at(-1);
+    if (last !== undefined && Math.abs(last.rows - at) * size < 1) last.to = to;
+    else stretches.push({ from, to, rows: at });
+  });
   const labelRow = Math.max(0, Math.min(rows - 2, Math.ceil(lineRows + 0.1)));
   const labelWide = charsOf(limit?.label ?? '').length + 1;
   const labelLeft = clearSpot(
@@ -196,15 +216,23 @@ export function DayColumns({
               />
               {limit === undefined || worth === 0 ? null : (
                 <>
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 h-0.5 bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
-                    // On a whole pixel, or it blurs. Two of them: one reads
-                    // as grey.
-                    style={{
-                      bottom: Math.max(0, Math.round(lineRows * size) - 1),
-                    }}
-                  />
+                  {stretches.map((stretch) => (
+                    <span
+                      key={stretch.from}
+                      aria-hidden="true"
+                      className="absolute h-0.5 bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
+                      // On a whole pixel, or it blurs. Two of them: one reads
+                      // as grey.
+                      style={{
+                        left: u(stretch.from),
+                        width: u(stretch.to - stretch.from),
+                        bottom: Math.max(
+                          0,
+                          Math.round(stretch.rows * size) - 1,
+                        ),
+                      }}
+                    />
+                  ))}
                   <span
                     aria-hidden="true"
                     className="absolute max-w-full truncate bg-canvas text-right leading-[calc(var(--u)*2)] text-primary"

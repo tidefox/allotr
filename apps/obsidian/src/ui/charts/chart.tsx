@@ -5,6 +5,7 @@ import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
 import { ChartData, type ChartTable } from './chart-data.tsx';
 import {
+  corners,
   domainOf,
   plotLine,
   readingsOf,
@@ -111,7 +112,7 @@ export type ChartProps = Readonly<{
    * A dashed `primary` line for a pace or a limit; with an `endLabel` it gets
    * that label at its end.
    */
-  reference?: Readonly<{ from: Point; to: Point; endLabel?: string }>;
+  reference?: Readonly<{ points: readonly Point[]; endLabel?: string }>;
   /** Today: a brighter column at an x value, with an optional top label. */
   today?: Readonly<{ x: number; label?: string }>;
   /**
@@ -163,13 +164,14 @@ export function Chart({
   const plot = useRef<HTMLDivElement>(null);
   const { width: columns, height: rows, size } = useCubes(plot);
   const points = series.flatMap((s) => s.points);
+  const referenceEnd = reference?.points.at(-1);
   const x =
     xDomain ??
     domainOf(
       points.map((p) => p.x),
       [
         ...xTicks.map((t) => t.value),
-        ...(reference ? [reference.from.x, reference.to.x] : []),
+        ...(reference?.points.map((p) => p.x) ?? []),
       ],
     );
   const y =
@@ -178,7 +180,7 @@ export function Chart({
       points.map((p) => p.y),
       [
         ...yTicks.map((t) => t.value),
-        ...(reference ? [reference.from.y, reference.to.y] : []),
+        ...(reference?.points.map((p) => p.y) ?? []),
       ],
     );
 
@@ -258,12 +260,12 @@ export function Chart({
         ? []
         : [{ id: s.id, end, text: s.endLabel, mark: markerBg[s.color] }];
     }),
-    ...(reference?.endLabel === undefined
+    ...(reference?.endLabel === undefined || referenceEnd === undefined
       ? []
       : [
           {
             id: 'reference',
-            end: reference.to,
+            end: referenceEnd,
             text: reference.endLabel,
             mark: null,
           },
@@ -401,18 +403,19 @@ export function Chart({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            {reference ? (
+            {corners(reference?.points ?? []).map(([from, to]) => (
               <line
-                x1={toPercent(reference.from.x, x, 'x')}
-                y1={toPercent(reference.from.y, y, 'y')}
-                x2={toPercent(reference.to.x, x, 'x')}
-                y2={toPercent(reference.to.y, y, 'y')}
+                key={from.x}
+                x1={toPercent(from.x, x, 'x')}
+                y1={toPercent(from.y, y, 'y')}
+                x2={toPercent(to.x, x, 'x')}
+                y2={toPercent(to.y, y, 'y')}
                 className="stroke-primary"
                 strokeDasharray="4 3"
                 vectorEffect="non-scaling-stroke"
                 strokeWidth={1.5}
               />
-            ) : null}
+            ))}
           </svg>
           {ends.map(({ id, mark, column, row }) =>
             mark === null ? null : (

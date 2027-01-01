@@ -22,6 +22,7 @@ type Row = {
   parent_id: string | null;
   is_paycheck: number;
   income_class: string;
+  spread: number | null;
   position: number;
   colour: string | null;
   icon: string | null;
@@ -35,6 +36,7 @@ const columns = [
   'parent_id',
   'is_paycheck',
   'income_class',
+  'spread',
   'position',
   'colour',
   'icon',
@@ -49,6 +51,7 @@ function toView(row: Row): CategoryView {
     parentId: row.parent_id,
     isPaycheck: row.is_paycheck === 1,
     incomeClass: row.income_class as IncomeClass,
+    spread: row.spread === null ? null : row.spread === 1,
     position: row.position,
     colour: row.colour as CategoryView['colour'],
     icon: row.icon as CategoryView['icon'],
@@ -157,6 +160,18 @@ function checkIncomeClass(
   }
 }
 
+function checkSpread(spread: boolean | null, kind: string): void {
+  if (spread !== null && kind !== 'expense') {
+    throw new RequestProblem(
+      400,
+      'invalid_spread',
+      'Only an expense category says how spending counts in the daily number.',
+    );
+  }
+}
+
+const flag = (value: boolean | null) => (value === null ? null : value ? 1 : 0);
+
 const kindOrder: Record<string, number> = {
   expense: 0,
   income: 1,
@@ -220,6 +235,8 @@ export type CreateCategory = Readonly<{
   isPaycheck: boolean;
   /** Defaults to the parent's class, else `earned`. */
   incomeClass?: IncomeClass | undefined;
+  /** Null, the default, follows the parent. */
+  spread?: boolean | null | undefined;
   position?: number | undefined;
   colour?: CategoryView['colour'] | undefined;
   icon?: CategoryView['icon'] | undefined;
@@ -251,6 +268,7 @@ export async function insertCategory(
   const incomeClass =
     input.incomeClass ?? (input.isPaycheck ? 'earned' : inherited);
   checkIncomeClass(incomeClass, kind, input.isPaycheck);
+  checkSpread(input.spread ?? null, kind);
   const last = await db
     .selectFrom('categories')
     .select(sql<number>`coalesce(max(position), 0)`.as('position'))
@@ -274,6 +292,7 @@ export async function insertCategory(
           parent_id: input.parentId ?? null,
           is_paycheck: input.isPaycheck ? 1 : 0,
           income_class: incomeClass,
+          spread: flag(input.spread ?? null),
           position: input.position ?? last.position + 1,
           colour: input.colour ?? null,
           icon: input.icon ?? null,
@@ -303,6 +322,7 @@ export type UpdateCategory = Readonly<{
   parentId?: string | null | undefined;
   isPaycheck?: boolean | undefined;
   incomeClass?: IncomeClass | undefined;
+  spread?: boolean | null | undefined;
   position?: number | undefined;
   colour?: CategoryView['colour'] | undefined;
   icon?: CategoryView['icon'] | undefined;
@@ -337,6 +357,7 @@ export async function updateCategory(
         ? 'earned'
         : (row.income_class as IncomeClass));
     checkIncomeClass(incomeClass, row.kind, isPaycheck);
+    checkSpread(input.spread ?? null, row.kind);
     await uniquely(
       () =>
         trx
@@ -352,6 +373,9 @@ export async function updateCategory(
             ...(input.incomeClass === undefined && input.isPaycheck !== true
               ? {}
               : { income_class: incomeClass }),
+            ...(input.spread === undefined
+              ? {}
+              : { spread: flag(input.spread) }),
             ...(input.position === undefined
               ? {}
               : { position: input.position }),
