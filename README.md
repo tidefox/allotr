@@ -5,7 +5,7 @@
 **A budget inside Obsidian that answers one question:<br>how much can I spend today?**
 
 [![CI](https://github.com/tidefox/allotr/actions/workflows/ci.yml/badge.svg)](https://github.com/tidefox/allotr/actions/workflows/ci.yml)
-[![Release candidate](https://img.shields.io/github/v/release/tidefox/allotr?include_prereleases&label=release%20candidate)](https://github.com/tidefox/allotr/releases)
+[![Release](https://img.shields.io/github/v/release/tidefox/allotr)](https://github.com/tidefox/allotr/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-success)](docs/privacy.md)
 
@@ -135,8 +135,8 @@ track investments.
 
 ## Status
 
-**0.1.0-rc.2 is out: the last trial before 0.1.0, the first release.**
-Everything on this page works, on desktop and on mobile.
+**0.1.0 is the first release.** Everything on this page works, on desktop and
+on mobile.
 
 > [!NOTE]
 > Before 1.0, features and settings may still change between versions. An update
@@ -154,8 +154,8 @@ requirements.
 Allotr needs Obsidian 1.13 or later, on desktop or mobile. It is not in
 Obsidian's plugin directory, so you add it by hand:
 
-1. Download `main.js` and `manifest.json` from the newest release candidate on
-   the [releases page](https://github.com/tidefox/allotr/releases).
+1. Download `main.js` and `manifest.json` from the
+   [latest release](https://github.com/tidefox/allotr/releases/latest).
 2. Put both in a new folder, `<your vault>/.obsidian/plugins/allotr/`.
 3. In Obsidian, open **Settings › Community plugins** and turn on **Allotr**.
    Restart Obsidian if it is not in the list.
