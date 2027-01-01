@@ -364,7 +364,9 @@ export function toBundle(snapshot: Snapshot): Bundle {
               ownShare: {
                 amount: share.amount,
                 category: path(share.categoryId),
-                ...(share.spread === true ? { spread: true as const } : {}),
+                ...(share.spreadChoice === undefined
+                  ? {}
+                  : { spread: share.spreadChoice }),
               },
             }),
         ...common,
@@ -456,7 +458,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
           .map((p) => ({
             categoryId: p.categoryId ?? '',
             amount: sign(negate(p.amount)),
-            ...(p.spread === true ? { spread: true as const } : {}),
+            ...(p.spreadChoice === undefined ? {} : { spread: p.spreadChoice }),
           }));
         // A balance adjustment has no category, whatever it was filed under.
         if (snapshot.adjustments.has(entry.id)) {
@@ -478,7 +480,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
                 lines: lines.map((l) => ({
                   category: path(l.categoryId),
                   amount: l.amount,
-                  ...(l.spread === true ? { spread: true as const } : {}),
+                  ...(l.spread === undefined ? {} : { spread: l.spread }),
                 })),
               }
             : { category: path(entry.categoryId) }),
@@ -490,8 +492,8 @@ export function toBundle(snapshot: Snapshot): Bundle {
             : {}),
           ...(entry.kind === 'expense' &&
           entry.categoryId !== null &&
-          lines.some((l) => l.spread === true)
-            ? { spread: true as const }
+          lines[0]?.spread !== undefined
+            ? { spread: lines[0].spread }
             : {}),
           ...common,
         });

@@ -98,11 +98,7 @@ function LeftToday({ data }: { data: TodayView }) {
     preview !== null
       ? [t('shell.summary.was', { amount: money(preview.before) })]
       : [
-          t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
-          t('shell.summary.spent', { amount: money(data.spentToday) }),
-          ...(data.spreadToday.amountMinor === 0
-            ? []
-            : [t('shell.summary.spread', { amount: money(data.spreadToday) })]),
+          // First, as what has no room is dropped from the end.
           ...(change === null
             ? []
             : [
@@ -113,6 +109,11 @@ function LeftToday({ data }: { data: TodayView }) {
                   {change.up ? '↑' : '↓'} {money(change.amount)}
                 </span>,
               ]),
+          t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
+          t('shell.summary.spent', { amount: money(data.spentToday) }),
+          ...(data.spreadToday.amountMinor === 0
+            ? []
+            : [t('shell.summary.spread', { amount: money(data.spreadToday) })]),
         ];
   return (
     <Link

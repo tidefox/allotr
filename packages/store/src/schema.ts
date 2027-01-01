@@ -275,7 +275,7 @@ export interface Postings {
   currency: string;
   id: string;
   position: number;
-  spread: Generated<number>;
+  spread_choice: number | null;
   transaction_id: string;
   user_id: string;
 }

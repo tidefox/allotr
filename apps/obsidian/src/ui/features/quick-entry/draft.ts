@@ -63,10 +63,10 @@ export interface QuickEntryDraft {
   readonly funding: Funding;
   /**
    * Spread over the days left (true) or counted against its day (false), ADR
-   * 0054. Left out, the server decides: by the category, or on an edit by
-   * what the entry had.
+   * 0054. Null follows the category. Left out, a new entry follows it too, and
+   * an edit keeps what was chosen for the entry.
    */
-  readonly spread?: boolean | undefined;
+  readonly spread?: boolean | null | undefined;
   /** Editing a balance adjustment, which may stay without a category. */
   readonly adjustment?: boolean;
 }
@@ -341,7 +341,7 @@ export function toBody(
       ...(draft.kind === 'expense' ? { funding: draft.funding } : {}),
       ...(draft.kind === 'expense' && draft.spread !== undefined
         ? // Money that was never in the daily number has nothing to spread.
-          { spread: draft.spread && draft.funding !== 'outside' }
+          { spread: draft.funding === 'outside' ? null : draft.spread }
         : {}),
       ...(payee === '' ? {} : { payee }),
       ...entry,

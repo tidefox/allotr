@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import {
   incomeClassSchema,
@@ -18,6 +22,7 @@ import { ApiError } from '@/lib/api';
 import { describeProblem } from '@/lib/problem';
 import {
   categoryQueryKeys,
+  categorySpreadQueryKeys,
   createCategory,
   deleteCategory,
   invalidate,
@@ -32,7 +37,7 @@ const TOP = '__top';
 
 function useWrite<A, R>(
   run: (args: A) => Promise<R>,
-  keys: typeof categoryQueryKeys,
+  keys: readonly QueryKey[],
   onDone: () => void,
 ) {
   const queryClient = useQueryClient();
@@ -400,7 +405,7 @@ export function StyleSheet({
 
 type Counts = 'follow' | 'today' | 'spread';
 
-/** Whether new spending here counts against its day or is spread (ADR 0054). */
+/** Whether spending here counts against its day or is spread (ADR 0054). */
 export function SpreadSheet({
   category,
   parent,
@@ -421,7 +426,7 @@ export function SpreadSheet({
   const [value, setValue] = useState(was);
   const save = useWrite(
     (spread: boolean | null) => updateCategory(category.id, { spread }),
-    categoryQueryKeys,
+    categorySpreadQueryKeys,
     onClose,
   );
   const submit = (event: SyntheticEvent) => {

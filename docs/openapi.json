@@ -4436,6 +4436,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -9831,7 +9834,10 @@
                     "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
                   },
                   "spread": {
-                    "type": "boolean"
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -14617,7 +14623,10 @@
                         "maxLength": 64
                       },
                       "spread": {
-                        "type": "boolean"
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -14810,6 +14819,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -15518,6 +15530,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -16601,7 +16616,10 @@
                         "maxLength": 64
                       },
                       "spread": {
-                        "type": "boolean"
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -17402,6 +17420,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -18476,6 +18497,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -18942,6 +18966,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -19798,6 +19825,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -20264,6 +20294,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -21446,6 +21479,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -29464,6 +29500,9 @@
                                   "enum": [
                                     true
                                   ]
+                                },
+                                "spreadChoice": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -30347,7 +30386,10 @@
                               ]
                             },
                             "spread": {
-                              "type": "boolean"
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -30408,7 +30450,10 @@
                         ]
                       },
                       "spread": {
-                        "type": "boolean"
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -30479,7 +30524,10 @@
                               ]
                             },
                             "spread": {
-                              "type": "boolean"
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -30784,6 +30832,9 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31257,6 +31308,9 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -32028,6 +32082,9 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -32884,6 +32941,9 @@
                                       "enum": [
                                         true
                                       ]
+                                    },
+                                    "spreadChoice": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -33591,6 +33651,9 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -34362,6 +34425,9 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -34991,7 +35057,10 @@
                               ]
                             },
                             "spread": {
-                              "type": "boolean"
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -35055,7 +35124,10 @@
                         ]
                       },
                       "spread": {
-                        "type": "boolean"
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -35126,7 +35198,10 @@
                               ]
                             },
                             "spread": {
-                              "type": "boolean"
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -35437,6 +35512,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -35903,6 +35981,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -36830,6 +36911,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -37296,6 +37380,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -39090,7 +39177,10 @@
                           ]
                         },
                         "spread": {
-                          "type": "boolean"
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -39266,6 +39356,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -39747,6 +39840,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -40539,6 +40635,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -41236,7 +41335,10 @@
                           ]
                         },
                         "spread": {
-                          "type": "boolean"
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -41409,6 +41511,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -42187,6 +42292,9 @@
                                 "enum": [
                                   true
                                 ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -43239,6 +43347,9 @@
                                       "enum": [
                                         true
                                       ]
+                                    },
+                                    "spreadChoice": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -45393,6 +45504,43 @@
                         "currency"
                       ]
                     },
+                    "catchUp": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "perDay": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
+                        "days": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "until": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        }
+                      },
+                      "required": [
+                        "perDay",
+                        "days",
+                        "until"
+                      ]
+                    },
                     "allowanceChange": {
                       "type": [
                         "object",
@@ -45594,6 +45742,7 @@
                     "cycleSpread",
                     "allocation",
                     "paceDiff",
+                    "catchUp",
                     "allowanceChange",
                     "billsDue",
                     "cycleBills",
@@ -46929,6 +47078,22 @@
                               "currency"
                             ]
                           },
+                          "dailyPace": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          },
                           "availableEnd": {
                             "type": [
                               "object",
@@ -47030,6 +47195,7 @@
                           "spent",
                           "cumulativeSpent",
                           "pace",
+                          "dailyPace",
                           "availableEnd",
                           "allowance",
                           "forecast",
@@ -64194,10 +64360,7 @@
                                   "maxLength": 201
                                 },
                                 "spread": {
-                                  "type": "boolean",
-                                  "enum": [
-                                    true
-                                  ]
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -64517,10 +64680,7 @@
                                     ]
                                   },
                                   "spread": {
-                                    "type": "boolean",
-                                    "enum": [
-                                      true
-                                    ]
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -64588,10 +64748,7 @@
                               ]
                             },
                             "spread": {
-                              "type": "boolean",
-                              "enum": [
-                                true
-                              ]
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -64664,10 +64821,7 @@
                                     ]
                                   },
                                   "spread": {
-                                    "type": "boolean",
-                                    "enum": [
-                                      true
-                                    ]
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -69449,10 +69603,7 @@
                                     "maxLength": 201
                                   },
                                   "spread": {
-                                    "type": "boolean",
-                                    "enum": [
-                                      true
-                                    ]
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -69772,10 +69923,7 @@
                                       ]
                                     },
                                     "spread": {
-                                      "type": "boolean",
-                                      "enum": [
-                                        true
-                                      ]
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -69843,10 +69991,7 @@
                                 ]
                               },
                               "spread": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -69919,10 +70064,7 @@
                                       ]
                                     },
                                     "spread": {
-                                      "type": "boolean",
-                                      "enum": [
-                                        true
-                                      ]
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [

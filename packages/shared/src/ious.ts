@@ -124,8 +124,8 @@ export const createIouBodySchema = z
       .object({
         amount: positiveMoney,
         categoryId: idSchema,
-        /** As on an expense (ADR 0054); omitted, the category says. */
-        spread: z.boolean().optional(),
+        /** As on an expense (ADR 0054); omitted or null, the category says. */
+        spread: z.boolean().nullable().optional(),
       })
       .optional(),
     ...entryFields,

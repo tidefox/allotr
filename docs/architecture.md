@@ -489,8 +489,8 @@ reconciliation's adjustment link to it. An expense or income gives
 `category` or, for a split, `lines: [{category, amount}]`. An `expense` may carry
 `funding: "outside"` (paid with money that was never the user's to budget; a
 missing field reads as `own`, and `settings.outsideConsumesBudgets` round-trips
-too). An expense, or a line of its split, may carry `spread` and a category
-`spread` (domain.md "Spread spending"). A `write_off`
+too). An expense, or a line of its split, may carry `spread`, what
+the user chose for it, and a category `spread` (domain.md "Spread spending"). A `write_off`
 entry (`account`, `balance`) empties an account into Expenses, as archiving
 does. An account may list `switches: [{on, budgetGroup}]`, later moves on or
 off budget (its `budgetGroup` is the group it started in), and

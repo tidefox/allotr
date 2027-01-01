@@ -256,8 +256,8 @@ const spendFields = {
       z.strictObject({
         category: categoryPathSchema,
         amount: moneySchema,
-        /** Spending only: spread over the days left (ADR 0054). */
-        spread: z.literal(true).optional(),
+        /** Spending only: as on the entry (ADR 0054). */
+        spread: z.boolean().optional(),
       }),
     )
     .min(2)
@@ -303,7 +303,7 @@ const transactionSchema = z.discriminatedUnion('kind', [
       .strictObject({
         amount: positiveMoney,
         category: categoryPathSchema,
-        spread: z.literal(true).optional(),
+        spread: z.boolean().optional(),
       })
       .optional(),
     /** Of a split bill, the entry that has `ownShare`. */
@@ -342,8 +342,11 @@ const transactionSchema = z.discriminatedUnion('kind', [
       ...spendFields,
       /** Paid with money that was never the user's to budget; own when omitted. */
       funding: fundingSchema.optional(),
-      /** Spread over the days left (ADR 0054); a split says it per line. */
-      spread: z.literal(true).optional(),
+      /**
+       * Chosen for this entry: spread over the days left or not (ADR 0054).
+       * Omitted, it follows its category. A split says it per line.
+       */
+      spread: z.boolean().optional(),
     })
     .refine(oneCategorySide, oneCategorySideError),
   z

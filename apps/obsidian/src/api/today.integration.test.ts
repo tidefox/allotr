@@ -24,6 +24,7 @@ type Today = {
   cycleSpent: Money;
   paceSpent: Money;
   paceDiff: Money;
+  catchUp: object | null;
   allowanceChange: Money | null;
   allocation: {
     start: Money;
@@ -161,6 +162,7 @@ describe('today for a new user', () => {
       cycleSpent: usd(0),
       paceSpent: usd(0),
       paceDiff: usd(0),
+      catchUp: null,
       // The first day has no yesterday to compare with.
       allowanceChange: null,
       allocation: {

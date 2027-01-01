@@ -235,11 +235,7 @@ function toBody(
           lines: entry.lines.map((line) => ({
             categoryId: category(line.category),
             amount: line.amount,
-            // Said either way: the bundle has the entry as it was recorded,
-            // whatever its category says now.
-            ...(entry.kind === 'expense'
-              ? { spread: line.spread === true }
-              : {}),
+            ...(line.spread === undefined ? {} : { spread: line.spread }),
           })),
         }),
     ...(entry.foreignAmount === undefined
@@ -249,7 +245,9 @@ function toBody(
     ...(entry.kind === 'expense' && entry.funding !== undefined
       ? { funding: entry.funding }
       : {}),
-    ...(entry.kind === 'expense' ? { spread: entry.spread === true } : {}),
+    ...(entry.kind === 'expense' && entry.spread !== undefined
+      ? { spread: entry.spread }
+      : {}),
     ...common,
   };
 }
@@ -663,7 +661,7 @@ export async function importBundle(
                     ownShare: {
                       amount: entry.ownShare.amount,
                       categoryId: category(entry.ownShare.category),
-                      spread: entry.ownShare.spread === true,
+                      spread: entry.ownShare.spread ?? null,
                     },
                   }),
               occurredOn: entry.occurredOn,

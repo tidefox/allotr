@@ -245,8 +245,8 @@ export const coverPreviewBodySchema = z.object({
   tagIds: z.array(idSchema).max(20).optional(),
   /** Today when omitted. */
   occurredOn: localDateSchema.optional(),
-  /** As on the entry (ADR 0054); omitted, the category says. */
-  spread: z.boolean().optional(),
+  /** As on the entry (ADR 0054); omitted or null, the category says. */
+  spread: z.boolean().nullable().optional(),
 });
 export type CoverPreviewBody = z.output<typeof coverPreviewBodySchema>;
 

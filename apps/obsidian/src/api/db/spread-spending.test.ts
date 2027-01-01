@@ -12,8 +12,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { repoMigrations } from '../testing/database.ts';
 import { migrate, openSqlite } from '../testing/node-sqlite.ts';
 
-// migrations/0037_spread_spending.sql against real SQLite, on a database
-// that already has an entry: it counts against its day as before.
+// migrations/0037_spread_spending.sql and 0038_spread_choice.sql against real
+// SQLite, on databases that already have entries.
 
 let dir: string;
 let sqlite: Database.Database;
@@ -32,11 +32,12 @@ const at = '2026-01-01T00:00:00.000Z';
 const run = (sql: string, ...values: unknown[]) =>
   sqlite.prepare(sql).run(...values);
 
-it('adds the choice without changing what is recorded', () => {
-  const before = join(dir, 'migrations-0036');
+/** Applies the migrations before `next`, and adds an entry of 1.00 at home. */
+function upTo(next: string) {
+  const before = join(dir, `before-${next}`);
   mkdirSync(before);
   for (const name of readdirSync(repoMigrations)) {
-    if (name.endsWith('.sql') && name < '0037') {
+    if (name.endsWith('.sql') && name < next) {
       copyFileSync(join(repoMigrations, name), join(before, name));
     }
   }
@@ -86,14 +87,23 @@ it('adds the choice without changing what is recorded', () => {
     );
   leg('cash', null, 0);
   leg('line', 'home', 1);
-  const postings = () =>
-    sqlite.prepare('SELECT * FROM postings ORDER BY id').all() as object[];
+  return leg;
+}
+
+const postings = () =>
+  sqlite.prepare('SELECT * FROM postings ORDER BY id').all() as object[];
+
+it('adds the choice without changing what is recorded', () => {
+  upTo('0037');
   const kept = postings();
 
   expect(migrate({ sqlite, migrationsDir: repoMigrations }).applied).toEqual([
     '0037_spread_spending',
+    '0038_spread_choice',
   ]);
-  expect(postings()).toEqual(kept.map((row) => ({ ...row, spread: 0 })));
+  expect(postings()).toEqual(
+    kept.map((row) => ({ ...row, spread_choice: null })),
+  );
   expect(sqlite.prepare('SELECT spread FROM categories').all()).toEqual([
     { spread: null },
     { spread: null },
@@ -103,4 +113,41 @@ it('adds the choice without changing what is recorded', () => {
   expect(() =>
     run(`UPDATE categories SET spread = 1 WHERE id = 'pay'`),
   ).toThrow(/CHECK/);
+});
+
+it('keeps only what was chosen by hand, and postings stay append-only', () => {
+  const leg = upTo('0038');
+  run(
+    `INSERT INTO categories
+       (id, user_id, name, kind, spread, parent_id, created_at, updated_at)
+     VALUES ('shop', 'u', 'shop', 'expense', 1, NULL, ?, ?),
+            ('toys', 'u', 'toys', 'expense', NULL, 'shop', ?, ?)`,
+    at,
+    at,
+    at,
+    at,
+  );
+  const spread = (id: string, category: string, position: number) => {
+    leg(id, category, position);
+    // As that build wrote it.
+    sqlite.exec('DROP TRIGGER postings_no_update');
+    run('UPDATE postings SET spread = 1 WHERE id = ?', id);
+    sqlite.exec(`CREATE TRIGGER postings_no_update BEFORE UPDATE ON postings
+      BEGIN SELECT RAISE(ABORT, 'postings are append-only'); END`);
+  };
+  spread('by-category', 'shop', 2);
+  spread('by-parent', 'toys', 3);
+  spread('by-hand', 'home', 4);
+
+  migrate({ sqlite, migrationsDir: repoMigrations });
+  expect(
+    sqlite.prepare('SELECT id, spread_choice FROM postings ORDER BY id').all(),
+  ).toEqual([
+    { id: 'by-category', spread_choice: null },
+    { id: 'by-hand', spread_choice: 1 },
+    { id: 'by-parent', spread_choice: null },
+    { id: 'cash', spread_choice: null },
+    { id: 'line', spread_choice: null },
+  ]);
+  expect(() => run('UPDATE postings SET position = 9')).toThrow(/append-only/);
 });

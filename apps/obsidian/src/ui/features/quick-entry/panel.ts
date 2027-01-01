@@ -124,14 +124,14 @@ export function switchesFor(kind: EntryKind): readonly Switch[] {
  * one category and neither a foreign price, outside money nor a bill, so
  * those switches put each other out instead of being dropped on saving.
  * Neither a bill nor outside money is in the daily number's spending, so they
- * are not spread either. `spreads` is whether the entry is spread as it
- * stands.
+ * are not spread either. `byCategory` is what the category says: an entry
+ * switched back to that follows it again.
  */
 export function toggle(
   input: PanelInput,
   name: Switch,
   categoryId: string,
-  spreads = input.spread ?? false,
+  byCategory = false,
 ): PanelInput {
   switch (name) {
     case 'people':
@@ -185,8 +185,16 @@ export function toggle(
             monthly: false,
             spread: null,
           };
-    case 'spread':
-      return { ...input, spread: !spreads, outside: false, monthly: false };
+    case 'spread': {
+      const now =
+        !input.outside && !input.monthly && (input.spread ?? byCategory);
+      return {
+        ...input,
+        spread: !now === byCategory ? null : !now,
+        outside: false,
+        monthly: false,
+      };
+    }
   }
 }
 
@@ -317,7 +325,14 @@ export function isSpread(
   categories: readonly CategoryView[],
 ): boolean {
   if (input.kind !== 'expense' || input.outside || input.monthly) return false;
-  if (input.spread !== null) return input.spread;
+  return input.spread ?? spreadsByCategory(draft, categories);
+}
+
+/** What the chosen category says, or every one of a split. */
+export function spreadsByCategory(
+  draft: QuickEntryDraft,
+  categories: readonly CategoryView[],
+): boolean {
   const chosen = (
     draft.lines.length > 0
       ? draft.lines.map((line) => line.categoryId)

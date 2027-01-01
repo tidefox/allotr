@@ -59,6 +59,17 @@ await Promise.all(
     const toggle = dialog.getByRole('button', { name: 'spread to payday' });
     const effect = dialog.getByText(/ a day, [-−].* for \d+d$/);
 
+    const save = async () => {
+      await press(dialog.locator('button[type=submit]'));
+      const anyway = dialog.getByRole('button', { name: 'log anyway' });
+      await Promise.race([
+        anyway.waitFor(),
+        dialog.waitFor({ state: 'detached' }),
+      ]);
+      if (await anyway.isVisible()) await press(anyway);
+      await dialog.waitFor({ state: 'detached' });
+    };
+
     // --- by hand, on one entry
     const before = await today();
     await open('90', 'Shopping');
@@ -67,14 +78,7 @@ await Promise.all(
     await effect.waitFor();
     await settle();
     await shot('panel');
-    await press(dialog.locator('button[type=submit]'));
-    const anyway = dialog.getByRole('button', { name: 'log anyway' });
-    await Promise.race([
-      anyway.waitFor(),
-      dialog.waitFor({ state: 'detached' }),
-    ]);
-    if (await anyway.isVisible()) await press(anyway);
-    await dialog.waitFor({ state: 'detached' });
+    await save();
     await settle();
     const after = await today();
     check(
@@ -99,6 +103,13 @@ await Promise.all(
     await press(sheet.getByRole('button', { name: 'Save' }));
     await sheet.waitFor({ state: 'detached' });
     await settle();
+    const followed = await today();
+    check(
+      'what is already logged there follows it',
+      followed.cycleSpread.amountMinor > after.cycleSpread.amountMinor &&
+        followed.paceSpent.amountMinor < after.paceSpent.amountMinor,
+      JSON.stringify([after.cycleSpread, followed.cycleSpread]),
+    );
     await shot('categories');
     await open('40', 'Shopping');
     await effect.waitFor();
@@ -106,6 +117,40 @@ await Promise.all(
     await press(toggle);
     await effect.waitFor({ state: 'detached' });
     check('the switch counts one entry against today after all', true);
+
+    // --- far over the pace
+    await save();
+    await go('dashboard');
+    check(
+      'nothing to catch up on under the pace',
+      !(await app.getByText(/back on pace by/).isVisible()),
+    );
+    // What has no room wraps out of the clipped line, so being there is not
+    // being seen.
+    const seen = await app
+      .locator('[data-slot=summary] a')
+      .first()
+      .evaluate((card) => {
+        const change = [...card.querySelectorAll('span')]
+          .reverse()
+          .find((span) => /^[↑↓] /.test(span.textContent));
+        if (change === undefined) return 'not there';
+        const line = change.parentElement.parentElement;
+        return change.getBoundingClientRect().bottom <=
+          line.getBoundingClientRect().bottom + 1
+          ? 'seen'
+          : 'cut';
+      });
+    check('left today shows the change since yesterday', seen === 'seen', seen);
+    await open('600', 'Travel');
+    await save();
+    await go('dashboard');
+    // So late in the cycle the daily number is all the catching up there is.
+    await app
+      .getByText('your daily number gets you back on pace by payday')
+      .scrollIntoViewIfNeeded();
+    await shot('catch-up');
+    check('over the pace, it says how to get back on it', true);
 
     const errors = page.logs.filter((l) => /^(pageerror|error)/.test(l));
     check(

@@ -28,10 +28,10 @@ function isRefundPayload(payload: object): boolean {
 
 /** The schema number an event with this payload is written with. */
 export function factSchemaOf(payload: object): number {
-  // A build before spread spending would count it all against its own day.
+  // A build before spread spending would drop the user's choice.
   if (
     (payload as Partial<Pick<FactTransaction, 'postings'>>).postings?.some(
-      (p) => p.spread === true,
+      (p) => p.spread !== undefined,
     ) === true
   ) {
     return 4;
@@ -68,8 +68,8 @@ export const factPostingSchema = z.object({
   }),
   currency: currencyCodeSchema,
   categoryId: idSchema.nullable(),
-  /** Schema 4: absent, not false, on a posting that is not spread. */
-  spread: z.literal(true).optional(),
+  /** Schema 4: what the user chose; absent when it follows its category. */
+  spread: z.boolean().optional(),
 });
 
 export const factTransactionSchema = z.object({

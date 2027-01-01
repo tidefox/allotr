@@ -116,7 +116,7 @@ export function CycleTotal({
           ? {}
           : {
               reference: {
-                ...view.reference,
+                points: view.reference,
                 ...(last === undefined || nothing
                   ? {}
                   : { endLabel: money(last.pace) }),

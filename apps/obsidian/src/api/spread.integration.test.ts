@@ -88,21 +88,65 @@ afterEach(async () => {
 });
 
 describe('a category that spreads', () => {
-  it('spreads new entries, and its subcategories follow it', async () => {
-    expect(spreadIn(await spend(1_000, { categoryId: groceries }))).toEqual([]);
+  it('spreads its entries, and its subcategories follow it', async () => {
+    const { id } = await spend(1_000, { categoryId: groceries });
+    const now = async () =>
+      spreadIn(await ok<Entry>(h.alice.get(`/v1/transactions/${id}`)));
+    expect(await now()).toEqual([]);
     await setSpread(food, true);
-    expect(spreadIn(await spend(1_000, { categoryId: groceries }))).toEqual([
-      groceries,
-    ]);
+    expect(await now()).toEqual([groceries]);
     await setSpread(groceries, false);
-    expect(spreadIn(await spend(1_000, { categoryId: groceries }))).toEqual([]);
+    expect(await now()).toEqual([]);
+    await setSpread(groceries, null);
+    expect(await now()).toEqual([groceries]);
   });
 
-  it('leaves entries already recorded as they were', async () => {
+  it('takes the entries already logged with it, and gives them back', async () => {
     await spend(50_000, { categoryId: shopping });
     const before = await today();
     await setSpread(shopping, true);
+    expect(await today()).toMatchObject({
+      spentToday: usd(0),
+      spreadToday: usd(50_000),
+      cycleSpent: before.cycleSpent,
+    });
+    await setSpread(shopping, false);
     expect(await today()).toEqual(before);
+  });
+
+  it('leaves the entries the user chose for', async () => {
+    await spend(1_000, { categoryId: shopping, spread: false });
+    await spend(2_000, { categoryId: food, spread: true });
+    const before = await today();
+    await setSpread(shopping, true);
+    await setSpread(food, false);
+    expect(await today()).toEqual(before);
+  });
+
+  it('does not spread gift money', async () => {
+    await setSpread(shopping, true);
+    const entry = await spend(1_000, {
+      categoryId: shopping,
+      funding: 'outside',
+    });
+    expect(spreadIn(entry)).toEqual([]);
+    expect((await today()).spreadToday).toEqual(usd(0));
+  });
+
+  it('follows the category again once the choice is taken back', async () => {
+    const entry = await spend(1_000, { categoryId: shopping, spread: true });
+    const { replacement } = await ok<{ replacement: Entry }>(
+      h.alice.post(`/v1/transactions/${entry.id}/edit`, {
+        kind: 'expense',
+        accountId: account,
+        amount: usd(1_000),
+        categoryId: shopping,
+        spread: null,
+      }),
+    );
+    expect(spreadIn(replacement)).toEqual([]);
+    await setSpread(shopping, true);
+    expect((await today()).spreadToday).toEqual(usd(1_000));
   });
 
   it('is only for spending', async () => {

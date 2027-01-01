@@ -42,6 +42,7 @@ import {
   hasContent,
   isSpread,
   resolve,
+  spreadsByCategory,
   switchesFor,
   toggle,
   toRequest,
@@ -649,7 +650,7 @@ export function LogForm({
         input,
         name,
         draft.categoryId,
-        isSpread(input, draft, context.categories),
+        spreadsByCategory(draft, context.categories),
       ),
     );
     if (name === 'people' && input.people === null)

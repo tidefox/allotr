@@ -377,9 +377,12 @@ export const postingSchema = z.object({
   categoryId: idSchema.nullable(),
   /**
    * On an expense line: the daily number takes it from every day left in
-   * the cycle, not from its own day (ADR 0054). Left out otherwise.
+   * the cycle, not from its own day (ADR 0054). Left out otherwise. It is the
+   * user's choice for the line, else what its category says now.
    */
   spread: z.literal(true).optional(),
+  /** What the user chose for the line; left out, it follows its category. */
+  spreadChoice: z.boolean().optional(),
 });
 
 /**
@@ -503,7 +506,7 @@ export const splitLineSchema = z.object({
   /** In the foreign price's currency if there is one, else the account's. */
   amount: moneySchema,
   /** Spending only, and for this line: as `spread` on the entry. */
-  spread: z.boolean().optional(),
+  spread: z.boolean().nullable().optional(),
 });
 
 const spendFields = {
@@ -558,10 +561,11 @@ function transactionBody<P extends z.ZodType<string | null | undefined>>(
         /**
          * Whether the daily number takes it from every day left (true) or
          * from its own day (false); ADR 0054. A line's own `spread` wins.
-         * Omitted, an edit keeps what the entry had in that category, and
-         * otherwise the category says.
+         * Null follows the category, also when its setting changes later.
+         * Omitted, an edit keeps what was chosen for that category, and a new
+         * entry follows it.
          */
-        spread: z.boolean().optional(),
+        spread: z.boolean().nullable().optional(),
       })
       .refine(categorySide, oneCategorySideError),
     z
@@ -1061,6 +1065,19 @@ export const todaySchema = z.object({
    */
   paceDiff: moneySchema,
   /**
+   * When spending is over the pace: what to keep each day to, from tomorrow
+   * through `until`, to be back on it. It is advice beside the daily number
+   * and changes no figure. Null when on pace, when no day is left for it, or
+   * when the daily number alone is enough by payday.
+   */
+  catchUp: z
+    .object({
+      perDay: moneySchema,
+      days: z.int().positive(),
+      until: localDateSchema,
+    })
+    .nullable(),
+  /**
    * `todayAllowance` less yesterday's allowance (as of yesterday's start):
    * positive means today's number is higher. Null on the first day of the
    * ledger.
@@ -1342,6 +1359,11 @@ export const cycleDaySchema = z.object({
   cumulativeSpent: moneySchema.nullable(),
   /** Even-pace cumulative spending by the end of `date`, rounded down. */
   pace: moneySchema,
+  /**
+   * The even pace of this one day, rounded down. Spread spending lowers it
+   * from its own day on, never for a day before it.
+   */
+  dailyPace: moneySchema,
   /** Available budget at the end of `date`; null after today. */
   availableEnd: moneySchema.nullable(),
   /** That day's allowance as of its start; null after today. */

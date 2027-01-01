@@ -204,7 +204,8 @@ append-only facts are events so far; configuration entities follow.
   full payload and a `schema` (`packages/shared` `fact-events.ts`). It is 1,
   or 2 for an entry with a payee, whose payload has `payeeId`; without a payee
   the field is left out. A [refund](#refunds) is 3, and an entry with a
-  [spread](#spread-spending) line is 4, with `spread: true` on that posting. The link from a refund to
+  line the user [chose](#spread-spending) for is 4, with `spread` on that
+  posting. The link from a refund to
   its purchase is not an event.
   Field names are the column names in camelCase (`impliedRate` is
   `fx_rate_implied`), and every amount is an integer in minor units with its
@@ -758,11 +759,26 @@ live_daily       = available(now) / days_left
   pace look worse.
 - **Pace difference.** `paceDiff` on `/v1/today` is the even pace by the end
   of today less `pace_spent`: positive is under pace, negative over, zero on
-  pace. The even pace spreads `pace_spent + available` evenly over the
-  cycle's days (`floor(budget × (day + 1) / days)`, day 0 being the first
-  day), exactly the `pace` of today's row in `/v1/cycles/{openedOn}/days`,
+  pace. The even pace divides everything there was to spend, `pace_spent +
+  available` plus what was [spread](#spread-spending), evenly over the
+  cycle's days. Each spread amount then comes off the days from its own to the
+  last, in equal parts. So a spread purchase never moves the pace of the days
+  before it, and the last day's pace is `pace_spent + available`. It is
+  rounded down, and is exactly the `pace` of today's row in `/v1/cycles/{openedOn}/days`,
   so the three figures on screen agree. `days` runs to payday, or through
   today while payday is overdue.
+- **The pace of one day.** `dailyPace` on each row of the days is that day's
+  own part of the even pace. A day is over the pace when it cost more than it.
+  Without spread spending it is the same every day.
+- **Back on pace.** When spending is over the pace, `catchUp` on `/v1/today`
+  says what to keep to each day, from tomorrow, to be back on it: today's
+  `dailyPace` less `over / days`. It takes 7 days, or more when a day would
+  otherwise fall below half the pace, and never goes past the cycle. It is
+  null when the daily number is no more than that, since keeping to the daily
+  number is then enough by payday. It is advice: no other figure reads it.
+
+  Example: 100 a day, 210 over, 20 days left after today. 210 / 7 is 30, so
+  70 a day for 7 days.
 - **Allowance change.** `allowanceChange` on `/v1/today` is today's
   `todayAllowance` less the allowance the same projection gives for
   yesterday (`dailyFiguresOn` at yesterday's date): positive means today's
@@ -799,7 +815,7 @@ Example: on-budget $1,800 after bills are reserved, 31 days left → $58.06/day.
 ## Spread spending
 
 An expense line counts against its day or is *spread*
-(`postings.spread`, [ADR 0054](adr/0054-spread-spending.md)). Spreading suits
+([ADR 0054](adr/0054-spread-spending.md)). Spreading suits
 the odd larger purchase:
 
 - A spread line is left out of `spent_today`. `available` has dropped by it
@@ -819,13 +835,14 @@ the odd larger purchase:
 - `/v1/today` has `spreadToday` and `cycleSpread`, and the cover preview has
   the `allowance` before and after, with its `change`.
 
-**Who decides.** The line, else the entry, else what the entry had before an
-edit, else the category: its own `spread`, else its parent's, else against the
-day. A category's setting is read only when an entry is written, so changing
-it, moving the category or merging it changes no entry. Undo, restore and
-revert copy the postings as they are. A payment made for a bill is never
-spread, and an outside-funded expense only when asked. Income and transfers
-cannot be. In a split bill only the user's own share can.
+**Who decides.** What the user chose for the line (`postings.spread_choice`),
+else its category as it is now: its own `spread`, else its parent's, else
+against the day. So a change to a category reaches every entry in it that the
+user did not choose for, in closed cycles too; moving or merging a category
+does the same. An edit that does not say keeps the choice, and `null` takes it
+back. Undo, restore and revert copy it. A payment of a bill and an
+outside-funded expense do not follow their category: neither was in the day's
+spending. Income and transfers cannot be spread. In a split bill only the user's own share can.
 
 Example: 6,600 to spend with 22 days left is 300 a day. A spread purchase of
 500 makes it 277 (6,100 / 22, rounded down), all of it still left today.
@@ -1594,7 +1611,8 @@ transaction_replacements(replacement_id, original_id, user_id)
 events(event_id, user_id, ledger_id, author, seq, hlc, schema, enc, type,
        payload)                  # the event log; append-only (ADR 0033)
 postings(id, user_id, transaction_id, account_id, amount_minor, currency,
-         category_id, position, spread[expense lines only])
+         category_id, position,
+         spread_choice[expense lines only; null follows the category])
 cycles(id, user_id, opened_at, opened_by_txn, cycle_end, closed_at, snapshot)
 allocations(id, cycle_id, kind, amount_minor, currency)
 bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,

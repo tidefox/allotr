@@ -25,6 +25,7 @@ export type PostingDraft = Readonly<{
   amount: Money;
   categoryId?: CategoryId | null;
   spread?: boolean;
+  spreadChoice?: boolean;
 }>;
 
 export type TransactionDraft = Readonly<{
@@ -103,8 +104,12 @@ function checked(
         `Account ${accountId} holds ${account.currency}, not ${amount.currency}.`,
       );
     }
+    const { spreadChoice } = draftPosting;
     const spread = draftPosting.spread === true;
-    if (spread && account.systemRole !== 'expenses') {
+    if (
+      (spread || spreadChoice !== undefined) &&
+      account.systemRole !== 'expenses'
+    ) {
       throw new LedgerError(
         'ledger.invalid_transaction',
         'Only spending can be spread over the days left.',
@@ -120,6 +125,7 @@ function checked(
       categoryId: draftPosting.categoryId ?? null,
       // Absent, not false, so an entry that is not spread is as it was.
       ...(spread ? { spread: true as const } : {}),
+      ...(spreadChoice === undefined ? {} : { spreadChoice }),
     });
   });
 
@@ -222,6 +228,8 @@ export type SplitLine = Readonly<{
   amount: Money;
   /** Spending only: taken from every day left, not from its own. */
   spread?: boolean;
+  /** Set when the user chose `spread` for this line. */
+  spreadChoice?: boolean;
 }>;
 
 export type SpendInput = Readonly<
@@ -232,10 +240,27 @@ export type SpendInput = Readonly<
     /** The price in another currency when it differs from the account's. */
     foreignAmount?: Money;
   } & (
-    | { categoryId: CategoryId; spread?: boolean; lines?: never }
-    | { categoryId?: never; spread?: never; lines: readonly SplitLine[] }
+    | (Omit<SplitLine, 'amount'> & { lines?: never })
+    | {
+        categoryId?: never;
+        spread?: never;
+        spreadChoice?: never;
+        lines: readonly SplitLine[];
+      }
   )
 >;
+
+/** What a line says about being spread, as its posting takes it. */
+export function spreadFields(
+  line: Readonly<{ spread?: boolean; spreadChoice?: boolean }>,
+): Pick<PostingDraft, 'spread' | 'spreadChoice'> {
+  return {
+    spread: line.spread === true,
+    ...(line.spreadChoice === undefined
+      ? {}
+      : { spreadChoice: line.spreadChoice }),
+  };
+}
 
 // The category side of an expense or income: one line, or a split whose
 // lines are in `total`'s currency, name distinct categories and add up to
@@ -246,7 +271,7 @@ function categoryLines(input: SpendInput, total: Money): readonly SplitLine[] {
       {
         categoryId: input.categoryId,
         amount: total,
-        spread: input.spread === true,
+        ...spreadFields(input),
       },
     ];
   }
@@ -305,7 +330,7 @@ export function expense(
         accountId: expenses,
         amount: line.amount,
         categoryId: line.categoryId,
-        spread: line.spread === true,
+        ...spreadFields(line),
       })),
     ],
   });

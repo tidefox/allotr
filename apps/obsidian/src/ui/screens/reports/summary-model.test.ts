@@ -302,6 +302,7 @@ describe('dayChart', () => {
     spent: spent === null ? null : money(spent),
     cumulativeSpent: null,
     pace: money(0),
+    dailyPace: money(400),
     availableEnd: null,
     allowance: allowance === null ? null : money(allowance),
     forecast: null,

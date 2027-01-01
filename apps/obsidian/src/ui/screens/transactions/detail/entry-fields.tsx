@@ -331,7 +331,14 @@ export function EntryFields({
               { id: 'spread' as const, label: t('quickEntry.spread.spread') },
             ]}
             onChange={(value) => {
-              patch({ spread: value === 'spread' });
+              const spread = value === 'spread';
+              patch({
+                // Back to what the category says, it follows it again.
+                spread:
+                  spread === spreadsByDefault(categories, draft.categoryId)
+                    ? null
+                    : spread,
+              });
             }}
           />
           <p className="font-ui text-text-muted">

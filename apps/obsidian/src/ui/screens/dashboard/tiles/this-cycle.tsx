@@ -6,7 +6,7 @@ import { ToggleGroup } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
-import { formatTerminalDate } from '@/features/today/format';
+import { formatTerminalDate, formatTerminalDay } from '@/features/today/format';
 import { budgetsQuery } from '@/lib/budgets';
 import { useDevicePref } from '@/lib/device-prefs';
 import { formatMoney } from '@/lib/format-money';
@@ -185,6 +185,30 @@ export function ThisCycleTile({
             fill={fill}
           />
         </>
+      )}
+      {figures.catchUp === null ? (
+        // Over, with something left to spend on the days after today.
+        pace.status === 'over' &&
+        figures.daysLeft > 1 &&
+        figures.dailyBase.amountMinor > 0 ? (
+          <p className="mt-2 shrink-0 text-text-muted">
+            {t('dashboardTiles.thisCycle.catchUp.daily')}
+          </p>
+        ) : null
+      ) : (
+        <p className="mt-2 shrink-0 text-text-muted">
+          {t('dashboardTiles.thisCycle.catchUp.back', {
+            date: formatTerminalDay(figures.catchUp.until, locale),
+          })}{' '}
+          <b className="font-medium text-text">
+            {t('dashboardTiles.thisCycle.catchUp.spend', {
+              amount: money(figures.catchUp.perDay),
+            })}
+          </b>{' '}
+          {t('dashboardTiles.thisCycle.catchUp.from', {
+            count: figures.catchUp.days,
+          })}
+        </p>
       )}
       <Formula
         figures={figures}

@@ -235,7 +235,10 @@ describe('switches', () => {
     const off = toggle(fun, 'spread', 'fun', true);
     expect(spreads(off)).toBe(false);
     expect(body(off)).toMatchObject({ spread: false });
-    expect(spreads(toggle(off, 'spread', 'fun', false))).toBe(true);
+    // Back to what the category says: it follows it again.
+    const back = toggle(off, 'spread', 'fun', true);
+    expect(back.spread).toBeNull();
+    expect(spreads(back)).toBe(true);
   });
 
   it('never spreads gift money or a monthly bill', () => {

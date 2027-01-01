@@ -994,8 +994,6 @@ async function recordPayment(
       amount: input.paid,
       categoryId,
       ...(price === undefined ? {} : { foreignAmount: price }),
-      // Its reserve already left the daily number.
-      spread: false,
       occurredOn: input.paidOn,
       note: bill.name,
     },
@@ -1087,7 +1085,6 @@ async function recordCombined(
       ...(split.length === 1 && only !== undefined
         ? { categoryId: only.categoryId }
         : { lines: split }),
-      spread: false,
       occurredOn: paidOn,
       note: names.slice(0, 500),
     },

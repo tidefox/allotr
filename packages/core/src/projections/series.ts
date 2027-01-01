@@ -23,7 +23,8 @@ import {
   type Sums,
 } from './daily.ts';
 import { figureOf, merge, valued, type Valued } from './valuation.ts';
-import type { Cycle, Figure, LedgerView } from './types.ts';
+import type { Cycle, DailyFigures, Figure, LedgerView } from './types.ts';
+import { entriesByDay } from '../ledger/indexes.ts';
 import { FORECAST_HISTORY, spendingForecast } from './forecast.ts';
 
 // Day-by-day series for charts (ADR 0020). Every figure comes from the same
@@ -38,6 +39,8 @@ export type CycleDay = Readonly<{
   cumulativeSpent: Money | null;
   /** Even-pace cumulative spending by the end of `date`, rounded down. */
   pace: Money;
+  /** The even pace of `date` alone, rounded down. */
+  dailyPace: Money;
   /** Available budget at the end of `date`; null after today. */
   availableEnd: Money | null;
   /** That day's allowance as of its start; null after today. */
@@ -71,41 +74,170 @@ function floorDiv(total: bigint, n: bigint): bigint {
   return total % n !== 0n && total < 0n ? quotient - 1n : quotient;
 }
 
-/**
- * The even-pace cumulative spending by the end of day `at` (0-based) of a
- * cycle of `count` days that spreads `budget` evenly, rounded down.
- */
-function evenPace(budget: bigint, at: number, count: number): bigint {
-  return floorDiv(budget * BigInt(at + 1), BigInt(count));
-}
+/** Spread spending by day of the cycle: its index from 0, and the amount. */
+type SpreadDay = Readonly<{ at: number; amount: bigint }>;
+
+type Fraction = readonly [top: bigint, bottom: bigint];
+const plus = ([a, b]: Fraction, [c, d]: Fraction): Fraction =>
+  b === d ? [a + c, b] : [a * d + c * b, b * d];
 
 /**
- * How far spending is from the even pace today (docs/domain.md "Pace
- * difference"): even pace by the end of today less pace spending so far.
- * Positive is under pace, negative over. It uses the closed form of the
- * `pace` and `cumulativeSpent` of today's row in `cycleDays`, so the three
- * figures on screen always agree, without walking the cycle.
+ * The even pace of a cycle of `count` days (docs/domain.md "Pace
+ * difference"). Everything there was to spend, spread spending included, is
+ * divided evenly over the days; what is spread comes off the days it is
+ * spread over, from its own day to the last. So a purchase never moves the
+ * pace of the days before it, and the last day ends on `budget`.
  */
-export function paceDiff(
-  input: Readonly<{
-    cycle: Cycle;
-    /** `cycleEndOn(cycle, today)`: payday, or the day after today when overdue. */
-    cycleEnd: LocalDate;
-    today: LocalDate;
-    /** Pace spending from the cycle's first day through today. */
-    paceSpent: Money;
-    /** Available budget now. */
-    available: Money;
-  }>,
-): Money {
-  const { cycle, today, paceSpent, available } = input;
-  const count = Math.max(1, daysBetween(cycle.openedOn, input.cycleEnd));
+function evenPace(budget: bigint, spread: readonly SpreadDay[], count: number) {
+  const days = BigInt(count);
+  const parts = spread.map(({ at, amount }) => ({
+    amount,
+    at: BigInt(Math.max(0, Math.min(at, count - 1))),
+  }));
+  const whole = parts.reduce((sum, part) => sum + part.amount, budget);
+  const floor = ([top, bottom]: Fraction) => floorDiv(top, bottom);
+  return {
+    /** Cumulative spending on pace by the end of day `at`, rounded down. */
+    by: (at: number): bigint =>
+      floor(
+        parts.reduce<Fraction>(
+          (sum, part) =>
+            part.at > BigInt(at)
+              ? sum
+              : plus(sum, [
+                  -part.amount * (BigInt(at) - part.at + 1n),
+                  days - part.at,
+                ]),
+          [whole * BigInt(at + 1), days],
+        ),
+      ),
+    /** The pace of day `at` alone, rounded down. */
+    on: (at: number): bigint =>
+      floor(
+        parts.reduce<Fraction>(
+          (sum, part) =>
+            part.at > BigInt(at)
+              ? sum
+              : plus(sum, [-part.amount, days - part.at]),
+          [whole, days],
+        ),
+      ),
+  };
+}
+
+/** Days a catch-up takes at least, when the cycle has them. */
+const CATCH_UP_DAYS = 7;
+
+/**
+ * What to keep to each day, from tomorrow through `until`, to be back on the
+ * even pace (docs/domain.md "Back on pace").
+ */
+export type CatchUp = Readonly<{
+  perDay: Money;
+  days: number;
+  until: LocalDate;
+}>;
+
+export type Pace = Readonly<{
+  /**
+   * How far spending is from the even pace today: the pace by the end of
+   * today less pace spending so far. Positive is under pace, negative over.
+   */
+  diff: Money;
+  /** Today's even pace alone. */
+  daily: Money;
+  /**
+   * Null when spending is not over the pace, no day is left for it, or the
+   * daily number alone gets back on it by payday.
+   */
+  catchUp: CatchUp | null;
+}>;
+
+/**
+ * Today's pace. It has the closed form of the `pace` and `cumulativeSpent` of
+ * today's row in `cycleDays`, so the figures on screen always agree, without
+ * walking the cycle.
+ */
+export function paceToday(
+  input: LedgerView,
+  figures: Pick<
+    DailyFigures,
+    | 'cycle'
+    | 'cycleEnd'
+    | 'today'
+    | 'daysLeft'
+    | 'paceSpent'
+    | 'available'
+    | 'dailyBase'
+  >,
+): Pace {
+  const { cycle, today, paceSpent, available, daysLeft } = figures;
+  const { currency } = paceSpent;
+  const count = Math.max(1, daysBetween(cycle.openedOn, figures.cycleEnd));
   const at = Math.min(count - 1, daysBetween(cycle.openedOn, today));
-  const budget = BigInt(paceSpent.amountMinor + available.amountMinor);
-  return money(
-    Number(evenPace(budget, at, count)) - paceSpent.amountMinor,
-    paceSpent.currency,
+  const even = evenPace(
+    BigInt(paceSpent.amountMinor + available.amountMinor),
+    spreadDays(input, cycle, today),
+    count,
   );
+  const diff = Number(even.by(at)) - paceSpent.amountMinor;
+  const daily = Number(even.on(at));
+  return {
+    diff: money(diff, currency),
+    daily: money(daily, currency),
+    catchUp: catchUp(-diff, daily, today, daysLeft - 1, figures.dailyBase),
+  };
+}
+
+// Takes about a week, or as long as it needs for no day to fall below half
+// the pace, and never goes past the cycle. There is none when tomorrow's daily
+// number is no more than it: keeping to that is enough by itself.
+function catchUp(
+  over: number,
+  daily: number,
+  today: LocalDate,
+  daysAfter: number,
+  dailyBase: Money,
+): CatchUp | null {
+  if (over <= 0 || daily <= 0 || daysAfter <= 0) return null;
+  const days = Math.min(
+    daysAfter,
+    Math.max(CATCH_UP_DAYS, Math.ceil((2 * over) / daily)),
+  );
+  const perDay = daily - Math.ceil(over / days);
+  if (perDay < 0 || perDay >= Math.floor(dailyBase.amountMinor / daysAfter)) {
+    return null;
+  }
+  return {
+    perDay: money(perDay, dailyBase.currency),
+    days,
+    until: addDays(today, days),
+  };
+}
+
+/** What was spread on each day of `cycle` through `today`. */
+function spreadDays(
+  input: LedgerView,
+  cycle: Cycle,
+  today: LocalDate,
+): SpreadDay[] {
+  const view = budgetView(input);
+  const byDay = entriesByDay(view.ledger);
+  const has = (date: LocalDate) =>
+    byDay.get(date)?.some((t) => t.postings.some((p) => p.spread === true)) ===
+    true;
+  const dates: LocalDate[] = [];
+  for (let date = cycle.openedOn; date <= today; date = addDays(date, 1)) {
+    if (has(date)) dates.push(date);
+  }
+  if (dates.length === 0) return [];
+  const excluded = paceExclusions(view);
+  const span = cycleSpan(view.ledger, cyclesOf(view, today), cycle, today);
+  return dates.map((date) => ({
+    at: daysBetween(cycle.openedOn, date),
+    amount: spentSums(view, date, date, excluded, span.has, today).value.spread
+      .value,
+  }));
 }
 
 /**
@@ -149,6 +281,7 @@ export function cycleDays(
     allowance: Money;
   }[] = [];
   const cumulative = valued();
+  const spread: SpreadDay[] = [];
   // Balances are folded once: to the day before the cycle, then day by day.
   const balances = new Map(accountBalances(view.ledger.filter(span.before)));
   const byDay = new Map<LocalDate, Transaction[]>();
@@ -171,6 +304,8 @@ export function cycleDays(
     const { value } = spentSums(view, date, date, excluded, span.has, today);
     const own = everyday(value);
     merge(cumulative, own);
+    if (value.spread.value !== 0n)
+      spread.push({ at, amount: value.spread.value });
     const available = lessReserved(
       view,
       cycles,
@@ -212,18 +347,19 @@ export function cycleDays(
       addDays(cycle.openedOn, past.length + i),
     ),
   );
+  const even = evenPace(budget, spread, count);
   const days = Array.from({ length: rows }, (_, at): CycleDay => {
+    const on = Math.min(at, count - 1);
     // The closing paycheck's row has the whole budget, as the last day does.
-    const pace = money(
-      Number(evenPace(budget, Math.min(at, count - 1), count)),
-      currency,
-    );
+    const pace = money(Number(even.by(on)), currency);
+    const dailyPace = money(Number(even.on(on)), currency);
     const row = past[at];
     if (row !== undefined) {
       const start = at === past.length - 1 ? row.cumulativeSpent : null;
       return {
         ...row,
         pace,
+        dailyPace,
         forecast: start,
         forecastLow: start,
         forecastHigh: start,
@@ -240,6 +376,7 @@ export function cycleDays(
       spent: null,
       cumulativeSpent: null,
       pace,
+      dailyPace,
       availableEnd: null,
       allowance: null,
       forecast: ahead(point?.mid),

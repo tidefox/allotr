@@ -58,7 +58,7 @@ import {
 import { carryRefunds } from './refunds.ts';
 import { carryWithdrawalLinks } from './withdrawal-links.ts';
 import { iouLinks } from './iou-links.ts';
-import { categorySpreads } from './spread.ts';
+import { loadCategorySpreads, spreadOf } from './spread.ts';
 import {
   ensureSystemAccounts,
   newEntry,
@@ -332,7 +332,7 @@ async function ownShareOf(db: Db, userId: string, body: CreateIouBody) {
   return {
     amount: share.amount,
     categoryId: categoryId(id),
-    spread: share.spread ?? (await categorySpreads(db, userId, id)),
+    ...spreadOf(share.spread, (await loadCategorySpreads(db, userId))(id)),
   };
 }
 
@@ -551,7 +551,7 @@ export async function convertToIou(
               ownShare: {
                 amount: money(own, currency),
                 categoryId: body.categoryId ?? original.categoryId,
-                spread: spent.spread === true,
+                spread: spent.spreadChoice ?? null,
               },
             }),
         occurredOn: original.occurredOn,
@@ -805,7 +805,7 @@ export async function recordRepaymentIn(
         categoryId: categoryId(category),
         ...(toMe
           ? {}
-          : { spread: await categorySpreads(trx, userId, category) }),
+          : { spread: (await loadCategorySpreads(trx, userId))(category) }),
       },
     );
     await storeTransaction(trx, userId, spare, tagIds, null, source);

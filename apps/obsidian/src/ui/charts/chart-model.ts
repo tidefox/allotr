@@ -85,3 +85,27 @@ export function readingsOf(
       };
     });
 }
+
+/**
+ * The straight stretches of a line through `points`, in order: a dashed line
+ * drawn point by point would start its dashes again at every one. A point a
+ * unit off its stretch is rounding, not a corner.
+ */
+export function corners(points: readonly Point[]): [Point, Point][] {
+  const parts: [Point, Point][] = [];
+  let from = points[0];
+  if (from === undefined) return parts;
+  for (let at = 1; at < points.length; at += 1) {
+    const here = points[at];
+    const next = points[at + 1];
+    if (here === undefined) break;
+    if (next !== undefined) {
+      const slope = (here.y - from.y) / (here.x - from.x);
+      const step = (next.y - here.y) / (next.x - here.x);
+      if (Math.abs(step - slope) <= 2) continue;
+    }
+    parts.push([from, here]);
+    from = here;
+  }
+  return parts;
+}

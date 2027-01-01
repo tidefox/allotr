@@ -86,7 +86,8 @@ export const settingsCategories = {
     today: 'Today',
     spread: 'Every day to payday',
     hint: 'Spread suits the odd larger purchase: it lowers your daily number a little for each day left, instead of using up today. Cycle spending, budgets and reports count it all the same.',
-    newOnly: 'Entries you have already logged stay as they are.',
+    newOnly:
+      'Entries you have already logged change too, except the ones where you chose for yourself.',
     save: 'Save',
     saving: 'Saving…',
     failed: 'Could not save the category.',

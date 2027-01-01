@@ -316,6 +316,12 @@ export const en = {
       underPace: 'under pace',
       onPace: 'on pace',
       overPace: 'over pace',
+      catchUp: {
+        back: 'back on pace by {date}:',
+        spend: 'spend up to {amount} a day',
+        from: 'from tomorrow, for {count} days',
+        daily: 'your daily number gets you back on pace by payday',
+      },
       daysOver: 'days over pace',
       daysOverOf: '/{day}',
       legendSpent: 'spent this cycle',

@@ -48,6 +48,8 @@ export function updateLedgerSettings(body: UpdateLedgerSettingsBody) {
 
 /** Category and tag names show on entries, so those lists change too. */
 export const categoryQueryKeys = [['categories'], ['transactions']] as const;
+/** How a category counts changes every figure: all of them, so any key. */
+export const categorySpreadQueryKeys = [[]] as const;
 export const tagQueryKeys = [['tags'], ['transactions']] as const;
 
 export function createCategory(body: CreateCategoryBody) {

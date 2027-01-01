@@ -66,6 +66,11 @@ export type Posting = Readonly<{
    * of from its own day (docs/domain.md "Spread spending").
    */
   spread?: true;
+  /**
+   * What the user chose for this line. Without one it follows its category as
+   * it is now, and `spread` is what that says.
+   */
+  spreadChoice?: boolean;
 }>;
 
 export type TransactionKind =
