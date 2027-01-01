@@ -55,6 +55,12 @@ export const allPayeesQuery = queryOptions({
   queryFn: () => call(endpoints.payees, { query: { includeArchived: 'true' } }),
 });
 
+/** The statements imported lately, which can still be undone. */
+export const statementImportsQuery = queryOptions({
+  queryKey: ['statement-imports'],
+  queryFn: () => call(endpoints.statementImports),
+});
+
 export const ledgerSettingsQuery = queryOptions({
   queryKey: ['settings', 'ledger'],
   queryFn: () => call(endpoints.ledgerSettings),

@@ -551,6 +551,27 @@ the display setting: symbol (default, `$12.50`, `€18.00`), ISO code
 short form (`$1.5k`). The formatter only formats. It never adds, converts or
 rounds amounts for display totals.
 
+### 5.2 Reading ahead
+
+Moving to a main screen shows its content, not skeletons. The API runs on the
+interface's own thread, so what is read ahead is read one query at a time and
+never holds up the first screen, a move or typing.
+
+- **About to open.** Hover, focus or touch on a link starts the reads of the
+  screen it leads to, its sub-tab and its address included. A link to a
+  screen's bare path reads the sub-tab it opens.
+- **In the background.** Once the first screen is up and quiet, the other main
+  screens are read one at a time, in the navigation's order and then Settings,
+  each at its first sub-tab: code first, then data, a step for each idle
+  moment. It waits while the user types, clicks or scrolls, while the window is
+  hidden, while another request runs and until setup is done. It runs once for
+  each open view.
+- **How much.** First pages of lists only, and a read no screen shows is kept
+  30 minutes. Sheets, details and the small trends beside a pool's accounts are
+  read when they are shown.
+- **After a write**, only what is on screen is read again; the rest is read
+  again when its screen opens, which shows the earlier figures meanwhile.
+
 ## 6. Screens
 
 Data sources are `/v1` paths. Items marked **(API +)** need an additive API
