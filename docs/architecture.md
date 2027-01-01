@@ -69,6 +69,34 @@ library, or if `main.js` grows past the size budget in `apps/obsidian/build.mjs`
 
 ## 4. Flows
 
+### 4.0 Starting
+
+Obsidian evaluates every plugin at launch, so `src/plugin/main.ts` is a thin
+shell: the view, ribbon, commands, listeners and interval. The rest is in
+`src/plugin/app.ts`, which the shell reaches through one dynamic import, so
+React, Zod, Hono, Kysely, SQLite and the CSS are not evaluated until Allotr is
+first used. Nothing is preloaded. `harness/check-shell.mjs` fails the build
+check if the shell's static imports reach anything else, and
+`harness/lazy-start.mjs` checks the behaviour below.
+
+Opening the view, or running a command:
+
+1. A view puts up the loading screen at once: the app's frame in outline, in
+   Obsidian's colours. A view restored at launch waits for the layout to be
+   ready before going on.
+2. `app.ts` is loaded, once.
+3. This device's `device.json`, SQLite and the stored database are read side by
+   side; then migrations run. The vault backup is attached only after all of it.
+4. The app mounts under the loading screen, which goes when the app has drawn.
+5. Then the start-up check ([§4.3](#43-another-devices-data)) and the scheduled
+   work ([§8](#8-scheduled-jobs)) run. If no view draws within 3 s they start
+   anyway; with no view (a command) they start at once. Until the check has
+   looked at the other devices, no vault backup is written; a write that was
+   due is made after it.
+
+A load that fails shows why, with a button to try again. Unloading the plugin
+part way through mounts nothing and closes what was opened.
+
 ### 4.1 A request
 
 A screen calls `fetch` with a `/v1` path. The plugin hands it that request
@@ -104,7 +132,7 @@ no dated copy is removed until it passes. Diagnostics shows the last result.
 
 ### 4.3 Another device's data
 
-On start, every 15 minutes and when such a file changes, the plugin compares
+On first use, every 15 minutes and when such a file changes, the plugin compares
 other devices' exports with its own:
 
 - already held: nothing happens;
@@ -741,7 +769,7 @@ the device.
 
 ## 8. Scheduled jobs
 
-While the plugin is loaded and its database open, at start (after other
+While the plugin is loaded and its database open, on first use (after other
 devices' data is looked at) and every 15 minutes:
 
 1. **Auto-posting** (domain.md "Recurring entries"). One database transaction

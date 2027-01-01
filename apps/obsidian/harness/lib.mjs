@@ -101,11 +101,12 @@ const BACKUP_DEBOUNCE_MS = 1000;
 /** Long enough for a change to be saved (1.5 s debounce) and backed up: after it, a write that has not happened is not coming. */
 export const BACKUP_SETTLE_MS = BACKUP_DEBOUNCE_MS + 3000;
 
-/** Loads the built plugin. Fails if the backup's debounce is no longer the shipped 10 s, or is no longer where the harness shortens it. */
+/** Loads the built plugin and, as its first use would, the rest of it (lazy-start.mjs drives it without that). Fails if the backup's debounce is no longer the shipped 10 s, or is no longer where the harness shortens it. */
 export async function startPlugin(page) {
   await page.evaluate(async (debounceMs) => {
     const code = await (await fetch('/main.js')).text();
     window.plugin = await window.harness.loadPlugin(code);
+    await window.plugin.loadApp();
     const { backup } = window.plugin;
     if (backup.debounceMs !== 10_000)
       throw new Error(`unexpected backup debounce: ${backup.debounceMs}`);

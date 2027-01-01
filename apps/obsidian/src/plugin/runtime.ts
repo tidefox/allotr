@@ -59,7 +59,11 @@ export function loadSql(): Promise<{ SQL: SqlJsStatic; ms: number }> {
       wasmBinary: wasmBinary.buffer as ArrayBuffer,
     });
     return { SQL, ms: now() - t0 };
-  })();
+  })().catch((error: unknown) => {
+    // A failure is not kept: "Try again" starts over.
+    sqlModule = undefined;
+    throw error;
+  });
   return sqlModule;
 }
 
@@ -127,10 +131,12 @@ export class Runtime {
 
   /** Opens the vault's database from its stored blob, or creates a fresh one. */
   static async open(options: RuntimeOptions): Promise<Runtime> {
-    const { SQL, ms: wasmMs } = await loadSql();
     const r0 = now();
-    const blob = await options.store.load();
-    const blobReadMs = now() - r0;
+    // Side by side: starting SQLite and reading the database do not need each other.
+    const [{ SQL, ms: wasmMs }, { blob, blobReadMs }] = await Promise.all([
+      loadSql(),
+      options.store.load().then((blob) => ({ blob, blobReadMs: now() - r0 })),
+    ]);
     const o0 = now();
     const sqlite = blob === null ? new SQL.Database() : new SQL.Database(blob);
     prepareConnection(sqlite);
