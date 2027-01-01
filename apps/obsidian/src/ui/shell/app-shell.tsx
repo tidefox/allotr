@@ -4,6 +4,7 @@ import { FirstLookContext } from '@/components/first-look';
 import { Frame } from '@/components/layout';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { t } from '@/messages/t';
+import { useWarmUp } from '../preload/use-warm-up.ts';
 import { CommandLine } from './command-line.tsx';
 import { Navigation } from './navigation.tsx';
 import { StatusLine } from './status-line.tsx';
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   useShortcuts();
   const content = useRef<HTMLElement>(null);
   useScrollPosition(content);
+  useWarmUp(content);
   const look = useLook();
   const { typing, onFocus, onBlur } = useTyping();
   return (
