@@ -1,5 +1,11 @@
-// What starting costs, as medians: Obsidian's share (evaluating main.js and
-// onload, paid by everyone at every launch) and ours (opening the view).
+// What starting costs, as medians, in milliseconds.
+// Obsidian's share, paid by everyone at every launch:
+//   load     evaluating main.js and onload (the shell)
+// Ours, paid when Allotr is first opened, each from the tap on the ribbon:
+//   screen   the loading screen is in the page
+//   appLoad  evaluating the rest of main.js (its own duration)
+//   frame    the app has drawn and the loading screen is gone
+//   figure   "left today" is shown
 //   node harness/startup.mjs [chromium|webkit] [--throttle=4] [--runs=7] [--rows=1500]
 import { engines, newHarnessPage, ORIGIN, startPlugin } from './lib.mjs';
 
@@ -94,17 +100,18 @@ for (let run = 0; run < runs; run++) {
       window.plugin = await window.harness.loadPlugin(code);
       const loaded = performance.now();
       window.harness.clickRibbon();
-      const content = await until(
-        () =>
-          (document.querySelector('.allotr-view-content')?.childElementCount ??
-            0) > 0,
-      );
+      const covered = () => document.querySelector('.allotr-loading') !== null;
+      if (!covered()) throw new Error('no loading screen on the tap');
+      document.querySelector('.allotr-loading').getBoundingClientRect();
+      const screen = performance.now();
+      const frame = await until(() => !covered());
       const figure = await until(() => shadow().includes('left today'));
-      const quiet = await until(() => window.plugin.runtime !== null);
       return {
         load: loaded - t0,
-        firstPaint: content - loaded,
-        figure: Math.max(figure, quiet) - loaded,
+        screen: screen - loaded,
+        appLoad: window.plugin.appLoadMs,
+        frame: frame - loaded,
+        figure: figure - loaded,
         longest,
         ...window.plugin.runtime.timings,
       };

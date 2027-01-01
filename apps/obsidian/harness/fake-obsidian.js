@@ -11,6 +11,9 @@
     ribbon: [],
     leaves: [],
     plugins: [],
+    // `?layout=pending`: as while Obsidian starts, until `harness.layoutReady()`.
+    layoutReady: params.get('layout') !== 'pending',
+    whenReady: [],
   };
 
   // Obsidian mobile's floating bottom navbar: a rounded pill over the content.
@@ -340,6 +343,14 @@
         : localStorage.setItem('fake-obsidian:' + k, v),
   };
   app.workspace = {
+    get layoutReady() {
+      return state.layoutReady;
+    },
+    // Runs at once when the layout is already there, as Obsidian's does.
+    onLayoutReady: (callback) => {
+      if (state.layoutReady) callback();
+      else state.whenReady.push(callback);
+    },
     getLeavesOfType: (t) => state.leaves.filter((l) => l.type === t),
     getLeaf: () => {
       const l = new WorkspaceLeaf(app);
@@ -427,6 +438,14 @@
       }
     },
     readFile: (path) => app.vault.files.get(path)?.data ?? null,
+    layoutReady: () => {
+      state.layoutReady = true;
+      for (const callback of state.whenReady.splice(0)) callback();
+    },
+    // A leaf Obsidian saved, opened again by it rather than by the plugin.
+    restoreLeaf: async (type = 'allotr-view') => {
+      await app.workspace.getLeaf().setViewState({ type, active: true });
+    },
     clickRibbon: () => state.ribbon[0] && state.ribbon[0].el.click(),
   };
 })();

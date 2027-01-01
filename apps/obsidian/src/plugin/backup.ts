@@ -461,7 +461,11 @@ export class VaultBackup {
   /** Hashes of the states this device's data descends from, newest first; written to the sidecar. */
   private ancestors: string[] = [];
   private ancestorsDirty = false;
-  private loaded = false;
+  private loading: Promise<void> | null = null;
+  /** False until the first look at the other devices: nothing is written before it. */
+  private checked = false;
+  /** A write was due before that look; it is scheduled again after it. */
+  private wanted = false;
   /** The hash of this device's data at the last check. */
   myHash = '';
 
@@ -472,11 +476,17 @@ export class VaultBackup {
     private readonly debounceMs = 10_000,
   ) {}
 
-  /** Reads this device's own sidecar. Call before anything can save. */
-  async loadOwn(): Promise<void> {
+  /** Reads this device's own sidecar. Must have resolved before anything can save. */
+  loadOwn(): Promise<void> {
     // Once per session: later opens (after an import) keep what this session has learned.
-    if (this.loaded) return;
-    this.loaded = true;
+    this.loading ??= this.readOwn().catch((error: unknown) => {
+      this.loading = null;
+      throw error;
+    });
+    return this.loading;
+  }
+
+  private async readOwn(): Promise<void> {
     const side = await readSidecar(this.app, this.identity().id);
     this.sidecar = side;
     this.basedOn = side?.basedOn;
@@ -501,6 +511,17 @@ export class VaultBackup {
     this.runtime = null;
     window.clearTimeout(this.timer);
     this.timer = undefined;
+  }
+
+  /** The other devices have been looked at (and `hold` set if the user has to choose). */
+  firstCheckDone(): void {
+    if (this.checked) return;
+    this.checked = true;
+    if (this.wanted) this.schedule();
+  }
+
+  get isChecked(): boolean {
+    return this.checked;
   }
 
   keepOldLatest(): void {
@@ -586,6 +607,10 @@ export class VaultBackup {
     this.timer = undefined;
     const runtime = this.runtime;
     if (runtime === null || this.held) return this.chain;
+    if (!this.checked) {
+      this.wanted = true;
+      return this.chain;
+    }
     this.chain = this.chain
       .then(() => this.write(runtime))
       .catch((error: unknown) => {
