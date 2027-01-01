@@ -543,11 +543,14 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
     query = query.where((eb) =>
       eb.or([
         eb('switch_account_id', 'in', accounts),
-        eb.exists(
+        // A list built once. As `exists` per entry, SQLite would walk every
+        // posting of the account each time.
+        eb(
+          'transactions.id',
+          'in',
           eb
             .selectFrom('postings')
-            .select('postings.id')
-            .whereRef('postings.transaction_id', '=', 'transactions.id')
+            .select('postings.transaction_id')
             .where('postings.user_id', '=', userId)
             .where('postings.account_id', 'in', accounts),
         ),

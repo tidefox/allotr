@@ -122,7 +122,9 @@ function kindOf(row: TxRow): AmountKind {
 /** An entry with no category of its own, between two accounts. */
 const isMove = (row: TxRow) => row.moves && row.categoryShort === null;
 
-function EntryCells({
+// A day can hold many rows: selecting one draws again that one and the one
+// left, not the day.
+const EntryCells = memo(function EntryCells({
   row,
   selected,
   columns,
@@ -233,9 +235,9 @@ function EntryCells({
       cells={cells}
     />
   );
-}
+});
 
-function EntryRow({
+const EntryRow = memo(function EntryRow({
   row,
   selected,
   columns,
@@ -258,7 +260,7 @@ function EntryRow({
       />
     </div>
   );
-}
+});
 
 /**
  * One day's rows as a list that can be reordered (docs/ui.md §5, moving

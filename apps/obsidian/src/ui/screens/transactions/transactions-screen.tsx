@@ -18,7 +18,6 @@ import {
   cyclesQuery,
   ledgerQuery,
   todayQuery,
-  type LedgerFilter,
 } from '@/lib/ledger';
 import { t } from '@/messages/t';
 import { EntryDetail } from './detail/entry-detail.tsx';
@@ -29,7 +28,7 @@ import {
   type FilterChip,
 } from './filter-model.ts';
 import { sections, summaryParts, summaryText } from './list-model.ts';
-import { periodEntries, periodRange } from './period.ts';
+import { ledgerFilterOf } from './ledger-filter.ts';
 import {
   hidesDayEntries,
   reorderBlocked,
@@ -87,26 +86,11 @@ export function TransactionsScreen() {
     [navigate],
   );
 
-  const range =
-    today.data === undefined || cycles.data === undefined
-      ? undefined
-      : periodRange(view.period, today.data.today, cycles.data.cycles);
-
-  const filter: LedgerFilter = {
-    ...range,
-    ...(cycles.data === undefined
-      ? {}
-      : periodEntries(view.period, cycles.data.cycles)),
-    q: view.q,
-    payee: view.payee,
-    type: view.type,
-    group: view.group,
-    sort: view.sort,
-    accountId: view.accounts.length === 0 ? undefined : view.accounts.join(','),
-    categoryId:
-      view.categories.length === 0 ? undefined : view.categories.join(','),
-    undone: view.deleted ? 'show' : 'hide',
-  };
+  const { range, filter } = ledgerFilterOf(
+    view,
+    today.data?.today,
+    cycles.data?.cycles,
+  );
   const list = useInfiniteQuery({
     ...ledgerQuery(filter),
     enabled: range !== undefined && range !== null,

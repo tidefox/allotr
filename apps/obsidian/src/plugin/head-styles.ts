@@ -16,7 +16,6 @@ const IDS = {
 // `!important`: these override Obsidian's own padding and size for view content.
 const VIEW_CSS = `
 .view-content.allotr-view-content { padding: 0 !important; overflow: hidden !important; height: 100% !important; }
-.allotr-start-error { white-space: pre-wrap; padding: 12px; user-select: text; }
 `;
 
 const MODAL_CSS = `

@@ -5,21 +5,20 @@ import { Button } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { call } from '@/lib/api';
 import { endpoints } from '@/lib/endpoints';
-import { allAccountsQuery, ledgerSettingsQuery } from '@/lib/ledger';
+import {
+  allAccountsQuery,
+  ledgerSettingsQuery,
+  statementImportsQuery,
+} from '@/lib/ledger';
 import { t } from '@/messages/t';
 import { FailureLine, SettingRow } from './setting-parts.tsx';
 import { formatDay, toBase64, tooLarge } from './statement-model.ts';
 import { StatementSheet, type PickedStatement } from './statement-sheet.tsx';
 import { UndoResult } from './statement-undo.tsx';
 
-const importsKey = ['statement-imports'] as const;
-
 function RecentImports() {
   const queryClient = useQueryClient();
-  const imports = useQuery({
-    queryKey: importsKey,
-    queryFn: () => call(endpoints.statementImports),
-  });
+  const imports = useQuery(statementImportsQuery);
   const accounts = useQuery(allAccountsQuery);
   const locale = useQuery(ledgerSettingsQuery).data?.locale ?? 'en';
   const undo = useMutation({

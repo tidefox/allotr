@@ -1,5 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+  useCallback,
+} from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import type { UpdateLedgerSettingsBody } from '@allotr/shared';
 import { Button, SettingRowFace, settingRowClass } from '@/components/buttons';
@@ -289,13 +294,12 @@ export function EditSheet({
 /** Sheet state for a form that saves part of the settings, then closes. */
 export function useSheet<T = true>() {
   const [open, setOpen] = useState<T | null>(null);
-  return [
-    open,
-    (value: T) => {
-      setOpen(value);
-    },
-    () => {
-      setOpen(null);
-    },
-  ] as const;
+  // The same two functions on every draw, so that a memoised row stays.
+  const show = useCallback((value: T) => {
+    setOpen(value);
+  }, []);
+  const close = useCallback(() => {
+    setOpen(null);
+  }, []);
+  return [open, show, close] as const;
 }

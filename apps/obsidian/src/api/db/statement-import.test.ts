@@ -77,6 +77,7 @@ it('adds the statement tables and leaves the ledger as it was', () => {
     '0036_bill_parts',
     '0037_spread_spending',
     '0038_spread_choice',
+    '0039_drop_postings_user_index',
   ]);
   expect(ledger()).toEqual(kept);
 

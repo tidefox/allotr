@@ -14,6 +14,25 @@ import {
 import { validateAccountsSearch } from './screens/accounts/search-params.ts';
 import { validateReportsSearch } from './screens/reports/reports-search.ts';
 import { validateTransactionsSearch } from './screens/transactions/search-params.ts';
+import { createLoad, nextTask, type Load } from './preload/load.ts';
+import {
+  accountsPlan,
+  budgetPlan,
+  dashboardPlan,
+  reportsPlan,
+  settingsPlan,
+  transactionsPlan,
+} from './preload/plans.ts';
+import {
+  AccountsScreen,
+  BudgetScreen,
+  Dashboard,
+  ReportsScreen,
+  SettingsScreen,
+  SetupScreen,
+  ThemeEditorScreen,
+  TransactionsScreen,
+} from './screens.ts';
 import { AppShell } from './shell/app-shell.tsx';
 import { isSubTab, subTabs } from './nav-items.ts';
 import { queryOrCached } from '@/lib/query-client';
@@ -26,41 +45,18 @@ import { t } from '@/messages/t';
 
 // The route tree (docs/ui.md §6).
 
-// Screens load on demand so the first page carries only the shell.
-const Dashboard = lazyRouteComponent(
-  () => import('./screens/dashboard/dashboard.tsx'),
-  'Dashboard',
-);
-const AccountsScreen = lazyRouteComponent(
-  () => import('./screens/accounts/accounts-screen.tsx'),
-  'AccountsScreen',
-);
-const BudgetScreen = lazyRouteComponent(
-  () => import('./screens/budget/budget-screen.tsx'),
-  'BudgetScreen',
-);
-const ReportsScreen = lazyRouteComponent(
-  () => import('./screens/reports/reports-screen.tsx'),
-  'ReportsScreen',
-);
-const SettingsScreen = lazyRouteComponent(
-  () => import('./screens/settings/settings-screen.tsx'),
-  'SettingsScreen',
-);
-const ThemeEditorScreen = lazyRouteComponent(
-  () => import('./screens/settings/theme-editor-screen.tsx'),
-  'ThemeEditorScreen',
-);
-const SetupScreen = lazyRouteComponent(
-  () => import('./screens/setup/setup-screen.tsx'),
-  'SetupScreen',
-);
-const TransactionsScreen = lazyRouteComponent(
-  () => import('./screens/transactions/transactions-screen.tsx'),
-  'TransactionsScreen',
-);
-
 export type RouterContext = { queryClient: QueryClient };
+
+// A loader starts a screen's reads as soon as the user is about to open it
+// (hover, focus or touch) and never holds the screen back. Opening it needs no
+// loader: the screen asks for itself.
+function ahead(
+  { context, preload }: { context: RouterContext; preload: boolean },
+  plan: (load: Load) => Promise<void>,
+): void {
+  if (preload)
+    void plan(createLoad(context.queryClient, nextTask)).catch(() => undefined);
+}
 
 // A failed guard offers a retry instead of a dead end. Invalidating runs the guards again.
 function RouteError({ error }: ErrorComponentProps) {
@@ -97,9 +93,20 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: '_app',
-  beforeLoad: async ({ context }) => ({
-    session: await queryOrCached(context.queryClient, sessionQuery),
-  }),
+  // Setup is asked for along with the session, not after it, by the pages
+  // that need it.
+  beforeLoad: async ({ context, location }) => {
+    const setup =
+      location.pathname === '/' || location.pathname === '/setup'
+        ? queryOrCached(context.queryClient, setupQuery)
+        : undefined;
+    // The page that awaits it says what went wrong.
+    setup?.catch(() => undefined);
+    return {
+      session: await queryOrCached(context.queryClient, sessionQuery),
+      setup,
+    };
+  },
   component: AppShell,
 });
 
@@ -108,8 +115,12 @@ const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
   beforeLoad: async ({ context }) => {
-    const { finished } = await queryOrCached(context.queryClient, setupQuery);
+    const { finished } = await (context.setup ??
+      queryOrCached(context.queryClient, setupQuery));
     if (!finished) throw redirect({ to: '/setup' });
+  },
+  loader: (args) => {
+    ahead(args, dashboardPlan);
   },
   component: Dashboard,
 });
@@ -126,6 +137,10 @@ const budgetRoute = createRoute({
   path: '/budget/$sub',
   beforeLoad: ({ params }) => {
     if (!isSubTab('budget', params.sub)) throw redirect({ to: '/budget' });
+  },
+  loader: (args) => {
+    const { sub } = args.params;
+    if (isSubTab('budget', sub)) ahead(args, (load) => budgetPlan(load, sub));
   },
   component: BudgetScreen,
 });
@@ -147,6 +162,12 @@ const reportsRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!isSubTab('reports', params.sub)) throw redirect({ to: '/reports' });
   },
+  loaderDeps: ({ search }) => search,
+  loader: (args) => {
+    const { sub } = args.params;
+    if (isSubTab('reports', sub))
+      ahead(args, (load) => reportsPlan(load, sub, args.deps));
+  },
   component: ReportsScreen,
 });
 
@@ -165,6 +186,11 @@ const settingsRoute = createRoute({
   path: '/settings/$sub',
   beforeLoad: ({ params }) => {
     if (!isSubTab('settings', params.sub)) throw redirect({ to: '/settings' });
+  },
+  loader: (args) => {
+    const { sub } = args.params;
+    if (isSubTab('settings', sub))
+      ahead(args, (load) => settingsPlan(load, sub));
   },
   component: SettingsScreen,
 });
@@ -187,6 +213,9 @@ const accountsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/accounts',
   validateSearch: validateAccountsSearch,
+  loader: (args) => {
+    ahead(args, accountsPlan);
+  },
   component: AccountsScreen,
 });
 const accountsSubRoute = createRoute({
@@ -197,6 +226,9 @@ const accountsSubRoute = createRoute({
     if (params.sub === 'all' || !isSubTab('accounts', params.sub))
       throw redirect({ to: '/accounts' });
   },
+  loader: (args) => {
+    ahead(args, accountsPlan);
+  },
   component: AccountsScreen,
 });
 
@@ -205,6 +237,10 @@ const transactionsRoute = createRoute({
   path: '/transactions',
   // The filter, period, group and selection live in the URL (docs/ui.md §5).
   validateSearch: validateTransactionsSearch,
+  loaderDeps: ({ search }) => search,
+  loader: (args) => {
+    ahead(args, (load) => transactionsPlan(load, args.deps));
+  },
   component: TransactionsScreen,
 });
 
@@ -212,7 +248,8 @@ const setupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/setup',
   beforeLoad: async ({ context }) => {
-    const setup = await queryOrCached(context.queryClient, setupQuery);
+    const setup = await (context.setup ??
+      queryOrCached(context.queryClient, setupQuery));
     if (setup.finished) throw redirect({ to: '/' });
   },
   component: SetupScreen,

@@ -191,6 +191,9 @@ function nativeInset(
   };
 }
 
+/** Resolves the safe area (bottom) and Obsidian's spacing (top), native bar (left) and keyboard (right) variables to pixels, for the probe `trackBottomInset` adds. */
+export const PROBE_CSS = `.allotr-probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding-top: max(0px, var(--view-bottom-spacing, 0px)); padding-right: max(0px, var(--keyboard-height, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: max(0px, var(--native-toolbar-clearance, 0px)); }`;
+
 /** Starts tracking. Does nothing (and reports "not mobile") off mobile. */
 export function trackBottomInset(host: HTMLElement): LayoutController {
   const doc = host.ownerDocument;
