@@ -799,7 +799,8 @@ Example: on-budget $1,800 after bills are reserved, 31 days left → $58.06/day.
 ## Spread spending
 
 An expense line counts against its day or is *spread*
-(`postings.spread`). Spreading suits the odd larger purchase:
+(`postings.spread`, [ADR 0054](adr/0054-spread-spending.md)). Spreading suits
+the odd larger purchase:
 
 - A spread line is left out of `spent_today`. `available` has dropped by it
   all the same, so it lowers `start_of_day`, and with it `today_allowance`, by
