@@ -1,3 +1,4 @@
+import { corners } from './chart-model.ts';
 import { describe, expect, it } from 'vitest';
 import {
   domainOf,
@@ -62,5 +63,27 @@ describe('chart model', () => {
     expect(
       readingsOf([{ points: [{ x: 0, y: 1 }], hoverLabels: ['$1'] }])[0]?.text,
     ).toBe('$1');
+  });
+});
+
+describe('corners', () => {
+  const line = (...ys: number[]) => corners(ys.map((y, x) => ({ x, y })));
+
+  it('draws an even line in one piece, rounding aside', () => {
+    expect(line(10, 20, 31, 41, 51)).toEqual([
+      [
+        { x: 0, y: 10 },
+        { x: 4, y: 51 },
+      ],
+    ]);
+  });
+
+  it('turns where the slope changes', () => {
+    expect(line(100, 200, 250, 300).map(([, to]) => to.x)).toEqual([1, 3]);
+  });
+
+  it('has nothing to draw for a point or none', () => {
+    expect(line(5)).toEqual([]);
+    expect(line()).toEqual([]);
   });
 });

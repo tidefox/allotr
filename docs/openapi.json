@@ -4430,6 +4430,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -9823,6 +9832,12 @@
                   "occurredOn": {
                     "type": "string",
                     "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                  },
+                  "spread": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -9991,6 +10006,84 @@
                         "before",
                         "after"
                       ]
+                    },
+                    "allowance": {
+                      "type": "object",
+                      "properties": {
+                        "before": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
+                        "after": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
+                        "change": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "before",
+                        "after",
+                        "change"
+                      ]
+                    },
+                    "daysLeft": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "spread": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
                     }
                   },
                   "required": [
@@ -10003,7 +10096,10 @@
                     "reachesSetAside",
                     "overspend",
                     "needsConfirmation",
-                    "leftToday"
+                    "leftToday",
+                    "allowance",
+                    "daysLeft",
+                    "spread"
                   ]
                 }
               }
@@ -14525,6 +14621,12 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64
+                      },
+                      "spread": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -14711,6 +14813,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -15413,6 +15524,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -16494,6 +16614,12 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64
+                      },
+                      "spread": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -16686,6 +16812,84 @@
                         "before",
                         "after"
                       ]
+                    },
+                    "allowance": {
+                      "type": "object",
+                      "properties": {
+                        "before": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
+                        "after": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
+                        "change": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "before",
+                        "after",
+                        "change"
+                      ]
+                    },
+                    "daysLeft": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "spread": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
                     }
                   },
                   "required": [
@@ -16698,7 +16902,10 @@
                     "reachesSetAside",
                     "overspend",
                     "needsConfirmation",
-                    "leftToday"
+                    "leftToday",
+                    "allowance",
+                    "daysLeft",
+                    "spread"
                   ]
                 }
               }
@@ -17207,6 +17414,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -18275,6 +18491,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -18735,6 +18960,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -19585,6 +19819,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -20045,6 +20288,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -21221,6 +21473,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -24847,6 +25108,12 @@
                               "refund"
                             ]
                           },
+                          "spread": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
                           "position": {
                             "type": "integer"
                           },
@@ -24940,6 +25207,7 @@
                           "parentId",
                           "isPaycheck",
                           "incomeClass",
+                          "spread",
                           "position",
                           "colour",
                           "icon",
@@ -25164,6 +25432,12 @@
                       "refund"
                     ]
                   },
+                  "spread": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "position": {
                     "type": "integer",
                     "minimum": 0,
@@ -25287,6 +25561,12 @@
                         "refund"
                       ]
                     },
+                    "spread": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -25380,6 +25660,7 @@
                     "parentId",
                     "isPaycheck",
                     "incomeClass",
+                    "spread",
                     "position",
                     "colour",
                     "icon",
@@ -25674,6 +25955,12 @@
                         "refund"
                       ]
                     },
+                    "spread": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -25767,6 +26054,7 @@
                     "parentId",
                     "isPaycheck",
                     "incomeClass",
+                    "spread",
                     "position",
                     "colour",
                     "icon",
@@ -25991,6 +26279,12 @@
                       "refund"
                     ]
                   },
+                  "spread": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "position": {
                     "type": "integer",
                     "minimum": 0,
@@ -26119,6 +26413,12 @@
                         "refund"
                       ]
                     },
+                    "spread": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -26212,6 +26512,7 @@
                     "parentId",
                     "isPaycheck",
                     "incomeClass",
+                    "spread",
                     "position",
                     "colour",
                     "icon",
@@ -29193,6 +29494,15 @@
                                   ],
                                   "minLength": 1,
                                   "maxLength": 64
+                                },
+                                "spread": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                },
+                                "spreadChoice": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -30074,6 +30384,12 @@
                                 "amountMinor",
                                 "currency"
                               ]
+                            },
+                            "spread": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -30131,6 +30447,12 @@
                         "enum": [
                           "own",
                           "outside"
+                        ]
+                      },
+                      "spread": {
+                        "type": [
+                          "boolean",
+                          "null"
                         ]
                       }
                     },
@@ -30199,6 +30521,12 @@
                               "required": [
                                 "amountMinor",
                                 "currency"
+                              ]
+                            },
+                            "spread": {
+                              "type": [
+                                "boolean",
+                                "null"
                               ]
                             }
                           },
@@ -30498,6 +30826,15 @@
                             ],
                             "minLength": 1,
                             "maxLength": 64
+                          },
+                          "spread": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -30965,6 +31302,15 @@
                             ],
                             "minLength": 1,
                             "maxLength": 64
+                          },
+                          "spread": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31730,6 +32076,15 @@
                             ],
                             "minLength": 1,
                             "maxLength": 64
+                          },
+                          "spread": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -32580,6 +32935,15 @@
                                       ],
                                       "minLength": 1,
                                       "maxLength": 64
+                                    },
+                                    "spread": {
+                                      "type": "boolean",
+                                      "enum": [
+                                        true
+                                      ]
+                                    },
+                                    "spreadChoice": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -33281,6 +33645,15 @@
                             ],
                             "minLength": 1,
                             "maxLength": 64
+                          },
+                          "spread": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -34046,6 +34419,15 @@
                             ],
                             "minLength": 1,
                             "maxLength": 64
+                          },
+                          "spread": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "spreadChoice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -34673,6 +35055,12 @@
                                 "amountMinor",
                                 "currency"
                               ]
+                            },
+                            "spread": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -34733,6 +35121,12 @@
                         "enum": [
                           "own",
                           "outside"
+                        ]
+                      },
+                      "spread": {
+                        "type": [
+                          "boolean",
+                          "null"
                         ]
                       }
                     },
@@ -34801,6 +35195,12 @@
                               "required": [
                                 "amountMinor",
                                 "currency"
+                              ]
+                            },
+                            "spread": {
+                              "type": [
+                                "boolean",
+                                "null"
                               ]
                             }
                           },
@@ -35106,6 +35506,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -35566,6 +35975,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -36487,6 +36905,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -36947,6 +37374,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -38739,6 +39175,12 @@
                             "amountMinor",
                             "currency"
                           ]
+                        },
+                        "spread": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -38908,6 +39350,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -39383,6 +39834,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -40169,6 +40629,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -40864,6 +41333,12 @@
                             "amountMinor",
                             "currency"
                           ]
+                        },
+                        "spread": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -41030,6 +41505,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -41802,6 +42286,15 @@
                                 ],
                                 "minLength": 1,
                                 "maxLength": 64
+                              },
+                              "spread": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "spreadChoice": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -42848,6 +43341,15 @@
                                       ],
                                       "minLength": 1,
                                       "maxLength": 64
+                                    },
+                                    "spread": {
+                                      "type": "boolean",
+                                      "enum": [
+                                        true
+                                      ]
+                                    },
+                                    "spreadChoice": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -43809,6 +44311,12 @@
                         null
                       ]
                     },
+                    "spread": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
                     "pieces": {
                       "type": "array",
                       "items": {
@@ -43828,6 +44336,7 @@
                               "date",
                               "time",
                               "funding",
+                              "spread",
                               "tag",
                               "person",
                               "person-amount",
@@ -43919,6 +44428,7 @@
                               "date-not-allowed",
                               "time-not-allowed",
                               "outside-not-allowed",
+                              "spread-not-allowed",
                               "tag-not-allowed",
                               "note-not-allowed",
                               "owe-not-allowed",
@@ -44106,6 +44616,7 @@
                     "tags",
                     "note",
                     "funding",
+                    "spread",
                     "pieces",
                     "missing",
                     "problems",
@@ -44563,6 +45074,22 @@
                         "currency"
                       ]
                     },
+                    "spreadToday": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
                     "billsPaidToday": {
                       "type": "object",
                       "properties": {
@@ -44684,6 +45211,22 @@
                       ]
                     },
                     "paceSpent": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": [
+                        "amountMinor",
+                        "currency"
+                      ]
+                    },
+                    "cycleSpread": {
                       "type": "object",
                       "properties": {
                         "amountMinor": {
@@ -44961,6 +45504,47 @@
                         "currency"
                       ]
                     },
+                    "catchUp": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "perDay": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
+                        "days": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "until": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
+                        "byNumber": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "perDay",
+                        "days",
+                        "until",
+                        "byNumber"
+                      ]
+                    },
                     "allowanceChange": {
                       "type": [
                         "object",
@@ -45149,6 +45733,7 @@
                     "reservedIous",
                     "startOfDay",
                     "spentToday",
+                    "spreadToday",
                     "billsPaidToday",
                     "todayAllowance",
                     "leftToday",
@@ -45158,8 +45743,10 @@
                     "dailyBase",
                     "cycleSpent",
                     "paceSpent",
+                    "cycleSpread",
                     "allocation",
                     "paceDiff",
+                    "catchUp",
                     "allowanceChange",
                     "billsDue",
                     "cycleBills",
@@ -46495,6 +47082,22 @@
                               "currency"
                             ]
                           },
+                          "dailyPace": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ]
+                          },
                           "availableEnd": {
                             "type": [
                               "object",
@@ -46596,6 +47199,7 @@
                           "spent",
                           "cumulativeSpent",
                           "pace",
+                          "dailyPace",
                           "availableEnd",
                           "allowance",
                           "forecast",
@@ -63301,6 +63905,9 @@
                             "refund"
                           ]
                         },
+                        "spread": {
+                          "type": "boolean"
+                        },
                         "colour": {
                           "type": "string",
                           "enum": [
@@ -63755,6 +64362,9 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 201
+                                },
+                                "spread": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -64072,6 +64682,9 @@
                                       "amountMinor",
                                       "currency"
                                     ]
+                                  },
+                                  "spread": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -64137,6 +64750,9 @@
                                 "own",
                                 "outside"
                               ]
+                            },
+                            "spread": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -64207,6 +64823,9 @@
                                       "amountMinor",
                                       "currency"
                                     ]
+                                  },
+                                  "spread": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -68529,6 +69148,9 @@
                               "refund"
                             ]
                           },
+                          "spread": {
+                            "type": "boolean"
+                          },
                           "colour": {
                             "type": "string",
                             "enum": [
@@ -68983,6 +69605,9 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 201
+                                  },
+                                  "spread": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -69300,6 +69925,9 @@
                                         "amountMinor",
                                         "currency"
                                       ]
+                                    },
+                                    "spread": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -69365,6 +69993,9 @@
                                   "own",
                                   "outside"
                                 ]
+                              },
+                              "spread": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -69435,6 +70066,9 @@
                                         "amountMinor",
                                         "currency"
                                       ]
+                                    },
+                                    "spread": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [

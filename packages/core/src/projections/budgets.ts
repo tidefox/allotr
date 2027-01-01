@@ -229,6 +229,8 @@ export type SpendLine = Readonly<{
    * spending itself, so it is left out of spent figures and reports.
    */
   loan: boolean;
+  /** Taken from every day left rather than from its own (ADR 0054). */
+  spread: boolean;
   /** The part its own budget had left, paid from it. */
   own: bigint;
   /** What the shortfall took from each source, in the order taken. */
@@ -272,7 +274,10 @@ export type Refill = Readonly<{
   returnId: string;
   restored: readonly CoverTake[];
   toFree: bigint;
-  /** For a refund: what went back to set-aside and to daily budgets. */
+  /**
+   * For a refund: what went back to set-aside and to daily budgets, leaving
+   * out what spread lines had taken, which never counted against a day.
+   */
   refund?: Readonly<{
     entryId: TransactionId;
     purchaseId: TransactionId;
@@ -329,6 +334,8 @@ export type CountedSpend = Readonly<{
   amount: bigint;
   /** Money lent to people, not spending. */
   loan: boolean;
+  /** Taken from every day left rather than from its own (ADR 0054). */
+  spread: boolean;
 }>;
 
 // The expense lines of every entry that was paid from a counted account and
@@ -413,6 +420,7 @@ export function countedSpendLines(
         categoryId: posting.categoryId,
         amount: full - cut,
         loan: false,
+        spread: posting.spread === true,
       });
     }
     if (lent.length > 0) {
@@ -421,6 +429,7 @@ export function countedSpendLines(
         categoryId: null,
         amount: lent.reduce((sum, { at }) => sum + (values[at] ?? 0n), 0n),
         loan: true,
+        spread: false,
       });
     }
   }
@@ -546,7 +555,13 @@ const left = (s: Mutable) => leftOf(s);
 const min = (a: bigint, b: bigint) => (a < b ? a : b);
 const positive = (a: bigint) => (a > 0n ? a : 0n);
 
-type Take = { source: CoverSource; amount: bigint; refilled: bigint };
+type Take = {
+  source: CoverSource;
+  amount: bigint;
+  refilled: bigint;
+  /** Taken by a spread line. */
+  spread: boolean;
+};
 
 /** What of an expense line a refund has not yet taken back. */
 type Counted = {
@@ -557,6 +572,7 @@ type Counted = {
   net: bigint;
   /** The start of the period it counted in. */
   period: LocalDate;
+  spread: boolean;
 };
 
 // What each live refund gave back to the counted accounts, as a return
@@ -743,7 +759,8 @@ export function foldBudgets(
         let rest = BigInt(ret.amount.amountMinor);
         let toHold = 0n;
         let toDaily = 0n;
-        const gaveBack = (target: Mutable, amount: bigint) => {
+        const gaveBack = (target: Mutable, amount: bigint, spread: boolean) => {
+          if (spread) return;
           if (target.budget.mode === 'set-aside') toHold += amount;
           else toDaily += amount;
         };
@@ -757,7 +774,7 @@ export function foldBudgets(
           target.restored += give;
           take.refilled += give;
           rest -= give;
-          gaveBack(target, give);
+          gaveBack(target, give, take.spread);
           restored.push({ source: take.source, amount: give });
         }
         if (later) {
@@ -796,7 +813,7 @@ export function foldBudgets(
           if (target !== undefined) {
             target.spent -= give;
             target.overflow -= past;
-            gaveBack(target, give - past);
+            gaveBack(target, give - past, counted.spread);
           } else if (counted.budgetId === null) {
             unbudgeted = positive(unbudgeted - give);
           }
@@ -894,12 +911,14 @@ export function foldBudgets(
           overflow: line.amount - ownPart,
           net: line.amount,
           period: period.from,
+          spread: line.spread,
         });
         countedBy.set(line.entryId, counted);
       }
       const takeKey = line.loan ? loanKey(line.entryId) : line.entryId;
       const list = takesBy.get(takeKey) ?? [];
-      for (const t of taken) list.push({ ...t, refilled: 0n });
+      for (const t of taken)
+        list.push({ ...t, refilled: 0n, spread: line.spread });
       takesBy.set(takeKey, list);
       cashOfEntry.set(line.entryId, cash + line.amount);
       spend.push({
@@ -909,6 +928,7 @@ export function foldBudgets(
         amount: line.amount,
         budgetId: budget === null ? null : budget.id,
         loan: line.loan,
+        spread: line.spread,
         own: ownPart,
         covers: taken,
         uncovered: shortfall,

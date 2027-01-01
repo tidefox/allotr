@@ -184,7 +184,7 @@ export {
 export {
   balanceHistory,
   cycleDays,
-  paceDiff,
+  paceToday,
   type CycleDay,
   type CycleDays,
 } from './projections/series.ts';

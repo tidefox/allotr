@@ -48,11 +48,13 @@ const system = (
   role: 'expenses' | 'income' | 'conversion',
   amount: Money,
   categoryId: string | null = null,
+  spreadChoice?: boolean,
 ) => ({
   accountId: `${role}-${amount.currency}`,
   systemRole: role,
   amount,
   categoryId,
+  ...(spreadChoice === undefined ? {} : { spreadChoice }),
 });
 
 // The postings core builds for a request (packages/core build.ts).
@@ -108,7 +110,14 @@ function entryFor(body: CreateTransactionBody): TransactionView {
       ? [
           own(body.accountId, neg(body.amount)),
           ...conversion,
-          ...lines.map((l) => system('expenses', l.amount, l.categoryId)),
+          ...lines.map((l) =>
+            system(
+              'expenses',
+              l.amount,
+              l.categoryId,
+              body.spread ?? undefined,
+            ),
+          ),
         ]
       : [
           ...lines.map((l) => system('income', neg(l.amount), l.categoryId)),
@@ -146,9 +155,10 @@ const spend = fc
     currency,
     fc.option(currency, { nil: undefined }),
     fc.integer({ min: 1, max: 3 }),
+    fc.option(fc.boolean(), { nil: undefined }),
     entryFields,
   )
-  .chain(([kind, own, foreign, parts, fields]) =>
+  .chain(([kind, own, foreign, parts, spread, fields]) =>
     fc
       .record({
         amount: amount(own),
@@ -169,7 +179,12 @@ const spend = fc
           ...fields,
         };
         return kind === 'expense'
-          ? { kind: 'expense', ...common }
+          ? {
+              kind: 'expense',
+              ...common,
+              // A split's lines keep what they had without being sent.
+              ...('lines' in common || spread === undefined ? {} : { spread }),
+            }
           : { kind: 'income', ...common };
       }),
   );

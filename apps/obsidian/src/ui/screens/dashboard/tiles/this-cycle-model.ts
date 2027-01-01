@@ -31,7 +31,7 @@ export function paceFigure(paceDiff: Money): PaceFigure {
 }
 
 export interface CycleView {
-  /** Pace spending so far: the series' last point. */
+  /** Pace and spread spending so far: the series' last point. */
   spent: Money | null;
   /** The even-pace figure for today. */
   pace: Money | null;
@@ -40,7 +40,7 @@ export interface CycleView {
   /** 1-based day of the cycle, and how many days it has. */
   day: number;
   length: number;
-  /** Cumulative pace spending per day with figures, x = day index. */
+  /** Cumulative pace and spread spending per day with figures, x = day index. */
   spentPoints: Point[];
   /**
    * Where spending is heading at the recent daily rate, from today to the
@@ -49,8 +49,8 @@ export interface CycleView {
   forecastPoints: Point[];
   /** The forecast's 80% range on the same days (server figures). */
   forecastBand: BandPoint[];
-  /** The even pace from the first day to the last. */
-  reference: { from: Point; to: Point } | null;
+  /** The even pace by the end of each day; null without days. */
+  reference: readonly Point[] | null;
   /** Index of today in `days`; -1 when the series has no figures yet. */
   todayIndex: number;
 }
@@ -80,22 +80,21 @@ export function coverUsedItems(
 }
 
 /**
- * The even pace of one day: the server's figure for the end of the first one,
- * and null without days. An even pace is the same every day.
+ * The even pace of today, or of the last day with figures: what spread
+ * spending left of it. Null without days.
  */
 export function dailyPace(days: readonly CycleDayView[]): Money | null {
-  return days[0]?.pace ?? null;
+  return (todayRow(days) ?? days[0])?.dailyPace ?? null;
 }
 
-/** Whether a day passed the even daily pace: the line it is drawn against. */
+/** Whether a day passed its own even pace: the line it is drawn against. */
 export function isOver(
-  day: Pick<CycleDayView, 'spent'>,
-  pace: Money | null,
+  day: Pick<CycleDayView, 'spent' | 'dailyPace'>,
 ): boolean {
-  if (day.spent === null || pace === null) return false;
   return (
+    day.spent !== null &&
     day.spent.amountMinor > 0 &&
-    day.spent.amountMinor > Math.max(0, pace.amountMinor)
+    day.spent.amountMinor > Math.max(0, day.dailyPace.amountMinor)
   );
 }
 
@@ -141,12 +140,10 @@ export function figuresAside(
 export function cycleView(days: readonly CycleDayView[]): CycleView {
   const row = todayRow(days);
   const todayIndex = row === undefined ? -1 : days.indexOf(row);
-  const first = days[0];
-  const last = days.at(-1);
   return {
     spent: row?.cumulativeSpent ?? null,
     pace: row?.pace ?? null,
-    daysOver: days.filter((day) => isOver(day, dailyPace(days))).length,
+    daysOver: days.filter(isOver).length,
     day: todayIndex + 1,
     length: days.length,
     spentPoints: days.flatMap((day, x) =>
@@ -169,12 +166,9 @@ export function cycleView(days: readonly CycleDayView[]): CycleView {
           ],
     ),
     reference:
-      first === undefined || last === undefined
+      days.length === 0
         ? null
-        : {
-            from: { x: 0, y: first.pace.amountMinor },
-            to: { x: days.length - 1, y: last.pace.amountMinor },
-          },
+        : days.map((day, x) => ({ x, y: day.pace.amountMinor })),
     todayIndex,
   };
 }

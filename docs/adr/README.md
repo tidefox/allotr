@@ -66,3 +66,4 @@ kept in `docs/drafts/`, which git ignores.
 - [0051 A bill payment says how much of an entry paid which due date](0051-bill-parts.md)
 - [0052 The database is saved in pieces](0052-saving-in-pieces.md)
 - [0053 Two typefaces, and raised surfaces inside panes](0053-two-typefaces-and-raised-surfaces.md)
+- [0054 Spending can be spread to payday](0054-spread-spending.md)

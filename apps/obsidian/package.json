@@ -29,6 +29,7 @@
     "harness:saving": "node harness/saving.mjs",
     "harness:settings": "node harness/settings.mjs",
     "harness:sqljs": "node harness/sqljs-compat.mjs",
+    "harness:spread": "node harness/spread.mjs",
     "harness:statement": "node harness/statement.mjs",
     "shots": "node harness/shots.mjs",
     "shots:readme": "node harness/readme-shots.mjs",

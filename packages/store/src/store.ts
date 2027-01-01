@@ -41,6 +41,7 @@ import { placeNewEntry, type DayCache } from './entry-order.ts';
 import { appendFactEvent, atomically } from './events.ts';
 import { newId } from './ids.ts';
 import { cachedLoad } from './ledger-cache.ts';
+import { choiceOf, loadCategorySpreads, spreadOf } from './spread.ts';
 
 // Persistence for the ledger. Rows are always read and written for one
 // user (invariant 7); transactions and postings are only ever inserted
@@ -139,7 +140,7 @@ async function readLedger(
   userId: string,
   chart: Chart,
 ): Promise<readonly Transaction[]> {
-  const [transactions, postings] = await Promise.all([
+  const [transactions, postings, spreads] = await Promise.all([
     db
       .selectFrom('transactions')
       .leftJoin(
@@ -159,12 +160,17 @@ async function readLedger(
         'amount_minor',
         'currency',
         'category_id',
+        'spread_choice',
       ])
       .where('user_id', '=', userId)
       .orderBy('transaction_id')
       .orderBy('position')
       .execute(),
+    loadCategorySpreads(db, userId),
   ]);
+  const outside = new Set(
+    transactions.filter((t) => t.funding === 'outside').map((t) => t.id),
+  );
   const legs = new Map<string, PostingDraft[]>();
   for (const row of postings) {
     const list = legs.get(row.transaction_id) ?? [];
@@ -172,6 +178,14 @@ async function readLedger(
       accountId: accountId(row.account_id),
       amount: money(row.amount_minor, row.currency),
       categoryId: row.category_id === null ? null : categoryId(row.category_id),
+      ...(row.category_id !== null &&
+      chart.get(accountId(row.account_id))?.systemRole === 'expenses'
+        ? spreadOf(
+            choiceOf(row.spread_choice),
+            // Outside money was never in the daily number to begin with.
+            !outside.has(row.transaction_id) && spreads(row.category_id),
+          )
+        : {}),
     });
     legs.set(row.transaction_id, list);
   }
@@ -335,6 +349,9 @@ async function appendTransactionRows(
     amountMinor: posting.amount.amountMinor,
     currency: posting.amount.currency,
     categoryId: posting.categoryId,
+    ...(posting.spreadChoice === undefined
+      ? {}
+      : { spread: posting.spreadChoice }),
   }));
   await db
     .insertInto('transactions')
@@ -379,6 +396,8 @@ async function appendTransactionRows(
           currency: posting.currency,
           category_id: posting.categoryId,
           position,
+          spread_choice:
+            posting.spread === undefined ? null : posting.spread ? 1 : 0,
         })),
       )
       .execute();

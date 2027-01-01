@@ -83,3 +83,23 @@ describe('fact events, schema 3: a refund', () => {
     expect(foldFacts(third.events)).toEqual(third.expected);
   });
 });
+
+describe('fact events, schema 4: a spread line', () => {
+  const fourth = read(4);
+
+  it('marks only the entry with a spread line as schema 4', () => {
+    for (const event of fourth.events) {
+      const schema =
+        factPayloadSchemas[event.type as keyof typeof factPayloadSchemas];
+      expect(schema.safeParse(event.payload).success, event.eventId).toBe(true);
+      expect(event.schema, event.eventId).toBe(
+        factSchemaOf(event.payload as object),
+      );
+    }
+    expect(fourth.events.map((e) => e.schema)).toEqual([1, 4]);
+  });
+
+  it('folds to the recorded rows', () => {
+    expect(foldFacts(fourth.events)).toEqual(fourth.expected);
+  });
+});

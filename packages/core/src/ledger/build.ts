@@ -24,6 +24,8 @@ export type PostingDraft = Readonly<{
   accountId: AccountId;
   amount: Money;
   categoryId?: CategoryId | null;
+  spread?: boolean;
+  spreadChoice?: boolean;
 }>;
 
 export type TransactionDraft = Readonly<{
@@ -102,6 +104,17 @@ function checked(
         `Account ${accountId} holds ${account.currency}, not ${amount.currency}.`,
       );
     }
+    const { spreadChoice } = draftPosting;
+    const spread = draftPosting.spread === true;
+    if (
+      (spread || spreadChoice !== undefined) &&
+      account.systemRole !== 'expenses'
+    ) {
+      throw new LedgerError(
+        'ledger.invalid_transaction',
+        'Only spending can be spread over the days left.',
+      );
+    }
     sums.set(
       amount.currency,
       (sums.get(amount.currency) ?? 0n) + BigInt(amount.amountMinor),
@@ -110,6 +123,9 @@ function checked(
       accountId,
       amount,
       categoryId: draftPosting.categoryId ?? null,
+      // Absent, not false, so an entry that is not spread is as it was.
+      ...(spread ? { spread: true as const } : {}),
+      ...(spreadChoice === undefined ? {} : { spreadChoice }),
     });
   });
 
@@ -210,6 +226,10 @@ export type SplitLine = Readonly<{
   categoryId: CategoryId;
   /** In the currency of the category side: the foreign price if any. */
   amount: Money;
+  /** Spending only: taken from every day left, not from its own. */
+  spread?: boolean;
+  /** Set when the user chose `spread` for this line. */
+  spreadChoice?: boolean;
 }>;
 
 export type SpendInput = Readonly<
@@ -220,17 +240,40 @@ export type SpendInput = Readonly<
     /** The price in another currency when it differs from the account's. */
     foreignAmount?: Money;
   } & (
-    | { categoryId: CategoryId; lines?: never }
-    | { categoryId?: never; lines: readonly SplitLine[] }
+    | (Omit<SplitLine, 'amount'> & { lines?: never })
+    | {
+        categoryId?: never;
+        spread?: never;
+        spreadChoice?: never;
+        lines: readonly SplitLine[];
+      }
   )
 >;
+
+/** What a line says about being spread, as its posting takes it. */
+export function spreadFields(
+  line: Readonly<{ spread?: boolean; spreadChoice?: boolean }>,
+): Pick<PostingDraft, 'spread' | 'spreadChoice'> {
+  return {
+    spread: line.spread === true,
+    ...(line.spreadChoice === undefined
+      ? {}
+      : { spreadChoice: line.spreadChoice }),
+  };
+}
 
 // The category side of an expense or income: one line, or a split whose
 // lines are in `total`'s currency, name distinct categories and add up to
 // it exactly.
 function categoryLines(input: SpendInput, total: Money): readonly SplitLine[] {
   if (input.lines === undefined) {
-    return [{ categoryId: input.categoryId, amount: total }];
+    return [
+      {
+        categoryId: input.categoryId,
+        amount: total,
+        ...spreadFields(input),
+      },
+    ];
   }
   const { lines } = input;
   if (
@@ -287,6 +330,7 @@ export function expense(
         accountId: expenses,
         amount: line.amount,
         categoryId: line.categoryId,
+        ...spreadFields(line),
       })),
     ],
   });

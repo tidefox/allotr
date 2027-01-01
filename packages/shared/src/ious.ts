@@ -121,7 +121,12 @@ export const createIouBodySchema = z
      * account pays the shares together; people's lines are what they owe.
      */
     ownShare: z
-      .object({ amount: positiveMoney, categoryId: idSchema })
+      .object({
+        amount: positiveMoney,
+        categoryId: idSchema,
+        /** As on an expense (ADR 0054); omitted or null, the category says. */
+        spread: z.boolean().nullable().optional(),
+      })
       .optional(),
     ...entryFields,
   })

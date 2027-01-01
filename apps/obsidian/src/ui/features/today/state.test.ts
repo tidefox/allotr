@@ -12,6 +12,7 @@ const day = (
   spent: cumulative === null ? null : usd(0),
   cumulativeSpent: cumulative === null ? null : usd(cumulative),
   pace: usd(pace),
+  dailyPace: usd(pace),
   availableEnd: cumulative === null ? null : usd(0),
   allowance: cumulative === null ? null : usd(0),
   forecast: null,

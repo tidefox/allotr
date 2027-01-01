@@ -245,6 +245,8 @@ export const coverPreviewBodySchema = z.object({
   tagIds: z.array(idSchema).max(20).optional(),
   /** Today when omitted. */
   occurredOn: localDateSchema.optional(),
+  /** As on the entry (ADR 0054); omitted or null, the category says. */
+  spread: z.boolean().nullable().optional(),
 });
 export type CoverPreviewBody = z.output<typeof coverPreviewBodySchema>;
 
@@ -270,5 +272,16 @@ export const coverPreviewSchema = z.object({
   /** Show the cover in a warning colour and ask for a second tap. */
   needsConfirmation: z.boolean(),
   leftToday: z.object({ before: moneySchema, after: moneySchema }),
+  /** Today's allowance, which spread spending lowers (ADR 0054). */
+  allowance: z.object({
+    before: moneySchema,
+    after: moneySchema,
+    /** `after` less `before`: negative when the entry lowers it. */
+    change: moneySchema,
+  }),
+  /** The days the allowance is for, today included. */
+  daysLeft: z.int().min(1),
+  /** The part of the entry that is spread over those days. */
+  spread: moneySchema,
 });
 export type CoverPreviewView = z.infer<typeof coverPreviewSchema>;

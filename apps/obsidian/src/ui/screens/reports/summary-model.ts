@@ -15,7 +15,7 @@ import { formatLongDay, formatTerminalDate } from '@/features/today/format';
 import { formatMoney } from '@/lib/format-money';
 import { categoryStyles } from '@/lib/category-style';
 import { t } from '@/messages/t';
-import { dailyPace, isOver } from '../dashboard/tiles/this-cycle-model.ts';
+import { isOver } from '../dashboard/tiles/this-cycle-model.ts';
 import type { DateRange } from '../transactions/period.ts';
 import type { ReportPeriod } from './reports-search.ts';
 
@@ -316,11 +316,10 @@ export interface DayFigure {
 
 /** A cycle's days, against the same pace as the Dashboard's. */
 export function cycleDayFigures(days: readonly CycleDayView[]): DayFigure[] {
-  const pace = dailyPace(days);
   return days.map((day) => ({
     date: day.date,
     spent: day.spent,
-    over: isOver(day, pace),
+    over: isOver(day),
   }));
 }
 

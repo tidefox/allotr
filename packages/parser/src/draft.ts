@@ -80,6 +80,7 @@ export function emptyLine(): ParsedLine {
     tags: [],
     note: null,
     funding: null,
+    spread: null,
     pieces: [],
     missing: [],
     problems: [],

@@ -89,8 +89,9 @@ export function CycleDays({
           id: day.date,
           day: Number(day.date.slice(8)),
           value: day.spent?.amountMinor ?? null,
-          over: isOver(day, pace),
-          reading: reading(day, pace),
+          over: isOver(day),
+          limit: day.dailyPace.amountMinor,
+          reading: reading(day),
         }))}
         today={todayIndex}
         {...(pace === null
@@ -98,9 +99,14 @@ export function CycleDays({
           : {
               limit: {
                 value: pace.amountMinor,
-                label: t('dashboardTiles.thisCycle.aDay', {
-                  amount: money(pace),
-                }),
+                // Spread spending can take all of it; less than nothing a day
+                // is not a pace to tell anyone.
+                label:
+                  pace.amountMinor > 0
+                    ? t('dashboardTiles.thisCycle.aDay', {
+                        amount: money(pace),
+                      })
+                    : '',
               },
             })}
         label={t('dashboardTiles.thisCycle.daysLabel', {
@@ -140,12 +146,12 @@ export function CycleDays({
   );
 }
 
-function reading(day: CycleDayView, pace: Money | null): string {
+function reading(day: CycleDayView): string {
   const date = formatTerminalDate(day.date, locale);
   if (day.spent === null)
     return t('dashboardTiles.thisCycle.readDayAhead', { date });
   return t(
-    isOver(day, pace)
+    isOver(day)
       ? 'dashboardTiles.thisCycle.readDayOver'
       : 'dashboardTiles.thisCycle.readDay',
     { date, spent: money(day.spent) },

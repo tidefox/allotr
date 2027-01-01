@@ -114,6 +114,16 @@ function Understood({
         {t('shell.log.switches.outside')}
       </span>,
     );
+  if (line.spread !== null)
+    parts.push(
+      <span className="text-text-muted">
+        {t(
+          line.spread
+            ? 'shell.log.switches.spread'
+            : 'shell.log.switches.countToday',
+        )}
+      </span>,
+    );
   return parts.map((part, index) => (
     <span key={index} className="flex min-w-0 items-center gap-1 wrap-anywhere">
       {part}
