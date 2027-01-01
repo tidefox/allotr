@@ -44782,6 +44782,22 @@
                             "currency"
                           ]
                         },
+                        "savingsSpent": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "currency"
+                          ]
+                        },
                         "spent": {
                           "type": "object",
                           "properties": {
@@ -44887,6 +44903,11 @@
                               "maximum": 10000
                             },
                             "savings": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "savingsSpent": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 10000

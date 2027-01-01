@@ -6,6 +6,8 @@ const m = (n: number) => money(n, 'USD');
 const labels = {
   paidBills: 'a',
   savings: 'b',
+  savingsKept: 'i',
+  savingsSpent: 'j',
   spent: 'c',
   other: 'f',
   reserved: 'd',
@@ -65,6 +67,38 @@ describe('allocationSegments', () => {
     // The printed share is the server's, never derived from the amounts.
     expect(segments.map((s) => s.shareBp)).toEqual([
       1000, 0, 3000, 0, 2000, 4500,
+    ]);
+  });
+
+  it('splits savings into what was spent and what was kept', () => {
+    const allocation = {
+      start: m(1000),
+      paycheck: m(700),
+      carried: m(300),
+      paidBills: m(0),
+      savings: m(100),
+      savingsSpent: m(400),
+      spent: m(0),
+      reserved: m(0),
+      free: m(500),
+      other: m(0),
+      shareBp: {
+        paidBills: 0,
+        savings: 1000,
+        savingsSpent: 4000,
+        spent: 0,
+        reserved: 0,
+        free: 5000,
+        other: 0,
+      },
+    };
+    expect(
+      allocationSegments(allocation, labels)
+        .slice(1, 3)
+        .map((s) => [s.id, s.label, s.shareBp]),
+    ).toEqual([
+      ['savingsSpent', 'j', 4000],
+      ['savings', 'i', 1000],
     ]);
   });
 

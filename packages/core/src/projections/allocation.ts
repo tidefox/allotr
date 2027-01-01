@@ -58,10 +58,16 @@ export type CycleAllocation = Readonly<{
   /**
    * Money that went into savings this cycle: transfers from on-budget
    * accounts into off-budget (savings pool) accounts, income paid straight
-   * into one, and the balance of accounts moved into a savings pool.
-   * Negative when more came back than went.
+   * into one, and the balance of accounts moved into a savings pool, less
+   * `savingsSpent`. Negative when more came back than went.
    */
   savings: Money;
+  /**
+   * What purchases paid from savings used up of the money that went in this
+   * cycle. Never more than went in: the rest came from savings of earlier
+   * cycles, which this cycle never had. Left out when it is nothing.
+   */
+  savingsSpent?: Money;
   /** Spending this cycle other than linked bill payments, less undos. */
   spent: Money;
   /** Unpaid bills reserved, now. */
@@ -95,7 +101,7 @@ export type AllocationShares = Readonly<
   Record<
     'paidBills' | 'savings' | 'spent' | 'reserved' | 'free' | 'other',
     number
-  > & { owed?: number; adjustments?: number }
+  > & { owed?: number; adjustments?: number; savingsSpent?: number }
 >;
 
 /**
@@ -105,14 +111,17 @@ export type AllocationShares = Readonly<
  * income, not savings), plus the income that landed in an off-budget account
  * (the cycle's start counts it, so it has to be somewhere) and the balance of
  * accounts that joined a savings pool, less that of accounts that left one.
+ * `spent` is what purchases took from off-budget accounts on those days, less
+ * undos and refunds, without what people owe back of it.
  */
 function movedToSavings(
   view: LedgerView,
   cycle: Cycle,
   span: CycleSpan,
   today: LocalDate,
-): Sums {
+): { moved: Sums; spent: Sums } {
   const moved: Sums = new Map();
+  const spent: Sums = new Map();
   const balances = new Map(accountBalances(view.ledger.filter(span.before)));
   const byDay = new Map<LocalDate, (typeof view.ledger)[number][]>();
   for (const t of view.ledger) {
@@ -135,12 +144,18 @@ function movedToSavings(
       let toSavings = false;
       let plain = true;
       let isIncome = false;
+      let isSpending = false;
+      const lent: Sums = new Map();
       const offSide: Sums = new Map();
       const onSide: Sums = new Map();
       for (const p of t.postings) {
         const role = view.chart.get(p.accountId)?.systemRole;
         if (role === 'expenses' || role === 'income') plain = false;
         if (role === 'income') isIncome = true;
+        if (role === 'expenses') isSpending = true;
+        if (role === 'receivables') {
+          add(lent, p.amount.currency, BigInt(p.amount.amountMinor));
+        }
         const group = groups.get(p.accountId);
         if (group === 'off') {
           toSavings = true;
@@ -156,6 +171,13 @@ function movedToSavings(
       if (isIncome && !adjustments.has(t.id)) {
         for (const [currency, amount] of offSide) add(moved, currency, amount);
       }
+      if (isSpending && !adjustments.has(t.id)) {
+        for (const [currency, amount] of offSide) {
+          // A loan is taken off what on-budget accounts paid, if they did.
+          const loan = onSide.has(currency) ? 0n : (lent.get(currency) ?? 0n);
+          add(spent, currency, -amount - loan);
+        }
+      }
       for (const p of t.postings) {
         const held = balances.get(p.accountId);
         balances.set(
@@ -169,7 +191,7 @@ function movedToSavings(
     }
     before = groups;
   }
-  return moved;
+  return { moved, spent };
 }
 
 /**
@@ -257,7 +279,12 @@ export function cycleAllocation(
 
   // Whatever the other parts do not explain is `other`, so the parts add up
   // per currency by construction.
-  const savings = movedToSavings(view, cycle, span, today);
+  const { moved: savings, spent: fromSavings } = movedToSavings(
+    view,
+    cycle,
+    span,
+    today,
+  );
   const adjusted = adjustedSums(view, cycle.openedOn, today, span.has);
   const other: Sums = new Map(startNative);
   for (const parts of [paid, savings, spent, reserved, free, adjusted]) {
@@ -275,9 +302,16 @@ export function cycleAllocation(
 
   const held = toFigure(view, reserved, today);
   const owed = toFigure(view, owedSums(view, today), today);
+  const wentIn = toFigure(view, savings, today);
+  const usedUp = toFigure(view, fromSavings, today);
+  const savingsSpent = money(
+    Math.max(0, Math.min(wentIn.amount.amountMinor, usedUp.amount.amountMinor)),
+    currency,
+  );
   const figures = {
     paidBills: figureOf(paidValue, currency),
-    savings: toFigure(view, savings, today),
+    savings: { ...wentIn, amount: minus(wentIn.amount, savingsSpent) },
+    savingsSpent: { ...usedUp, amount: savingsSpent },
     spent: figureOf(value.kept, currency),
     reserved: {
       // Less `owed` once converted, so the two add up to the whole reserve.
@@ -295,21 +329,32 @@ export function cycleAllocation(
   );
   const paycheck = figureOf(income, currency);
   const hasOwed = figures.owed.amount.amountMinor !== 0;
+  const hasSavingsSpent = savingsSpent.amountMinor !== 0;
   const hasAdjustments = figures.adjustments.amount.amountMinor !== 0;
-  const [sPaid, sSavings, sSpent, sReserved, sOwed, sFree, sOther, sAdjusted] =
-    basisPointShares(
-      [
-        figures.paidBills.amount.amountMinor,
-        figures.savings.amount.amountMinor,
-        figures.spent.amount.amountMinor,
-        figures.reserved.amount.amountMinor,
-        figures.owed.amount.amountMinor,
-        figures.free.amount.amountMinor,
-        figures.other.amount.amountMinor,
-        figures.adjustments.amount.amountMinor,
-      ],
-      total,
-    );
+  const [
+    sPaid,
+    sSavings,
+    sSpent,
+    sReserved,
+    sOwed,
+    sFree,
+    sOther,
+    sAdjusted,
+    sSavingsSpent,
+  ] = basisPointShares(
+    [
+      figures.paidBills.amount.amountMinor,
+      figures.savings.amount.amountMinor,
+      figures.spent.amount.amountMinor,
+      figures.reserved.amount.amountMinor,
+      figures.owed.amount.amountMinor,
+      figures.free.amount.amountMinor,
+      figures.other.amount.amountMinor,
+      figures.adjustments.amount.amountMinor,
+      figures.savingsSpent.amount.amountMinor,
+    ],
+    total,
+  );
   return {
     start: money(total, view.settings.defaultCurrency),
     paycheck: paycheck.amount,
@@ -319,6 +364,7 @@ export function cycleAllocation(
     ),
     paidBills: figures.paidBills.amount,
     savings: figures.savings.amount,
+    ...(hasSavingsSpent ? { savingsSpent } : {}),
     spent: figures.spent.amount,
     reserved: figures.reserved.amount,
     ...(hasOwed ? { owed: figures.owed.amount } : {}),
@@ -328,6 +374,7 @@ export function cycleAllocation(
     shareBp: {
       paidBills: sPaid ?? 0,
       savings: sSavings ?? 0,
+      ...(hasSavingsSpent ? { savingsSpent: sSavingsSpent ?? 0 } : {}),
       spent: sSpent ?? 0,
       reserved: sReserved ?? 0,
       ...(hasOwed ? { owed: sOwed ?? 0 } : {}),

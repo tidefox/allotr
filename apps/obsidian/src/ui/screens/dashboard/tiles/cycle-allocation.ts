@@ -14,6 +14,9 @@ export function segmentShare(part: Money, start: Money): number {
 export type AllocationLabels = Readonly<{
   paidBills: string;
   savings: string;
+  /** `savings` once some of it was spent: what is left of it. */
+  savingsKept: string;
+  savingsSpent: string;
   spent: string;
   other: string;
   reserved: string;
@@ -33,11 +36,12 @@ export function allocationSegments(
   labels: AllocationLabels,
 ): readonly AllocationSegment[] {
   const parts: readonly (readonly [
-    keyof AllocationLabels,
+    Exclude<keyof AllocationLabels, 'savingsKept'>,
     Money | undefined,
     AllocationSegment['color'],
   ])[] = [
     ['paidBills', a.paidBills, 'outline'],
+    ['savingsSpent', a.savingsSpent, 'series-1'],
     ['savings', a.savings, 'series-2'],
     ['spent', a.spent, 'text'],
     ['adjustments', a.adjustments, 'series-4'],
@@ -54,7 +58,10 @@ export function allocationSegments(
     )
     .map(([id, amount, color]) => ({
       id,
-      label: labels[id],
+      label:
+        id === 'savings' && a.savingsSpent !== undefined
+          ? labels.savingsKept
+          : labels[id],
       amount,
       fraction: segmentShare(amount, a.start),
       shareBp: a.shareBp[id] ?? 0,

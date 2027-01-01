@@ -290,15 +290,52 @@ describe('cycleAllocation', () => {
     expect(undone.other).toEqual(usd(0));
   });
 
-  it('does not count a payment out of savings as savings', () => {
+  it('splits a purchase paid from savings off what went in', () => {
     const a = cycleAllocation(
       view([...ledger, spend('2026-03-06', 3000, food, savings)], {
         bills: [paidRent],
       }),
       today,
     );
-    expect(a.savings).toEqual(usd(50000));
+    // 30.00 of the 500.00 that went in went out again as a purchase.
+    expect(a.savings).toEqual(usd(47000));
+    expect(a.savingsSpent).toEqual(usd(3000));
+    expect(a.spent).toEqual(usd(4000));
     expect(a.other).toEqual(usd(0));
+  });
+
+  it('counts a purchase from savings only as far as this cycle put money in', () => {
+    const old = openingUsd('2026-02-20', 400000, savings);
+    const a = cycleAllocation(
+      view([old, ...ledger, spend('2026-03-06', 300000, food, savings)], {
+        bills: [paidRent],
+      }),
+      today,
+    );
+    expect(a.savingsSpent).toEqual(usd(50000));
+    expect(a.savings).toEqual(usd(0));
+    expect(a.start).toEqual(usd(350000));
+  });
+
+  it('has no such part without money put in, or once the purchase is undone', () => {
+    const old = openingUsd('2026-02-20', 400000, savings);
+    const bought = spend('2026-03-06', 3000, food, savings);
+    const nothingIn = cycleAllocation(
+      view([old, paycheck('2026-03-01', 300000), bought]),
+      today,
+    );
+    expect(nothingIn).not.toHaveProperty('savingsSpent');
+    expect(nothingIn.savings).toEqual(usd(0));
+    const entries = [...ledger, bought];
+    const undone = cycleAllocation(
+      view(
+        [...entries, reverse(chart, entries, bought.id, meta('2026-03-07'))],
+        { bills: [paidRent] },
+      ),
+      today,
+    );
+    expect(undone).not.toHaveProperty('savingsSpent');
+    expect(undone.savings).toEqual(usd(50000));
   });
 });
 

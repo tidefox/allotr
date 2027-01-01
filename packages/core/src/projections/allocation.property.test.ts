@@ -174,6 +174,7 @@ describe('cycle allocation properties', () => {
         const parts = [
           a.paidBills,
           a.savings,
+          ...(a.savingsSpent === undefined ? [] : [a.savingsSpent]),
           a.spent,
           a.reserved,
           ...(a.owed === undefined ? [] : [a.owed]),
@@ -187,6 +188,17 @@ describe('cycle allocation properties', () => {
         expect(a.start.amountMinor).toBe(
           parts.reduce((sum, part) => sum + part.amountMinor, 0),
         );
+      }),
+    );
+  });
+
+  it('never takes more from savings than went in, nor below zero', async () => {
+    await fc.assert(
+      fc.property(viewArb(allAccounts), todayArb, (view, today) => {
+        const { savings, savingsSpent } = cycleAllocation(view, today);
+        if (savingsSpent === undefined) return;
+        expect(savingsSpent.amountMinor).toBeGreaterThan(0);
+        expect(savings.amountMinor).toBeGreaterThanOrEqual(0);
       }),
     );
   });
