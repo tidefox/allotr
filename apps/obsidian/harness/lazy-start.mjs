@@ -4,6 +4,7 @@
 //   node harness/lazy-start.mjs [chromium|webkit|all]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { openDemo } from './demo.mjs';
 import { engines, newHarnessPage, shotDir } from './lib.mjs';
 
 const which = process.argv[2] ?? 'all';
@@ -211,6 +212,49 @@ async function scenario(engine, browser) {
     mkdirSync(shotDir, { recursive: true });
     await page.screenshot({ path: join(shotDir, `${engine}-loading.png`) });
     await context.close();
+  }
+
+  // --- with a ledger, each part of the app is where its outline was
+  for (const [name, view] of [
+    ['phone', { width: 390, height: 844, touch: true }],
+    ['desktop', { width: 1280, height: 800 }],
+  ]) {
+    const { page } = await openDemo(browser, view);
+    await page.evaluate(() => window.plugin.runtime.flush());
+    await page.reload();
+    const { outline, app } = await page.evaluate(async () => {
+      const code = await (await fetch('/main.js')).text();
+      window.plugin = await window.harness.loadPlugin(code);
+      window.harness.clickRibbon();
+      const box = (el) => {
+        const { top, height } = el.getBoundingClientRect();
+        return [Math.round(top), Math.round(height)];
+      };
+      const parts = ['summary', 'strip', 'command'];
+      const read = (find) =>
+        Object.fromEntries(parts.map((part) => [part, box(find(part))]));
+      const screen = document.querySelector('.allotr-loading');
+      const outline = read((part) => screen.querySelector(`.allotr-${part}`));
+      // Read as the screen goes, not once everything has settled.
+      await new Promise((resolve) => {
+        new MutationObserver((_, observer) => {
+          if (screen.isConnected) return;
+          observer.disconnect();
+          resolve();
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      const { shadowRoot } = document.querySelector('.allotr-host');
+      return {
+        outline,
+        app: read((part) => shadowRoot.querySelector(`[data-slot="${part}"]`)),
+      };
+    });
+    c(
+      `on a ${name}, the outline gives way to the figures and nothing moves`,
+      JSON.stringify(outline) === JSON.stringify(app),
+      `${JSON.stringify(outline)} ${JSON.stringify(app)}`,
+    );
+    await page.context().close();
   }
 
   // --- a leaf restored at launch waits for the layout

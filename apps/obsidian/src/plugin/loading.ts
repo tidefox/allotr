@@ -10,14 +10,15 @@ const DRAWN_WITHIN_MS = 10_000;
 /** A hidden window paints no frame; this is the longest a paint is waited for. */
 const PAINT_WITHIN_MS = 100;
 
-// The frame's measures and breakpoints: docs/ui.md §2.4 and §3.
+// The frame's measures and breakpoints: docs/ui.md §2.4 and §3. On a phone the
+// summary has its row of up to four pools.
 const CSS = `
 .view-content.allotr-view-content { position: relative; padding: 0 !important; overflow: hidden !important; height: 100% !important; }
 .allotr-loading { position: absolute; inset: 0; z-index: 1; box-sizing: border-box; overflow: hidden; container-type: inline-size; background: var(--background-primary, Canvas); color: var(--text-normal, CanvasText); padding-bottom: max(var(--allotr-bottom-inset, 0px), env(safe-area-inset-bottom, 0px)); }
 .allotr-loading * { box-sizing: border-box; }
 .allotr-loading-body { height: 100%; }
 .allotr-loading-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.allotr-frame { display: grid; height: 100%; gap: 4px; grid-template: "summary" 124px "strip" 40px "main" minmax(0, 1fr) "command" 40px "nav" 48px / minmax(0, 1fr); }
+.allotr-frame { display: grid; height: 100%; gap: 4px; grid-template: "summary" 148px "strip" 40px "main" minmax(0, 1fr) "command" 40px "nav" 48px / minmax(0, 1fr); }
 .allotr-frame > div { min-width: 0; min-height: 0; background: var(--background-secondary, transparent); border: 1px solid var(--background-modifier-border, GrayText); }
 .allotr-frame > .allotr-main { display: grid; gap: 4px; grid-auto-rows: 160px; align-content: start; overflow: hidden; background: none; border: 0; }
 .allotr-main > div { background: var(--background-secondary, transparent); border: 1px solid var(--background-modifier-border, GrayText); }
@@ -117,11 +118,19 @@ export function painted(el: HTMLElement): Promise<void> {
   });
 }
 
-/** Resolves once the mounted app has put its first screen up and it has been painted. */
+/**
+ * Resolves once the mounted app shows its first figures and they have been
+ * painted. Its frame comes a moment earlier, with the summary still a
+ * placeholder of another height.
+ */
 export async function drawn(shadow: ShadowRoot): Promise<void> {
   const host = shadow.host as HTMLElement;
   const root = shadow.getElementById('root');
-  if (root !== null && root.childElementCount === 0) {
+  const ready = () =>
+    root === null ||
+    (root.childElementCount > 0 &&
+      root.querySelector('[data-slot="summary"] [aria-busy="true"]') === null);
+  if (root !== null && !ready()) {
     const { win } = host;
     await new Promise<void>((resolve) => {
       const done = () => {
@@ -130,9 +139,9 @@ export async function drawn(shadow: ShadowRoot): Promise<void> {
         resolve();
       };
       const observer = new MutationObserver(() => {
-        if (root.childElementCount > 0) done();
+        if (ready()) done();
       });
-      observer.observe(root, { childList: true });
+      observer.observe(root, { childList: true, subtree: true });
       const fallback = win.setTimeout(done, DRAWN_WITHIN_MS);
     });
   }
