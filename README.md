@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-success)](docs/privacy.md)
 
-<img src="docs/images/dashboard-desktop.png" alt="The dashboard: $46.56 left today, spending per day against an even pace, budgets, the next seven days and where the paycheck went" width="100%">
+<img src="docs/images/dashboard-desktop.png" alt="The dashboard: $46.56 left today, spending per day against an even pace, budgets, the month's calendar and where the paycheck went" width="100%">
 
 </div>
 
@@ -32,7 +32,7 @@ and tomorrow's number goes up; spend more and it goes down.
 
 ## A look around
 
-Everything in these pictures is made up.
+The app is shown in Obsidian's own window. Every name and amount is made up.
 
 <table>
   <tr>

@@ -1056,5 +1056,8 @@ property tests:
   `--scheme` narrow it, and `--cube 7` or `--cube 9` sets the cube size. `openDemo` in `apps/obsidian/harness/demo.mjs` opens
   the same page for a script that plays through a change.
 - `pnpm --filter @allotr/obsidian shots:readme` (after a build) retakes the
-  README's pictures, the theme previews included. Run it when a change makes them out of date.
+  README's pictures, the theme previews included: the demo ledger, drawn into
+  pictures of Obsidian's empty window (`harness/frames`). Run it when a change
+  makes them out of date. Never add a frame that has anything left in the app's
+  place.
 - Synthetic data only.

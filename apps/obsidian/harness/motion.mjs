@@ -71,8 +71,8 @@ async function logEntry(page, app, amount) {
   await key(page, app, 'n');
   const log = app.getByRole('dialog', { name: 'Log an entry' });
   await log.waitFor();
-  // The note brings its category along.
-  await page.keyboard.type(`${amount}Corner grocer`);
+  // The note brings its category along, one with room left in its budget.
+  await page.keyboard.type(`${amount}Museum ticket`);
   await page.keyboard.press('Control+Enter');
   await log.waitFor({ state: 'detached' });
 }
@@ -86,6 +86,21 @@ async function palette(page, app, text) {
   await page.keyboard.type(text);
   await page.keyboard.press('Enter');
   await list.waitFor({ state: 'detached' });
+}
+
+/**
+ * What the palette moves, opened and closed again until each of `names` was
+ * seen, three times at most. When a busy machine stalls for longer than an
+ * animation lasts, the browser never says that it started.
+ */
+async function paletteMoves(page, app, moved, text, names) {
+  const seen = [];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await palette(page, app, text);
+    seen.push(...(await moved()));
+    if (names.every((name) => only(seen, name).length > 0)) break;
+  }
+  return seen;
 }
 
 async function full(browser) {
@@ -198,13 +213,16 @@ async function full(browser) {
   );
 
   // The palette, and the command that stops it all.
-  await palette(page, app, 'dashboard');
-  const opened = await moved();
+  const opened = await paletteMoves(page, app, moved, 'dashboard', [
+    'snap-in',
+    'snap-out',
+  ]);
   check(
     'the palette opens and closes in 100 ms',
-    ['snap-in', 'snap-out'].every((name) =>
-      only(opened, name).some((m) => m.ms === 100),
-    ),
+    ['snap-in', 'snap-out'].every((name) => {
+      const seen = only(opened, name);
+      return seen.length > 0 && seen.every((m) => m.ms === 100);
+    }),
     say(opened),
   );
   await palette(page, app, 'motion off');
@@ -222,8 +240,7 @@ async function full(browser) {
   await still(page, app, moved, press, settle, 'motion off');
   await palette(page, app, 'motion full');
   await moved();
-  await palette(page, app, 'zzz');
-  const back = await moved();
+  const back = await paletteMoves(page, app, moved, 'zzz', ['snap-in']);
   check(
     '`motion full` brings it back',
     only(back, 'snap-in').some((m) => m.ms === 100),
