@@ -946,7 +946,7 @@ property tests:
    with a range).
 6. **Interface preferences** for account-wide layouts (planned, ADR 0029).
 7. **Dashboard figures.** Shipped: the allocation's `savings` (only money
-   moved to savings) and `other` parts, `reservedBills` and `reservedIous`
+   that went into savings) and `other` parts, `reservedBills` and `reservedIous`
    on `/v1/today`; `parents` totals on `/v1/budgets`; `addedThisCycle` and
    `cyclesToTarget` on the emergency fund; `change` on net worth; and on
    `/v1/accounts` `reconcileDue` per account and `totals.creditOwed`.

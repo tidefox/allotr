@@ -937,8 +937,8 @@ export const cycleAllocationSchema = z.object({
   /** Linked bill payments this cycle. */
   paidBills: moneySchema,
   /**
-   * Money moved to savings: transfers into off-budget accounts and accounts
-   * moved into a savings pool. Negative when more came back than went.
+   * Money that went into savings: transfers into off-budget accounts, income
+   * paid straight into one, and accounts moved into a savings pool. Negative when more came back than went.
    */
   savings: moneySchema,
   /** Spending other than linked bill payments. */

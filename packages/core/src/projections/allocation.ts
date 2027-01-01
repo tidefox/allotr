@@ -6,6 +6,7 @@ import {
   type Money,
 } from '@allotr/shared';
 import { budgetView } from './withdrawal-links.ts';
+import { adjustmentEntries } from './adjustments.ts';
 import { accountBalances } from '../ledger/balances.ts';
 import { cycleOn, cycleSpan, cyclesOf, type CycleSpan } from './cycles.ts';
 import {
@@ -55,10 +56,10 @@ export type CycleAllocation = Readonly<{
   /** Linked bill payments this cycle, less their undos. */
   paidBills: Money;
   /**
-   * Money actually moved to savings this cycle: transfers from on-budget
-   * accounts into off-budget (savings pool) accounts, and the balance of
-   * accounts moved into a savings pool. Negative when more came back than
-   * went.
+   * Money that went into savings this cycle: transfers from on-budget
+   * accounts into off-budget (savings pool) accounts, income paid straight
+   * into one, and the balance of accounts moved into a savings pool.
+   * Negative when more came back than went.
    */
   savings: Money;
   /** Spending this cycle other than linked bill payments, less undos. */
@@ -101,8 +102,9 @@ export type AllocationShares = Readonly<
  * Money moved into savings during `cycle` up to `today`, per currency: for
  * each day, what on-budget accounts gave to transfers that reach an
  * off-budget account (entries touching Expenses or Income are spending or
- * income, not savings), plus the balance of accounts that joined a savings
- * pool, less that of accounts that left one.
+ * income, not savings), plus the income that landed in an off-budget account
+ * (the cycle's start counts it, so it has to be somewhere) and the balance of
+ * accounts that joined a savings pool, less that of accounts that left one.
  */
 function movedToSavings(
   view: LedgerView,
@@ -117,6 +119,7 @@ function movedToSavings(
     if (!span.has(t)) continue;
     byDay.set(t.occurredOn, [...(byDay.get(t.occurredOn) ?? []), t]);
   }
+  const adjustments = adjustmentEntries(view);
   let before = groupsOn(view, addDays(cycle.openedOn, -1));
   for (let date = cycle.openedOn; date <= today; date = addDays(date, 1)) {
     const groups = groupsOn(view, date);
@@ -131,18 +134,27 @@ function movedToSavings(
     for (const t of byDay.get(date) ?? []) {
       let toSavings = false;
       let plain = true;
+      let isIncome = false;
+      const offSide: Sums = new Map();
       const onSide: Sums = new Map();
       for (const p of t.postings) {
         const role = view.chart.get(p.accountId)?.systemRole;
         if (role === 'expenses' || role === 'income') plain = false;
+        if (role === 'income') isIncome = true;
         const group = groups.get(p.accountId);
-        if (group === 'off') toSavings = true;
+        if (group === 'off') {
+          toSavings = true;
+          add(offSide, p.amount.currency, BigInt(p.amount.amountMinor));
+        }
         if (group === 'on') {
           add(onSide, p.amount.currency, -BigInt(p.amount.amountMinor));
         }
       }
       if (toSavings && plain) {
         for (const [currency, amount] of onSide) add(moved, currency, amount);
+      }
+      if (isIncome && !adjustments.has(t.id)) {
+        for (const [currency, amount] of offSide) add(moved, currency, amount);
       }
       for (const p of t.postings) {
         const held = balances.get(p.accountId);

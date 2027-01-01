@@ -269,6 +269,27 @@ describe('cycleAllocation', () => {
     expect(a.free).toEqual(usd(276000 - 2500));
   });
 
+  it('counts income paid straight into savings as moved there', () => {
+    const interest = paycheck('2026-03-06', 1500, savings);
+    const entries = [...ledger, interest];
+    const a = cycleAllocation(view(entries, { bills: [paidRent] }), today);
+    expect(a.paycheck).toEqual(usd(301500));
+    expect(a.savings).toEqual(usd(51500));
+    expect(a.other).toEqual(usd(0));
+    expect(a.free).toEqual(usd(276000));
+    const undone = cycleAllocation(
+      view(
+        [...entries, reverse(chart, entries, interest.id, meta('2026-03-07'))],
+        {
+          bills: [paidRent],
+        },
+      ),
+      today,
+    );
+    expect(undone.savings).toEqual(usd(50000));
+    expect(undone.other).toEqual(usd(0));
+  });
+
   it('does not count a payment out of savings as savings', () => {
     const a = cycleAllocation(
       view([...ledger, spend('2026-03-06', 3000, food, savings)], {
