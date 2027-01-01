@@ -122,7 +122,9 @@ await Promise.all(
     await go('dashboard');
     check(
       'nothing to make up for while there is room in the pace',
-      !(await app.getByText(/back on pace by|make up for/).isVisible()),
+      !(await app
+        .getByText(/get back on pace:|make up for spread:/)
+        .isVisible()),
     );
     // What has no room wraps out of the clipped line, so being there is not
     // being seen.
@@ -166,11 +168,22 @@ await Promise.all(
     await effect.waitFor();
     await save();
     await go('dashboard');
-    await app
-      .getByText(/make up for what you spread by/)
-      .scrollIntoViewIfNeeded();
+    await app.getByText(/make up for spread:/).scrollIntoViewIfNeeded();
     await shot('make-up');
     check('a spread purchase says how to make up for it', true);
+    const lines = await app
+      .getByText(/make up for spread:/)
+      .evaluate((p) =>
+        Math.round(
+          p.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(p).lineHeight),
+        ),
+      );
+    check(
+      'it takes one line, two on a phone',
+      lines <= (size === 'phone' ? 2 : 1),
+      String(lines),
+    );
 
     const errors = page.logs.filter((l) => /^(pageerror|error)/.test(l));
     check(

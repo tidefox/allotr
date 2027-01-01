@@ -192,7 +192,6 @@ export function ThisCycleTile({
             pace.status === 'over'
               ? 'dashboardTiles.thisCycle.catchUp.back'
               : 'dashboardTiles.thisCycle.catchUp.spread',
-            { date: formatTerminalDay(figures.catchUp.until, locale) },
           )}{' '}
           <b className="font-medium text-text">
             {t('dashboardTiles.thisCycle.catchUp.spend', {
@@ -203,7 +202,7 @@ export function ThisCycleTile({
             figures.catchUp.byNumber
               ? 'dashboardTiles.thisCycle.catchUp.number'
               : 'dashboardTiles.thisCycle.catchUp.from',
-            { count: figures.catchUp.days },
+            { date: formatTerminalDay(figures.catchUp.until, locale) },
           )}
         </p>
       )}
