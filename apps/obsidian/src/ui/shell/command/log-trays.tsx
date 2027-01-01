@@ -289,8 +289,11 @@ export function Outcome({
   needsCategory,
   asked,
   phone,
+  fromSavings,
 }: {
   preview: CoverPreviewView | null;
+  /** The entry is spread, but savings pay it: the daily number has no part. */
+  fromSavings: boolean;
   /** The preview is on its way. */
   isPending: boolean;
   input: PanelInput;
@@ -318,7 +321,11 @@ export function Outcome({
             {show(after)}
           </span>
         </p>
-        <SpreadLine preview={preview} isPending={isPending} />
+        {fromSavings ? (
+          <p className="text-text-muted">{t('shell.log.spreadSavings')}</p>
+        ) : (
+          <SpreadLine preview={preview} isPending={isPending} />
+        )}
         {preview.covers.length === 0 ? null : phone &&
           !preview.needsConfirmation ? (
           <CoverLine covers={preview.covers} />

@@ -29,8 +29,9 @@ and the number would promise it again.
   Cycle spending, budgets, category reports, the calendar and the weekly review
   count it in full.
 - It lowers the even pace from its own day on, never for the days before it.
-- Over the pace, the dashboard says what to keep to each day to be back on it.
-  This is advice, and the daily number does not change.
+- After overspending or a spread purchase, the dashboard says what to keep to
+  each day to make up for it in about a week. This is advice, and the daily
+  number does not change.
 - Money a set-aside budget pays was never in the daily number, so only the rest
   of a line is spread. A refund on the purchase's day follows its line.
 - There is no other length to spread over, and nothing is carried past payday.

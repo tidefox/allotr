@@ -129,13 +129,15 @@ function evenPace(budget: bigint, spread: readonly SpreadDay[], count: number) {
 const CATCH_UP_DAYS = 7;
 
 /**
- * What to keep to each day, from tomorrow through `until`, to be back on the
- * even pace (docs/domain.md "Back on pace").
+ * What to keep to each day, from tomorrow through `until`, to make up for
+ * what was overspent or spread (docs/domain.md "Making up for it").
  */
 export type CatchUp = Readonly<{
   perDay: Money;
   days: number;
   until: LocalDate;
+  /** The plan is the daily number itself, through to payday. */
+  byNumber: boolean;
 }>;
 
 export type Pace = Readonly<{
@@ -147,8 +149,7 @@ export type Pace = Readonly<{
   /** Today's even pace alone. */
   daily: Money;
   /**
-   * Null when spending is not over the pace, no day is left for it, or the
-   * daily number alone gets back on it by payday.
+   * Null when there is nothing to make up for, or no day or money left to.
    */
   catchUp: CatchUp | null;
 }>;
@@ -175,23 +176,32 @@ export function paceToday(
   const { currency } = paceSpent;
   const count = Math.max(1, daysBetween(cycle.openedOn, figures.cycleEnd));
   const at = Math.min(count - 1, daysBetween(cycle.openedOn, today));
-  const even = evenPace(
-    BigInt(paceSpent.amountMinor + available.amountMinor),
-    spreadDays(input, cycle, today),
-    count,
-  );
+  const spread = spreadDays(input, cycle, today);
+  const budget = BigInt(paceSpent.amountMinor + available.amountMinor);
+  const even = evenPace(budget, spread, count);
+  // The pace as it was before anything was spread: what is made up for is
+  // all that was spent past it, so afterwards a day is worth as much again.
+  const gone = spread.reduce((sum, { amount }) => sum + amount, 0n);
+  const first = evenPace(budget + gone, [], count);
+  const over = paceSpent.amountMinor + Number(gone) - Number(first.by(at));
   const diff = Number(even.by(at)) - paceSpent.amountMinor;
   const daily = Number(even.on(at));
   return {
     diff: money(diff, currency),
     daily: money(daily, currency),
-    catchUp: catchUp(-diff, daily, today, daysLeft - 1, figures.dailyBase),
+    catchUp: catchUp(
+      over,
+      Number(first.on(at)),
+      today,
+      daysLeft - 1,
+      figures.dailyBase,
+    ),
   };
 }
 
 // Takes about a week, or as long as it needs for no day to fall below half
-// the pace, and never goes past the cycle. There is none when tomorrow's daily
-// number is no more than it: keeping to that is enough by itself.
+// the pace, and never goes past the cycle. When tomorrow's daily number is no
+// more than that, keeping to it until payday is the plan.
 function catchUp(
   over: number,
   daily: number,
@@ -200,18 +210,19 @@ function catchUp(
   dailyBase: Money,
 ): CatchUp | null {
   if (over <= 0 || daily <= 0 || daysAfter <= 0) return null;
+  const number = Math.floor(dailyBase.amountMinor / daysAfter);
+  if (number <= 0) return null;
   const days = Math.min(
     daysAfter,
     Math.max(CATCH_UP_DAYS, Math.ceil((2 * over) / daily)),
   );
   const perDay = daily - Math.ceil(over / days);
-  if (perDay < 0 || perDay >= Math.floor(dailyBase.amountMinor / daysAfter)) {
-    return null;
-  }
+  const byNumber = perDay < 0 || perDay >= number;
   return {
-    perDay: money(perDay, dailyBase.currency),
-    days,
-    until: addDays(today, days),
+    perDay: money(byNumber ? number : perDay, dailyBase.currency),
+    days: byNumber ? daysAfter : days,
+    until: addDays(today, byNumber ? daysAfter : days),
+    byNumber,
   };
 }
 

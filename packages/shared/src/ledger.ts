@@ -1065,16 +1065,19 @@ export const todaySchema = z.object({
    */
   paceDiff: moneySchema,
   /**
-   * When spending is over the pace: what to keep each day to, from tomorrow
-   * through `until`, to be back on it. It is advice beside the daily number
-   * and changes no figure. Null when on pace, when no day is left for it, or
-   * when the daily number alone is enough by payday.
+   * When spending, what was spread included, is past the pace the cycle
+   * began with: what to keep each day to, from tomorrow through `until`, to
+   * make up for it. It is advice beside the daily number
+   * and changes no figure. Null when there is nothing to make up for, or no
+   * day or money left to.
    */
   catchUp: z
     .object({
       perDay: moneySchema,
       days: z.int().positive(),
       until: localDateSchema,
+      /** It is the daily number itself, through to payday. */
+      byNumber: z.boolean(),
     })
     .nullable(),
   /**

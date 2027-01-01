@@ -186,28 +186,25 @@ export function ThisCycleTile({
           />
         </>
       )}
-      {figures.catchUp === null ? (
-        // Over, with something left to spend on the days after today.
-        pace.status === 'over' &&
-        figures.daysLeft > 1 &&
-        figures.dailyBase.amountMinor > 0 ? (
-          <p className="mt-2 shrink-0 text-text-muted">
-            {t('dashboardTiles.thisCycle.catchUp.daily')}
-          </p>
-        ) : null
-      ) : (
+      {figures.catchUp === null ? null : (
         <p className="mt-2 shrink-0 text-text-muted">
-          {t('dashboardTiles.thisCycle.catchUp.back', {
-            date: formatTerminalDay(figures.catchUp.until, locale),
-          })}{' '}
+          {t(
+            pace.status === 'over'
+              ? 'dashboardTiles.thisCycle.catchUp.back'
+              : 'dashboardTiles.thisCycle.catchUp.spread',
+            { date: formatTerminalDay(figures.catchUp.until, locale) },
+          )}{' '}
           <b className="font-medium text-text">
             {t('dashboardTiles.thisCycle.catchUp.spend', {
               amount: money(figures.catchUp.perDay),
             })}
           </b>{' '}
-          {t('dashboardTiles.thisCycle.catchUp.from', {
-            count: figures.catchUp.days,
-          })}
+          {t(
+            figures.catchUp.byNumber
+              ? 'dashboardTiles.thisCycle.catchUp.number'
+              : 'dashboardTiles.thisCycle.catchUp.from',
+            { count: figures.catchUp.days },
+          )}
         </p>
       )}
       <Formula

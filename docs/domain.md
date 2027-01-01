@@ -770,15 +770,19 @@ live_daily       = available(now) / days_left
 - **The pace of one day.** `dailyPace` on each row of the days is that day's
   own part of the even pace. A day is over the pace when it cost more than it.
   Without spread spending it is the same every day.
-- **Back on pace.** When spending is over the pace, `catchUp` on `/v1/today`
-  says what to keep to each day, from tomorrow, to be back on it: today's
-  `dailyPace` less `over / days`. It takes 7 days, or more when a day would
-  otherwise fall below half the pace, and never goes past the cycle. It is
-  null when the daily number is no more than that, since keeping to the daily
-  number is then enough by payday. It is advice: no other figure reads it.
+- **Making up for it.** `catchUp` on `/v1/today` compares everything spent so
+  far, spread spending included, with the pace the cycle would have with
+  nothing spread. Past it, it says what to keep to each day from tomorrow to
+  make up for the difference: that pace less `over / days`. Afterwards a day is
+  worth as much as it was before. It takes 7 days, or more when a day would
+  otherwise fall below half the pace, and never goes past the cycle. When
+  tomorrow's daily number is no more than that, the plan is to keep to the
+  daily number until payday (`byNumber`). It is null when there is nothing to
+  make up for, or no day or money left to. It is advice: no other figure reads
+  it.
 
-  Example: 100 a day, 210 over, 20 days left after today. 210 / 7 is 30, so
-  70 a day for 7 days.
+  Example: 100 a day, 210 past the pace, 20 days left after today. 210 / 7 is
+  30, so 70 a day for 7 days. It is the same whether the 210 was spread or not.
 - **Allowance change.** `allowanceChange` on `/v1/today` is today's
   `todayAllowance` less the allowance the same projection gives for
   yesterday (`dailyFiguresOn` at yesterday's date): positive means today's

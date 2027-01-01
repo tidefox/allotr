@@ -1277,6 +1277,11 @@ export function LogForm({
               }
               asked={asked}
               phone={phone}
+              fromSavings={
+                isSpread(input, draft, context.categories) &&
+                open.find((a) => a.id === draft.accountId)?.budgetGroup ===
+                  'off'
+              }
             />
           ) : (
             <p role="alert" className="text-negative">

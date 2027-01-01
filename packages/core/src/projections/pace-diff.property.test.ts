@@ -132,14 +132,41 @@ describe('catching up', () => {
       perDay: money(7_000, 'USD'),
       days: 7,
       until: '2026-04-17',
+      byNumber: false,
     });
   });
 
   it('leaves it to the daily number when that is enough', () => {
     // 700.00 over with 9 days to go: it takes all of them, as the number does.
-    expect(on([[0, 280_000]], 20)).toBeNull();
+    expect(on([[0, 280_000]], 20)).toEqual({
+      perDay: money(2_222, 'USD'),
+      days: 9,
+      until: '2026-04-30',
+      byNumber: true,
+    });
     // 200.00 over: a week at less than the number's 77.77.
     expect(on([[0, 230_000]], 20)?.perDay).toEqual(money(7_142, 'USD'));
+  });
+
+  it('makes up for what was spread, though that is never over the pace', () => {
+    const spent: Spent[] = [[9, 121_000, true]];
+    const v = viewOf(spent);
+    const pace = paceToday(v, dailyFiguresOn(v, addDays(opened, 9)));
+    expect(pace.diff.amountMinor).toBeGreaterThan(0);
+    // The same plan as for spending it on the day.
+    expect(pace.catchUp).toEqual(on([[9, 121_000]], 9));
+    // Kept to, a day is worth 100.00 again.
+    const after = viewOf([
+      ...spent,
+      ...Array.from({ length: 7 }, (_, i): Spent => [10 + i, 7_000]),
+    ]);
+    expect(dailyFiguresOn(after, addDays(opened, 17)).todayAllowance).toEqual(
+      money(10_000, 'USD'),
+    );
+  });
+
+  it('has no plan with nothing left to spend', () => {
+    expect(on([[0, 300_000]], 9)).toBeNull();
   });
 
   it('takes longer rather than less than half the pace', () => {
@@ -148,6 +175,7 @@ describe('catching up', () => {
       perDay: money(5_000, 'USD'),
       days: 10,
       until: '2026-04-20',
+      byNumber: false,
     });
   });
 

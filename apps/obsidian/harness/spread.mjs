@@ -118,12 +118,11 @@ await Promise.all(
     await effect.waitFor({ state: 'detached' });
     check('the switch counts one entry against today after all', true);
 
-    // --- far over the pace
     await save();
     await go('dashboard');
     check(
-      'nothing to catch up on under the pace',
-      !(await app.getByText(/back on pace by/).isVisible()),
+      'nothing to make up for while there is room in the pace',
+      !(await app.getByText(/back on pace by|make up for/).isVisible()),
     );
     // What has no room wraps out of the clipped line, so being there is not
     // being seen.
@@ -142,15 +141,36 @@ await Promise.all(
           : 'cut';
       });
     check('left today shows the change since yesterday', seen === 'seen', seen);
-    await open('600', 'Travel');
+    // --- a big purchase, spread: never over the pace, still made up for
+    await open('500', 'Travel');
+    await press(toggle);
+    await effect.waitFor();
+    const more = dialog.getByRole('button', { name: /^\d+ more$/ });
+    if (await more.isVisible()) await press(more);
+    await press(
+      dialog
+        .locator('[data-log-part=accounts] label')
+        .filter({ hasText: 'Emergency' })
+        .first(),
+    );
+    await dialog.getByText(/paid from savings: nothing to spread/).waitFor();
+    await settle();
+    await shot('savings');
+    check('paid from savings, it says that there is nothing to spread', true);
+    await press(
+      dialog
+        .locator('[data-log-part=accounts] label')
+        .filter({ hasText: 'Everyday' })
+        .first(),
+    );
+    await effect.waitFor();
     await save();
     await go('dashboard');
-    // So late in the cycle the daily number is all the catching up there is.
     await app
-      .getByText('your daily number gets you back on pace by payday')
+      .getByText(/make up for what you spread by/)
       .scrollIntoViewIfNeeded();
-    await shot('catch-up');
-    check('over the pace, it says how to get back on it', true);
+    await shot('make-up');
+    check('a spread purchase says how to make up for it', true);
 
     const errors = page.logs.filter((l) => /^(pageerror|error)/.test(l));
     check(

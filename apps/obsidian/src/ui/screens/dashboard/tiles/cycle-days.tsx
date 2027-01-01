@@ -99,9 +99,14 @@ export function CycleDays({
           : {
               limit: {
                 value: pace.amountMinor,
-                label: t('dashboardTiles.thisCycle.aDay', {
-                  amount: money(pace),
-                }),
+                // Spread spending can take all of it; less than nothing a day
+                // is not a pace to tell anyone.
+                label:
+                  pace.amountMinor > 0
+                    ? t('dashboardTiles.thisCycle.aDay', {
+                        amount: money(pace),
+                      })
+                    : '',
               },
             })}
         label={t('dashboardTiles.thisCycle.daysLabel', {

@@ -318,9 +318,10 @@ export const en = {
       overPace: 'over pace',
       catchUp: {
         back: 'back on pace by {date}:',
+        spread: 'make up for what you spread by {date}:',
         spend: 'spend up to {amount} a day',
         from: 'from tomorrow, for {count} days',
-        daily: 'your daily number gets you back on pace by payday',
+        number: 'from tomorrow, which is your daily number',
       },
       daysOver: 'days over pace',
       daysOverOf: '/{day}',
@@ -484,6 +485,8 @@ export const en = {
       },
       leaves: 'left today',
       spreads: '{before} → {after} a day, {change} for {count}d',
+      spreadSavings:
+        'paid from savings: nothing to spread, your daily number stays',
       spreadStays: 'daily number stays {after}',
       takes: 'takes {parts}',
       takesPart: '{amount} from {name}',
