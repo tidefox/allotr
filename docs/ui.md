@@ -29,7 +29,7 @@ on every screen, and savings never count toward it.
 7. **Draw the data in cubes.** Real axes, bars in whole cubes, monotone
    curves, and labels in HTML. A cube shows the shape; the exact value is
    always written beside the mark or in its accessible name.
-8. **The server owns money.** The web app formats amounts, but every sum,
+8. **The server owns money.** The UI formats amounts, but every sum,
    balance, projection and series comes from the API (architecture §4).
    Two narrow exceptions (ADR 0030): a bar, column or share may be sized
    from a ratio of same-currency server figures, and a form may sum or
@@ -949,8 +949,8 @@ colours, so the plugin paints it before first paint.
 
 ## 7. Category icon map
 
-Stored keys (`categoryIcons` in `@allotr/shared`) stay unchanged. The web app
-renders these Remix Icon 4.5.0 glyphs (`-line` variants):
+Stored keys (`categoryIcons` in `@allotr/shared`) stay unchanged. The UI
+renders these Remix Icon 4.9.1 glyphs (`-line` variants):
 
 | Key          | Remix            | Key             | Remix           | Key                | Remix               |
 | ------------ | ---------------- | --------------- | --------------- | ------------------ | ------------------- |
@@ -1030,7 +1030,7 @@ property tests:
     categories report's `dailyAverage` includes bills, so this cycle shows
     how far spending is under or over the even pace instead.
 11. **Household name.** The design's "name · household" line is dropped by
-    decision: the sidebar shows the user's name only.
+    decision: the sidebar shows the logo only.
 
 ## 9. Accessibility
 
@@ -1045,11 +1045,9 @@ property tests:
 
 ## 10. Testing
 
-- Playwright at 390 × 844, 820 × 1180 and 1440 × 900 for the shell and each
-  destination: axe checks, keyboard paths, and screenshot comparisons.
-- Alignment checks: the logo block bottom equals the summary bar bottom, nav
-  rows equal the title strip height, the settings row top equals the command
-  line top.
+- The harness (`apps/obsidian/harness`, `make e2e`) drives the built plugin
+  with Playwright: setup, logging, menus and popovers inside the frame, column
+  widths in the bundled fonts, and the phone structure (§2.4).
 - Unit and property tests for the chart maths (scales, monotone paths never
   overshoot, whole cubes stay inside the plot), the money formatter, and the column templates per breakpoint.
 - `pnpm --filter @allotr/obsidian shots` (after a build) takes pictures of
@@ -1058,5 +1056,8 @@ property tests:
   `--scheme` narrow it, and `--cube 7` or `--cube 9` sets the cube size. `openDemo` in `apps/obsidian/harness/demo.mjs` opens
   the same page for a script that plays through a change.
 - `pnpm --filter @allotr/obsidian shots:readme` (after a build) retakes the
-  README's pictures. Run it when a change makes them out of date.
+  README's pictures, the theme previews included: the demo ledger, drawn into
+  pictures of Obsidian's empty window (`harness/frames`). Run it when a change
+  makes them out of date. Never add a frame that has anything left in the app's
+  place.
 - Synthetic data only.

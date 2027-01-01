@@ -199,8 +199,15 @@ is not built yet; devices exchange whole exports as above.
   person, direction and currency, which is the most a payment to the person
   may take), `GET /v1/ious/people` suggests earlier names and
   `POST /v1/ious/cover-preview` tells the entry sheet what lending would take.
-  Undo goes through `POST /v1/transactions/{id}/reverse`. Figures are
+  `POST /v1/ious/from/{id}` splits a logged expense with people: it is undone
+  and replaced by one entry. Undo goes through
+  `POST /v1/transactions/{id}/reverse`. Figures are
   computed on read; the money is in the ledger.
+- Savings goals are served under `/v1/goals`: `GET` lists them with their
+  progress, `POST` adds one on a savings pool or an account in one
+  (`goal_not_savings` otherwise; one goal for each, `goal_target_taken`), and
+  `PATCH /v1/goals/{id}` renames, retargets, reschedules or archives it.
+  Nothing is moved.
 - The payday plan and insights are read-only projections: `GET /v1/payday-plan`
   (the sheet) and `POST /v1/payday-plan/confirm` (budget amounts plus one
   savings transfer, idempotent per cycle), `GET /v1/insights/emergency-fund`,
@@ -358,7 +365,7 @@ amount}]` (2–20 distinct categories adding up to the amount, or to
   picks the parser. One theme opens in the editor; a family's flavours are
   saved at once. The default themes' roles are
   generated into `apps/obsidian/src/ui/generated/tokens.css`
-  (`pnpm --filter @allotr/obsidian tokens`; lint fails when it drifts).
+  (`pnpm --filter @allotr/obsidian generate`; lint fails when it drifts).
   `/v1/settings/setup`
   holds a new user's progress through setup (currency and region, payday,
   spending accounts, savings, bills): the steps saved or skipped and whether

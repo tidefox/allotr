@@ -430,12 +430,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Web app libraries
+## Interface libraries
 
 ### Remix Icon
 
 - Use: the interface icons, compiled to SVG components at build time by
-  `apps/obsidian/scripts/generate-icons.ts` (pinned to 4.5.0)
+  `apps/obsidian/scripts/generate-icons.ts` (pinned to 4.9.1)
 - Source: <https://github.com/Remix-Design/RemixIcon>
 - Licence: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>
 

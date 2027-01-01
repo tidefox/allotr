@@ -366,7 +366,7 @@ cannot carry any of them (`credit_only`).
 Pools and accounts have an optional `colour` (a chart series role,
 `series-1` to `series-8`, never a hex value) and `icon` (a key from the
 category icon set). They change only how the item is drawn. When null, the
-web app uses the pool's place among the open pools for the colour and the
+UI uses the pool's place among the open pools for the colour and the
 kind's icon, and an account follows its pool.
 
 ## Budgets
@@ -636,7 +636,7 @@ All of these are computed from the ledger and settings when read.
   of class `earned` or `passive`, [Income classes](#income-classes)),
   in hundredths of a percent, rounded half to even (`savingsRate` on cycle
   summaries). It is negative when savings fell and null when the cycle had no
-  income. The web app only formats it.
+  income. The UI only formats it.
 
 ## Calendar
 
@@ -1558,7 +1558,8 @@ lower) or income (bank higher) in the ledger, with no category.
 
 ## Data model
 
-Logical model; the SQL schema lives in `migrations/`.
+Logical model; the SQL schema lives in `migrations/`. Tables left from the
+server era are not listed.
 
 - System accounts balance the other side of an entry: one per user, role
   and currency (`Expenses`, `Income`, `Equity:Opening`,
@@ -1585,12 +1586,10 @@ Logical model; the SQL schema lives in `migrations/`.
 
 ```
 users(id, name, locale, tz, default_currency, ledger_id, created_at)
-api_tokens(id, user_id, name, scopes[], hash, last_used_at)
-identities(id, user_id, platform, platform_user_id)
 accounts(id, user_id, name, kind[asset|liability|receivable|payable|
          expense|income|equity], system_role[expenses|income|opening|
          conversion|receivables|payables], budget_group[on|off], currency,
-         counterparty_id, archived, colour[series-1..8], icon,
+         archived, colour[series-1..8], icon,
          credit_limit_minor[liability only], due_day[1..31, liability only],
          min_payment_minor[liability only], subtype)
 budgets(id, user_id, name, kind[category|tag|buffer], category_id, tag_id,
@@ -1609,16 +1608,16 @@ pool_moves(id, user_id, account_id, pool_id, effective_on, created_at)
 payees(id, user_id, name, name_key, expense_category_id,
        income_category_id, merged_into_id, archived, created_at, updated_at)
 categories(id, user_id, name, kind[expense|income|transfer], parent_id,
-           default_account_id, is_paycheck, colour[series-1..8], icon[Lucide
+           default_account_id, is_paycheck, income_class, position,
+           colour[series-1..8], icon[Lucide
            name from a fixed set], merged_into_id, spread[expense only; null
            follows the parent])
 tags(id, user_id, name) · transaction_tags(user_id, transaction_id, tag_id)
-aliases(id, user_id, alias, target_type, target_id)
 transactions(id, user_id, kind, occurred_on, occurred_time, created_at,
              source, client, category_id, note, funding[own|outside; outside
              on expense entries only], reverses_id, idempotency_key,
-             message_id, cycle_id, fx_rate_implied, switch_account_id,
-             switch_budget_group, payee_id[expense and income only])
+             fx_rate_implied, switch_account_id, switch_budget_group,
+             payee_id[expense and income only])
 transaction_ranks(transaction_id, user_id, occurred_on, sort_rank,
                   updated_at)    # place within the day; the only row that
                                  # changes after an entry is committed
@@ -1629,10 +1628,10 @@ events(event_id, user_id, ledger_id, author, seq, hlc, schema, enc, type,
 postings(id, user_id, transaction_id, account_id, amount_minor, currency,
          category_id, position,
          spread_choice[expense lines only; null follows the category])
-cycles(id, user_id, opened_at, opened_by_txn, cycle_end, closed_at, snapshot)
-allocations(id, cycle_id, kind, amount_minor, currency)
+refund_links(id, user_id, refund_id, purchase_id, income_category_id,
+             income_payee_id, created_at, removed_at)
 bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,
-      account_id, category_id, cadence, due_day, schedule, active, carry_from)
+      account_id, category_id, due_day, schedule, active, carry_from)
 bill_payments(id, user_id, bill_id, due_on, paid_on, transaction_id, recorded,
               amount_minor, currency, due_minor)
 bill_skips(id, user_id, bill_id, due_on, skipped_on)
@@ -1652,9 +1651,9 @@ statement_keys(user_id, account_id, kind[bank|print], key, transaction_id,
 statement_mappings(user_id, account_id, columns_key, mapping, updated_at)
 goals(id, user_id, name, pool_id | account_id, target_minor, currency,
       target_on, archived)   -- progress is derived, never stored
-counterparties(id, user_id, name)
 fx_rates(id, user_id, base, quote, rate, as_of, source)
-currencies(code, numeric, minor_unit, active)          -- ISO 4217, read-only
+fx_rate_entries(user_id, rate_id, transaction_id)   -- the entry a rate came from
+reminders(id, user_id, kind, dedupe_key, title, body, url, created_at, read_at)
 reconciliations(id, user_id, account_id, currency, on_date, stated_minor, computed_minor, adjustment_transaction_id, explained, created_at)
 user_settings(user_id, key, value)
 ```

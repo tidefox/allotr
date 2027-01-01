@@ -71,8 +71,8 @@ async function logEntry(page, app, amount) {
   await key(page, app, 'n');
   const log = app.getByRole('dialog', { name: 'Log an entry' });
   await log.waitFor();
-  // The note brings its category along.
-  await page.keyboard.type(`${amount}Corner grocer`);
+  // The note brings its category along, one with room left in its budget.
+  await page.keyboard.type(`${amount}Museum ticket`);
   await page.keyboard.press('Control+Enter');
   await log.waitFor({ state: 'detached' });
 }
