@@ -33,12 +33,13 @@ type Today = {
     savings: Money;
     spent: Money;
     reserved: Money;
+    owed?: Money;
     free: Money;
     other: Money;
     shareBp: Record<
       'paidBills' | 'savings' | 'spent' | 'reserved' | 'free' | 'other',
       number
-    >;
+    > & { owed?: number };
   };
   reserved: Money;
   reservedBills: Money;
@@ -729,16 +730,23 @@ describe('cycle allocation', () => {
     expect(figures.allocation).toMatchObject({
       savings: usd(0),
       spent: usd(0),
+      reserved: usd(30000),
+      owed: usd(6000),
     });
     expect(figures.reservedBills).toEqual(usd(30000));
     expect(figures.reservedIous).toEqual(usd(6000));
     expect(figures.reserved).toEqual(usd(36000));
     const a = figures.allocation;
     expect(
-      [a.paidBills, a.savings, a.spent, a.reserved, a.free, a.other].reduce(
-        (sum, part) => sum + part.amountMinor,
-        0,
-      ),
+      [
+        a.paidBills,
+        a.savings,
+        a.spent,
+        a.reserved,
+        a.owed,
+        a.free,
+        a.other,
+      ].reduce((sum, part) => sum + (part?.amountMinor ?? 0), 0),
     ).toBe(a.start.amountMinor);
     expect(a.other.amountMinor).not.toBe(0);
     expect(a.paycheck.amountMinor + a.carried.amountMinor).toBe(
@@ -749,7 +757,7 @@ describe('cycle allocation', () => {
       expect(share).toBeGreaterThanOrEqual(0);
       expect(share).toBeLessThanOrEqual(10000);
       const part = a[name as keyof typeof a.shareBp];
-      if (part.amountMinor <= 0) expect(share).toBe(0);
+      if ((part?.amountMinor ?? 0) <= 0) expect(share).toBe(0);
     }
   });
 });

@@ -17,14 +17,16 @@ export type AllocationLabels = Readonly<{
   spent: string;
   other: string;
   reserved: string;
+  owed: string;
   free: string;
   adjustments: string;
 }>;
 
 /**
- * Segments in display order; the last two are the money still left. The
- * `other` part shows only when it is not zero, and balance adjustments only
- * when there are any.
+ * Segments in display order; the money still left comes last: bills set
+ * aside, what is owed to people and free money. The `other` part shows only
+ * when it is not zero, and balance adjustments and money owed only when
+ * there are any.
  */
 export function allocationSegments(
   a: CycleAllocationView,
@@ -41,6 +43,7 @@ export function allocationSegments(
     ['adjustments', a.adjustments, 'series-4'],
     ['other', a.other, 'series-3'],
     ['reserved', a.reserved, 'reserved'],
+    ['owed', a.owed, 'series-5'],
     ['free', a.free, 'success'],
   ];
   return parts

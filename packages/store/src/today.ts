@@ -283,6 +283,7 @@ export async function todayFigures(
       savings: allocation.savings,
       spent: allocation.spent,
       reserved: allocation.reserved,
+      ...(allocation.owed === undefined ? {} : { owed: allocation.owed }),
       free: allocation.free,
       ...(allocation.adjustments === undefined
         ? {}

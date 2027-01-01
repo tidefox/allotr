@@ -13,6 +13,7 @@ import {
   adjustedSums,
   availableSums,
   billPaymentEntries,
+  minus,
   onBudgetSums,
   owedSums,
   spentSums,
@@ -62,9 +63,11 @@ export type CycleAllocation = Readonly<{
   savings: Money;
   /** Spending this cycle other than linked bill payments, less undos. */
   spent: Money;
-  /** Unpaid bills reserved, and what the user owes people, now. */
+  /** Unpaid bills reserved, now. */
   reserved: Money;
-  /** On-budget money less `reserved`, now: the `available` figure. */
+  /** What the user owes people, now. Left out when it is nothing. */
+  owed?: Money;
+  /** On-budget money less `reserved` and `owed`, now: the `available` figure. */
   free: Money;
   /**
    * What balance adjustments took from on-budget accounts this cycle;
@@ -91,7 +94,7 @@ export type AllocationShares = Readonly<
   Record<
     'paidBills' | 'savings' | 'spent' | 'reserved' | 'free' | 'other',
     number
-  > & { adjustments?: number }
+  > & { owed?: number; adjustments?: number }
 >;
 
 /**
@@ -258,11 +261,18 @@ export function cycleAllocation(
     count(paidValue, null, code, -amount);
   }
 
+  const held = toFigure(view, reserved, today);
+  const owed = toFigure(view, owedSums(view, today), today);
   const figures = {
     paidBills: figureOf(paidValue, currency),
     savings: toFigure(view, savings, today),
     spent: figureOf(value.kept, currency),
-    reserved: toFigure(view, reserved, today),
+    reserved: {
+      // Less `owed` once converted, so the two add up to the whole reserve.
+      ...held,
+      amount: minus(held.amount, owed.amount),
+    },
+    owed,
     free: toFigure(view, free, today),
     other: toFigure(view, other, today),
     adjustments: toFigure(view, adjusted, today),
@@ -272,14 +282,16 @@ export function cycleAllocation(
     0,
   );
   const paycheck = figureOf(income, currency);
+  const hasOwed = figures.owed.amount.amountMinor !== 0;
   const hasAdjustments = figures.adjustments.amount.amountMinor !== 0;
-  const [sPaid, sSavings, sSpent, sReserved, sFree, sOther, sAdjusted] =
+  const [sPaid, sSavings, sSpent, sReserved, sOwed, sFree, sOther, sAdjusted] =
     basisPointShares(
       [
         figures.paidBills.amount.amountMinor,
         figures.savings.amount.amountMinor,
         figures.spent.amount.amountMinor,
         figures.reserved.amount.amountMinor,
+        figures.owed.amount.amountMinor,
         figures.free.amount.amountMinor,
         figures.other.amount.amountMinor,
         figures.adjustments.amount.amountMinor,
@@ -297,6 +309,7 @@ export function cycleAllocation(
     savings: figures.savings.amount,
     spent: figures.spent.amount,
     reserved: figures.reserved.amount,
+    ...(hasOwed ? { owed: figures.owed.amount } : {}),
     free: figures.free.amount,
     other: figures.other.amount,
     ...(hasAdjustments ? { adjustments: figures.adjustments.amount } : {}),
@@ -305,6 +318,7 @@ export function cycleAllocation(
       savings: sSavings ?? 0,
       spent: sSpent ?? 0,
       reserved: sReserved ?? 0,
+      ...(hasOwed ? { owed: sOwed ?? 0 } : {}),
       free: sFree ?? 0,
       other: sOther ?? 0,
       ...(hasAdjustments ? { adjustments: sAdjusted ?? 0 } : {}),
