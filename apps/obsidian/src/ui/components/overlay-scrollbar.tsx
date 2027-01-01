@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { IconArrowDownSLine } from '@/generated/icons';
 import { cn } from '@/lib/utils';
 import {
   dragTo,
@@ -23,12 +24,13 @@ type Metrics = Readonly<{
   cube: number;
 }>;
 
-/** How long the bar stays after the pane stops moving, on touch. */
+/** How long the bar stays after the pane stops moving. */
 const MOVING_MS = 900;
 
 /**
  * The bar of a scrolling element (docs/ui.md §3): a see-through column of
- * cubes over its right edge, drawn only when there is more to see. It moves
+ * cubes over its right edge, drawn only when there is more to see and shown
+ * while the element moves or has the mouse over it. It moves
  * in whole cubes, can be dragged, and a click on the track scrolls a page.
  * Its parent must be positioned and as tall as the element. Most panes want
  * `OverlayScrollbar`, which brings both; a menu, which has to scroll itself,
@@ -37,8 +39,11 @@ const MOVING_MS = 900;
 export function ScrollCubes({
   // Named as a ref, so the hook rules know that `current` may change.
   of: scrollerRef,
+  more,
 }: {
   of: RefObject<HTMLElement | null>;
+  /** What a line over the lower edge says until the end is in view. */
+  more?: string | undefined;
 }) {
   const drag = useRef<{ y: number; top: number; thumb: Thumb } | null>(null);
   const [{ viewport, content, top, cube }, setMetrics] = useState<Metrics>({
@@ -122,7 +127,7 @@ export function ScrollCubes({
     el.scrollBy({ top: y < thumb.offset * cube ? -viewport : viewport });
   };
 
-  return (
+  const bar = (
     <div
       aria-hidden="true"
       data-moving={moving || dragging || undefined}
@@ -142,6 +147,25 @@ export function ScrollCubes({
       />
     </div>
   );
+  if (more === undefined || top + viewport >= content - 1) return bar;
+  return (
+    <>
+      {bar}
+      {/* For the eye and the mouse; the keys scroll the pane itself. */}
+      <button
+        type="button"
+        aria-hidden="true"
+        tabIndex={-1}
+        onClick={() => {
+          scrollerRef.current?.scrollBy({ top: viewport - 6 * cube });
+        }}
+        className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center gap-2 bg-raised text-text-muted hover:bg-card hover:text-text"
+      >
+        <IconArrowDownSLine className="size-4" />
+        {more}
+      </button>
+    </>
+  );
 }
 
 /**
@@ -151,11 +175,15 @@ export function ScrollCubes({
  */
 export function OverlayScrollbar({
   label,
+  more,
   className,
   children,
 }: {
   /** Accessible name of the scrollable region. */
   label: string;
+  /** A line over the lower edge while there is more below, for a pane that
+   * does not look like it scrolls. */
+  more?: string | undefined;
   className?: string;
   children: ReactNode;
 }) {
@@ -171,7 +199,7 @@ export function OverlayScrollbar({
       >
         {children}
       </div>
-      <ScrollCubes of={scroller} />
+      <ScrollCubes of={scroller} more={more} />
     </div>
   );
 }

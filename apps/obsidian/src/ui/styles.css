@@ -240,6 +240,10 @@ html::-webkit-scrollbar {
     textarea {
       font-size: max(16px, 1em);
     }
+    /* A hint is not typed in, so it keeps the size of the text around it. */
+    ::placeholder {
+      font-size: var(--fs-base);
+    }
   }
 }
 
@@ -312,11 +316,12 @@ html::-webkit-scrollbar {
 
   /*
    * A well to type in. Its focus mark is a 2 px line along the bottom, drawn
-   * as a background so nothing moves; an invalid field keeps one.
+   * as a background so nothing moves; an invalid field keeps one. `--well` is
+   * its colour: `chrome`, or a control's in the log panel.
    */
   .field {
-    background: linear-gradient(var(--line, var(--chrome)) 0 0) bottom / 100%
-      2px no-repeat var(--chrome);
+    background: linear-gradient(var(--line, var(--well, var(--chrome))) 0 0)
+      bottom / 100% 2px no-repeat var(--well, var(--chrome));
   }
   .field[aria-invalid='true'] {
     --line: var(--negative);
@@ -548,8 +553,9 @@ html::-webkit-scrollbar {
 
 /*
  * The scrollbar: a see-through column of cubes over the right edge (ADR 0041).
- * Its opacity is the least that stands out 3:1 from a pane. On touch it shows
- * only while the pane moves and never takes a tap.
+ * Its opacity is the least that stands out 3:1 from a pane. It hides at rest:
+ * it shows while the pane moves and while a mouse is over it. On touch it
+ * shows only while the pane moves and never takes a tap.
  */
 :root {
   --scroll-rest: 46%;
@@ -567,10 +573,21 @@ html::-webkit-scrollbar {
   right: 0;
   z-index: 10;
   width: var(--u);
+  visibility: hidden;
 }
-/* A pane inside a page that scrolls too keeps its bar beside the page's. */
-.scroll:has(+ .cube-bar) .cube-bar {
-  right: var(--u);
+.cube-bar[data-moving] {
+  visibility: visible;
+}
+@media (hover: hover) and (pointer: fine) {
+  .scroll:hover + .cube-bar,
+  .cube-bar:hover {
+    visibility: visible;
+  }
+  /* Of a pane inside a page that scrolls too, only the pane's own bar. */
+  .scroll:has(.cube-bar:hover, .scroll:hover + .cube-bar)
+    + .cube-bar:not([data-moving], :hover) {
+    visibility: hidden;
+  }
 }
 .cube-bar > div {
   --joints: repeating-linear-gradient(
@@ -604,11 +621,7 @@ html::-webkit-scrollbar {
 }
 @media (pointer: coarse) {
   .cube-bar {
-    visibility: hidden;
     pointer-events: none;
-  }
-  .cube-bar[data-moving] {
-    visibility: visible;
   }
 }
 @media (forced-colors: active) {
