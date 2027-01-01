@@ -71,6 +71,12 @@ import { readLedgerSettings } from './ledger-settings.ts';
 import { aggregateGroups, aggregateTotals } from './transaction-totals.ts';
 import { loadView } from './today.ts';
 import { recordImpliedRate, releaseImpliedRate } from './rates.ts';
+import {
+  choiceOf,
+  choicesOfEntry,
+  loadCategorySpreads,
+  spreadOf,
+} from './spread.ts';
 import { isUniqueViolation } from './sqlite-errors.ts';
 import {
   appendTransaction,
@@ -210,6 +216,7 @@ async function views(
     payees,
     refunds,
     recurring,
+    spreads,
   ] = await Promise.all([
     db
       .selectFrom('postings')
@@ -220,6 +227,7 @@ async function views(
         'postings.amount_minor',
         'postings.currency',
         'postings.category_id',
+        'postings.spread_choice',
         'accounts.system_role',
       ])
       .where('postings.user_id', '=', userId)
@@ -277,6 +285,7 @@ async function views(
     payeeBook(db, userId),
     refundOfByEntry(db, userId, ids),
     recurringByEntry(db, userId, ids),
+    loadCategorySpreads(db, userId),
   ]);
   const group = <T extends { transaction_id: string }>(items: T[]) => {
     const map = new Map<string, T[]>();
@@ -306,6 +315,25 @@ async function views(
   }
 
   const adjusts = (id: string) => adjustments.has(transactionId(id));
+  // Money that was never in the daily number, and a bill's payment, whose
+  // reserve already left it, are not spread whatever their category says.
+  const lineSpread = (
+    row: (typeof rows)[number],
+    line: (typeof postings)[number],
+  ) => {
+    if (line.system_role !== 'expenses' || line.category_id === null) return {};
+    const { spread, spreadChoice } = spreadOf(
+      choiceOf(line.spread_choice),
+      row.funding !== 'outside' &&
+        !paid.has(row.id) &&
+        !adjusts(row.id) &&
+        spreads(line.category_id),
+    );
+    return {
+      ...(spread ? { spread: true as const } : {}),
+      ...(spreadChoice === undefined ? {} : { spreadChoice }),
+    };
+  };
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind as Kind,
@@ -325,6 +353,7 @@ async function views(
         p.system_role as TransactionView['postings'][number]['systemRole'],
       amount: { amountMinor: p.amount_minor, currency: p.currency },
       categoryId: adjusts(row.id) ? null : p.category_id,
+      ...lineSpread(row, p),
     })) as TransactionView['postings'],
     reversesId: row.reverses_id,
     reversedById: undoneBy.get(row.id) ?? null,
@@ -514,11 +543,14 @@ async function matching(db: Db, userId: string, filter: ListFilter) {
     query = query.where((eb) =>
       eb.or([
         eb('switch_account_id', 'in', accounts),
-        eb.exists(
+        // A list built once. As `exists` per entry, SQLite would walk every
+        // posting of the account each time.
+        eb(
+          'transactions.id',
+          'in',
           eb
             .selectFrom('postings')
-            .select('postings.id')
-            .whereRef('postings.transaction_id', '=', 'transactions.id')
+            .select('postings.transaction_id')
             .where('postings.user_id', '=', userId)
             .where('postings.account_id', 'in', accounts),
         ),
@@ -903,6 +935,9 @@ async function build(
   asAdjustment = false,
   // The payee of the entry an edit replaces, kept when the body names none.
   keptPayee: PayeeId | null = null,
+  // What was chosen in the entry an edit replaces, by category, kept when the
+  // body does not say.
+  keptSpread: ReadonlyMap<string, boolean> = new Map(),
 ): Promise<{
   transaction: Transaction;
   chart: Chart;
@@ -974,12 +1009,25 @@ async function build(
         : payeeId(await findOrCreatePayee(db, userId, body.payee, now));
   const make = body.kind === 'expense' ? expense : income;
   const kind = body.kind;
-  const side =
+  // Outside money was never in the daily number to begin with.
+  const byCategory = await loadCategorySpreads(db, userId);
+  const spreads = (category: string, line?: boolean | null) => {
+    if (body.kind !== 'expense') return {};
+    const said = line === undefined ? body.spread : line;
+    return spreadOf(
+      said === undefined ? keptSpread.get(category) : said,
+      body.funding !== 'outside' && byCategory(category),
+    );
+  };
+  const only =
     body.lines === undefined
+      ? await resolveCategory(db, userId, body.categoryId ?? '', kind)
+      : null;
+  const side =
+    body.lines === undefined || only !== null
       ? {
-          categoryId: categoryId(
-            await resolveCategory(db, userId, body.categoryId ?? '', kind),
-          ),
+          categoryId: categoryId(only ?? ''),
+          ...spreads(only ?? ''),
         }
       : {
           lines: await Promise.all(
@@ -991,7 +1039,11 @@ async function build(
                   line.categoryId,
                   kind,
                 );
-                return { categoryId: categoryId(id), amount: line.amount };
+                return {
+                  categoryId: categoryId(id),
+                  amount: line.amount,
+                  ...spreads(id, line.spread),
+                };
               } catch (error) {
                 if (!(error instanceof RequestProblem)) throw error;
                 throw atPath(error, `/lines/${String(index)}/categoryId`);
@@ -1475,6 +1527,7 @@ export async function editTransactionIn(
     await timeOf(trx, userId, id),
     adjusting,
     await payeeOf(trx, userId, id),
+    await choicesOfEntry(trx, userId, id),
   );
   const ledger = await loadLedger(trx, userId, built.chart);
   const [reversal, replacement] = edit(

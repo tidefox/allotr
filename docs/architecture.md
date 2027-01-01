@@ -28,15 +28,15 @@ rules are in [domain.md](domain.md); the reasons for each choice are in the
 
 ## 2. Components
 
-| Package / folder | Responsibility | Rules |
-|---|---|---|
-| `packages/core` | Domain types, ledger, projections, policy strategies, invariants | Pure TypeScript, **no I/O**. Fully unit- and property-tested |
-| `packages/shared` | Zod schemas, money and currency utilities, ISO 4217 table | Single source for the API and bundle shapes |
-| `packages/parser` | The command grammar ([grammar.md](grammar.md)): one typed line in, fields, positions and problems out | Depends on `shared` only. Pure: today, the time, the locale and the user's names are inputs |
-| `packages/store` | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework or `node:*` imports. The loaded ledger is cached between writes (`withLedgerCache` counts every statement that is not plainly a read and drops what was loaded earlier). Nothing cached depends on "now" |
-| `apps/obsidian/src/api` | Hono routes, database setup and migrations, reminders, auto-posting | Reached only through HTTP-shaped requests |
-| `apps/obsidian/src/ui` | React screens, design system, messages | Computes no money figures ([ADR 0030](adr/0030-display-ratios.md)) |
-| `apps/obsidian/src/plugin` | Views, commands, persistence, vault copies, sync between devices, mobile layout | The only code that uses Obsidian's API |
+| Package / folder           | Responsibility                                                                                           | Rules                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/core`            | Domain types, ledger, projections, policy strategies, invariants                                         | Pure TypeScript, **no I/O**. Fully unit- and property-tested                                                                                                                                                                                                                                           |
+| `packages/shared`          | Zod schemas, money and currency utilities, ISO 4217 table                                                | Single source for the API and bundle shapes                                                                                                                                                                                                                                                            |
+| `packages/parser`          | The command grammar ([grammar.md](grammar.md)): one typed line in, fields, positions and problems out    | Depends on `shared` only. Pure: today, the time, the locale and the user's names are inputs                                                                                                                                                                                                            |
+| `packages/store`           | Ledger persistence: Kysely queries, entry ordering, imports and exports, reports, generated schema types | Depends on `core` and `shared` only. Takes a `Kysely<DB>`; no database driver, HTTP framework or `node:*` imports. The loaded ledger is cached between writes (`withLedgerCache` counts every statement that is not plainly a read and drops what was loaded earlier). Nothing cached depends on "now" |
+| `apps/obsidian/src/api`    | Hono routes, database setup and migrations, reminders, auto-posting                                      | Reached only through HTTP-shaped requests                                                                                                                                                                                                                                                              |
+| `apps/obsidian/src/ui`     | React screens, design system, messages                                                                   | Computes no money figures ([ADR 0030](adr/0030-display-ratios.md))                                                                                                                                                                                                                                     |
+| `apps/obsidian/src/plugin` | Views, commands, persistence, vault copies, sync between devices, mobile layout                          | The only code that uses Obsidian's API                                                                                                                                                                                                                                                                 |
 
 Dependency direction: `apps/obsidian → packages/store → packages/core →
 packages/shared`, with `packages/parser` beside the store: `apps/obsidian →
@@ -45,22 +45,57 @@ packages/parser → packages/shared` (checked by
 
 ## 3. Technology stack
 
-| Concern | Choice | ADR |
-|---|---|---|
-| Language | TypeScript; Node.js 24 LTS to build and test | [0003](adr/0003-typescript-node-stack.md) |
-| Database | SQLite compiled to WebAssembly (sql.js), STRICT tables | [0004](adr/0004-sqlite-kysely.md), [0032](adr/0032-local-mode-event-log.md) |
-| Query layer | Kysely, forward-only `.sql` migrations, generated types | [0004](adr/0004-sqlite-kysely.md) |
-| API | Hono, Zod schemas → OpenAPI 3.1, in-process | [0008](adr/0008-api-contract.md), [0037](adr/0037-in-process-runtime.md) |
-| UI | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), JetBrains Mono and IBM Plex Sans Thai, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md), [0041](adr/0041-cube-grid-and-graphitefox.md), [0053](adr/0053-two-typefaces-and-raised-surfaces.md); spec in [ui.md](ui.md) |
-| Charts / motion | In-house SVG chart kit; CSS transitions and View Transitions with generated easing tokens | [0028](adr/0028-ui-foundation-v2.md) |
-| Build | esbuild for the plugin, Vite for its stylesheet | |
-| Monorepo | pnpm workspaces + Turborepo | [0003](adr/0003-typescript-node-stack.md) |
-| Quality | ESLint strict-type-checked plus Obsidian's rules, Prettier, Vitest, fast-check, Playwright | |
+| Concern         | Choice                                                                                                                                                                                               | ADR                                                                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language        | TypeScript; Node.js 24 LTS to build and test                                                                                                                                                         | [0003](adr/0003-typescript-node-stack.md)                                                                                                                                                                                                     |
+| Database        | SQLite compiled to WebAssembly (sql.js), STRICT tables                                                                                                                                               | [0004](adr/0004-sqlite-kysely.md), [0032](adr/0032-local-mode-event-log.md)                                                                                                                                                                   |
+| Query layer     | Kysely, forward-only `.sql` migrations, generated types                                                                                                                                              | [0004](adr/0004-sqlite-kysely.md)                                                                                                                                                                                                             |
+| API             | Hono, Zod schemas → OpenAPI 3.1, in-process                                                                                                                                                          | [0008](adr/0008-api-contract.md), [0037](adr/0037-in-process-runtime.md)                                                                                                                                                                      |
+| UI              | React, TanStack Router and Query, React Aria Components, Tailwind with generated role tokens and container queries, Remix Icon (compiled SVG), JetBrains Mono and IBM Plex Sans Thai, palette themes | [0016](adr/0016-palette-themes.md), [0026](adr/0026-visual-language-v3.md)–[0028](adr/0028-ui-foundation-v2.md), [0041](adr/0041-cube-grid-and-graphitefox.md), [0053](adr/0053-two-typefaces-and-raised-surfaces.md); spec in [ui.md](ui.md) |
+| Charts / motion | In-house SVG chart kit; CSS transitions and View Transitions with generated easing tokens                                                                                                            | [0028](adr/0028-ui-foundation-v2.md)                                                                                                                                                                                                          |
+| Build           | esbuild for the plugin, Vite for its stylesheet                                                                                                                                                      |                                                                                                                                                                                                                                               |
+| Monorepo        | pnpm workspaces + Turborepo                                                                                                                                                                          | [0003](adr/0003-typescript-node-stack.md)                                                                                                                                                                                                     |
+| Quality         | ESLint strict-type-checked plus Obsidian's rules, Prettier, Vitest, fast-check, Playwright                                                                                                           |                                                                                                                                                                                                                                               |
 
 The build writes one `main.js`, with the WASM, fonts and CSS inlined, and
 `manifest.json`. It fails on any `node:` import.
 
+Obsidian parses all of `main.js` at every launch, so the build replaces library
+code the plugin cannot reach with stubs: zod's locales other than English,
+`z.compile`, and the accessibility strings of React Aria other than `en-US`,
+which every device language then gets. Dates and amounts are formatted by
+`Intl` and are not affected. The build fails if a stub no longer matches its
+library, or if `main.js` grows past the size budget in `apps/obsidian/build.mjs`.
+
 ## 4. Flows
+
+### 4.0 Starting
+
+Obsidian evaluates every plugin at launch, so `src/plugin/main.ts` is a thin
+shell: the view, ribbon, commands, listeners and interval. The rest is in
+`src/plugin/app.ts`, which the shell reaches through one dynamic import, so
+React, Zod, Hono, Kysely, SQLite and the CSS are not evaluated until Allotr is
+first used. Nothing is preloaded. `harness/check-shell.mjs` fails the build
+check if the shell's static imports reach anything else, and
+`harness/lazy-start.mjs` checks the behaviour below.
+
+Opening the view, or running a command:
+
+1. A view puts up the loading screen at once: the app's frame in outline, in
+   Obsidian's colours. A view restored at launch waits for the layout to be
+   ready before going on.
+2. `app.ts` is loaded, once.
+3. This device's `device.json`, SQLite and the stored database are read side by
+   side; then migrations run. The vault backup is attached only after all of it.
+4. The app mounts under the loading screen, which goes when the app shows its first figures.
+5. Then the start-up check ([§4.3](#43-another-devices-data)) and the scheduled
+   work ([§8](#8-scheduled-jobs)) run. If no view draws within 3 s they start
+   anyway; with no view (a command) they start at once. Until the check has
+   looked at the other devices, no vault backup is written; a write that was
+   due is made after it.
+
+A load that fails shows why, with a button to try again. Unloading the plugin
+part way through mounts nothing and closes what was opened.
 
 ### 4.1 A request
 
@@ -97,7 +132,7 @@ no dated copy is removed until it passes. Diagnostics shows the last result.
 
 ### 4.3 Another device's data
 
-On start, every 15 minutes and when such a file changes, the plugin compares
+On first use, every 15 minutes and when such a file changes, the plugin compares
 other devices' exports with its own:
 
 - already held: nothing happens;
@@ -216,7 +251,7 @@ is not built yet; devices exchange whole exports as above.
   from the same fold as `/v1/budgets`; null for an income, a transfer,
   savings spending or an undone entry). An expense
   or income takes either `categoryId` or a split, `lines: [{categoryId,
-  amount}]` (2–20 distinct categories adding up to the amount, or to
+amount}]` (2–20 distinct categories adding up to the amount, or to
   `foreignAmount` when given; `split_mismatch`, `invalid_split`); a split
   entry's own `categoryId` is null and each balancing posting carries its
   line's category. An entry may carry `occurredTime` (HH:MM, user's
@@ -265,7 +300,8 @@ is not built yet; devices exchange whole exports as above.
   `onBudget − available`. `reservedBills` and `reservedIous` split
   `reserved` into unpaid bills and what is owed to people. `allocation`
   splits the cycle's on-budget start into `paidBills`, `savings` (money
-  actually moved to savings), `spent`, `reserved`, `free` and `other` (what
+  actually moved to savings), `spent`, `reserved` (unpaid bills), `owed` (to
+  people; left out when nothing is), `free` and `other` (what
   none of those explain, such as money lent), which add up to `start`
   exactly (domain.md "Cycle allocation"). `allocation.shareBp` gives each
   part's share of `start` in basis points (largest-remainder rounding; 0
@@ -351,7 +387,7 @@ is not built yet; devices exchange whole exports as above.
   `{billId, dueOn, amount, part?}`, recorded or linked by `transactionId`
   (domain.md "Bill parts"), and `POST …/payments/{dueOn}/settle` settles a
   part-paid one as it stands. `DELETE
-  …/payments/{dueOn}` undoes the mark and any entry it recorded, or with
+…/payments/{dueOn}` undoes the mark and any entry it recorded, or with
   `keepEntry=true` only unlinks it; `transactionId` limits it to one entry. An edit, revert or split with people moves
   the mark, or reports `bill_payment_unlinked` among its `notices`.
   `GET /v1/bills/matches` suggests which logged expense paid which open due
@@ -368,7 +404,7 @@ is not built yet; devices exchange whole exports as above.
   each. `POST /v1/recurring/schedule-preview` gives the next date a schedule
   would. `POST …/{id}/dates/{dueOn}/log` records the entry or, with
   `transactionId`, links one; `…/skip` skips the date; `DELETE
-  …/{id}/dates/{dueOn}` takes a skip or a link back. A logged entry reads back
+…/{id}/dates/{dueOn}` takes a skip or a link back. A logged entry reads back
   `recurring: {id, dueOn, auto}`, and an edit that no longer fits reports
   `recurring_unlinked`.
 - `GET /v1/cycles` lists every cycle's snapshot, newest first. Each one has
@@ -495,7 +531,8 @@ reconciliation's adjustment link to it. An expense or income gives
 `category` or, for a split, `lines: [{category, amount}]`. An `expense` may carry
 `funding: "outside"` (paid with money that was never the user's to budget; a
 missing field reads as `own`, and `settings.outsideConsumesBudgets` round-trips
-too). A `write_off`
+too). An expense, or a line of its split, may carry `spread`, what
+the user chose for it, and a category `spread` (domain.md "Spread spending"). A `write_off`
 entry (`account`, `balance`) empties an account into Expenses, as archiving
 does. An account may list `switches: [{on, budgetGroup}]`, later moves on or
 off budget (its `budgetGroup` is the group it started in), and
@@ -583,7 +620,9 @@ bundle rather than imported directly.
       "openingBalance": { "amountMinor": 12000, "currency": "EUR" }
     }
   ],
-  "rates": [{ "base": "USD", "quote": "EUR", "rate": "0.92", "asOf": "2026-03-01" }],
+  "rates": [
+    { "base": "USD", "quote": "EUR", "rate": "0.92", "asOf": "2026-03-01" }
+  ],
   "transactions": [
     {
       "kind": "expense",
@@ -701,7 +740,7 @@ replaces the device's data only when that succeeds.
   A ledger over the import limits exports but does not import back.
 - `csv`: one row per posting, every entry including undos, RFC 4180:
   `date, entry_id, kind, account, amount, currency, category, note, tags,
-  reverses_id, recorded_at, time, payee`, in the user's order within each day.
+reverses_id, recorded_at, time, payee`, in the user's order within each day.
   A refund's `kind` is `refund`. System legs are `Expenses`, `Income`,
   `Equity:Opening` and `Equity:Conversion`; text starting with `= + - @`
   gets a leading `'` so spreadsheets do not run it.
@@ -739,7 +778,7 @@ the device.
 
 ## 8. Scheduled jobs
 
-While the plugin is loaded and its database open, at start (after other
+While the plugin is loaded and its database open, on first use (after other
 devices' data is looked at) and every 15 minutes:
 
 1. **Auto-posting** (domain.md "Recurring entries"). One database transaction
@@ -781,11 +820,11 @@ allotr/
 
 ## 11. Testing
 
-| Layer | What | Tool |
-|---|---|---|
-| Unit | Money, dates, daily calculation, policies, UI models | Vitest |
-| Property | Random transaction sequences never break invariants | fast-check |
-| Golden | Input → expected JSON | Vitest file snapshots |
-| Integration | API in-process + sql.js + migrations | Vitest |
-| Replay | Synthetic ledgers imported, then timed undo, edit and back-dated steps → expected figures | Vitest + `testdata/synthetic/` |
-| Plugin | The built plugin in a fake Obsidian: setup, entry, reload, devices, imports, layout, database compatibility | Playwright (`make e2e`) |
+| Layer       | What                                                                                                        | Tool                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Unit        | Money, dates, daily calculation, policies, UI models                                                        | Vitest                         |
+| Property    | Random transaction sequences never break invariants                                                         | fast-check                     |
+| Golden      | Input → expected JSON                                                                                       | Vitest file snapshots          |
+| Integration | API in-process + sql.js + migrations                                                                        | Vitest                         |
+| Replay      | Synthetic ledgers imported, then timed undo, edit and back-dated steps → expected figures                   | Vitest + `testdata/synthetic/` |
+| Plugin      | The built plugin in a fake Obsidian: setup, entry, reload, devices, imports, layout, database compatibility | Playwright (`make e2e`)        |

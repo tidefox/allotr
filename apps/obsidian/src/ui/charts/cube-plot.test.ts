@@ -12,6 +12,7 @@ import {
   dayLabels,
   daySlots,
   fillBlocks,
+  grownDays,
   fitLabels,
   LABEL_ROWS,
   labelsThatFit,
@@ -414,5 +415,26 @@ describe('fitLabels', () => {
         },
       ),
     );
+  });
+});
+
+describe('grownDays', () => {
+  const days = (...values: (number | null)[]) =>
+    values.map((value, i) => ({ id: `d${String(i)}`, value }));
+
+  it('has only the day an entry added to, with its value before', () => {
+    expect([...grownDays(days(5, 0, null), days(5, 120, null))]).toEqual([
+      ['d1', 0],
+    ]);
+  });
+
+  it('has nothing for an undo, or a day that has only begun', () => {
+    expect(grownDays(days(5, 120, null), days(5, 0, 0)).size).toBe(0);
+  });
+
+  it('has nothing for another period', () => {
+    const other = days(50, 50).map((day) => ({ ...day, id: `x${day.id}` }));
+    expect(grownDays(days(5, 5), other).size).toBe(0);
+    expect(grownDays(days(5, 5), days(50)).size).toBe(0);
   });
 });

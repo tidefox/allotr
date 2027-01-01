@@ -86,6 +86,7 @@ others; most families have a light flavour too.
 - Budgets cover a category or a tag without moving any money.
 - When a budget runs out, the shortfall is taken from the places you chose, in
   your order. Bills are never touched.
+- Spread a big purchase over the days left to payday, instead of using up today.
 - Savings goals, an emergency fund, money lent and borrowed, and split bills.
 - A payday sheet divides a new paycheck in one step.
 
@@ -114,6 +115,11 @@ others; most families have a light flavour too.
 - A late entry corrects every figure it affects, closed cycles included.
 - Every ISO 4217 currency, with both real amounts kept when you pay in another
   one.
+
+**Light on Obsidian**
+
+- Allotr loads when you first open it, so Obsidian itself starts quickly, on a
+  phone too. Until then only a small part of it runs.
 
 **Yours**
 

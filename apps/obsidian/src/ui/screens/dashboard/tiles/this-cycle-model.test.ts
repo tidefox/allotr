@@ -25,6 +25,7 @@ function day(
     spent: spent === null ? null : usd(spent),
     cumulativeSpent: cumulative === null ? null : usd(cumulative),
     pace: usd(pace),
+    dailyPace: usd(1000),
     availableEnd: null,
     allowance: allowance === null ? null : usd(allowance),
     forecast: null,
@@ -43,25 +44,28 @@ const days = [
 describe('isOver', () => {
   it('holds a day against the even pace of one day', () => {
     expect(dailyPace(days)).toEqual(usd(1000));
-    expect(days.map((d) => isOver(d, dailyPace(days)))).toEqual([
-      true,
-      false,
-      false,
-      false,
-    ]);
+    expect(days.map((d) => isOver(d))).toEqual([true, false, false, false]);
     expect(cycleView(days).daysOver).toBe(1);
   });
 
+  it('holds each day against its own pace, and draws the line at today’s', () => {
+    const [first, second, third] = days;
+    if (!first || !second || !third) throw new Error('days');
+    // A purchase spread on the third day lowers the pace from there on.
+    const lowered = [first, second, { ...third, dailyPace: usd(150) }];
+    expect(lowered.map(isOver)).toEqual([true, false, true]);
+    expect(dailyPace(lowered)).toEqual(usd(150));
+  });
+
   it('takes the line as zero when there is less than nothing to spend', () => {
-    expect(isOver({ spent: usd(1) }, usd(-500))).toBe(true);
-    expect(isOver({ spent: usd(0) }, usd(-500))).toBe(false);
-    expect(isOver({ spent: usd(-20) }, usd(-500))).toBe(false);
+    expect(isOver({ spent: usd(1), dailyPace: usd(-500) })).toBe(true);
+    expect(isOver({ spent: usd(0), dailyPace: usd(-500) })).toBe(false);
+    expect(isOver({ spent: usd(-20), dailyPace: usd(-500) })).toBe(false);
   });
 
   it('knows nothing over without days or spending', () => {
     expect(dailyPace([])).toBeNull();
-    expect(isOver({ spent: usd(5) }, null)).toBe(false);
-    expect(isOver({ spent: null }, usd(5))).toBe(false);
+    expect(isOver({ spent: null, dailyPace: usd(5) })).toBe(false);
   });
 });
 
@@ -109,10 +113,12 @@ describe('cycleView', () => {
       { x: 1, y: 2000 },
       { x: 2, y: 2200 },
     ]);
-    expect(view.reference).toEqual({
-      from: { x: 0, y: 1000 },
-      to: { x: 3, y: 4000 },
-    });
+    expect(view.reference).toEqual([
+      { x: 0, y: 1000 },
+      { x: 1, y: 2000 },
+      { x: 2, y: 3000 },
+      { x: 3, y: 4000 },
+    ]);
   });
 
   it('plots the server forecast from today to the last day', () => {

@@ -14,33 +14,40 @@ export function segmentShare(part: Money, start: Money): number {
 export type AllocationLabels = Readonly<{
   paidBills: string;
   savings: string;
+  /** `savings` once some of it was spent: what is left of it. */
+  savingsKept: string;
+  savingsSpent: string;
   spent: string;
   other: string;
   reserved: string;
+  owed: string;
   free: string;
   adjustments: string;
 }>;
 
 /**
- * Segments in display order; the last two are the money still left. The
- * `other` part shows only when it is not zero, and balance adjustments only
- * when there are any.
+ * Segments in display order; the money still left comes last: bills set
+ * aside, what is owed to people and free money. The `other` part shows only
+ * when it is not zero, and balance adjustments and money owed only when
+ * there are any.
  */
 export function allocationSegments(
   a: CycleAllocationView,
   labels: AllocationLabels,
 ): readonly AllocationSegment[] {
   const parts: readonly (readonly [
-    keyof AllocationLabels,
+    Exclude<keyof AllocationLabels, 'savingsKept'>,
     Money | undefined,
     AllocationSegment['color'],
   ])[] = [
     ['paidBills', a.paidBills, 'outline'],
+    ['savingsSpent', a.savingsSpent, 'series-1'],
     ['savings', a.savings, 'series-2'],
     ['spent', a.spent, 'text'],
     ['adjustments', a.adjustments, 'series-4'],
     ['other', a.other, 'series-3'],
     ['reserved', a.reserved, 'reserved'],
+    ['owed', a.owed, 'series-5'],
     ['free', a.free, 'success'],
   ];
   return parts
@@ -51,7 +58,10 @@ export function allocationSegments(
     )
     .map(([id, amount, color]) => ({
       id,
-      label: labels[id],
+      label:
+        id === 'savings' && a.savingsSpent !== undefined
+          ? labels.savingsKept
+          : labels[id],
       amount,
       fraction: segmentShare(amount, a.start),
       shareBp: a.shareBp[id] ?? 0,

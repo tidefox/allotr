@@ -12,7 +12,7 @@ import { useKeyboardInset } from './use-keyboard-inset.ts';
  * up to 84 % of the height (docs/ui.md §4). The page behind is dimmed by a
  * `backdrop-filter: brightness()` on the overlay (docs/ui.md §2.1): a filter
  * on what is behind, never a translucent surface. The slide and the dim
- * take the same hard steps and duration (`--dur-sheet`) on enter and on
+ * take the same hard steps and duration (`--dur-overlay`) on enter and on
  * exit; React Aria keeps the overlay mounted while `data-exiting` animations
  * run.
  *

@@ -95,7 +95,7 @@ export function BudgetsTile() {
           </ButtonLink>
         </>
       }
-      bodyClassName="px-0"
+      bodyClassName="flex flex-col px-0"
     >
       {rows.length === 0 ? (
         <EmptyState
@@ -105,8 +105,13 @@ export function BudgetsTile() {
       ) : (
         <div
           ref={body}
-          className="row-grid grid gap-x-2"
-          style={rowTemplates(lineColumns(fittedLineColumns, showLead, roomy))}
+          // In a pane taller than the list the rows share the room, up to
+          // five cubes each.
+          className="row-grid grid flex-1 auto-rows-[minmax(var(--h-row),1fr)] gap-x-2"
+          style={{
+            ...rowTemplates(lineColumns(fittedLineColumns, showLead, roomy)),
+            maxHeight: `calc(var(--u) * ${String(shown.length * 5)})`,
+          }}
         >
           {shown.map((row) => (
             <BudgetLine

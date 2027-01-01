@@ -21,7 +21,7 @@ import { cycleAllocation, reservedParts } from './allocation.ts';
 import { dailyFiguresOn } from './daily.ts';
 import { billId, type ExchangeRate, type LedgerView } from './types.ts';
 
-// The six parts of the cycle allocation always add up to its start, whatever
+// The parts of the cycle allocation always add up to its start, whatever
 // the ledger holds (docs/domain.md "Cycle allocation"). fast-check prints the
 // seed of any failure.
 
@@ -174,8 +174,10 @@ describe('cycle allocation properties', () => {
         const parts = [
           a.paidBills,
           a.savings,
+          ...(a.savingsSpent === undefined ? [] : [a.savingsSpent]),
           a.spent,
           a.reserved,
+          ...(a.owed === undefined ? [] : [a.owed]),
           a.free,
           a.other,
         ];
@@ -186,6 +188,25 @@ describe('cycle allocation properties', () => {
         expect(a.start.amountMinor).toBe(
           parts.reduce((sum, part) => sum + part.amountMinor, 0),
         );
+      }),
+    );
+  });
+
+  it('never takes more from savings than went in, nor below zero', async () => {
+    await fc.assert(
+      fc.property(viewArb(allAccounts), todayArb, (view, today) => {
+        const { savings, savingsSpent } = cycleAllocation(view, today);
+        if (savingsSpent === undefined) return;
+        expect(savingsSpent.amountMinor).toBeGreaterThan(0);
+        expect(savings.amountMinor).toBeGreaterThanOrEqual(0);
+      }),
+    );
+  });
+
+  it('leaves nothing under other for spending, income and transfers in one currency', async () => {
+    await fc.assert(
+      fc.property(viewArb(usdAccounts), todayArb, (view, today) => {
+        expect(cycleAllocation(view, today).other.amountMinor).toBe(0);
       }),
     );
   });

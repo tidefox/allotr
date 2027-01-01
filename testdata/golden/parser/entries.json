@@ -292,5 +292,39 @@
       "pieces": ["amount: -12", "category: food", "time: 08:15"],
       "notices": ["time-dropped"]
     }
+  },
+  {
+    "input": "-500 shoes !spread",
+    "why": "taken from every day left, not from today",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "500.00 USD",
+      "account": "Main (default)",
+      "category": "Shoes",
+      "date": "2026-10-15",
+      "funding": "own",
+      "spread": true,
+      "pieces": ["amount: -500", "category: shoes", "spread: !spread"]
+    }
+  },
+  {
+    "input": "-500 shoes !today",
+    "why": "counted against its day, whatever the category says",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "ready",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "500.00 USD",
+      "account": "Main (default)",
+      "category": "Shoes",
+      "date": "2026-10-15",
+      "funding": "own",
+      "spread": false,
+      "pieces": ["amount: -500", "category: shoes", "spread: !today"]
+    }
   }
 ]

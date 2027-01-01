@@ -62,7 +62,13 @@ export function bodyFromLine(line: ParsedLineView): PanelBody | null {
       people,
       ...(line.ownShare.amountMinor === 0 || category === null
         ? {}
-        : { ownShare: { amount: line.ownShare, categoryId: category.id } }),
+        : {
+            ownShare: {
+              amount: line.ownShare,
+              categoryId: category.id,
+              ...(line.spread === null ? {} : { spread: line.spread }),
+            },
+          }),
       ...shared,
     };
     return { type: 'iou', body };
@@ -87,6 +93,9 @@ export function bodyFromLine(line: ParsedLineView): PanelBody | null {
       : { foreignAmount: line.foreignAmount }),
     ...(line.kind === 'expense' && line.funding !== null
       ? { funding: line.funding }
+      : {}),
+    ...(line.kind === 'expense' && line.spread !== null
+      ? { spread: line.spread }
       : {}),
     ...shared,
     ...time,
@@ -122,6 +131,7 @@ export function inputFromLine(
     foreign: text(line.foreignAmount),
     foreignCurrency: line.foreignAmount?.currency ?? '',
     outside: line.funding === 'outside',
+    spread: line.spread,
     tagIds: line.tags.map((tag) => tag.id),
     // A split needs two lines to edit; one share typed so far gets a second.
     lines:

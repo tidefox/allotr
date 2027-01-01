@@ -1,0 +1,188 @@
+{
+  "description": "Schema 4 fact events (ADR 0035, ADR 0054): a split with one line spread over the days left is written as schema 4; an entry without one keeps the oldest schema that can hold it.",
+  "events": [
+    {
+      "ledgerId": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "eventId": "00000000-0000-4000-8000-000000000041",
+      "author": "phone",
+      "seq": 41,
+      "hlc": "000000002041-0000-phone",
+      "schema": 1,
+      "enc": null,
+      "type": "transaction.recorded",
+      "payload": {
+        "id": "tx-40",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "kettle",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null,
+        "postings": [
+          {
+            "id": "tx-40-p0",
+            "accountId": "acc-card",
+            "amountMinor": -5000,
+            "currency": "USD",
+            "categoryId": null
+          },
+          {
+            "id": "tx-40-p1",
+            "accountId": "acc-expenses",
+            "amountMinor": 5000,
+            "currency": "USD",
+            "categoryId": "cat-food"
+          }
+        ]
+      }
+    },
+    {
+      "ledgerId": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "eventId": "00000000-0000-4000-8000-000000000042",
+      "author": "phone",
+      "seq": 42,
+      "hlc": "000000002042-0000-phone",
+      "schema": 4,
+      "enc": null,
+      "type": "transaction.recorded",
+      "payload": {
+        "id": "tx-41",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": null,
+        "note": "lamp and dinner",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null,
+        "postings": [
+          {
+            "id": "tx-41-p0",
+            "accountId": "acc-card",
+            "amountMinor": -7000,
+            "currency": "USD",
+            "categoryId": null
+          },
+          {
+            "id": "tx-41-p1",
+            "accountId": "acc-expenses",
+            "amountMinor": 2000,
+            "currency": "USD",
+            "categoryId": "cat-food"
+          },
+          {
+            "id": "tx-41-p2",
+            "accountId": "acc-expenses",
+            "amountMinor": 5000,
+            "currency": "USD",
+            "categoryId": "cat-home",
+            "spread": true
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "transactions": [
+      {
+        "id": "tx-40",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": "cat-food",
+        "note": "kettle",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null
+      },
+      {
+        "id": "tx-41",
+        "kind": "expense",
+        "occurredOn": "2026-03-10",
+        "occurredTime": null,
+        "createdAt": "2026-03-11T08:00:00.000Z",
+        "source": "api",
+        "client": null,
+        "categoryId": null,
+        "note": "lamp and dinner",
+        "funding": "own",
+        "reversesId": null,
+        "idempotencyKey": null,
+        "impliedRate": null,
+        "switchAccountId": null,
+        "switchBudgetGroup": null
+      }
+    ],
+    "postings": [
+      {
+        "id": "tx-40-p0",
+        "accountId": "acc-card",
+        "amountMinor": -5000,
+        "currency": "USD",
+        "categoryId": null,
+        "transactionId": "tx-40",
+        "position": 0
+      },
+      {
+        "id": "tx-40-p1",
+        "accountId": "acc-expenses",
+        "amountMinor": 5000,
+        "currency": "USD",
+        "categoryId": "cat-food",
+        "transactionId": "tx-40",
+        "position": 1
+      },
+      {
+        "id": "tx-41-p0",
+        "accountId": "acc-card",
+        "amountMinor": -7000,
+        "currency": "USD",
+        "categoryId": null,
+        "transactionId": "tx-41",
+        "position": 0
+      },
+      {
+        "id": "tx-41-p1",
+        "accountId": "acc-expenses",
+        "amountMinor": 2000,
+        "currency": "USD",
+        "categoryId": "cat-food",
+        "transactionId": "tx-41",
+        "position": 1
+      },
+      {
+        "id": "tx-41-p2",
+        "accountId": "acc-expenses",
+        "amountMinor": 5000,
+        "currency": "USD",
+        "categoryId": "cat-home",
+        "spread": true,
+        "transactionId": "tx-41",
+        "position": 2
+      }
+    ],
+    "tags": [],
+    "replacements": [],
+    "held": []
+  }
+}

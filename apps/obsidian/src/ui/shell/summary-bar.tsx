@@ -98,8 +98,7 @@ function LeftToday({ data }: { data: TodayView }) {
     preview !== null
       ? [t('shell.summary.was', { amount: money(preview.before) })]
       : [
-          t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
-          t('shell.summary.spent', { amount: money(data.spentToday) }),
+          // First, as what has no room is dropped from the end.
           ...(change === null
             ? []
             : [
@@ -110,6 +109,11 @@ function LeftToday({ data }: { data: TodayView }) {
                   {change.up ? '↑' : '↓'} {money(change.amount)}
                 </span>,
               ]),
+          t('shell.summary.allowance', { amount: money(data.todayAllowance) }),
+          t('shell.summary.spent', { amount: money(data.spentToday) }),
+          ...(data.spreadToday.amountMinor === 0
+            ? []
+            : [t('shell.summary.spread', { amount: money(data.spreadToday) })]),
         ];
   return (
     <Link
@@ -128,7 +132,13 @@ function LeftToday({ data }: { data: TodayView }) {
           {t('shell.summary.leftToday')}
         </span>
         <span className="col-span-2 row-start-2 min-w-0">
-          <PixelAmount amount={left} locale={locale} className={tone} />
+          <PixelAmount
+            amount={left}
+            locale={locale}
+            className={tone}
+            // At once while an entry is typed: it changes with every key.
+            turns={preview === null}
+          />
         </span>
         <span className="col-start-2 row-start-1 flex min-w-0">
           <Extras>{extras}</Extras>

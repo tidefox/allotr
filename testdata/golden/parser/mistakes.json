@@ -352,5 +352,73 @@
         "person-amount: 10"
       ]
     }
+  },
+  {
+    "input": "-500 shoes !spraed #trip",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "500.00 USD",
+      "account": "Main (default)",
+      "category": "Shoes",
+      "date": "2026-10-15",
+      "funding": "own",
+      "tags": ["Trip"],
+      "pieces": ["amount: -500", "category: shoes", "tag: #trip"],
+      "problems": [
+        {
+          "code": "unknown-marker",
+          "text": "!spraed",
+          "suggestion": "!spread"
+        }
+      ]
+    }
+  },
+  {
+    "input": "-500 shoes !spread !today",
+    "why": "one or the other",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "expense",
+      "amount": "500.00 USD",
+      "account": "Main (default)",
+      "category": "Shoes",
+      "date": "2026-10-15",
+      "funding": "own",
+      "spread": true,
+      "pieces": ["amount: -500", "category: shoes", "spread: !spread"],
+      "problems": [
+        {
+          "code": "repeated",
+          "text": "!today",
+          "suggestion": ""
+        }
+      ]
+    }
+  },
+  {
+    "input": "+4000 salary !spread",
+    "today": "2026-10-15",
+    "expect": {
+      "status": "invalid",
+      "form": "entry",
+      "kind": "income",
+      "amount": "4000.00 USD",
+      "account": "Main (default)",
+      "category": "Salary",
+      "date": "2026-10-15",
+      "pieces": ["amount: +4000", "category: salary", "spread: !spread"],
+      "problems": [
+        {
+          "code": "spread-not-allowed",
+          "text": "!spread",
+          "suggestion": ""
+        }
+      ]
+    }
   }
 ]

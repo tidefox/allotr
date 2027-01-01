@@ -364,6 +364,9 @@ export function toBundle(snapshot: Snapshot): Bundle {
               ownShare: {
                 amount: share.amount,
                 category: path(share.categoryId),
+                ...(share.spreadChoice === undefined
+                  ? {}
+                  : { spread: share.spreadChoice }),
               },
             }),
         ...common,
@@ -455,6 +458,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
           .map((p) => ({
             categoryId: p.categoryId ?? '',
             amount: sign(negate(p.amount)),
+            ...(p.spreadChoice === undefined ? {} : { spread: p.spreadChoice }),
           }));
         // A balance adjustment has no category, whatever it was filed under.
         if (snapshot.adjustments.has(entry.id)) {
@@ -476,6 +480,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
                 lines: lines.map((l) => ({
                   category: path(l.categoryId),
                   amount: l.amount,
+                  ...(l.spread === undefined ? {} : { spread: l.spread }),
                 })),
               }
             : { category: path(entry.categoryId) }),
@@ -484,6 +489,11 @@ export function toBundle(snapshot: Snapshot): Bundle {
             : { foreignAmount: total }),
           ...(entry.kind === 'expense' && snapshot.outsideFunded.has(entry.id)
             ? { funding: 'outside' as const }
+            : {}),
+          ...(entry.kind === 'expense' &&
+          entry.categoryId !== null &&
+          lines[0]?.spread !== undefined
+            ? { spread: lines[0].spread }
             : {}),
           ...common,
         });
@@ -511,6 +521,7 @@ export function toBundle(snapshot: Snapshot): Bundle {
           : { parent: bundleCategoryName(parent.name) }),
         isPaycheck: c.isPaycheck,
         ...(c.incomeClass === 'earned' ? {} : { incomeClass: c.incomeClass }),
+        ...(c.spread === null ? {} : { spread: c.spread }),
         ...(c.colour === null ? {} : { colour: c.colour }),
         ...(c.icon === null ? {} : { icon: c.icon }),
       };

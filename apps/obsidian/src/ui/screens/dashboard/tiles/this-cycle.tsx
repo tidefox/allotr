@@ -6,7 +6,7 @@ import { ToggleGroup } from '@/components/buttons';
 import { Tile } from '@/components/layout';
 import { EmptyState } from '@/components/states';
 import { useFrameWidth } from '@/components/use-frame-width';
-import { formatTerminalDate } from '@/features/today/format';
+import { formatTerminalDate, formatTerminalDay } from '@/features/today/format';
 import { budgetsQuery } from '@/lib/budgets';
 import { useDevicePref } from '@/lib/device-prefs';
 import { formatMoney } from '@/lib/format-money';
@@ -75,6 +75,17 @@ export function ThisCycleTile({
     figure: money(pace.amount),
     tone: pace.status === 'over' ? 'negative' : 'positive',
   };
+  // Apart from day-to-day spending; the pace counts both.
+  const spread: readonly CycleFigure[] =
+    figures.cycleSpread.amountMinor === 0
+      ? []
+      : [
+          {
+            id: 'spread',
+            label: t('dashboardTiles.thisCycle.spread'),
+            figure: money(figures.cycleSpread),
+          },
+        ];
   const over: CycleFigure = {
     id: 'over',
     label: t('dashboardTiles.thisCycle.daysOver'),
@@ -133,6 +144,7 @@ export function ThisCycleTile({
           fill={fill}
           figures={[
             spent,
+            ...spread,
             against,
             over,
             // A phone has it in the formula under the plot.
@@ -155,12 +167,19 @@ export function ThisCycleTile({
           <CycleFigures
             figures={[
               spent,
-              {
-                id: 'even',
-                label: t('dashboardTiles.thisCycle.evenPace'),
-                figure: cycle.pace === null ? '—' : money(cycle.pace),
-                tone: 'muted',
-              },
+              ...spread,
+              // On a phone it would stand alone on a second line; the plot
+              // has the line, and the next figure the distance to it.
+              ...(compact
+                ? []
+                : [
+                    {
+                      id: 'even',
+                      label: t('dashboardTiles.thisCycle.evenPace'),
+                      figure: cycle.pace === null ? '—' : money(cycle.pace),
+                      tone: 'muted' as const,
+                    },
+                  ]),
               against,
               over,
             ]}
@@ -172,6 +191,22 @@ export function ThisCycleTile({
             fill={fill}
           />
         </>
+      )}
+      {figures.catchUp === null ? null : (
+        <p className="mt-2 shrink-0 text-text-muted">
+          {t('dashboardTiles.thisCycle.catchUp.back')}{' '}
+          <b className="font-medium text-text">
+            {t('dashboardTiles.thisCycle.catchUp.spend', {
+              amount: money(figures.catchUp.perDay),
+            })}
+          </b>{' '}
+          {t(
+            figures.catchUp.byNumber
+              ? 'dashboardTiles.thisCycle.catchUp.number'
+              : 'dashboardTiles.thisCycle.catchUp.from',
+            { date: formatTerminalDay(figures.catchUp.until, locale) },
+          )}
+        </p>
       )}
       <Formula
         figures={figures}

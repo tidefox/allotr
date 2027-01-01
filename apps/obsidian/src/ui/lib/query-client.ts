@@ -6,6 +6,11 @@ import {
 import { ApiError, NetworkError } from './api.ts';
 
 const MAX_RETRIES = 2;
+/**
+ * How long a read is kept once no screen shows it, so that going back, or to a
+ * screen read ahead, draws at once. Lists keep what was read: first pages.
+ */
+const KEEP_MS = 30 * 60_000;
 
 /** Failures where asking again later can help. */
 function isTransient(error: unknown): boolean {
@@ -37,7 +42,7 @@ export async function queryOrCached<T, K extends QueryKey>(
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 30_000, retry: shouldRetry },
+      queries: { staleTime: 30_000, gcTime: KEEP_MS, retry: shouldRetry },
       // Writes go to the in-process API at once; there is no connection to
       // wait for.
       mutations: { retry: false, networkMode: 'always' },

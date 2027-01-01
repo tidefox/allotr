@@ -1,13 +1,16 @@
 import { Outlet } from '@tanstack/react-router';
 import { useRef, type ReactNode } from 'react';
+import { FirstLookContext } from '@/components/first-look';
 import { Frame } from '@/components/layout';
 import { OverlayScrollbar } from '@/components/overlay-scrollbar';
 import { t } from '@/messages/t';
+import { useWarmUp } from '../preload/use-warm-up.ts';
 import { CommandLine } from './command-line.tsx';
 import { Navigation } from './navigation.tsx';
 import { StatusLine } from './status-line.tsx';
 import { SummaryBar } from './summary-bar.tsx';
 import { TitleStrip } from './title-strip.tsx';
+import { useLook } from './use-look.ts';
 import { useScrollPosition } from './use-scroll-position.ts';
 import { useTyping } from './use-typing.ts';
 import { useShortcuts } from './use-shortcuts.ts';
@@ -31,6 +34,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
   useShortcuts();
   const content = useRef<HTMLElement>(null);
   useScrollPosition(content);
+  useWarmUp(content);
+  const look = useLook();
   const { typing, onFocus, onBlur } = useTyping();
   return (
     <Frame className="h-dvh">
@@ -45,6 +50,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
         data-typing={typing || undefined}
         onFocus={onFocus}
         onBlur={onBlur}
+        onPointerDownCapture={look.touch}
+        onKeyDownCapture={look.touch}
         className={[
           'grid h-full min-h-0 gap-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_var(--h-strip)_minmax(0,1fr)_auto_auto]',
           'medium:grid-cols-[calc(var(--u)*7)_minmax(0,1fr)] medium:grid-rows-[var(--h-topbar)_var(--h-strip)_minmax(0,1fr)_auto_auto]',
@@ -61,7 +68,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
           className="min-h-0 min-w-0 outline-none medium:col-start-2 medium:row-start-3"
         >
           <OverlayScrollbar label={t('shell.content')} className="h-full">
-            {children ?? <Outlet />}
+            <FirstLookContext value={look}>
+              {children ?? <Outlet />}
+            </FirstLookContext>
           </OverlayScrollbar>
         </main>
         <CommandLine />

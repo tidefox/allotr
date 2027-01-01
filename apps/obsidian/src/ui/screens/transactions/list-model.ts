@@ -298,6 +298,19 @@ export function amountWidth(rows: readonly TxRow[]): number {
   }, 0);
 }
 
+/**
+ * The cubes the longest of some names takes. Names are set in the text face,
+ * whose letters are narrower than a cube; four fifths leaves room for wide
+ * ones.
+ */
+export function namesWidth(names: readonly string[]): number {
+  const longest = names.reduce(
+    (n, name) => Math.max(n, charsOf(name).length),
+    0,
+  );
+  return Math.ceil(longest * 0.8);
+}
+
 export function sections(input: {
   transactions: readonly ListEntry[];
   accounts: readonly AccountView[];

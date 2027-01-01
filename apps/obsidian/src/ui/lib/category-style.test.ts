@@ -17,6 +17,7 @@ const category = (
   parentId: null,
   isPaycheck: false,
   incomeClass: 'earned',
+  spread: null,
   position: 1,
   colour: null,
   icon: null,

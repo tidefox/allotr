@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
 import { CubeField, type CubeLayer } from './cube-field.tsx';
@@ -9,6 +9,7 @@ import {
   dayLabels,
   daySlots,
   fillBlocks,
+  grownDays,
   type Block,
 } from './cube-plot.ts';
 import { ReadingLabel, ReadingStatus } from './reading-label.tsx';
@@ -27,6 +28,8 @@ export type DayColumn = Readonly<{
   value: number | null;
   /** Passed the limit: the cubes above it are `negative`. */
   over: boolean;
+  /** The day's own limit, where it is not the same for every day. */
+  limit?: number;
   /** The day and its exact figure, read under the pointer. */
   reading: string;
 }>;
@@ -52,6 +55,27 @@ export type DayColumnsProps = Readonly<{
 }>;
 
 /**
+ * The days that an entry has just added to, with what they were at before:
+ * their new cubes come in by themselves, and the plot stays as it is.
+ */
+function useGrown(days: readonly DayColumn[]): ReadonlyMap<string, number> {
+  const [seen, setSeen] = useState(() => ({
+    days,
+    grown: grownDays(days, days),
+  }));
+  const same =
+    seen.days.length === days.length &&
+    days.every((day, i) => {
+      const before = seen.days[i];
+      return before?.id === day.id && before.value === day.value;
+    });
+  if (same) return seen.grown;
+  const grown = grownDays(seen.days, days);
+  setSeen({ days, grown });
+  return grown;
+}
+
+/**
  * One column of cubes a day against a dashed line. Every cube is worth the
  * same; a day fills left to right and then up. Days ahead are unlit, a step
  * brighter up to the line.
@@ -67,6 +91,7 @@ export function DayColumns({
   className,
   plotClassName,
 }: DayColumnsProps) {
+  const grown = useGrown(days);
   const room = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const { width } = useCubes(room);
@@ -81,9 +106,15 @@ export function DayColumns({
   const rows = Math.max(0, height - AXIS);
   const most = rows * wide;
   const line = Math.max(0, limit?.value ?? 0);
+  const lineOf = (day: DayColumn) =>
+    limit === undefined ? 0 : Math.max(0, day.limit ?? line);
   // Air over the tallest day, and over the line for its label.
   const worth = cubeWorth(
-    Math.max(line * 1.2, ...days.map((d) => (d.value ?? 0) * 1.04)),
+    Math.max(
+      line * 1.2,
+      ...days.map((d) => lineOf(d) * 1.05),
+      ...days.map((d) => (d.value ?? 0) * 1.04),
+    ),
     most,
   );
   // The gap after the last day is not part of the plot.
@@ -105,9 +136,11 @@ export function DayColumns({
   const now: Block[] = [];
   const over: Block[] = [];
   const pointed: Block[] = [];
-  const limitCubes = worth === 0 ? 0 : line / worth;
+  const added: CubeLayer[] = [];
+  const cubesOf = (value: number) => (worth === 0 ? 0 : value / worth);
   shown.forEach((day, index) => {
     const column = index * slot;
+    const limitCubes = cubesOf(lineOf(day));
     field.push([column, 0, wide, rows]);
     if (index === reading.at) pointed.push([column, 0, wide, rows]);
     else if (index === todayAt) ahead.push([column, 0, wide, rows]);
@@ -127,25 +160,50 @@ export function DayColumns({
     const within = day.over
       ? Math.max(0, Math.min(cubes - 1, Math.ceil(limitCubes)))
       : cubes;
-    (index === todayAt ? now : lit).push(
-      ...fillBlocks(column, wide, 0, within),
-    );
-    over.push(...fillBlocks(column, wide, within, cubes));
+    const was = grown.get(day.id);
+    // Up to here the column stood already.
+    const stood = was === undefined ? cubes : cubesFor(was, worth, most);
+    const light = (blocks: Block[], fill: string, from: number, to: number) => {
+      const split = Math.max(from, Math.min(stood, to));
+      blocks.push(...fillBlocks(column, wide, from, split));
+      if (split < to)
+        added.push({
+          id: `${day.id} ${String(day.value)} ${fill}`,
+          fill: `var(--${fill})`,
+          blocks: fillBlocks(column, wide, split, to),
+          motion: 'added',
+        });
+    };
+    if (index === todayAt) light(now, 'primary', 0, within);
+    else light(lit, 'text', 0, within);
+    light(over, 'negative', within, cubes);
   });
   const layers: CubeLayer[] = [
     { id: 'field', fill: 'var(--chart-field)', blocks: field },
     { id: 'ahead', fill: 'var(--card-raised)', blocks: ahead },
     { id: 'pointed', fill: 'var(--outline)', blocks: pointed },
-    { id: 'lit', fill: 'var(--text)', blocks: lit },
-    { id: 'now', fill: 'var(--primary)', blocks: now },
-    { id: 'over', fill: 'var(--negative)', blocks: over },
+    { id: 'lit', fill: 'var(--text)', blocks: lit, motion: 'plot' },
+    { id: 'now', fill: 'var(--primary)', blocks: now, motion: 'plot' },
+    { id: 'over', fill: 'var(--negative)', blocks: over, motion: 'plot' },
+    ...added,
   ];
   const labelled = dayLabels(
     shown.map((d) => d.day),
     slot,
     todayAt,
   );
-  const lineRows = Math.min(rows, limitCubes / wide);
+  const rowsOf = (value: number) => Math.min(rows, cubesOf(value) / wide);
+  const lineRows = rowsOf(line);
+  // One stretch of line for the days that share a limit.
+  const stretches: { from: number; to: number; rows: number }[] = [];
+  shown.forEach((day, index) => {
+    const at = rowsOf(lineOf(day));
+    const from = index * slot;
+    const to = Math.min(columns, from + slot);
+    const last = stretches.at(-1);
+    if (last !== undefined && Math.abs(last.rows - at) * size < 1) last.to = to;
+    else stretches.push({ from, to, rows: at });
+  });
   const labelRow = Math.max(0, Math.min(rows - 2, Math.ceil(lineRows + 0.1)));
   const labelWide = charsOf(limit?.label ?? '').length + 1;
   const labelLeft = clearSpot(
@@ -196,15 +254,23 @@ export function DayColumns({
               />
               {limit === undefined || worth === 0 ? null : (
                 <>
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 h-0.5 bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
-                    // On a whole pixel, or it blurs. Two of them: one reads
-                    // as grey.
-                    style={{
-                      bottom: Math.max(0, Math.round(lineRows * size) - 1),
-                    }}
-                  />
+                  {stretches.map((stretch) => (
+                    <span
+                      key={stretch.from}
+                      aria-hidden="true"
+                      className="absolute h-0.5 bg-[repeating-linear-gradient(to_right,var(--primary)_0_calc(var(--u)/2),#0000_0_var(--u))]"
+                      // On a whole pixel, or it blurs. Two of them: one reads
+                      // as grey.
+                      style={{
+                        left: u(stretch.from),
+                        width: u(stretch.to - stretch.from),
+                        bottom: Math.max(
+                          0,
+                          Math.round(stretch.rows * size) - 1,
+                        ),
+                      }}
+                    />
+                  ))}
                   <span
                     aria-hidden="true"
                     className="absolute max-w-full truncate bg-canvas text-right leading-[calc(var(--u)*2)] text-primary"

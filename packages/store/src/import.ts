@@ -150,7 +150,8 @@ async function applyCategoryDetails(
   categoryIds: ReadonlyMap<string, string>,
   now: Date,
 ): Promise<void> {
-  for (const { name, parent, incomeClass, colour, icon } of bundle.categories) {
+  for (const category of bundle.categories) {
+    const { name, parent, incomeClass, spread, colour, icon } = category;
     const key =
       parent === undefined
         ? nameKey(name)
@@ -160,6 +161,7 @@ async function applyCategoryDetails(
       .set({
         name,
         income_class: incomeClass ?? 'earned',
+        spread: spread === undefined ? null : spread ? 1 : 0,
         colour: colour ?? null,
         icon: icon ?? null,
         updated_at: now.toISOString(),
@@ -233,6 +235,7 @@ function toBody(
           lines: entry.lines.map((line) => ({
             categoryId: category(line.category),
             amount: line.amount,
+            ...(line.spread === undefined ? {} : { spread: line.spread }),
           })),
         }),
     ...(entry.foreignAmount === undefined
@@ -241,6 +244,9 @@ function toBody(
     ...(entry.payee === undefined ? {} : { payee: entry.payee }),
     ...(entry.kind === 'expense' && entry.funding !== undefined
       ? { funding: entry.funding }
+      : {}),
+    ...(entry.kind === 'expense' && entry.spread !== undefined
+      ? { spread: entry.spread }
       : {}),
     ...common,
   };
@@ -548,6 +554,7 @@ export async function importBundle(
             name: category.name,
             isPaycheck: category.isPaycheck ?? false,
             incomeClass: category.incomeClass,
+            spread: category.spread,
             colour: category.colour,
             icon: category.icon,
             ...placement,
@@ -654,6 +661,7 @@ export async function importBundle(
                     ownShare: {
                       amount: entry.ownShare.amount,
                       categoryId: category(entry.ownShare.category),
+                      spread: entry.ownShare.spread ?? null,
                     },
                   }),
               occurredOn: entry.occurredOn,

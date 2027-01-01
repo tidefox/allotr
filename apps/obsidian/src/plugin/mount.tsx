@@ -27,6 +27,7 @@ import {
 import { createAppRouter } from '../ui/router.tsx';
 import { followWindow } from './follow-window.ts';
 import {
+  PROBE_CSS,
   trackBottomInset,
   trackStatusBar,
   type LayoutController,
@@ -45,8 +46,7 @@ const EMBED_CSS = `
 .ar { position: relative; box-sizing: border-box; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; }
 /* Mobile: keep the frame above Obsidian's floating navbar (layout.ts sets the inset on the host). */
 .ar-mobile { padding-bottom: max(var(--allotr-bottom-inset, 0px), env(safe-area-inset-bottom, 0px)); }
-/* Resolves the safe area (bottom) and Obsidian's spacing (top), native bar (left) and keyboard (right) variables to pixels for layout.ts. */
-.allotr-probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding-top: max(0px, var(--view-bottom-spacing, 0px)); padding-right: max(0px, var(--keyboard-height, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: max(0px, var(--native-toolbar-clearance, 0px)); }
+${PROBE_CSS}
 /* Desktop: Obsidian's status bar floats over the bottom-right corner. The app's status line grows to its height and keeps its content to the left of it (layout.ts). */
 .ar [data-slot="status"] { height: max(var(--h-status), var(--allotr-statusbar-h, 0px)); padding-right: var(--allotr-statusbar-w, 0px); box-sizing: border-box; }
 .ar-app { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; contain: layout paint; }

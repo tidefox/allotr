@@ -4,7 +4,7 @@
 |---|---|
 | Status | Current |
 | Owner | @tidefox |
-| Last updated | 2026-12-31 |
+| Last updated | 2027-01-01 |
 | Related | [Architecture](architecture.md) · [Domain](domain.md) · [Grammar](grammar.md) · [ADRs](adr/) |
 
 This document says **what** Allotr must do and **why**. How it is built is in
@@ -140,6 +140,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-C18 | Refunds: money back for a purchase is recorded against it, in part or in full, and lowers that category's spending on the day it arrives ([ADR 0045](adr/0045-linked-refunds.md)). It is not income. An income entry can be linked to a purchase and unlinked. | M | Built |
 | FR-C19 | A bill payment logged as a plain expense is suggested for the open due date it looks like, never linked by itself: after logging, on the due date, on the entry and on the bills list. A turned-down suggestion does not return. A due date stays paid only while its entry does. | M | Built |
 | FR-C20 | A due date can be paid in parts, and one entry can pay several due dates, of one bill or several, with amounts that add up to it ([ADR 0051](adr/0051-bill-parts.md)). What is left of a part-paid due date stays reserved and due. A payment is a part only when the user says so. | M | Built |
+| FR-C21 | An expense can be spread ([ADR 0054](adr/0054-spread-spending.md)): it lowers the daily number for every day left to payday instead of using up today. A category says whether its entries are, those already logged included, and one entry can differ. The pace counts spread spending. Over it, the dashboard says what to keep to each day to be back on it, apart from the daily number. The log panel shows the daily number before and after. Cycle spending, budgets and reports count it in full; no spending is ever left out of the daily number. | M | Built |
 
 ### 6.3 Input
 
@@ -165,7 +166,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 
 | ID | Requirement | Pri | State |
 |---|---|---|---|
-| FR-W1 | Dashboard (the home view, `/`): this cycle (spent against even pace, the daily-number formula), needs attention, today's entries, cycle allocation, budgets, next 7 days, pools, emergency fund and net worth. A summary bar on every screen shows left today, the on-budget total and the pools. | M | Built |
+| FR-W1 | Dashboard (the home view, `/`): this cycle (spent against even pace, the daily-number formula), needs attention, today's entries, cycle allocation, budgets, calendar, pools, emergency fund and net worth. A summary bar on every screen shows left today, the on-budget total and the pools. | M | Built |
 | FR-W2 | Destinations Dashboard, Accounts, Transactions, Budget and Reports, plus Settings. Sub-tabs are routes: Accounts (all, on-budget, off-budget, credit), Budget (budgets, pools, bills, goals, IOUs, cover order), Reports (summary, trends, plan, calendar, cycles), Settings (money, categories, policies, app, data). Reports show per-category summaries as a tree (parents roll up their subcategories) per payday cycle or calendar month. | M | Built |
 | FR-W3 | Runs as an Obsidian view on desktop and mobile, laid out by the view's own width, including pop-out windows. Phones get a square tab bar above Obsidian's own bar; from 600 px an icon rail, from 1000 px a sidebar and list-plus-detail views. A command line with a **+ log** button and a command palette are on every screen. Tab switches are instant. | M | Built |
 | FR-W5 | Palette themes with a role map, fitted to WCAG 2.2 AA contrast; shipped palette families; custom themes by editor or import from common palette and terminal colour formats. | S | Built |
@@ -174,7 +175,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | FR-W9 | Budget tab: budgets with spent and left bars (daily or set aside), the cover order as a list that can be dragged or moved from the keyboard, pools with their daily switch, and bills. The log panel shows the cover ("takes $X from Food"), with a warning mark, and asks for a second tap when it reaches set-aside money or the Buffer; an expense's cover split can be changed afterwards. The Dashboard shows budgets, pools and what cover paid this period. The UI only displays the API's figures. | M | Built |
 | FR-W10 | Payday sheet (savings line first, budgets prefilled or suggested, one tap to confirm), a weekly review card shown once a week and dismissible, emergency fund and net worth cards, and a Plan tab in Reports with budget against actual, savings rate per cycle and net worth over time. Settings for the budget period, daily-number mode, pay yourself first and the fund target. | S | Built |
 | FR-W11 | IOUs: an IOUs section in Budget (lend, borrow, repay, edit a due date, write off at any time, with the write-off highlighted once the configured days have passed), splitting an expense with people from the log panel (the typed amount is the whole bill, the rest is the user's own share), and Dashboard needs-attention items for overdue IOUs and write-offs on offer. | S | Built |
-| FR-W12 | A calendar in Reports: one month grid with two layers that can be switched on and off, both on by default. Spending heat shows what each day spent (darker is more; payments linked to a bill are not counted) and bills and dues shows bills, payday and IOU due dates. Every day carries a text label, a table shows the same days, and a tap on a day lists its entries. The Dashboard shows the next 7 days and Budget → bills shows the cycle as a timeline. | S | Built |
+| FR-W12 | A calendar in Reports: one month grid with two layers that can be switched on and off, both on by default. Spending heat shows what each day spent (darker is more; payments linked to a bill are not counted) and bills and dues shows bills, payday and IOU due dates. Every day carries a text label, a table shows the same days, and a tap on a day lists its entries. The Dashboard shows this month and what is due next, and Budget → bills shows the cycle as a timeline. | S | Built |
 | FR-W13 | Interface customisation after the rebuild ([ADR 0029](adr/0029-ui-customisation.md)): tab order, summary bar items and pools, dashboard tile layout, layouts saved per device or per account, text and interface fonts, currency shown as symbol or code. | C | Planned |
 
 ### 6.6 Currency
@@ -217,6 +218,7 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 | NFR-8 | Accessibility | WCAG 2.2 AA; keyboard navigation; reduced-motion support. |
 | NFR-9 | Internationalisation | Locale, timezone and currency settings; UI text translatable. |
 | NFR-10 | Upgrades | Any earlier database upgrades to the latest build in one step (forward-only migrations). |
+| NFR-12 | Speed | Obsidian's launch runs only a small shell; everything else loads when Allotr is first opened, behind a loading screen. Opening and listing entries take time in proportion to the ledger at most, never to its square. |
 
 ## 8. Success metrics
 

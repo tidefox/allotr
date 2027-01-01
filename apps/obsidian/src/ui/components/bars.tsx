@@ -2,6 +2,7 @@ import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import { shareText } from '@/lib/share-text';
 import { cn } from '@/lib/utils';
 import { clampFraction, cubeShares, partAt, percent } from './cubes.ts';
+import { useFill } from './first-look.ts';
 import { tileSpanClass, type TileSpan } from './layout.tsx';
 import { useCubes } from './use-cubes.ts';
 
@@ -38,6 +39,7 @@ export function Bar({
   fillClassName?: string;
 }) {
   const fraction = clampFraction(value);
+  const filling = useFill().fills && 'cubes-filling';
   return (
     <div
       role="progressbar"
@@ -51,7 +53,10 @@ export function Bar({
         <div className="cubes relative h-2 bg-card-raised">
           {before === undefined || clampFraction(before) === 0 ? null : (
             <div
-              className="cubes-lit absolute inset-y-0 left-0 min-w-2 bg-negative"
+              className={cn(
+                'cubes-lit absolute inset-y-0 left-0 min-w-2 bg-negative',
+                filling,
+              )}
               style={{ '--w': percent(clampFraction(before)) } as CSSProperties}
             />
           )}
@@ -59,6 +64,7 @@ export function Bar({
             <div
               className={cn(
                 'cubes-lit relative h-full min-w-2',
+                filling,
                 over ? 'bg-negative' : near ? 'bg-warning' : fillClassName,
               )}
               style={{ '--w': percent(fraction) } as CSSProperties}
@@ -180,6 +186,7 @@ export function ShareBar({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, size } = useCubes(ref);
+  const { fills, look } = useFill();
   const cubes = cubeShares(
     segments.map((s) => clampFraction(s.fraction)),
     width * rows,
@@ -222,17 +229,18 @@ export function ShareBar({
       style={{ height: `calc(var(--u) * ${String(rows)})` }}
     >
       <svg
+        key={look}
         aria-hidden="true"
         width={width * size}
         height={rows * size}
         shapeRendering="crispEdges"
         className="block"
-        // Fills cube by cube, once: there is one step for each column.
+        // One step for each column of cubes.
         style={
-          width === 0
+          width === 0 || !fills
             ? undefined
             : {
-                animation: `share-fill var(--dur-sheet) steps(${String(width)}, end)`,
+                animation: `share-fill var(--dur-data) steps(${String(width)}, end)`,
               }
         }
         {...(onActive === undefined

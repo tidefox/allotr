@@ -1,5 +1,5 @@
 import { money, type Money } from '@allotr/shared';
-import { commit, negate } from './build.ts';
+import { commit, negate, spreadFields, type SplitLine } from './build.ts';
 import { accountIn, systemAccount, type Chart } from './chart.ts';
 import { LedgerError } from './errors.ts';
 import type { AccountId, CategoryId, EntryMeta, Transaction } from './types.ts';
@@ -64,7 +64,7 @@ export type LendInput = Readonly<{
    * The user's own share of a split bill: an expense in its category, so the
    * entry is one payment with the rest receivable. None for a plain loan.
    */
-  own?: Readonly<{ amount: Money; categoryId: CategoryId }>;
+  own?: SplitLine;
 }>;
 
 /**
@@ -107,6 +107,7 @@ export function lend(
               accountId: systemAccount(chart, 'expenses', lent.currency).id,
               amount: own.amount,
               categoryId: own.categoryId,
+              ...spreadFields(own),
             },
           ]),
       ...input.owed.map((amount) => ({ accountId: receivables, amount })),

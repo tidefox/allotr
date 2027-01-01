@@ -40,7 +40,9 @@ import {
   blankInput,
   firstError,
   hasContent,
+  isSpread,
   resolve,
+  spreadsByCategory,
   switchesFor,
   toggle,
   toRequest,
@@ -635,6 +637,7 @@ export function LogForm({
     input.people === null &&
     input.lines.length === 0 &&
     input.foreignCurrency === '' &&
+    input.spread === null &&
     !input.outside &&
     !input.monthly;
 
@@ -642,7 +645,14 @@ export function LogForm({
   const takesPayee = input.kind !== 'transfer' && input.people === null;
 
   const setSwitch = (name: ReturnType<typeof switchesFor>[number]) => {
-    patch(toggle(input, name, draft.categoryId));
+    patch(
+      toggle(
+        input,
+        name,
+        draft.categoryId,
+        spreadsByCategory(draft, context.categories),
+      ),
+    );
     if (name === 'people' && input.people === null)
       goTo('field:[data-log-part="people"] button, [data-log-field="person"]');
     if (name === 'categories' && input.lines.length === 0)
@@ -774,7 +784,7 @@ export function LogForm({
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 wide:min-h-52 wide:pl-0 compact:gap-1.5 compact:px-pad compact:pt-0 compact:pb-1">
             <div
-              className={cn('flex gap-px bg-chrome', short ? 'h-8' : 'h-10')}
+              className={cn('flex gap-px bg-chrome', short ? 'h-8' : 'h-field')}
             >
               <input
                 ref={noteInput}
@@ -801,7 +811,7 @@ export function LogForm({
                   patch({ note: event.target.value });
                 }}
                 onKeyDown={onNoteKey}
-                className="field h-full min-w-0 flex-1 px-2 font-ui text-big placeholder:text-text-muted"
+                className="field h-full min-w-0 flex-1 px-2 font-ui placeholder:text-text-muted"
               />
               {input.lines.length > 0 || inGrid ? null : (
                 <button
@@ -1040,106 +1050,135 @@ export function LogForm({
               </div>
             ) : null}
 
-            <div
-              data-log-part="switches"
-              className="flex flex-wrap items-center gap-x-6"
-            >
-              {input.kind === 'transfer' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    patch({
-                      accountId: draft.toAccountId,
-                      toAccountId: draft.accountId,
-                    });
-                  }}
-                  className="flex h-hit items-center gap-2 text-text-muted hover:text-text"
+            {/* One cell for the switches and for what a transfer has in their
+                place, unseen: the panel is as tall for every type, so the
+                types stay under the pointer. */}
+            <div className="grid grid-cols-1 [&>*]:col-start-1 [&>*]:row-start-1">
+              <div
+                data-log-part="switches"
+                className={
+                  folded
+                    ? 'flex flex-wrap items-center gap-x-6'
+                    : // The columns of the chips above; a phone has as many as
+                      // hold the longest label.
+                      'grid content-start gap-x-1 compact:grid-cols-[repeat(auto-fill,minmax(calc(var(--u)*20.5),1fr))] medium:grid-cols-3'
+                }
+              >
+                {input.kind === 'transfer' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      patch({
+                        accountId: draft.toAccountId,
+                        toAccountId: draft.accountId,
+                      });
+                    }}
+                    className="flex h-hit items-center gap-2 text-text-muted hover:text-text"
+                  >
+                    <IconArrowUpDownLine className="size-4" />
+                    {t('shell.log.swap')}
+                  </button>
+                ) : null}
+                {folded ? (
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => {
+                      setOptionsOpen(true);
+                      // Off the field, so the keyboard makes room for them.
+                      goTo('field:[data-log-part="switches"] button');
+                    }}
+                    className="flex h-hit items-center gap-2 text-text-muted hover:text-text"
+                  >
+                    <IconAddLine className="size-4" />
+                    {t('shell.log.options')}
+                  </button>
+                ) : null}
+                {folded && usual !== undefined ? (
+                  <span className="ml-auto truncate text-text-muted">
+                    {t('shell.log.lastTime', {
+                      amount: formatMoney(usual.amount, 'symbol', locale),
+                    })}
+                  </span>
+                ) : null}
+                {(folded ? [] : switchesFor(input.kind)).map((name) => (
+                  <PanelSwitch
+                    key={name}
+                    isOn={
+                      name === 'people'
+                        ? input.people !== null
+                        : name === 'categories'
+                          ? input.lines.length > 0
+                          : name === 'spread'
+                            ? isSpread(input, draft, context.categories)
+                            : input[name]
+                    }
+                    onChange={() => {
+                      setSwitch(name);
+                    }}
+                  >
+                    {t(`shell.log.switches.${name}`)}
+                  </PanelSwitch>
+                ))}
+                {folded ||
+                input.kind === 'transfer' ||
+                input.people !== null ? null : (
+                  <PanelSwitch
+                    isOn={input.foreignCurrency !== ''}
+                    onChange={() => {
+                      patch({
+                        foreign: '',
+                        foreignCurrency:
+                          input.foreignCurrency === ''
+                            ? firstForeign(currency, open)
+                            : '',
+                      });
+                    }}
+                  >
+                    {t('shell.log.switches.foreign')}
+                  </PanelSwitch>
+                )}
+                {takesPayee && !folded ? (
+                  <PanelSwitch
+                    isOn={payeeOpen}
+                    onChange={() => {
+                      // As with tags: closed, none is saved unseen.
+                      if (payeeOpen) patch({ payee: '' });
+                      else goTo('field:[data-log-part="payee"] input');
+                      setPayeeOpen(!payeeOpen);
+                    }}
+                  >
+                    {t('shell.log.switches.payee')}
+                  </PanelSwitch>
+                ) : null}
+                {folded ? null : (
+                  <PanelSwitch
+                    isOn={tagsOpen}
+                    onChange={() => {
+                      // Closing it takes the tags off, so none are saved unseen.
+                      if (tagsOpen) patch({ tagIds: [] });
+                      setTagsOpen(!tagsOpen);
+                    }}
+                  >
+                    {t('shell.log.switches.tags')}
+                  </PanelSwitch>
+                )}
+              </div>
+              {phone || input.kind === 'transfer' ? null : (
+                <div
+                  aria-hidden="true"
+                  inert
+                  className="invisible flex flex-col gap-2"
                 >
-                  <IconArrowUpDownLine className="size-4" />
-                  {t('shell.log.swap')}
-                </button>
-              ) : null}
-              {folded ? (
-                <button
-                  type="button"
-                  aria-expanded={false}
-                  onClick={() => {
-                    setOptionsOpen(true);
-                    // Off the field, so the keyboard makes room for them.
-                    goTo('field:[data-log-part="switches"] button');
-                  }}
-                  className="flex h-hit items-center gap-2 text-text-muted hover:text-text"
-                >
-                  <IconAddLine className="size-4" />
-                  {t('shell.log.options')}
-                </button>
-              ) : null}
-              {folded && usual !== undefined ? (
-                <span className="ml-auto truncate text-text-muted">
-                  {t('shell.log.lastTime', {
-                    amount: formatMoney(usual.amount, 'symbol', locale),
-                  })}
-                </span>
-              ) : null}
-              {(folded ? [] : switchesFor(input.kind)).map((name) => (
-                <PanelSwitch
-                  key={name}
-                  isOn={
-                    name === 'people'
-                      ? input.people !== null
-                      : name === 'categories'
-                        ? input.lines.length > 0
-                        : input[name]
-                  }
-                  onChange={() => {
-                    setSwitch(name);
-                  }}
-                >
-                  {t(`shell.log.switches.${name}`)}
-                </PanelSwitch>
-              ))}
-              {folded ||
-              input.kind === 'transfer' ||
-              input.people !== null ? null : (
-                <PanelSwitch
-                  isOn={input.foreignCurrency !== ''}
-                  onChange={() => {
-                    patch({
-                      foreign: '',
-                      foreignCurrency:
-                        input.foreignCurrency === ''
-                          ? firstForeign(currency, open)
-                          : '',
-                    });
-                  }}
-                >
-                  {t('shell.log.switches.foreign')}
-                </PanelSwitch>
-              )}
-              {takesPayee && !folded ? (
-                <PanelSwitch
-                  isOn={payeeOpen}
-                  onChange={() => {
-                    // As with tags: closed, none is saved unseen.
-                    if (payeeOpen) patch({ payee: '' });
-                    else goTo('field:[data-log-part="payee"] input');
-                    setPayeeOpen(!payeeOpen);
-                  }}
-                >
-                  {t('shell.log.switches.payee')}
-                </PanelSwitch>
-              ) : null}
-              {folded ? null : (
-                <PanelSwitch
-                  isOn={tagsOpen}
-                  onChange={() => {
-                    // Closing it takes the tags off, so none are saved unseen.
-                    if (tagsOpen) patch({ tagIds: [] });
-                    setTagsOpen(!tagsOpen);
-                  }}
-                >
-                  {t('shell.log.switches.tags')}
-                </PanelSwitch>
+                  <AccountTiles
+                    label=""
+                    accounts={open}
+                    value={draft.accountId}
+                    source={null}
+                    onChange={() => undefined}
+                  />
+                  <div className="h-hit" />
+                </div>
               )}
             </div>
 
@@ -1265,6 +1304,11 @@ export function LogForm({
               }
               asked={asked}
               phone={phone}
+              fromSavings={
+                isSpread(input, draft, context.categories) &&
+                open.find((a) => a.id === draft.accountId)?.budgetGroup ===
+                  'off'
+              }
             />
           ) : (
             <p role="alert" className="text-negative">

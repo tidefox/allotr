@@ -14,6 +14,7 @@ when they disagree, fix one of them in the same PR. All amounts are made up.
 | **Budget** | A planned amount per period on a category (a parent covers its children) or a tag. Virtual: tied to no account, nothing is moved. *Daily* budgets stay in the daily number; *set-aside* ones are held out of it. |
 | **Buffer** | A set-aside budget with no category that only holds money and carries over. Every user has one. |
 | **Free money** | Counted accounts less unpaid bills and less what set-aside budgets still hold. The daily number divides it by default. |
+| **Spread spending** | An expense line the daily number takes from every day left to payday instead of from its own day. |
 | **Ready to assign** | Income not yet allocated to a bill, a budget or savings. |
 | **Cycle** | The period from one paycheck to the next (or a fixed period). |
 | **Allocation** | The split of a paycheck into bills, allowance, savings and goals. |
@@ -202,7 +203,9 @@ append-only facts are events so far; configuration entities follow.
 - **Fact events.** Four types carry the facts of the ledger, each with the
   full payload and a `schema` (`packages/shared` `fact-events.ts`). It is 1,
   or 2 for an entry with a payee, whose payload has `payeeId`; without a payee
-  the field is left out. A [refund](#refunds) is 3. The link from a refund to
+  the field is left out. A [refund](#refunds) is 3, and an entry with a
+  line the user [chose](#spread-spending) for is 4, with `spread` on that
+  posting. The link from a refund to
   its purchase is not an event.
   Field names are the column names in camelCase (`impliedRate` is
   `fx_rate_implied`), and every amount is an integer in minor units with its
@@ -677,6 +680,7 @@ live_daily       = available(now) / days_left
 - `spent_today` is the on-budget side of today's entries that reach an
   Expenses account, less any undo. Moving money to savings lowers the
   allowance itself instead.
+- [Spread](#spread-spending) lines are left out of `spent_today` too.
 - Payments linked to a bill, and their undos, are left out of
   `spent_today` (and so out of `start_of_day`), the same entries pace
   leaves out. The bill's reserve already left `available`, so paying it
@@ -741,12 +745,12 @@ live_daily       = available(now) / days_left
   foreign amount (FR-X3).
 - A bill is *due* once a reserved due date is today or past and it is
   neither paid nor skipped; the Today view lists it until it is.
-- `cycle_spent` is `spent_today` summed from the day the cycle opened through
-  today, each entry by the budget groups of its own day. Paying a bill
+- `cycle_spent` is `spent_today`, with spread spending in it, summed from the
+  day the cycle opened through today, each entry by the budget groups of its own day. Paying a bill
   counts as spending, because the reserve is released at the same time.
   A balance adjustment is never spending, here or anywhere.
-- `pace_spent` is `cycle_spent` without two kinds of entry, and without
-  their undos: a payment linked to a bill's payment mark (the bill was
+- `pace_spent` is `cycle_spent` without [spread](#spread-spending) lines and
+  without two kinds of entry, and without their undos: a payment linked to a bill's payment mark (the bill was
   already reserved) and an outside-funded expense
   ([Funding](#funding)). Both still lower `available`, as an adjustment
   does. A bill payment that is not linked to its mark still counts. The Today view's
@@ -754,19 +758,38 @@ live_daily       = available(now) / days_left
   of the cycle's days gone, so paying a bill or reconciling never makes the
   pace look worse.
 - **Pace difference.** `paceDiff` on `/v1/today` is the even pace by the end
-  of today less `pace_spent`: positive is under pace, negative over, zero on
-  pace. The even pace spreads `pace_spent + available` evenly over the
-  cycle's days (`floor(budget × (day + 1) / days)`, day 0 being the first
-  day), exactly the `pace` of today's row in `/v1/cycles/{openedOn}/days`,
-  so the three figures on screen agree. `days` runs to payday, or through
-  today while payday is overdue.
+  of today less everything spent so far, `pace_spent` plus what was
+  [spread](#spread-spending): positive is under pace, negative over, zero on
+  pace. The even pace divides everything there was to spend, that spending plus
+  `available`, evenly over the cycle's days. So a purchase moves it the same
+  way whether it was spread or not, and big purchases cannot hide behind a good
+  day-to-day figure. It is rounded down, and is exactly the `pace` less the
+  `cumulativeSpent` of today's row in `/v1/cycles/{openedOn}/days`, so the
+  figures on screen agree. `days` runs to payday, or through today while payday
+  is overdue.
+- **The pace of one day.** `dailyPace` on each row of the days is what
+  day-to-day spending (`spent`) is held against: that day's part of the even
+  pace, less each spread amount in equal parts over the days from its own to the
+  last. A day is over the pace when it cost more than it. A spread purchase
+  never moves the days before it.
+- **Back on pace.** When spending is over the pace, `catchUp` on `/v1/today`
+  says what to keep to each day from tomorrow to be back on it: the pace less
+  `over / days`. Afterwards a day is worth as much as the even pace again. It
+  takes 7 days, or more when a day would otherwise fall below half the pace,
+  and never goes past the cycle. When tomorrow's daily number is no more than
+  that, the plan is to keep to the daily number until payday (`byNumber`). It
+  is null when spending is not over the pace, or no day or money is left. It is
+  advice: no other figure reads it.
+
+  Example: 100 a day, 210 over the pace, 20 days left after today. 210 / 7 is
+  30, so 70 a day for 7 days.
 - **Allowance change.** `allowanceChange` on `/v1/today` is today's
   `todayAllowance` less the allowance the same projection gives for
   yesterday (`dailyFiguresOn` at yesterday's date): positive means today's
   number is higher. It is null on the first day of the ledger.
 - **Spending forecast.** Each row of `/v1/cycles/{openedOn}/days` carries
   `forecast`, `forecastLow` and `forecastHigh`: from today's row on, where
-  cumulative pace spending is heading, with an 80% range. Today's row equals
+  `cumulativeSpent` is heading, with an 80% range. Today's row equals
   `cumulativeSpent` in all three so the line starts on the real one; rows
   before today are null. The model is the usual short-horizon cash-flow
   forecast for daily outflows:
@@ -792,6 +815,44 @@ live_daily       = available(now) / days_left
   It reads only the user's own spending, not bills still to come.
 
 Example: on-budget $1,800 after bills are reserved, 31 days left → $58.06/day.
+
+## Spread spending
+
+An expense line counts against its day or is *spread*
+([ADR 0054](adr/0054-spread-spending.md)). Spreading suits
+the odd larger purchase:
+
+- A spread line is left out of `spent_today`. `available` has dropped by it
+  all the same, so it lowers `start_of_day`, and with it `today_allowance`, by
+  its share for each day left. `left_today` falls by that share, not by the
+  whole price.
+- Only the day it shows on changes: `available`, `free`, budgets, `live_daily`
+  and the next day's allowance are the same either way. On the last day before
+  payday there is one day to spread over, so it takes the whole price.
+- It is left out of `pace_spent` and the forecast's history, like a paid bill,
+  but the pace difference counts it.
+  `cycle_spent`, budgets, category reports, the calendar and the weekly review
+  count it in full.
+- What a set-aside budget's hold pays was never in the daily number. Only the
+  rest of the line is spread.
+- A refund dated the day of its purchase follows the purchase's line: it
+  lowers what is spread. Any other refund is money coming in, as always.
+- `/v1/today` has `spreadToday` and `cycleSpread`, and the cover preview has
+  the `allowance` before and after, with its `change`.
+
+**Who decides.** What the user chose for the line (`postings.spread_choice`),
+else its category as it is now: its own `spread`, else its parent's, else
+against the day. So a change to a category reaches every entry in it that the
+user did not choose for, in closed cycles too; moving or merging a category
+does the same. An edit that does not say keeps the choice, and `null` takes it
+back. Undo, restore and revert copy it. A payment of a bill and an
+outside-funded expense do not follow their category: neither was in the day's
+spending. Income and transfers cannot be spread. In a split bill only the user's own share can.
+
+Example: 6,600 to spend with 22 days left is 300 a day. A spread purchase of
+500 makes it 277 (6,100 / 22, rounded down), all of it still left today.
+Against its day, it would leave today at −200, and tomorrow at 290
+(6,100 / 21) either way.
 
 ## Matching a bill payment
 
@@ -1316,10 +1377,13 @@ paycheck   = income since the cycle opened (any category, any account)
 carried    = start − paycheck                              # what the cycle opened with
 paid_bills = linked bill payments this cycle, less their undos
 spent      = other spending this cycle, less undos        # cycle_spent − paid_bills
-reserved   = on_budget(today) − available(today)          # unpaid bills + owed
+reserved   = unpaid bills reserved today
+owed       = what the user owes people today              # reserved + owed = on_budget(today) − available(today)
 free       = available(today)
-savings    = money moved into off-budget accounts and savings pools this cycle
-other      = start − paid_bills − savings − spent − reserved − free
+went_in    = money that went into off-budget accounts and savings pools this cycle
+savings_spent = min(went_in, purchases paid from off-budget accounts this cycle), at least 0
+savings    = went_in − savings_spent
+other      = start − paid_bills − savings − savings_spent − spent − reserved − owed − free
 ```
 
 - `start` is the same opening balance and income a closed cycle's snapshot
@@ -1329,11 +1393,20 @@ other      = start − paid_bills − savings − spent − reserved − free
   `carried` is `start − paycheck`, so the two always add up to `start`
   exactly. `carried` is negative when the accounts were overdrawn when the
   cycle opened.
-- `savings` is money actually moved to savings: what on-budget accounts gave
+- `went_in` is money that went into savings: what on-budget accounts gave
   to transfers that reach an off-budget account (entries that also touch
-  Expenses or Income are spending or income, not savings), plus the balance
-  of an account the day it joined a savings pool, less that of one that left.
+  Expenses or Income are spending or income, not savings), plus income paid
+  straight into an off-budget account, which `start` counts too, plus the
+  balance of an account the day it joined a savings pool, less that of one that left.
   It is negative when more came back from savings than went.
+- `savings_spent` is what purchases paid from savings used up of it, less
+  undos and refunds, without what people owe back. It is never more than went
+  in: the rest was saved in earlier cycles, so this cycle never had it. It is
+  left out when it is nothing; then `savings` is all that went in. The daily
+  number, pace and budgets do not count such a purchase.
+
+  Example: 1,000 goes into savings and a purchase of 5,000 is paid from them.
+  `savings_spent` is 1,000 and `savings` is 0.
 - `other` is what is left to explain: money lent (which lowers the allowance
   like a transfer, ADR 0024), borrowed cash, conversions and anything else
   that changed the on-budget total without being spent, saved or a bill.
@@ -1343,10 +1416,11 @@ other      = start − paid_bills − savings − spent − reserved − free
   is in neither `paycheck` nor `spent`.
 - `spent` leaves out the same linked bill payments pace leaves out, so
   `paid_bills + spent` equals `cycle_spent`.
-- `reserved` includes what the user owes people, as `available` does.
-  `/v1/today` also sends its two parts, `reservedBills` and `reservedIous`
-  (the Payables balances turned positive); `reservedBills` is
-  `reserved − reservedIous`, so the two add up to `reserved` exactly.
+- `owed` is the Payables balances turned positive, a part of its own so that
+  what is set aside for bills is only bills. It is left out when nothing is
+  owed. The top-level `reserved` of `/v1/today` is the two together, and
+  `reservedBills` and `reservedIous` are the same two figures;
+  `reservedBills` is `reserved − reservedIous`, so they add up exactly.
 - `free` is `available`: budget holds are not taken off.
 - `paycheck`, `paid_bills` and `spent` are what each entry
   [cost or brought in](#what-an-entry-cost); the other parts are converted
@@ -1536,7 +1610,8 @@ payees(id, user_id, name, name_key, expense_category_id,
 categories(id, user_id, name, kind[expense|income|transfer], parent_id,
            default_account_id, is_paycheck, income_class, position,
            colour[series-1..8], icon[Lucide
-           name from a fixed set], merged_into_id)
+           name from a fixed set], merged_into_id, spread[expense only; null
+           follows the parent])
 tags(id, user_id, name) · transaction_tags(user_id, transaction_id, tag_id)
 transactions(id, user_id, kind, occurred_on, occurred_time, created_at,
              source, client, category_id, note, funding[own|outside; outside
@@ -1551,7 +1626,8 @@ transaction_replacements(replacement_id, original_id, user_id)
 events(event_id, user_id, ledger_id, author, seq, hlc, schema, enc, type,
        payload)                  # the event log; append-only (ADR 0033)
 postings(id, user_id, transaction_id, account_id, amount_minor, currency,
-         category_id, position)
+         category_id, position,
+         spread_choice[expense lines only; null follows the category])
 refund_links(id, user_id, refund_id, purchase_id, income_category_id,
              income_payee_id, created_at, removed_at)
 bills(id, user_id, name, amount_minor, currency, price_minor, price_currency,

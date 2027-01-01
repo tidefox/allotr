@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ToggleButton } from 'react-aria-components';
 import { localDate, type LocalDate } from '@allotr/shared';
 import { Amount } from '@/components/amount';
@@ -100,11 +100,14 @@ export function CalendarTab() {
   const [showHeat, setShowHeat] = useState(true);
   const [showDue, setShowDue] = useState(true);
   const [asTable, setAsTable] = useState(false);
-  // The month and day the user stepped to.
+  const { day: asked } = useSearch({ strict: false });
+  // The month and day the user stepped to, from the one a link asked for.
   const [stepped, setStepped] = useState<{
     month: string;
     picked: LocalDate | null;
-  } | null>(null);
+  } | null>(
+    asked === undefined ? null : { month: monthOf(asked), picked: asked },
+  );
 
   const month =
     stepped?.month ?? (today === undefined ? undefined : monthOf(today));

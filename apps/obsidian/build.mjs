@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { manifest } from './manifest.mjs';
 
 const here = import.meta.dirname;
@@ -153,6 +153,49 @@ const shadowFlag = internalFile(
   'dist/private/flags/flags.mjs',
 );
 
+// Obsidian reads and parses all of main.js at every launch, so parts of
+// libraries that the plugin cannot reach are swapped for small stubs. Each stub
+// is checked against the metafile after the build: a dependency bump that moves
+// a file fails the build instead of quietly bundling it again.
+
+// react-aria ships its own strings in 34 languages; the interface is English.
+// A stub exports `undefined`, not an empty object: LocalizedStringDictionary
+// drops falsy entries and so answers any other locale with en-US. An empty
+// object would be kept and would throw on the first lookup.
+const stringDictionary = internalFile(
+  dirname(
+    require.resolve('@internationalized/string', {
+      paths: [packageDir('react-aria')],
+    }),
+  ),
+  'private/LocalizedStringDictionary.mjs',
+);
+if (
+  !/filter\(\(\[, v\]\)\s*=>\s*v\)/.test(readFileSync(stringDictionary, 'utf8'))
+)
+  throw new Error(
+    '@internationalized/string no longer drops empty locales; check the intl stubs in apps/obsidian/build.mjs',
+  );
+const intlFile =
+  /[\\/]react-(?:aria|aria-components|stately)[\\/]dist[\\/]private[\\/]intl[\\/].*\.mjs$/;
+
+// `import { z } from 'zod'` keeps every export of zod, used or not.
+// Locales: only English, which zod loads itself for its error messages.
+const zodLocales = /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/;
+const zodLocalesStub = "export { default as en } from './en.js';";
+// z.compile: nothing calls it. A new export of this file fails the build with
+// "No matching export"; add it here.
+const zodCompile = /[\\/]zod[\\/]v4[\\/]core[\\/]compile\.js$/;
+const zodCompileStub = `
+export const INVALID = Symbol.for('zod.compile.invalid');
+export class ZodCompileAsyncError extends Error {}
+export class ZodCompileUnsupportedError extends Error {}
+const absent = () => {
+  throw new Error('z.compile is left out of this build (apps/obsidian/build.mjs)');
+};
+export { absent as compile, absent as compileFn, absent as withParser };
+`;
+
 // 6. The plugin's esbuild resolutions. A `node:` import fails the build.
 const plugin = {
   name: 'allotr',
@@ -161,6 +204,20 @@ const plugin = {
       path: shadowFlag,
     }));
     b.onResolve({ filter: /^react-aria$/ }, () => ({ path: reactAria }));
+    b.onLoad({ filter: intlFile }, (a) =>
+      basename(a.path) === 'en-US.mjs'
+        ? undefined
+        : { contents: 'export default undefined;', loader: 'js' },
+    );
+    b.onLoad({ filter: zodLocales }, (a) => ({
+      contents: zodLocalesStub,
+      resolveDir: dirname(a.path),
+      loader: 'js',
+    }));
+    b.onLoad({ filter: zodCompile }, () => ({
+      contents: zodCompileStub,
+      loader: 'js',
+    }));
     b.onResolve({ filter: /^virtual:/ }, (a) => ({
       path: a.path,
       namespace: 'virtual',
@@ -238,6 +295,37 @@ const duplicates = singletons.flatMap((name) => {
 if (duplicates.length > 0)
   throw new Error(`expected one copy of each:\n${duplicates.join('\n')}`);
 
+// What the stubs above must have achieved.
+const inputs = Object.keys(result.metafile.inputs);
+const stubbed = [
+  ['react-aria strings', intlFile],
+  ['zod locales', zodLocales],
+  ['zod compile', zodCompile],
+];
+for (const [what, filter] of stubbed)
+  if (!inputs.some((input) => filter.test(input)))
+    throw new Error(
+      `the ${what} stub matched nothing; update it in apps/obsidian/build.mjs`,
+    );
+const strays = [
+  ...inputs.filter(
+    (input) =>
+      /[\\/]zod[\\/].*[\\/]locales[\\/](?!(?:index|en)\.)/.test(input) ||
+      // A dictionary that moved or changed its extension.
+      (/[\\/]intl[\\/].*[a-z]{2}-[A-Z]{2}\./.test(input) &&
+        !intlFile.test(input)),
+  ),
+  // en-US is what every locale falls back to, so each group of strings needs it.
+  ...inputs
+    .filter((input) => intlFile.test(input))
+    .map((input) => join(dirname(input), 'en-US.mjs'))
+    .filter((english) => !inputs.includes(english)),
+];
+if (strays.length > 0)
+  throw new Error(
+    `unexpected or missing locale files; check the stubs in apps/obsidian/build.mjs:\n${[...new Set(strays)].join('\n')}`,
+  );
+
 // 7. Audit: no Node built-ins, no network URLs the code would fetch.
 let js = readFileSync(mainJs, 'utf8');
 const requires = [
@@ -273,3 +361,11 @@ const sizes = {
 };
 writeFileSync(join(here, 'dist/sizes.json'), JSON.stringify(sizes, null, 2));
 console.log(sizes);
+
+// 9. Size budget: Obsidian parses all of main.js at every launch, also on
+// phones. Keep the limit a little above the current size.
+const budget = 4_050_000;
+if (!process.argv.includes('--no-minify') && sizes.raw > budget)
+  throw new Error(
+    `main.js is ${sizes.raw} bytes, over the budget of ${budget}. Obsidian parses all of it at every launch. See what grew in apps/obsidian/dist/meta.json and leave it out; if the growth is wanted, raise \`budget\` in apps/obsidian/build.mjs and say why in the pull request.`,
+  );

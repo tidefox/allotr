@@ -9,7 +9,7 @@ import { t } from '@/messages/t';
 import { grouped, LogForm, type Start } from './log-form.tsx';
 import { closeNewForm, isPanelKind, useCommandState } from './store.ts';
 
-// The log panel (ADR 0041, docs/ui.md §3): one place for spent, got and moved
+// The log panel (ADR 0041, docs/ui.md §3): one place for an expense, income and a transfer
 // that rises out of the command line at every width. The amount is first and
 // takes typing at once; a note brings its usual account and category along;
 // everything rarer is a switch inside.
@@ -92,6 +92,8 @@ export function LogPanel() {
                 aria-label={t('shell.log.title')}
                 className={cn(
                   'relative flex min-h-0 flex-col bg-canvas compact:flex-1 text-text outline-none',
+                  // Fields in the colour of the buttons beside them.
+                  '[--well:var(--card)]',
                   'before:absolute before:inset-x-0 before:-top-1 before:h-1',
                   kindEdge[kind],
                 )}

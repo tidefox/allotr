@@ -110,6 +110,9 @@ it('keeps reminders and adds the recurring tables', () => {
     '0034_recurring',
     '0035_statement_import',
     '0036_bill_parts',
+    '0037_spread_spending',
+    '0038_spread_choice',
+    '0039_drop_postings_user_index',
   ]);
   expect(all('SELECT * FROM reminders ORDER BY id')).toEqual(kept);
   expect(() => {

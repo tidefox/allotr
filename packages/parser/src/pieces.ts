@@ -45,6 +45,20 @@ import { joined, type Token } from './tokens.ts';
  */
 export const outsideMarker = '!outside';
 
+/**
+ * Spread over the days left, or counted against its own day, whatever the
+ * category says (docs/domain.md "Spread spending").
+ */
+export const spreadMarker = '!spread';
+export const todayMarker = '!today';
+
+export type Marker = 'outside' | 'spread' | 'today';
+const markers: ReadonlyMap<string, Marker> = new Map([
+  [outsideMarker, 'outside'],
+  [spreadMarker, 'spread'],
+  [todayMarker, 'today'],
+]);
+
 /** The most tags, people or shares an entry can have. */
 export const maxPieces = 20;
 const maxName = 100;
@@ -247,16 +261,21 @@ export function readTag(
   return { span, count, known: true };
 }
 
-/** `"!outside"`. True when it is there in full. */
-export function readMarker(draft: Draft, token: Token): boolean {
+/** `"!outside"`, `"!spread"` or `"!today"`, when it is there in full. */
+export function readMarker(draft: Draft, token: Token): Marker | null {
   const text = token.text.toLowerCase();
-  if (text === outsideMarker) return true;
-  if (atEnd(draft, token) && outsideMarker.startsWith(text)) {
+  const marker = markers.get(text);
+  if (marker !== undefined) return marker;
+  if (
+    atEnd(draft, token) &&
+    [...markers.keys()].some((name) => name.startsWith(text))
+  ) {
     addMissing(draft, 'marker');
   } else {
-    addProblem(draft, 'unknown-marker', token, outsideMarker);
+    const [like] = findClosest(markerNames, text);
+    addProblem(draft, 'unknown-marker', token, like?.name ?? outsideMarker);
   }
-  return false;
+  return null;
 }
 
 /**
@@ -347,8 +366,15 @@ export function takeTime(draft: Draft, token: Token): boolean {
   return true;
 }
 
+const markerNames = indexNames(
+  [...markers.keys()].map((name) => ({ id: name, name })),
+);
+
 const keywords = indexNames(
-  [...dateWords, outsideMarker].map((name) => ({ id: name, name })),
+  [...dateWords, outsideMarker, spreadMarker].map((name) => ({
+    id: name,
+    name,
+  })),
 );
 
 /** Words where the grammar has none. They may well be the payee. */

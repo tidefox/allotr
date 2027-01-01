@@ -193,6 +193,8 @@ export type TileProps = {
    * flows and the page scrolls.
    */
   scroll?: string;
+  /** With `scroll`: what the lower edge says while there is more below. */
+  more?: string;
   children?: ReactNode;
 };
 
@@ -209,6 +211,7 @@ export function Tile({
   bodyClassName,
   folded = false,
   scroll,
+  more,
   children,
 }: TileProps) {
   const id = useId();
@@ -236,7 +239,7 @@ export function Tile({
         actions={actions}
       />
       {folded ? null : scrolls ? (
-        <OverlayScrollbar label={scroll} className="flex-1">
+        <OverlayScrollbar label={scroll} more={more} className="flex-1">
           {/* min-h-full lets a body that `grow`s fill a short pane. */}
           <div className="flex min-h-full flex-col">{body}</div>
         </OverlayScrollbar>

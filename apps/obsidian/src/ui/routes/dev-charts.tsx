@@ -17,7 +17,12 @@ import { formatMoney, formatMoneyShort } from '@/lib/format-money';
 const spent = [0, 800, 1500, 1900, 3400, 4100, 4300, 5600, 6100, 6500].map(
   (y, x) => ({ x, y }),
 );
-const pace = { from: { x: 0, y: 0 }, to: { x: 14, y: 9000 } };
+const pace = {
+  points: [
+    { x: 0, y: 0 },
+    { x: 14, y: 9000 },
+  ],
+};
 const dollars = (minor: number) => formatMoney(money(minor, 'USD'));
 
 const month = monthRange('2026-03');

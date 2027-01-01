@@ -162,7 +162,7 @@ check(
   structure.gaps.every((gap) => Math.abs(gap - structure.gaps[0]) < 0.6),
   structure.gaps.map((gap) => gap.toFixed(1)).join(' '),
 );
-const order = ['today’s entries', 'budgets', 'this cycle', 'next 7 days'].map(
+const order = ['today’s entries', 'budgets', 'this cycle', 'calendar'].map(
   (title) => structure.tiles.findIndex((t) => t.startsWith(title)),
 );
 check(

@@ -583,6 +583,17 @@ function EntryFacts({
           {t('transactionDetail.outside')}
         </Fact>
       ) : null}
+      {entry.postings.some((p) => p.spread === true) ? (
+        <Fact label={t('transactionDetail.fields.daily')}>
+          {t(
+            entry.postings.some(
+              (p) => p.systemRole === 'expenses' && p.spread !== true,
+            )
+              ? 'transactionDetail.spreadPart'
+              : 'transactionDetail.spread',
+          )}
+        </Fact>
+      ) : null}
       {entry.billShares?.map((share) => (
         <Fact
           key={`${share.billId}:${share.dueOn}`}

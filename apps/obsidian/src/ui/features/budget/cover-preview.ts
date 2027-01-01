@@ -19,6 +19,7 @@ export function coverRequest(
     categoryId: body.categoryId,
     ...(body.tagIds === undefined ? {} : { tagIds: body.tagIds }),
     ...(body.occurredOn === undefined ? {} : { occurredOn: body.occurredOn }),
+    ...(body.spread === undefined ? {} : { spread: body.spread }),
   };
 }
 

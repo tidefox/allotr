@@ -114,6 +114,10 @@ html::-webkit-scrollbar {
   --default-font-family: var(--font-num);
   --font-sans: var(--font-ui);
   --font-mono: var(--font-num);
+
+  /* Motion curves (docs/ui.md §5): what slides or opens, and marks in cubes. */
+  --ease-tui-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cube-step: steps(4, end);
 }
 
 @theme inline {
@@ -240,6 +244,10 @@ html::-webkit-scrollbar {
     textarea {
       font-size: max(16px, 1em);
     }
+    /* A hint is not typed in, so it keeps the size of the text around it. */
+    ::placeholder {
+      font-size: var(--fs-base);
+    }
   }
 }
 
@@ -292,8 +300,8 @@ html::-webkit-scrollbar {
 }
 
 /*
- * Press feedback (ADR 0028): the colour steps up one tier at once, no
- * transform.
+ * Press feedback: the colour steps up one tier at once. A button also goes
+ * down a pixel, like a key; a row, a tab or a pane does not.
  */
 @layer components {
   /* A half-cube accent edge (`--edge`, `primary` by default) on the left. */
@@ -312,11 +320,12 @@ html::-webkit-scrollbar {
 
   /*
    * A well to type in. Its focus mark is a 2 px line along the bottom, drawn
-   * as a background so nothing moves; an invalid field keeps one.
+   * as a background so nothing moves; an invalid field keeps one. `--well` is
+   * its colour: `chrome`, or a control's in the log panel.
    */
   .field {
-    background: linear-gradient(var(--line, var(--chrome)) 0 0) bottom / 100%
-      2px no-repeat var(--chrome);
+    background: linear-gradient(var(--line, var(--well, var(--chrome))) 0 0)
+      bottom / 100% 2px no-repeat var(--well, var(--chrome));
   }
   .field[aria-invalid='true'] {
     --line: var(--negative);
@@ -352,8 +361,10 @@ html::-webkit-scrollbar {
   }
   .cubes-lit {
     width: var(--w);
-    /* Fills once, when it first appears. */
-    animation: cubes-fill var(--dur-sheet) steps(8, end);
+  }
+  /* Only as its page first appears (`useFill`). */
+  .cubes-filling {
+    animation: cubes-fill var(--dur-data) steps(8, end);
   }
   @supports (width: round(down, 1px, 1px)) {
     .cubes-fit {
@@ -371,6 +382,36 @@ html::-webkit-scrollbar {
     background-color: var(--card-raised);
   }
 
+  .keycap {
+    transition: translate var(--dur-press) var(--ease-tui-snap);
+  }
+  .keycap:is(:active, [data-pressed]):not(:disabled) {
+    translate: 0 var(--press);
+  }
+
+  /* An entry just logged, in its list: lit, then back in hard steps. */
+  .row-fresh {
+    animation: row-fresh var(--dur-flash) var(--ease-cube-step);
+  }
+
+  /*
+   * The lit cubes of a plot rise a row at a time as it first appears
+   * (`--dur-rise`, `steps()`: cube-field.tsx). Later only the cubes that a new
+   * entry adds do, in their own column.
+   */
+  .cubes-rising {
+    animation: cubes-rise var(--dur-rise, var(--dur-data))
+      var(--steps, steps(8, end));
+  }
+  .cubes-added {
+    animation: cubes-rise var(--dur-overlay) var(--ease-cube-step);
+  }
+
+  /* A digit that changed, drawn from the top, a pixel row at a time. */
+  .glyph-turn {
+    animation: glyph-turn var(--dur-data) steps(5, end);
+  }
+
   /* Skeletons stay opaque: the fill steps between two tiers. */
   .skeleton {
     background-color: var(--card);
@@ -384,9 +425,9 @@ html::-webkit-scrollbar {
 }
 
 /*
- * Motion (docs/ui.md §5): menus, sheets, the log panel and bars move in hard
- * steps of whole cubes. Hover changes at once. Reduced motion, below, cuts
- * every duration.
+ * Motion (docs/ui.md §5). Navigation, selection, focus and hover change at
+ * once. What moves takes one of the durations below, and none is longer.
+ * Reduced motion, at the end of this block, cuts them all.
  */
 @property --slide {
   syntax: '<percentage>';
@@ -400,15 +441,46 @@ html::-webkit-scrollbar {
   initial-value: 1;
 }
 :root {
-  --dur-menu: 120ms;
-  --dur-sheet: 160ms;
+  /* A key going down. */
+  --dur-press: 50ms;
+  /* A menu, the command palette, the mark of a toggle. */
+  --dur-snap: 100ms;
+  /* A sheet and the log panel; the cubes one entry adds. */
+  --dur-overlay: 120ms;
+  /* An entry just logged. */
+  --dur-flash: 150ms;
+  /* A plot or a bar filling, a figure turning over. */
+  --dur-data: 180ms;
+  /* How far a key goes down. */
+  --press: 1px;
 }
 @utility enter-pop {
-  animation: enter-pop var(--dur-menu) steps(2, end);
+  animation: enter-pop var(--dur-snap) steps(2, end);
 }
 @keyframes cubes-fill {
   from {
     --grow: 0;
+  }
+}
+@keyframes cubes-rise {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes glyph-turn {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes row-fresh {
+  from {
+    background-color: color-mix(in srgb, var(--primary) 20%, var(--canvas));
   }
 }
 @keyframes share-fill {
@@ -450,17 +522,17 @@ html::-webkit-scrollbar {
 @utility sheet-overlay {
   backdrop-filter: brightness(var(--sheet-dim));
   @apply shown-at-once;
-  animation: sheet-dim-in var(--dur-sheet) steps(8, end);
+  animation: sheet-dim-in var(--dur-overlay) steps(8, end);
   &[data-exiting] {
-    animation: sheet-dim-out var(--dur-sheet) steps(8, end) forwards;
+    animation: sheet-dim-out var(--dur-overlay) steps(8, end) forwards;
   }
 }
 @utility sheet-panel {
   @apply shown-at-once;
   translate: 0 round(up, var(--slide), var(--u));
-  animation: sheet-in var(--dur-sheet) steps(8, end);
+  animation: sheet-in var(--dur-overlay) steps(8, end);
   &[data-exiting] {
-    animation: sheet-out var(--dur-sheet) steps(8, end) forwards;
+    animation: sheet-out var(--dur-overlay) steps(8, end) forwards;
   }
 }
 /*
@@ -476,6 +548,26 @@ html::-webkit-scrollbar {
   clip: auto !important;
   clip-path: none !important;
   mask-image: none !important;
+}
+@utility enter-snap {
+  /* The palette. It sits inside the modal: `shown-at-once` would pin the
+     opacity of the modal itself. */
+  animation: snap-in var(--dur-snap) var(--ease-tui-snap);
+  [data-exiting] & {
+    animation: snap-out var(--dur-snap) var(--ease-tui-snap) forwards;
+  }
+}
+@keyframes snap-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes snap-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
 }
 @keyframes sheet-dim-in {
   from {
@@ -514,13 +606,21 @@ html::-webkit-scrollbar {
 
 /* Reduced motion, from the device or the in-app setting. */
 @media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) {
+    --press: 0px;
+  }
   :root:not([data-motion='full']) *,
   :root:not([data-motion='full']) *::before,
   :root:not([data-motion='full']) *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
+}
+:root:is([data-motion='reduced'], [data-motion='off']) {
+  --press: 0px;
 }
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,
@@ -529,8 +629,10 @@ html::-webkit-scrollbar {
 :root[data-motion='off'] *::before,
 :root[data-motion='off'] *::after {
   animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
 }
 
 /* Scroll containers hide the native bar; OverlayScrollbar draws the cubes. */
@@ -548,8 +650,9 @@ html::-webkit-scrollbar {
 
 /*
  * The scrollbar: a see-through column of cubes over the right edge (ADR 0041).
- * Its opacity is the least that stands out 3:1 from a pane. On touch it shows
- * only while the pane moves and never takes a tap.
+ * Its opacity is the least that stands out 3:1 from a pane. It hides at rest:
+ * it shows while the pane moves and while a mouse is over it. On touch it
+ * shows only while the pane moves and never takes a tap.
  */
 :root {
   --scroll-rest: 46%;
@@ -567,10 +670,21 @@ html::-webkit-scrollbar {
   right: 0;
   z-index: 10;
   width: var(--u);
+  visibility: hidden;
 }
-/* A pane inside a page that scrolls too keeps its bar beside the page's. */
-.scroll:has(+ .cube-bar) .cube-bar {
-  right: var(--u);
+.cube-bar[data-moving] {
+  visibility: visible;
+}
+@media (hover: hover) and (pointer: fine) {
+  .scroll:hover + .cube-bar,
+  .cube-bar:hover {
+    visibility: visible;
+  }
+  /* Of a pane inside a page that scrolls too, only the pane's own bar. */
+  .scroll:has(.cube-bar:hover, .scroll:hover + .cube-bar)
+    + .cube-bar:not([data-moving], :hover) {
+    visibility: hidden;
+  }
 }
 .cube-bar > div {
   --joints: repeating-linear-gradient(
@@ -604,11 +718,7 @@ html::-webkit-scrollbar {
 }
 @media (pointer: coarse) {
   .cube-bar {
-    visibility: hidden;
     pointer-events: none;
-  }
-  .cube-bar[data-moving] {
-    visibility: visible;
   }
 }
 @media (forced-colors: active) {

@@ -61,6 +61,12 @@ export interface QuickEntryDraft {
    * can set it back to `own`; ignored by income and transfers.
    */
   readonly funding: Funding;
+  /**
+   * Spread over the days left (true) or counted against its day (false), ADR
+   * 0054. Null follows the category. Left out, a new entry follows it too, and
+   * an edit keeps what was chosen for the entry.
+   */
+  readonly spread?: boolean | null | undefined;
   /** Editing a balance adjustment, which may stay without a category. */
   readonly adjustment?: boolean;
 }
@@ -119,6 +125,8 @@ export function startSplit(draft: QuickEntryDraft): QuickEntryDraft {
   return {
     ...draft,
     categoryId: '',
+    // Each line then follows its own category.
+    spread: undefined,
     lines: [
       { categoryId: draft.categoryId, amount: '' },
       { categoryId: '', amount: '' },
@@ -331,6 +339,10 @@ export function toBody(
           : { categoryId: draft.categoryId }),
       ...(typeof foreign === 'object' ? { foreignAmount: foreign } : {}),
       ...(draft.kind === 'expense' ? { funding: draft.funding } : {}),
+      ...(draft.kind === 'expense' && draft.spread !== undefined
+        ? // Money that was never in the daily number has nothing to spread.
+          { spread: draft.funding === 'outside' ? null : draft.spread }
+        : {}),
       ...(payee === '' ? {} : { payee }),
       ...entry,
     },
