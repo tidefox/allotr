@@ -35,6 +35,7 @@
     "harness:statement": "node harness/statement.mjs",
     "shots": "node harness/shots.mjs",
     "shots:readme": "node harness/readme-shots.mjs",
+    "bench:startup": "node harness/startup.mjs",
     "db:codegen": "node scripts/codegen.ts",
     "db:verify": "node scripts/codegen.ts --verify",
     "openapi:write": "node scripts/openapi.ts",
