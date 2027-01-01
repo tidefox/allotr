@@ -758,38 +758,38 @@ live_daily       = available(now) / days_left
   of the cycle's days gone, so paying a bill or reconciling never makes the
   pace look worse.
 - **Pace difference.** `paceDiff` on `/v1/today` is the even pace by the end
-  of today less `pace_spent`: positive is under pace, negative over, zero on
-  pace. The even pace divides everything there was to spend, `pace_spent +
-  available` plus what was [spread](#spread-spending), evenly over the
-  cycle's days. Each spread amount then comes off the days from its own to the
-  last, in equal parts. So a spread purchase never moves the pace of the days
-  before it, and the last day's pace is `pace_spent + available`. It is
-  rounded down, and is exactly the `pace` of today's row in `/v1/cycles/{openedOn}/days`,
-  so the three figures on screen agree. `days` runs to payday, or through
-  today while payday is overdue.
-- **The pace of one day.** `dailyPace` on each row of the days is that day's
-  own part of the even pace. A day is over the pace when it cost more than it.
-  Without spread spending it is the same every day.
-- **Making up for it.** `catchUp` on `/v1/today` compares everything spent so
-  far, spread spending included, with the pace the cycle would have with
-  nothing spread. Past it, it says what to keep to each day from tomorrow to
-  make up for the difference: that pace less `over / days`. Afterwards a day is
-  worth as much as it was before. It takes 7 days, or more when a day would
-  otherwise fall below half the pace, and never goes past the cycle. When
-  tomorrow's daily number is no more than that, the plan is to keep to the
-  daily number until payday (`byNumber`). It is null when there is nothing to
-  make up for, or no day or money left to. It is advice: no other figure reads
-  it.
+  of today less everything spent so far, `pace_spent` plus what was
+  [spread](#spread-spending): positive is under pace, negative over, zero on
+  pace. The even pace divides everything there was to spend, that spending plus
+  `available`, evenly over the cycle's days. So a purchase moves it the same
+  way whether it was spread or not, and big purchases cannot hide behind a good
+  day-to-day figure. It is rounded down, and is exactly the `pace` less the
+  `cumulativeSpent` of today's row in `/v1/cycles/{openedOn}/days`, so the
+  figures on screen agree. `days` runs to payday, or through today while payday
+  is overdue.
+- **The pace of one day.** `dailyPace` on each row of the days is what
+  day-to-day spending (`spent`) is held against: that day's part of the even
+  pace, less each spread amount in equal parts over the days from its own to the
+  last. A day is over the pace when it cost more than it. A spread purchase
+  never moves the days before it.
+- **Back on pace.** When spending is over the pace, `catchUp` on `/v1/today`
+  says what to keep to each day from tomorrow to be back on it: the pace less
+  `over / days`. Afterwards a day is worth as much as the even pace again. It
+  takes 7 days, or more when a day would otherwise fall below half the pace,
+  and never goes past the cycle. When tomorrow's daily number is no more than
+  that, the plan is to keep to the daily number until payday (`byNumber`). It
+  is null when spending is not over the pace, or no day or money is left. It is
+  advice: no other figure reads it.
 
-  Example: 100 a day, 210 past the pace, 20 days left after today. 210 / 7 is
-  30, so 70 a day for 7 days. It is the same whether the 210 was spread or not.
+  Example: 100 a day, 210 over the pace, 20 days left after today. 210 / 7 is
+  30, so 70 a day for 7 days.
 - **Allowance change.** `allowanceChange` on `/v1/today` is today's
   `todayAllowance` less the allowance the same projection gives for
   yesterday (`dailyFiguresOn` at yesterday's date): positive means today's
   number is higher. It is null on the first day of the ledger.
 - **Spending forecast.** Each row of `/v1/cycles/{openedOn}/days` carries
   `forecast`, `forecastLow` and `forecastHigh`: from today's row on, where
-  cumulative pace spending is heading, with an 80% range. Today's row equals
+  `cumulativeSpent` is heading, with an 80% range. Today's row equals
   `cumulativeSpent` in all three so the line starts on the real one; rows
   before today are null. The model is the usual short-horizon cash-flow
   forecast for daily outflows:
@@ -829,7 +829,8 @@ the odd larger purchase:
 - Only the day it shows on changes: `available`, `free`, budgets, `live_daily`
   and the next day's allowance are the same either way. On the last day before
   payday there is one day to spread over, so it takes the whole price.
-- It is left out of `pace_spent` and the forecast's history, like a paid bill.
+- It is left out of `pace_spent` and the forecast's history, like a paid bill,
+  but the pace difference counts it.
   `cycle_spent`, budgets, category reports, the calendar and the weekly review
   count it in full.
 - What a set-aside budget's hold pays was never in the daily number. Only the

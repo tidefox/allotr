@@ -122,9 +122,7 @@ await Promise.all(
     await go('dashboard');
     check(
       'nothing to make up for while there is room in the pace',
-      !(await app
-        .getByText(/get back on pace:|make up for spread:/)
-        .isVisible()),
+      !(await app.getByText(/get back on pace:/).isVisible()),
     );
     // What has no room wraps out of the clipped line, so being there is not
     // being seen.
@@ -143,7 +141,7 @@ await Promise.all(
           : 'cut';
       });
     check('left today shows the change since yesterday', seen === 'seen', seen);
-    // --- a big purchase, spread: never over the pace, still made up for
+    // --- a big purchase, spread: today is left alone, the pace is not
     await open('500', 'Travel');
     await press(toggle);
     await effect.waitFor();
@@ -168,11 +166,16 @@ await Promise.all(
     await effect.waitFor();
     await save();
     await go('dashboard');
-    await app.getByText(/make up for spread:/).scrollIntoViewIfNeeded();
+    await app.getByText(/get back on pace:/).scrollIntoViewIfNeeded();
     await shot('make-up');
-    check('a spread purchase says how to make up for it', true);
+    check('a spread purchase says how to get back on pace', true);
+    check(
+      'it counts against the pace, and the tile says so',
+      (await today()).paceDiff.amountMinor < 0 &&
+        (await app.getByText('over pace', { exact: true }).isVisible()),
+    );
     const lines = await app
-      .getByText(/make up for spread:/)
+      .getByText(/get back on pace:/)
       .evaluate((p) =>
         Math.round(
           p.getBoundingClientRect().height /

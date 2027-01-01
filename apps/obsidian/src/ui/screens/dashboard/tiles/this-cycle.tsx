@@ -75,7 +75,7 @@ export function ThisCycleTile({
     figure: money(pace.amount),
     tone: pace.status === 'over' ? 'negative' : 'positive',
   };
-  // Out of the pace, but it lowered every day's number, so it is said.
+  // Apart from day-to-day spending; the pace counts both.
   const spread: readonly CycleFigure[] =
     figures.cycleSpread.amountMinor === 0
       ? []
@@ -188,11 +188,7 @@ export function ThisCycleTile({
       )}
       {figures.catchUp === null ? null : (
         <p className="mt-2 shrink-0 text-text-muted">
-          {t(
-            pace.status === 'over'
-              ? 'dashboardTiles.thisCycle.catchUp.back'
-              : 'dashboardTiles.thisCycle.catchUp.spread',
-          )}{' '}
+          {t('dashboardTiles.thisCycle.catchUp.back')}{' '}
           <b className="font-medium text-text">
             {t('dashboardTiles.thisCycle.catchUp.spend', {
               amount: money(figures.catchUp.perDay),

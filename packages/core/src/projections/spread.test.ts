@@ -168,7 +168,7 @@ describe('spread spending', () => {
     expect(past.todayAllowance).toEqual(usd(Math.floor(610_000 / 22)));
   });
 
-  it('keeps the pace, and the cycle chart agrees with it', () => {
+  it('is apart from day-to-day spending, and in what the cycle cost so far', () => {
     const v = ledgerView([
       buy('2026-03-09', 50_000, true),
       buy('2026-03-10', 4_000, false, food),
@@ -178,7 +178,8 @@ describe('spread spending', () => {
       (d) => d.date === today,
     );
     expect(figures.paceSpent).toEqual(usd(4_000));
-    expect(row?.cumulativeSpent).toEqual(figures.paceSpent);
+    expect(row?.spent).toEqual(usd(4_000));
+    expect(row?.cumulativeSpent).toEqual(usd(54_000));
     expect(row?.allowance).toEqual(figures.todayAllowance);
   });
 

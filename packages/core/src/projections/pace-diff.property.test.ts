@@ -7,7 +7,7 @@ import { cycleDays, paceToday } from './series.ts';
 import { paycheck, spend, viewFrom } from './testing.ts';
 
 // The pace difference is the closed form of today's row in the cycle days:
-// even pace less pace spending, so the three figures on screen agree.
+// even pace less pace and spread spending, so the three figures on screen agree.
 
 const opened = localDate('2026-04-01');
 
@@ -35,9 +35,13 @@ function diffOn(entries: readonly Spent[], offset: number) {
   const today = addDays(opened, offset);
   const cycle = cycleOn(cyclesOf(v, today), today);
   const f = dailyFiguresOn(v, today);
-  const diff = paceToday(v, f).diff;
+  const diff = paceToday(f).diff;
   const row = cycleDays(v, cycle, today).days.find((d) => d.date === today);
-  return { diff, row, paceSpent: f.paceSpent };
+  const spent = money(
+    f.paceSpent.amountMinor + f.cycleSpread.amountMinor,
+    'USD',
+  );
+  return { diff, row, spent };
 }
 
 describe('paceToday', () => {
@@ -62,7 +66,7 @@ describe('paceToday', () => {
     const v = viewFrom('2026-04-01', [paycheck('2026-04-01', 100)]);
     const today = opened;
     const f = dailyFiguresOn(v, today);
-    const diff = paceToday(v, f).diff;
+    const diff = paceToday(f).diff;
     expect(diff.amountMinor).toBe(3);
   });
 
@@ -80,44 +84,62 @@ describe('paceToday', () => {
         fc.integer({ min: 0, max: 29 }),
         (entries, offset) => {
           const todayEntries = entries.filter(([n]) => n <= offset);
-          const { diff, row, paceSpent } = diffOn(todayEntries, offset);
-          expect(row?.cumulativeSpent).toEqual(paceSpent);
+          const { diff, row, spent } = diffOn(todayEntries, offset);
+          expect(row?.cumulativeSpent).toEqual(spent);
           expect(diff.amountMinor).toBe(
-            (row?.pace.amountMinor ?? 0) - paceSpent.amountMinor,
+            (row?.pace.amountMinor ?? 0) - spent.amountMinor,
           );
         },
       ),
     );
   });
 
-  it('takes a spread purchase off the days it is spread over only', () => {
+  it('counts a spread purchase as it does any other', () => {
+    for (const offset of [9, 20, 29]) {
+      expect(
+        diffOn(
+          [
+            [3, 20_000],
+            [9, 90_000, true],
+          ],
+          offset,
+        ).diff,
+      ).toEqual(
+        diffOn(
+          [
+            [3, 20_000],
+            [9, 90_000],
+          ],
+          offset,
+        ).diff,
+      );
+    }
+  });
+
+  it('takes a spread purchase off the single days it is spread over only', () => {
     const plain: Spent[] = [[3, 20_000]];
-    const before = viewOf(plain);
-    const after = viewOf([...plain, [20, 9_000, true]]);
     const today = addDays(opened, 20);
-    const rows = (v: typeof before) =>
+    const rows = (v: ReturnType<typeof viewOf>) =>
       cycleDays(v, cycleOn(cyclesOf(v, today), today), today).days;
+    const before = rows(viewOf(plain));
+    const after = rows(viewOf([...plain, [20, 9_000, true]]));
     // 10 days are left, so 90.00 is 9.00 off each of them.
-    expect(
-      paceToday(after, dailyFiguresOn(after, today)).diff.amountMinor,
-    ).toBe(
-      paceToday(before, dailyFiguresOn(before, today)).diff.amountMinor - 900,
-    );
-    rows(after).forEach((row, at) => {
-      const was = rows(before)[at];
+    after.forEach((row, at) => {
+      const was = before[at];
       expect(row.dailyPace.amountMinor).toBe(
         (was?.dailyPace.amountMinor ?? 0) - (at < 20 ? 0 : 900),
       );
-      if (at < 20) expect(row.pace).toEqual(was?.pace);
+      expect(row.pace).toEqual(was?.pace);
     });
-    expect(rows(after).at(-1)?.pace.amountMinor).toBe(291_000);
+    expect(after[20]?.cumulativeSpent).toEqual(money(29_000, 'USD'));
+    expect(after[20]?.spent).toEqual(money(0, 'USD'));
   });
 });
 
 describe('catching up', () => {
   const on = (entries: readonly Spent[], offset: number) => {
     const v = viewOf(entries);
-    return paceToday(v, dailyFiguresOn(v, addDays(opened, offset))).catchUp;
+    return paceToday(dailyFiguresOn(v, addDays(opened, offset))).catchUp;
   };
 
   it('is not needed on or under the pace, nor possible on the last day', () => {
@@ -148,12 +170,11 @@ describe('catching up', () => {
     expect(on([[0, 230_000]], 20)?.perDay).toEqual(money(7_142, 'USD'));
   });
 
-  it('makes up for what was spread, though that is never over the pace', () => {
+  it('makes up for what was spread, as for spending it on the day', () => {
     const spent: Spent[] = [[9, 121_000, true]];
     const v = viewOf(spent);
-    const pace = paceToday(v, dailyFiguresOn(v, addDays(opened, 9)));
-    expect(pace.diff.amountMinor).toBeGreaterThan(0);
-    // The same plan as for spending it on the day.
+    const pace = paceToday(dailyFiguresOn(v, addDays(opened, 9)));
+    expect(pace.diff).toEqual(money(-21_000, 'USD'));
     expect(pace.catchUp).toEqual(on([[9, 121_000]], 9));
     // Kept to, a day is worth 100.00 again.
     const after = viewOf([
@@ -202,7 +223,7 @@ describe('catching up', () => {
               plan.perDay.amountMinor,
             ]).filter(([, amount]) => amount > 0),
           ]);
-          const then = paceToday(v, dailyFiguresOn(v, plan.until));
+          const then = paceToday(dailyFiguresOn(v, plan.until));
           expect(then.diff.amountMinor).toBeGreaterThanOrEqual(0);
         },
       ),

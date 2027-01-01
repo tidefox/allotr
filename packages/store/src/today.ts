@@ -230,7 +230,7 @@ export async function todayFigures(
       billNames: await loadBillNames(trx, userId),
     }));
   const figures = dailyFigures(view, now, timeZone);
-  const pace = paceToday(view, figures);
+  const pace = paceToday(figures);
   const allocation = cycleAllocation(view, figures.today);
   const reservedSplit = reservedParts(view, figures.today);
   const yesterday = addDays(figures.today, -1);

@@ -31,7 +31,7 @@ export function paceFigure(paceDiff: Money): PaceFigure {
 }
 
 export interface CycleView {
-  /** Pace spending so far: the series' last point. */
+  /** Pace and spread spending so far: the series' last point. */
   spent: Money | null;
   /** The even-pace figure for today. */
   pace: Money | null;
@@ -40,7 +40,7 @@ export interface CycleView {
   /** 1-based day of the cycle, and how many days it has. */
   day: number;
   length: number;
-  /** Cumulative pace spending per day with figures, x = day index. */
+  /** Cumulative pace and spread spending per day with figures, x = day index. */
   spentPoints: Point[];
   /**
    * Where spending is heading at the recent daily rate, from today to the

@@ -1060,16 +1060,15 @@ export const todaySchema = z.object({
   /** The open cycle's on-budget start split into its parts. */
   allocation: cycleAllocationSchema,
   /**
-   * Even pace by the end of today less `paceSpent`: positive is under pace,
-   * negative is over. The same pace as today's row of `/v1/cycles/.../days`.
+   * Even pace by the end of today less `paceSpent` and `cycleSpread`:
+   * positive is under pace, negative is over. The same pace as today's row of `/v1/cycles/.../days`.
    */
   paceDiff: moneySchema,
   /**
-   * When spending, what was spread included, is past the pace the cycle
-   * began with: what to keep each day to, from tomorrow through `until`, to
-   * make up for it. It is advice beside the daily number
-   * and changes no figure. Null when there is nothing to make up for, or no
-   * day or money left to.
+   * When spending is over the pace: what to keep each day to, from tomorrow
+   * through `until`, to be back on it. It is advice beside the daily number
+   * and changes no figure. Null when it is not over, or no day or money
+   * is left.
    */
   catchUp: z
     .object({
@@ -1358,7 +1357,10 @@ export const cycleDaySchema = z.object({
   date: localDateSchema,
   /** Pace spending dated that day; null after today. */
   spent: moneySchema.nullable(),
-  /** Pace spending from the cycle's first day through `date`; null after today. */
+  /**
+   * Pace and spread spending from the cycle's first day through `date`; null
+   * after today.
+   */
   cumulativeSpent: moneySchema.nullable(),
   /** Even-pace cumulative spending by the end of `date`, rounded down. */
   pace: moneySchema,
@@ -1372,7 +1374,7 @@ export const cycleDaySchema = z.object({
   /** That day's allowance as of its start; null after today. */
   allowance: moneySchema.nullable(),
   /**
-   * Expected cumulative pace spending: a smoothed, weekday-adjusted daily
+   * Expected `cumulativeSpent`: a smoothed, weekday-adjusted daily
    * rate carried forward; null before today. Today's row equals
    * `cumulativeSpent`.
    */
@@ -1387,7 +1389,10 @@ export type CycleDayView = z.infer<typeof cycleDaySchema>;
 export const cycleDayListSchema = z.object({
   /** From the day the cycle opened to the day before payday, or through today while payday is overdue. */
   days: z.array(cycleDaySchema),
-  /** What the pace line spreads: pace spending so far plus what is available. */
+  /**
+   * What the pace line divides: pace and spread spending so far plus what is
+   * available.
+   */
   budget: moneySchema,
   /** Currencies without a rate to the default one, left out of the figures. */
   missingRates: z.array(currencyCodeSchema),

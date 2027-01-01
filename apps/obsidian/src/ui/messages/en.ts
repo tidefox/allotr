@@ -318,7 +318,6 @@ export const en = {
       overPace: 'over pace',
       catchUp: {
         back: 'get back on pace:',
-        spread: 'make up for spread:',
         spend: 'up to {amount} a day',
         from: 'from tomorrow to {date}',
         number: 'to payday, your daily number',
