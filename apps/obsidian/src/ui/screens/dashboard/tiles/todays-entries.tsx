@@ -17,6 +17,7 @@ import { charsOf } from '@/lib/chars';
 import { seriesNumber } from '@/lib/category-style';
 import { endpoints } from '@/lib/endpoints';
 import { formatMoney } from '@/lib/format-money';
+import { useIsFresh } from '@/lib/fresh-entry';
 import {
   accountsQuery,
   categoriesQuery,
@@ -240,12 +241,14 @@ function EntryLine({
   timed: boolean;
   onOpen: () => void;
 }) {
+  const fresh = useIsFresh(row.id);
   const colour =
     row.style === null ? undefined : seriesNumber(row.style.colour);
   return (
     <Row
       columns={timed ? timedColumns : columns}
       onPress={onOpen}
+      className={fresh ? 'row-fresh' : ''}
       cells={[
         ...(timed
           ? [

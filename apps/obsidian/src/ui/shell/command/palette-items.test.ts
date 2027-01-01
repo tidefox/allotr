@@ -49,7 +49,18 @@ describe('paletteItems', () => {
 
 describe('filterItems', () => {
   it('shows everything for nothing typed', () => {
-    expect(filterItems(items, '  ')).toHaveLength(items.length);
+    expect(filterItems(items, '  ')).toEqual(
+      items.filter((item) => item.when !== 'typed'),
+    );
+  });
+
+  it('sets the motion by name, and has one switch for it in the list', () => {
+    const motion = (query: string) =>
+      filterItems(items, query).filter((i) => i.action.type === 'motion');
+    expect(motion('')).toHaveLength(1);
+    for (const to of ['system', 'full', 'reduced', 'off'])
+      expect(motion(`motion ${to}`)[0]?.action).toEqual({ type: 'motion', to });
+    expect(motion('turn motion')).toHaveLength(4);
   });
 
   it('needs every word, in any order and case', () => {

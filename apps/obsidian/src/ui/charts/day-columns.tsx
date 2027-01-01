@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useCubes } from '@/components/use-cubes';
 import { cn } from '@/lib/utils';
 import { CubeField, type CubeLayer } from './cube-field.tsx';
@@ -9,6 +9,7 @@ import {
   dayLabels,
   daySlots,
   fillBlocks,
+  grownDays,
   type Block,
 } from './cube-plot.ts';
 import { ReadingLabel, ReadingStatus } from './reading-label.tsx';
@@ -54,6 +55,27 @@ export type DayColumnsProps = Readonly<{
 }>;
 
 /**
+ * The days that an entry has just added to, with what they were at before:
+ * their new cubes come in by themselves, and the plot stays as it is.
+ */
+function useGrown(days: readonly DayColumn[]): ReadonlyMap<string, number> {
+  const [seen, setSeen] = useState(() => ({
+    days,
+    grown: grownDays(days, days),
+  }));
+  const same =
+    seen.days.length === days.length &&
+    days.every((day, i) => {
+      const before = seen.days[i];
+      return before?.id === day.id && before.value === day.value;
+    });
+  if (same) return seen.grown;
+  const grown = grownDays(seen.days, days);
+  setSeen({ days, grown });
+  return grown;
+}
+
+/**
  * One column of cubes a day against a dashed line. Every cube is worth the
  * same; a day fills left to right and then up. Days ahead are unlit, a step
  * brighter up to the line.
@@ -69,6 +91,7 @@ export function DayColumns({
   className,
   plotClassName,
 }: DayColumnsProps) {
+  const grown = useGrown(days);
   const room = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const { width } = useCubes(room);
@@ -113,6 +136,7 @@ export function DayColumns({
   const now: Block[] = [];
   const over: Block[] = [];
   const pointed: Block[] = [];
+  const added: CubeLayer[] = [];
   const cubesOf = (value: number) => (worth === 0 ? 0 : value / worth);
   shown.forEach((day, index) => {
     const column = index * slot;
@@ -136,18 +160,32 @@ export function DayColumns({
     const within = day.over
       ? Math.max(0, Math.min(cubes - 1, Math.ceil(limitCubes)))
       : cubes;
-    (index === todayAt ? now : lit).push(
-      ...fillBlocks(column, wide, 0, within),
-    );
-    over.push(...fillBlocks(column, wide, within, cubes));
+    const was = grown.get(day.id);
+    // Up to here the column stood already.
+    const stood = was === undefined ? cubes : cubesFor(was, worth, most);
+    const light = (blocks: Block[], fill: string, from: number, to: number) => {
+      const split = Math.max(from, Math.min(stood, to));
+      blocks.push(...fillBlocks(column, wide, from, split));
+      if (split < to)
+        added.push({
+          id: `${day.id} ${String(day.value)} ${fill}`,
+          fill: `var(--${fill})`,
+          blocks: fillBlocks(column, wide, split, to),
+          motion: 'added',
+        });
+    };
+    if (index === todayAt) light(now, 'primary', 0, within);
+    else light(lit, 'text', 0, within);
+    light(over, 'negative', within, cubes);
   });
   const layers: CubeLayer[] = [
     { id: 'field', fill: 'var(--chart-field)', blocks: field },
     { id: 'ahead', fill: 'var(--card-raised)', blocks: ahead },
     { id: 'pointed', fill: 'var(--outline)', blocks: pointed },
-    { id: 'lit', fill: 'var(--text)', blocks: lit },
-    { id: 'now', fill: 'var(--primary)', blocks: now },
-    { id: 'over', fill: 'var(--negative)', blocks: over },
+    { id: 'lit', fill: 'var(--text)', blocks: lit, motion: 'plot' },
+    { id: 'now', fill: 'var(--primary)', blocks: now, motion: 'plot' },
+    { id: 'over', fill: 'var(--negative)', blocks: over, motion: 'plot' },
+    ...added,
   ];
   const labelled = dayLabels(
     shown.map((d) => d.day),

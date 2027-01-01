@@ -665,7 +665,12 @@ export const en = {
       sub: '{screen}, {tab}',
       find: 'find entries with “{text}”',
       hints: { on: 'show key hints', off: 'hide key hints' },
-      motion: { on: 'turn motion on', off: 'turn motion off' },
+      motion: {
+        on: 'turn motion on',
+        off: 'turn motion off',
+        set: 'motion {mode}',
+        words: 'turn animation',
+      },
       shortcuts: {
         on: 'turn single-key shortcuts on',
         off: 'turn single-key shortcuts off',

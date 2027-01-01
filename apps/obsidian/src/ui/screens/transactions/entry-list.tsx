@@ -23,6 +23,7 @@ import { useFrameWidth } from '@/components/use-frame-width';
 import { IconFilter3Line, IconMoneyDollarCircleLine } from '@/generated/icons';
 import { useRevealSelected, WIDE_FROM } from '@/lib/auto-select';
 import { seriesNumber } from '@/lib/category-style';
+import { useIsFresh } from '@/lib/fresh-entry';
 import { cn } from '@/lib/utils';
 import { t } from '@/messages/t';
 import type { FilterChip } from './filter-model.ts';
@@ -125,12 +126,14 @@ function EntryCells({
   row,
   selected,
   columns,
+  className,
   ...rest
 }: {
   row: TxRow;
   selected: boolean;
   columns: Columns;
 } & Pick<RowProps, 'onPress' | 'className'>) {
+  const fresh = useIsFresh(row.id);
   const colour =
     row.style === null ? undefined : seriesNumber(row.style.colour);
   const move = isMove(row);
@@ -224,6 +227,7 @@ function EntryCells({
   return (
     <Row
       {...rest}
+      className={cn(className, fresh && 'row-fresh')}
       columns={move ? columns.move : columns.entry}
       selected={selected}
       cells={cells}

@@ -89,7 +89,8 @@ roles in the family file: an ember `primary` and `ring` with a brighter
 sets its own roles; most other families keep the default role map.
 
 Do not use translucency (`opacity` or alpha) for surfaces. Use opacity only
-on an item while it is being dragged. The one translucent element is the
+on an item while it is being dragged, and for the 100 ms in which the command
+palette opens or closes (§5). The one translucent element is the
 scrollbar (§3). The dim behind a sheet only looks like it: it is a
 `backdrop-filter: brightness()` on the sheet's overlay (0.5 on dark themes,
 0.65 on light ones), a filter on what is behind and not a surface with an
@@ -376,7 +377,8 @@ Mar 5. Mark it paid?` with `[mark paid]` and `[not this bill]` (which is
 - **Command palette.** `:`, `commands` in the title strip (≥ 600), or `›` on a
   phone. Everything that can be created (also a bill, an IOU and the payday
   plan), undo of the last entry, every destination and sub-tab, and the
-  switches for key hints, motion and single-key shortcuts. Typing filters, the
+  switches for key hints, motion and single-key shortcuts (`motion full`,
+  `reduced`, `off` or `system` once typed). Typing filters, the
   last item finds entries with the text. It hangs from the top, 84 cubes wide;
   on a phone it is a bottom sheet.
 - **Navigation.** Phone: a bar fixed to the bottom, five equal buttons, icon
@@ -430,7 +432,7 @@ Mar 5. Mark it paid?` with `[mark paid]` and `[not this bill]` (which is
 | **Tag**                  | A word in the colour of what it means: `9d late` in `negative`, `✓ paid` in `positive`, `3d` muted. `warning` is fitted for marks, not text, so it colours a cube before a `text` label.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | **Chip**                 | A filter chip on `card`: a muted kind, the value and a remove (×) button. Lives in the toolbar above a list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **Menu**                 | React Aria `Menu` inside a `Popover` (≥ 600; `canvas` with an `outline` edge, since it lies over other panes) or a bottom sheet (< 600) with a title and a close button. A popover grows towards the middle of the app (`start` for a button in its left half, `end` in its right half), because React Aria takes its right limit from the window, not from the app. Sections with muted headers, radio and checkbox items with a ✓, nested groups with fold handles, key hints on the right. Items are one row tall. Arrow keys move, → / ← fold, Esc closes. A long menu scrolls under the scrollbar. A menu re-anchors to the same control after a re-render.                                                                                                                                                                                                                                                                  |
-| **Sheet**                | A bottom sheet up to 84 % of the height and 68 cubes wide: a title bar on `raised` that stays, and a `canvas` body that scrolls. Used for menus and for details below 1000 px. The page behind is dimmed (§2.1). The panel slides in whole cubes and the dim fades in the same 8 steps and duration (`--dur-sheet` 160 ms), on the way in and on the way out. Clicking the dimmed area closes it. A sheet that its screen drops while it is open (most are mounted only while open) leaves an inert copy of itself that plays the same exit, so every sheet slides out. It shows as soon as it opens, also when an input in it takes the focus on a phone, and it moves up with the on-screen keyboard.                                                                                                                                                                                                                           |
+| **Sheet**                | A bottom sheet up to 84 % of the height and 68 cubes wide: a title bar on `raised` that stays, and a `canvas` body that scrolls. Used for menus and for details below 1000 px. The page behind is dimmed (§2.1). The panel slides in whole cubes and the dim fades in the same 8 steps and duration (`--dur-overlay` 120 ms), on the way in and on the way out. Clicking the dimmed area closes it. A sheet that its screen drops while it is open (most are mounted only while open) leaves an inert copy of itself that plays the same exit, so every sheet slides out. It shows as soon as it opens, also when an input in it takes the focus on a phone, and it moves up with the on-screen keyboard.                                                                                                                                                                                                                           |
 | **Bar**                  | One row of whole cubes: lit cubes in `text`, the rest `card-raised`; any value above zero lights at least one. A 2 px `primary` tick at even pace (days elapsed ÷ period length) reaches half a cube past the bar, with a 1 px `canvas` edge on both sides so it shows on lit cubes. A state colour only when it means something: `positive` for money left, `warning` at 90 % used or more, `negative` over budget.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | **Share bar**            | Parts of a whole, every cube filled, up to three rows tall and filled down each column. Every part that is not zero has at least one cube. Used for pools, categories and IOUs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | **Allocation**           | Stacked bar of the cycle's on-budget money: bills paid · to savings · spent · balance adjustments (only when there are any) · other · bills set aside · owed to people (only when something is) · free to spend. "Other" is what the other parts do not explain (money lent, conversions) and may be negative; like any negative part it has an empty share. A share bar three rows tall, then a line per part: a cube in its colour, label, amount (free money in `positive`) and share; the last line reads "on-budget left $X of $Y". Fills: bills paid `outline`, savings and spent series colours, set aside `reserved`, owed a series colour, free `success`. Hovering a bar segment or a line keeps that part at full colour and steps the other cubes back toward `canvas` (an opaque mix).                                                                                                                                                                                               |
@@ -510,11 +512,30 @@ Mar 5. Mark it paid?` with `[mark paid]` and `[not this bill]` (which is
 - **Empty states** say what will appear and how to add the first one, in a
   blank tile.
 - **Focus** is a 2 px `ring` inset outline on every interactive element.
-- **Motion** (ADR 0028), CSS only, in hard steps of whole cubes
-  (`steps(n, end)`): menus enter in 120 ms; sheets and the log panel slide
-  and dim in 160 ms, in and out; a bar fills cube by cube when it first
-  appears, not again when its data is read anew. Tab switches and hover are
-  instant. Reduced motion cuts every duration.
+- **Motion** (ADR 0028), CSS only. Nothing takes longer than 180 ms,
+  overshoots or counts up. `harness/motion.mjs` checks all of it.
+  - **At once, always:** destinations and the strip's sub-tabs, panes, moving
+    through a list, focus and hover. Nothing in the layout moves for them.
+  - **A key** (`--dur-press`, 50 ms): a button goes down one pixel. Rows, tabs
+    and panes only change colour.
+  - **What opens:** menus (`--dur-snap`, 100 ms, two steps); the command
+    palette, in and out (100 ms, `--ease-tui-snap`), from 98 % of its size and
+    faded, the one place opacity moves; sheets and the log panel, sliding in
+    whole cubes and dimming in 8 steps, in and out (`--dur-overlay`, 120 ms).
+  - **A toggle** (`day | total`): the fill slides over from the last choice in
+    100 ms. What it chose is there at once.
+  - **Plots and bars** (`--dur-data`, 180 ms at most): day columns and report
+    columns rise a row of cubes at a time, 12 ms a row; bars and share bars
+    fill from the left. Only as a page, or a period of it, is on screen for the
+    first time, and only until the user presses something (`useFill`). Coming
+    back to a page shows it at once.
+  - **An entry** just logged here: its row is lit and steps back in 150 ms
+    (`--dur-flash`), its cubes rise in their own day (120 ms) while the rest of
+    the plot stands still, and the digits of `left today` that changed are
+    drawn anew, a pixel row at a time. Only the real figure is ever shown. The
+    digits change at once while an entry is still being typed.
+  - **Reduced or off**, from the device, Settings or the palette
+    (`motion off`): all of it is instant, and a button stays where it is.
 - **Keyboard map.** `n` log panel, `/` command line, `:` command palette,
   `1`–`5` destinations (in tab order), `[` `]` sub-tabs, `,` Settings, `f`
   filter (Transactions), `Esc` closes. In Transactions `↑` `↓` `Home` `End`

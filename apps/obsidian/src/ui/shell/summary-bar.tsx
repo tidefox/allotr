@@ -132,7 +132,13 @@ function LeftToday({ data }: { data: TodayView }) {
           {t('shell.summary.leftToday')}
         </span>
         <span className="col-span-2 row-start-2 min-w-0">
-          <PixelAmount amount={left} locale={locale} className={tone} />
+          <PixelAmount
+            amount={left}
+            locale={locale}
+            className={tone}
+            // At once while an entry is typed: it changes with every key.
+            turns={preview === null}
+          />
         </span>
         <span className="col-start-2 row-start-1 flex min-w-0">
           <Extras>{extras}</Extras>

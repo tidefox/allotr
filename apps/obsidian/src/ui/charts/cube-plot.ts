@@ -62,6 +62,25 @@ export function fillBlocks(
   return blocks;
 }
 
+/**
+ * The days whose value went up, with the value before. Nothing when the days
+ * are not the same ones: that is another period, not an entry.
+ */
+export function grownDays(
+  before: readonly Readonly<{ id: string; value: number | null }>[],
+  after: readonly Readonly<{ id: string; value: number | null }>[],
+): ReadonlyMap<string, number> {
+  const grown = new Map<string, number>();
+  if (before.length !== after.length) return grown;
+  for (const [index, day] of after.entries()) {
+    const old = before[index];
+    if (old?.id !== day.id) return new Map();
+    if (old.value !== null && day.value !== null && day.value > old.value)
+      grown.set(day.id, old.value);
+  }
+  return grown;
+}
+
 export type DaySlots = Readonly<{
   /** The first day drawn; later than 0 when they do not all fit. */
   start: number;
