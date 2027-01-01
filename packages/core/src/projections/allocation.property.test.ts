@@ -191,6 +191,14 @@ describe('cycle allocation properties', () => {
     );
   });
 
+  it('leaves nothing under other for spending, income and transfers in one currency', async () => {
+    await fc.assert(
+      fc.property(viewArb(usdAccounts), todayArb, (view, today) => {
+        expect(cycleAllocation(view, today).other.amountMinor).toBe(0);
+      }),
+    );
+  });
+
   it('splits start into the paycheck and what was carried over, exactly', async () => {
     await fc.assert(
       fc.property(viewArb(allAccounts), todayArb, (view, today) => {

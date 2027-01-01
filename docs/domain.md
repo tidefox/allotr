@@ -1319,7 +1319,7 @@ spent      = other spending this cycle, less undos        # cycle_spent − paid
 reserved   = unpaid bills reserved today
 owed       = what the user owes people today              # reserved + owed = on_budget(today) − available(today)
 free       = available(today)
-savings    = money moved into off-budget accounts and savings pools this cycle
+savings    = money that went into off-budget accounts and savings pools this cycle
 other      = start − paid_bills − savings − spent − reserved − owed − free
 ```
 
@@ -1330,10 +1330,11 @@ other      = start − paid_bills − savings − spent − reserved − owed �
   `carried` is `start − paycheck`, so the two always add up to `start`
   exactly. `carried` is negative when the accounts were overdrawn when the
   cycle opened.
-- `savings` is money actually moved to savings: what on-budget accounts gave
+- `savings` is money that went into savings: what on-budget accounts gave
   to transfers that reach an off-budget account (entries that also touch
-  Expenses or Income are spending or income, not savings), plus the balance
-  of an account the day it joined a savings pool, less that of one that left.
+  Expenses or Income are spending or income, not savings), plus income paid
+  straight into an off-budget account, which `start` counts too, plus the
+  balance of an account the day it joined a savings pool, less that of one that left.
   It is negative when more came back from savings than went.
 - `other` is what is left to explain: money lent (which lowers the allowance
   like a transfer, ADR 0024), borrowed cash, conversions and anything else
