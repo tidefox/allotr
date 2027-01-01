@@ -19,13 +19,11 @@ async function record(page) {
     const root = document.querySelector('.allotr-host').shadowRoot;
     window.moves = [];
     window.shift = 0;
-    const note = (event) => {
-      const name = event.animationName ?? event.propertyName;
+    const add = (target, name, kind) => {
       // The cursor and a loading pane are not movement.
       if (name === 'caret-blink' || name === 'skeleton-step') return;
       // From the style: on a busy machine a short one is over by now.
-      const style = getComputedStyle(event.target);
-      const kind = event.type === 'transitionrun' ? 'transition' : 'animation';
+      const style = getComputedStyle(target);
       const list = (of) => style[kind + of].split(/, (?![^(]*\))/);
       const names = list(kind === 'animation' ? 'Name' : 'Property');
       const at = Math.max(0, names.indexOf(name));
@@ -36,8 +34,34 @@ async function record(page) {
       window.moves.push({
         name,
         ms: Math.round((ms('Duration') + ms('Delay')) * 1000) / 1000,
-        on: event.target.closest('[data-slot=summary]') ? 'summary' : 'page',
+        on: target.closest('[data-slot=summary]') ? 'summary' : 'page',
       });
+    };
+    // An overlay that opens or closes is read from its style at once. Its
+    // events are not enough: when a frame takes longer than the animation, the
+    // overlay is gone, or done, before the browser says that it started.
+    const overlay = '[data-entering], [data-exiting]';
+    const read = new WeakMap();
+    const readOverlays = () => {
+      for (const top of root.querySelectorAll(overlay))
+        for (const el of [top, ...top.querySelectorAll('*')])
+          for (const name of getComputedStyle(el).animationName.split(', ')) {
+            const seen = read.get(el) ?? new Set();
+            if (name === 'none' || seen.has(name)) continue;
+            read.set(el, seen.add(name));
+            add(el, name, 'animation');
+          }
+    };
+    new MutationObserver(readOverlays).observe(root, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['data-entering', 'data-exiting'],
+    });
+    const note = (event) => {
+      if (event.type === 'transitionrun')
+        add(event.target, event.propertyName, 'transition');
+      else if (!read.get(event.target)?.has(event.animationName))
+        add(event.target, event.animationName, 'animation');
     };
     root.addEventListener('animationstart', note, true);
     root.addEventListener('transitionrun', note, true);
@@ -86,21 +110,6 @@ async function palette(page, app, text) {
   await page.keyboard.type(text);
   await page.keyboard.press('Enter');
   await list.waitFor({ state: 'detached' });
-}
-
-/**
- * What the palette moves, opened and closed again until each of `names` was
- * seen, three times at most. When a busy machine stalls for longer than an
- * animation lasts, the browser never says that it started.
- */
-async function paletteMoves(page, app, moved, text, names) {
-  const seen = [];
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await palette(page, app, text);
-    seen.push(...(await moved()));
-    if (names.every((name) => only(seen, name).length > 0)) break;
-  }
-  return seen;
 }
 
 async function full(browser) {
@@ -213,10 +222,8 @@ async function full(browser) {
   );
 
   // The palette, and the command that stops it all.
-  const opened = await paletteMoves(page, app, moved, 'dashboard', [
-    'snap-in',
-    'snap-out',
-  ]);
+  await palette(page, app, 'dashboard');
+  const opened = await moved();
   check(
     'the palette opens and closes in 100 ms',
     ['snap-in', 'snap-out'].every((name) => {
@@ -240,7 +247,8 @@ async function full(browser) {
   await still(page, app, moved, press, settle, 'motion off');
   await palette(page, app, 'motion full');
   await moved();
-  const back = await paletteMoves(page, app, moved, 'zzz', ['snap-in']);
+  await palette(page, app, 'zzz');
+  const back = await moved();
   check(
     '`motion full` brings it back',
     only(back, 'snap-in').some((m) => m.ms === 100),
