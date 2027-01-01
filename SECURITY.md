@@ -4,7 +4,7 @@
 
 | Version | Security fixes |
 |---|---|
-| Before 1.0 | The latest release |
+| Before 1.0 | The latest release, or the newest pre-release until there is one |
 | 1.0 and later | The latest minor release |
 
 ## Reporting a vulnerability

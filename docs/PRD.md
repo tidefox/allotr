@@ -232,7 +232,8 @@ Priority: **M** = must, **S** = should, **C** = could. State: **Built**,
 
 ## 9. What comes next
 
-Version 0.1.0 is the first release: everything marked **Built** above. After it:
+Version 0.1.0 will be the first release: everything marked **Built** above. It is
+out as a release candidate. After it:
 
 1. The event log in the vault and merging between devices (FR-V4).
 2. The rest of the grammar: the forms that are only recognised, batches of
