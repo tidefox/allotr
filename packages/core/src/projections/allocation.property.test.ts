@@ -21,7 +21,7 @@ import { cycleAllocation, reservedParts } from './allocation.ts';
 import { dailyFiguresOn } from './daily.ts';
 import { billId, type ExchangeRate, type LedgerView } from './types.ts';
 
-// The six parts of the cycle allocation always add up to its start, whatever
+// The parts of the cycle allocation always add up to its start, whatever
 // the ledger holds (docs/domain.md "Cycle allocation"). fast-check prints the
 // seed of any failure.
 
@@ -176,6 +176,7 @@ describe('cycle allocation properties', () => {
           a.savings,
           a.spent,
           a.reserved,
+          ...(a.owed === undefined ? [] : [a.owed]),
           a.free,
           a.other,
         ];

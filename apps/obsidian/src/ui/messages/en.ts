@@ -228,6 +228,7 @@ export const en = {
       spent: 'spent',
       other: 'other',
       reserved: 'bills set aside',
+      owed: 'owed to people',
       free: 'free to spend',
       left: 'on-budget left',
       of: 'of',

@@ -9,6 +9,7 @@ const labels = {
   spent: 'c',
   other: 'f',
   reserved: 'd',
+  owed: 'h',
   free: 'e',
   adjustments: 'g',
 };
@@ -96,6 +97,38 @@ describe('allocationSegments', () => {
       'spent',
       'reserved',
       'free',
+    ]);
+  });
+
+  it('shows money owed on its own line, never as bills', () => {
+    const segments = allocationSegments(
+      {
+        start: m(1000),
+        paycheck: m(1000),
+        carried: m(0),
+        paidBills: m(0),
+        savings: m(0),
+        spent: m(0),
+        reserved: m(150),
+        owed: m(300),
+        free: m(550),
+        other: m(0),
+        shareBp: {
+          paidBills: 0,
+          savings: 0,
+          spent: 0,
+          reserved: 1500,
+          owed: 3000,
+          free: 5500,
+          other: 0,
+        },
+      },
+      labels,
+    );
+    expect(segments.slice(-3)).toMatchObject([
+      { id: 'reserved', label: 'd', amount: m(150), shareBp: 1500 },
+      { id: 'owed', label: 'h', amount: m(300), shareBp: 3000 },
+      { id: 'free', label: 'e', amount: m(550), shareBp: 5500 },
     ]);
   });
 });

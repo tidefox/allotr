@@ -1,7 +1,7 @@
 import { currencyCode, money, parseRate } from '@allotr/shared';
 import { describe, expect, it } from 'vitest';
 import { budgetSwitch, transfer } from '../ledger/build.ts';
-import { lend } from '../ledger/ious.ts';
+import { borrow, lend } from '../ledger/ious.ts';
 import { reverse } from '../ledger/reverse.ts';
 import { food, meta } from '../ledger/testing.ts';
 import { cycleAllocation, reservedParts } from './allocation.ts';
@@ -86,6 +86,32 @@ describe('cycleAllocation', () => {
       },
       missingRates: [],
     });
+  });
+
+  it('keeps what the user owes apart from the bills', () => {
+    const loan = borrow(chart, meta('2026-03-06'), {
+      accountId: card,
+      owed: [usd(6000)],
+    });
+    const v = view([...ledger, loan], {
+      bills: [paidRent, power],
+    });
+    const allocation = cycleAllocation(v, today);
+    expect(allocation.reserved).toEqual(usd(8000));
+    expect(allocation.owed).toEqual(usd(6000));
+    expect(allocation.reserved).toEqual(reservedParts(v, today).bills);
+    expect(allocation.shareBp).toHaveProperty('owed');
+    expect(
+      [
+        allocation.paidBills,
+        allocation.savings,
+        allocation.spent,
+        allocation.reserved,
+        allocation.owed ?? usd(0),
+        allocation.free,
+        allocation.other,
+      ].reduce((sum, part) => sum + part.amountMinor, 0),
+    ).toBe(allocation.start.amountMinor);
   });
 
   it('agrees with the daily figures', () => {

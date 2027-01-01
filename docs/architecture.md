@@ -258,7 +258,8 @@ is not built yet; devices exchange whole exports as above.
   `onBudget − available`. `reservedBills` and `reservedIous` split
   `reserved` into unpaid bills and what is owed to people. `allocation`
   splits the cycle's on-budget start into `paidBills`, `savings` (money
-  actually moved to savings), `spent`, `reserved`, `free` and `other` (what
+  actually moved to savings), `spent`, `reserved` (unpaid bills), `owed` (to
+  people; left out when nothing is), `free` and `other` (what
   none of those explain, such as money lent), which add up to `start`
   exactly (domain.md "Cycle allocation"). `allocation.shareBp` gives each
   part's share of `start` in basis points (largest-remainder rounding; 0

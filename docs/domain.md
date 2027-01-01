@@ -1316,10 +1316,11 @@ paycheck   = income since the cycle opened (any category, any account)
 carried    = start − paycheck                              # what the cycle opened with
 paid_bills = linked bill payments this cycle, less their undos
 spent      = other spending this cycle, less undos        # cycle_spent − paid_bills
-reserved   = on_budget(today) − available(today)          # unpaid bills + owed
+reserved   = unpaid bills reserved today
+owed       = what the user owes people today              # reserved + owed = on_budget(today) − available(today)
 free       = available(today)
 savings    = money moved into off-budget accounts and savings pools this cycle
-other      = start − paid_bills − savings − spent − reserved − free
+other      = start − paid_bills − savings − spent − reserved − owed − free
 ```
 
 - `start` is the same opening balance and income a closed cycle's snapshot
@@ -1343,10 +1344,11 @@ other      = start − paid_bills − savings − spent − reserved − free
   is in neither `paycheck` nor `spent`.
 - `spent` leaves out the same linked bill payments pace leaves out, so
   `paid_bills + spent` equals `cycle_spent`.
-- `reserved` includes what the user owes people, as `available` does.
-  `/v1/today` also sends its two parts, `reservedBills` and `reservedIous`
-  (the Payables balances turned positive); `reservedBills` is
-  `reserved − reservedIous`, so the two add up to `reserved` exactly.
+- `owed` is the Payables balances turned positive, a part of its own so that
+  what is set aside for bills is only bills. It is left out when nothing is
+  owed. The top-level `reserved` of `/v1/today` is the two together, and
+  `reservedBills` and `reservedIous` are the same two figures;
+  `reservedBills` is `reserved − reservedIous`, so they add up exactly.
 - `free` is `available`: budget holds are not taken off.
 - `paycheck`, `paid_bills` and `spent` are what each entry
   [cost or brought in](#what-an-entry-cost); the other parts are converted

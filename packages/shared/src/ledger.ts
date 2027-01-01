@@ -916,7 +916,7 @@ export const cycleSchema = z.object({
 
 /**
  * How the open cycle's on-budget money divides (docs/domain.md "Cycle
- * allocation"), in the default currency. The six parts always add up to
+ * allocation"), in the default currency. The parts always add up to
  * `start` exactly; `savings` is negative when more came back from savings
  * than went.
  */
@@ -943,9 +943,11 @@ export const cycleAllocationSchema = z.object({
   savings: moneySchema,
   /** Spending other than linked bill payments. */
   spent: moneySchema,
-  /** Unpaid bills reserved, and what is owed to people, now. */
+  /** Unpaid bills reserved, now: `reservedBills`. */
   reserved: moneySchema,
-  /** On-budget money less `reserved`: the `available` figure. */
+  /** What is owed to people, now: `reservedIous`. Left out when it is nothing. */
+  owed: moneySchema.optional(),
+  /** On-budget money less `reserved` and `owed`: the `available` figure. */
   free: moneySchema,
   /**
    * What balance adjustments took from on-budget accounts; negative when
@@ -968,6 +970,7 @@ export const cycleAllocationSchema = z.object({
     savings: z.int().min(0).max(10000),
     spent: z.int().min(0).max(10000),
     reserved: z.int().min(0).max(10000),
+    owed: z.int().min(0).max(10000).optional(),
     free: z.int().min(0).max(10000),
     other: z.int().min(0).max(10000),
     adjustments: z.int().min(0).max(10000).optional(),
@@ -1021,7 +1024,7 @@ export const todaySchema = z.object({
    * adjustments, which still lower `available`: what the pace reads.
    */
   paceSpent: moneySchema,
-  /** The open cycle's on-budget start split into six parts. */
+  /** The open cycle's on-budget start split into its parts. */
   allocation: cycleAllocationSchema,
   /**
    * Even pace by the end of today less `paceSpent`: positive is under pace,

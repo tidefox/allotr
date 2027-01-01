@@ -67,6 +67,7 @@ export function CycleAllocationTile({ span = 1 }: { span?: TileSpan }) {
               other: t('dashboardTiles.allocation.other'),
               adjustments: t('dashboardTiles.allocation.adjustments'),
               reserved: t('dashboardTiles.allocation.reserved'),
+              owed: t('dashboardTiles.allocation.owed'),
               free: t('dashboardTiles.allocation.free'),
             })}
             left={{ amount: data.onBudget, of: allocation.start }}
