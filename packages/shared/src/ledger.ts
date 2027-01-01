@@ -966,9 +966,15 @@ export const cycleAllocationSchema = z.object({
   paidBills: moneySchema,
   /**
    * Money that went into savings: transfers into off-budget accounts, income
-   * paid straight into one, and accounts moved into a savings pool. Negative when more came back than went.
+   * paid straight into one, and accounts moved into a savings pool, less
+   * `savingsSpent`. Negative when more came back than went.
    */
   savings: moneySchema,
+  /**
+   * What purchases paid from savings used up of the money that went in this
+   * cycle, never more than went in. Left out when it is nothing.
+   */
+  savingsSpent: moneySchema.optional(),
   /** Spending other than linked bill payments. */
   spent: moneySchema,
   /** Unpaid bills reserved, now: `reservedBills`. */
@@ -996,6 +1002,7 @@ export const cycleAllocationSchema = z.object({
   shareBp: z.object({
     paidBills: z.int().min(0).max(10000),
     savings: z.int().min(0).max(10000),
+    savingsSpent: z.int().min(0).max(10000).optional(),
     spent: z.int().min(0).max(10000),
     reserved: z.int().min(0).max(10000),
     owed: z.int().min(0).max(10000).optional(),

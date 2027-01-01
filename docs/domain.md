@@ -1380,8 +1380,10 @@ spent      = other spending this cycle, less undos        # cycle_spent − paid
 reserved   = unpaid bills reserved today
 owed       = what the user owes people today              # reserved + owed = on_budget(today) − available(today)
 free       = available(today)
-savings    = money that went into off-budget accounts and savings pools this cycle
-other      = start − paid_bills − savings − spent − reserved − owed − free
+went_in    = money that went into off-budget accounts and savings pools this cycle
+savings_spent = min(went_in, purchases paid from off-budget accounts this cycle), at least 0
+savings    = went_in − savings_spent
+other      = start − paid_bills − savings − savings_spent − spent − reserved − owed − free
 ```
 
 - `start` is the same opening balance and income a closed cycle's snapshot
@@ -1391,12 +1393,20 @@ other      = start − paid_bills − savings − spent − reserved − owed �
   `carried` is `start − paycheck`, so the two always add up to `start`
   exactly. `carried` is negative when the accounts were overdrawn when the
   cycle opened.
-- `savings` is money that went into savings: what on-budget accounts gave
+- `went_in` is money that went into savings: what on-budget accounts gave
   to transfers that reach an off-budget account (entries that also touch
   Expenses or Income are spending or income, not savings), plus income paid
   straight into an off-budget account, which `start` counts too, plus the
   balance of an account the day it joined a savings pool, less that of one that left.
   It is negative when more came back from savings than went.
+- `savings_spent` is what purchases paid from savings used up of it, less
+  undos and refunds, without what people owe back. It is never more than went
+  in: the rest was saved in earlier cycles, so this cycle never had it. It is
+  left out when it is nothing; then `savings` is all that went in. The daily
+  number, pace and budgets do not count such a purchase.
+
+  Example: 1,000 goes into savings and a purchase of 5,000 is paid from them.
+  `savings_spent` is 1,000 and `savings` is 0.
 - `other` is what is left to explain: money lent (which lowers the allowance
   like a transfer, ADR 0024), borrowed cash, conversions and anything else
   that changed the on-budget total without being spent, saved or a bill.

@@ -225,6 +225,8 @@ export const en = {
       adjustments: 'balance adjustments',
       paidBills: 'bills paid',
       savings: 'to savings',
+      savingsKept: 'kept in savings',
+      savingsSpent: 'spent from savings',
       spent: 'spent',
       other: 'other',
       reserved: 'bills set aside',
